@@ -12,6 +12,6 @@ python3 tests/stress/generate_real_icc_fixtures.py \
   --profiles /usr/share/color/icc/colord --output tests/fixtures/real-icc
 ```
 
-gainmap 系の小さな PNG は４種類のチャンクを IDAT 前後に挿入した合成試料であり、実際の gain map データの妥当性は持たない。通常 PNG も対照として生成する。
+gainmap 系の小さな PNG は４種類のチャンクを IDAT 前後に挿入した合成試料であり、実際の gain map データの妥当性は持たない。通常 PNG も対照として生成する。ファイル名の英数字はチャンク名の ASCII バイトを16進数で表し、大文字・小文字を区別しないファイルシステムでも衝突しない。
 
 異なる Pillow／コーデックやプロファイルの版では出力が変わり得るため、再生成時は変更を確認する。

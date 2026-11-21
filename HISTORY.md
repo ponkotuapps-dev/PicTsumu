@@ -5,6 +5,38 @@
 実装順序と残作業の詳細は [PLAN.md](PLAN.md) を参照。
 過去の旧 API による測定は現行経路の合格結果と区別する。
 
+## OS 別 Python 開発環境
+
+- ビルド文書の Python 手順を、Linux は OS の Python 3.9 以降と必要に応じた Ubuntu の Pillow、Windows は uv で用意した `.venv` と `runPython.bat` を使う方針に整理した。Windows の構築・実行は未検証。
+
+## Windows 用 Python 起動スクリプト
+
+- Python を起動する Gradle タスクと build-logic の実装を削除し、引数を Windows の `.venv` に渡す `runPython.bat` に置き換えた。Linux では通常の Python 呼び出しを使う。Windows でのバッチ実行は未検証。
+
+## Python 試験の環境依存
+
+- 自動試験計画に Python 3.9 以降を必要とする具体例、Pillow・画像コーデックを使う試験、試験画像の再生成時に記録・確認する事項と未検証の環境差を記載した。
+
+## パス衝突検査の利用箇所
+
+- `scripts/check_tracked_path_collisions.py` の冒頭に GitHub Actions とローカルでの利用文脈、Git インデックスを検査すること、Git フックではないことを記載した。
+
+## Gradle からの Python ハーネス実行
+
+- build-logic に OS 別の `.venv` 内 Python を起動する `RunPython` タスク型を追加し、ルートに `runPython` を登録した。繰り返し指定した引数または JSON 配列をシェルを介さず順に渡し、失敗を Gradle に伝える。
+- Linux の仮テスト用 Python で起動、空白・空文字・オプションを含む引数、終了コード 7 の失敗伝播と Kotlin 宣言順を検証した。Windows での動作と uv で用意した環境は未検証。
+
+## 開発用 Python 環境の手順
+
+- Windows と Ubuntu のビルド文書に、uv・Python 本体・仮想環境をプロジェクト内に用意する開発用ハーネスの手順と、必要に応じた Pillow の導入方法を記載した。ローカルの `.tools/` を Git の除外対象に追加した。
+- Linux で隔離した一時ディレクトリへの Python 導入を試したが、ネットワークの DNS 解決に失敗しダウンロードできなかった。導入から Pillow の試験までの一連の手順と Windows での実行は未検証。
+
+## Windows のチェックアウト時のパス衝突
+
+- gainmap 試験画像８件の名前を PNG チャンク名の ASCII バイトの16進数に変更し、manifest と生成スクリプトを更新した。画像データと４種類のチャンクは維持する。
+- Git インデックスのパスとディレクトリの大文字・小文字等の衝突を検出する Python スクリプトと単体テストを追加し、GitHub Actions の push／pull request で実行する。Windows の全ファイル名制約を検査するものではない。
+- Linux で検出器の単体テスト、変更後の一時 Git インデックス全体の衝突検査、既存の debug renderer を使う gainmap・XMP の CLI 結合試験が成功した。Windows 上の clone・ビルド・実行と GitHub Actions 上の実行は未検証。
+
 ## 管理ファイル一覧の点検
 
 - `tracked-files.txt` を除外設定および生成物・ローカル設定の候補と照合した。Gradle Wrapper、試験用画像、生成済み OSS 情報は用途を確認し、Cloudflare のアカウント ID と過去の Web 試作は公開範囲・管理方針の確認候補とした。現在の Git インデックスは空である。

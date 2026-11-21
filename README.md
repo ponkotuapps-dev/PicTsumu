@@ -12,7 +12,7 @@
 ## ビルド
 
 - [Ubuntu でのビルド](docs/BuildOnUbuntu.md)
-- [Windows でのビルド](docs/BuildOnWindows.md)（未記載）
+- [Windows でのビルド](docs/BuildOnWindows.md)（製品ビルド手順は未記載）
 
 ## 配布パッケージ
 
@@ -63,3 +63,23 @@ Python 3 で `python3 scripts/generate-oss-info.py` を実行すると、Gradle 
 Desktop の runtime 依存は Gradle 実行ホストの OS に依存するため、各配布対象で生成してからビルドする。対象は Gradle の runtime 依存であり、Rust・C のネイティブ依存は含まれない。POM に記載されたライセンス名・URL はそのまま収録するため、ライセンス本文や個別の表示・同梱条件は別途確認する。
 
 Android の OSS 情報画面は、端末接続後 `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.OssInfoUiTest` で確認できる。
+
+### Git 管理パスの衝突検査
+
+Windows などの大文字・小文字を区別しないファイルシステムでチェックアウトできるよう、`python3 scripts/check_tracked_path_collisions.py` で Git インデックスのファイルとディレクトリを検査する。新規ファイルや名前変更は `git add` 後に検査する。GitHub Actions でも push と pull request のたびに実行する。Unicode 正規化と casefold を用いた保守的な検査であり、Windows の予約名など他の制約を網羅するものではない。検査自体は `python3 -m unittest discover -s scripts -p "test_check_tracked_path_collisions.py"` でテストできる。
+
+### 開発用 Python の実行
+
+試験に使う Python・Pillow の制限は [自動試験計画](docs/自動試験計画.md#python-と画像試験の依存制限) を参照。以下はプロジェクトルートから実行する例。
+
+```sh
+# Linux: OS の Python
+python3 scripts/check_tracked_path_collisions.py
+```
+
+```powershell
+# Windows: プロジェクト内の .venv を使用
+.\runPython.bat scripts\check_tracked_path_collisions.py
+```
+
+Windows は [開発用 Python の導入手順](docs/BuildOnWindows.md#開発用-python-ハーネス) に従い `.venv` を用意する。`runPython.bat` は指定された引数を Python に渡し、現在の作業ディレクトリを変更しない。Linux の準備は [Ubuntu の手順](docs/BuildOnUbuntu.md#開発用-python-ハーネス) を参照する。

@@ -2184,7 +2184,7 @@
     ]
   },
   {
-    "file": "gainmap-gmAP-before.png",
+    "file": "gainmap-676d4150-before.png",
     "warning": true,
     "pixels": [
       [
@@ -2211,7 +2211,7 @@
     "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
   },
   {
-    "file": "gainmap-gmAP-after.png",
+    "file": "gainmap-676d4150-after.png",
     "warning": true,
     "pixels": [
       [
@@ -2238,7 +2238,7 @@
     "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
   },
   {
-    "file": "gainmap-gdAT-before.png",
+    "file": "gainmap-67644154-before.png",
     "warning": true,
     "pixels": [
       [
@@ -2265,7 +2265,7 @@
     "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
   },
   {
-    "file": "gainmap-gdAT-after.png",
+    "file": "gainmap-67644154-after.png",
     "warning": true,
     "pixels": [
       [
@@ -2292,7 +2292,7 @@
     "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
   },
   {
-    "file": "gainmap-gMAP-before.png",
+    "file": "gainmap-674d4150-before.png",
     "warning": true,
     "pixels": [
       [
@@ -2319,7 +2319,7 @@
     "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
   },
   {
-    "file": "gainmap-gMAP-after.png",
+    "file": "gainmap-674d4150-after.png",
     "warning": true,
     "pixels": [
       [
@@ -2346,7 +2346,7 @@
     "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
   },
   {
-    "file": "gainmap-gDAT-before.png",
+    "file": "gainmap-67444154-before.png",
     "warning": true,
     "pixels": [
       [
@@ -2373,7 +2373,7 @@
     "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
   },
   {
-    "file": "gainmap-gDAT-after.png",
+    "file": "gainmap-67444154-after.png",
     "warning": true,
     "pixels": [
       [

@@ -151,7 +151,7 @@ def main():
         chunk = struct.pack('>I', len(payload)) + kind + payload + struct.pack('>I', zlib.crc32(kind + payload))
         for where, signature in [('before', b'IDAT'), ('after', b'IEND')]:
             position = data.index(signature) - 4
-            name = f'gainmap-{kind.decode()}-{where}.png'
+            name = f'gainmap-{kind.hex()}-{where}.png'
             (args.output / name).write_bytes(data[:position] + chunk + data[position:])
             manifest.append({'file': name, 'warning': True, 'pixels': pixels,
                              'warningText': 'PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged'})

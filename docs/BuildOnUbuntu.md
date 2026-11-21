@@ -4,6 +4,24 @@ Ubuntu 上で Linux Desktop・Android 向けのビルド、または Windows 向
 各対象に必要なツールとライブラリを用意してから、後述のビルド手順を実行する。
 特に断りのないコマンドはプロジェクトルートで実行する。
 
+## 開発用 Python ハーネス
+
+画像の結合試験・試験画像生成など、一部の開発用スクリプトに Python を使う。通常の製品ビルドに Python は不要。Linux では OS に Python 3.9 以降がインストールされ、`python3` で実行できることを前提とする。以下はプロジェクトルートから実行する。
+
+```sh
+python3 --version
+python3 scripts/check_tracked_path_collisions.py
+```
+
+Pillow を使う画像試験を行う場合は、Ubuntu のパッケージを必要に応じてインストールする。
+
+```sh
+sudo apt install python3-pil
+python3 -m PIL
+```
+
+試験ごとの Python・Pillow・コーデックなどの依存と再生成時の注意は [自動試験計画](自動試験計画.md#python-と画像試験の依存制限) を参照する。全スクリプトと全バージョンの組合せは検証していない。
+
 ## Debian / Ubuntu パッケージ
 
 ```sh

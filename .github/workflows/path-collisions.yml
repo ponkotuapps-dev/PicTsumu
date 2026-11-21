@@ -1,0 +1,15 @@
+name: Check tracked path collisions
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  paths:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check case-insensitive path collisions
+        run: python3 scripts/check_tracked_path_collisions.py
+      - name: Test collision checker
+        run: python3 -m unittest discover -s scripts -p 'test_check_tracked_path_collisions.py'
