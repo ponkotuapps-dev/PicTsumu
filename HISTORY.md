@@ -2020,3 +2020,8 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 
 - 同日、Windows 11 x64 実機で MSYS2 MinGW GCC 16.2.0、Rust 1.100.0 GNU、vcpkg `24f4f7fb`、Zulu JDK 21.0.5 を使用した。MSYS2 のアーカイバー名に合わせて Windows ホストの `xtask` を修正し、最適化版 renderer、Gradle `:deploy` と `:appJvm:createDistributable` をビルドした。Gradle の構成時に既存の Android SDK に NDK 28.2.13676358 が追加された。
 - 同梱 renderer の SHA-256 一致、Desktop 配布版と両バッチの `--version`、JVM CLI の隣接 renderer による PNG 保存を確認した。最適化版 renderer の PNG・JPEG・WebP とサムネイルの寸法・画素を照合した。`xtask` ４件と `draw_cli` 18 件、`xtask` の rustfmt 検査が成功した。別途実行した Kotlin 宣言順検査は変更対象外の既存 Kotlin ソースの違反で失敗。Desktop の画面操作による保存と別端末での配布物検証は未実施。
+
+## 製品サイトの公開トップ更新
+
+- 2026-11-21、準備中の公開トップに承認済みアイコンとファビコンを組み込み、狭い画面での文字組みと著作権リンクのキーボードフォーカスを調整した。更新日時は既存試作に残した。
+- Chromium で 320・374・776・1440 px 幅の日英表示、横方向のはみ出し、アイコン、著作権リンク、JavaScript 無効時の英語表示を確認した。320 px と 1440 px のスクリーンショットも目視確認した。今回の変更は折りたたみ実機では未検証。

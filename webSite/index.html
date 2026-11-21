@@ -5,34 +5,52 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>PicTsumu</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <style>
     :root { color: #222520; background: #f4f3ec; font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100svh; }
     .page { min-height: 100svh; padding: clamp(24px, 5vw, 72px); display: flex; flex-direction: column; }
-    header, footer { display: flex; justify-content: space-between; align-items: center; }
-    header { border-top: 1px solid currentColor; padding-top: 14px; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
-    .mark { width: 18px; height: 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; transform: rotate(-8deg); }
-    .mark i { background: #556a55; } .mark i:nth-child(2) { background: #c88769; } .mark i:nth-child(3) { background: #d4b66f; }
-    main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-block: 80px; }
-    h1 { font-size: clamp(64px, 15vw, 220px); letter-spacing: -.075em; line-height: .88; margin: 0 0 .35em -.06em; font-weight: 700; overflow-wrap: anywhere; }
-    .status { display: flex; gap: 12px; align-items: center; font-size: clamp(15px, 1.4vw, 19px); margin: 0; }
-    .status::before { content: ""; width: 9px; height: 9px; background: #c88769; border-radius: 50%; flex: none; }
-    footer { border-bottom: 1px solid currentColor; padding-bottom: 14px; font-size: 12px; }
-    @media (max-width: 380px) { h1 { font-size: clamp(48px, 16vw, 60px); } }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      border-top: 1px solid currentColor;
+      padding-block: clamp(40px, 12vh, 120px);
+    }
+    .icon { inline-size: clamp(64px, 10vw, 120px); block-size: auto; margin-bottom: clamp(24px, 4vw, 48px); }
+    h1 {
+      font-size: clamp(2.75rem, 15vw, 13.75rem);
+      letter-spacing: -.075em;
+      line-height: .95;
+      margin: 0 0 .3em -.045em;
+      overflow-wrap: anywhere;
+    }
+    .status { font-size: clamp(1rem, 1.4vw, 1.2rem); margin: 0; }
+    footer { border-bottom: 1px solid currentColor; padding-bottom: 14px; font-size: .875rem; }
+    footer a { color: inherit; text-underline-offset: .2em; }
+    footer a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
   </style>
   <script>
-    if ((navigator.languages || [navigator.language]).some(language => language.toLowerCase().startsWith('ja'))) document.documentElement.lang = 'ja';
-    document.addEventListener('DOMContentLoaded', () => {
-      if (document.documentElement.lang === 'ja') document.querySelector('.status').textContent = '準備中';
-    });
+    const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
+    if (languages.some(language => /^ja(?:-|$)/i.test(language))) {
+      document.addEventListener('DOMContentLoaded', () => {
+        document.querySelector('.status').textContent = '準備中';
+        document.documentElement.lang = 'ja';
+      });
+    }
   </script>
 </head>
 <body>
   <div class="page">
-    <header><span>PicTsumu</span><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></header>
-    <main><h1>PicTsumu</h1><p class="status">Under construction</p></main>
-    <footer><span>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></span><time datetime="2026-11-18T22:00:41+09:00">2026-11-18T22:00:41+09:00</time></footer>
+    <main>
+      <img class="icon" src="./icon-192.png" width="192" height="192" alt="">
+      <h1>PicTsumu</h1>
+      <p class="status">Under construction</p>
+    </main>
+    <footer>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></footer>
   </div>
 </body>
 </html>

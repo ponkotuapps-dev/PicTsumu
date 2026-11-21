@@ -83,3 +83,7 @@ python3 scripts/check_tracked_path_collisions.py
 ```
 
 Windows は [開発用 Python の導入手順](docs/BuildOnWindows.md#開発用-python-ハーネス) に従い `.venv` を用意する。`runPython.bat` は指定された引数を Python に渡し、現在の作業ディレクトリを変更しない。Linux の準備は [Ubuntu の手順](docs/BuildOnUbuntu.md#開発用-python-ハーネス) を参照する。
+
+## 製品サイトのローカル確認
+
+`python3 -m http.server 8000 --bind 127.0.0.1 --directory webSite` を実行し、ブラウザーで `http://127.0.0.1:8000/` を開く。狭い画面と PC 幅でアイコン・製品名・著作権リンクを確認し、ブラウザーの優先言語を変えて「準備中」と「Under construction」を確認する。仕様と公開構成は [Web サイト](docs/WebSite.md) を参照。
