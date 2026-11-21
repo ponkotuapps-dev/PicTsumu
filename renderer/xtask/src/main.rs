@@ -167,11 +167,16 @@ fn native_build(kind: &str, abi: Option<&str>, release: bool) -> Result<(), Stri
         }
         ("windows", None) => {
             let prefix = native_prefix(root, "PICTSUMU_WINDOWS_PREFIX", "x64-mingw-static")?;
+            let archiver = if cfg!(windows) {
+                "x86_64-w64-mingw32-gcc-ar"
+            } else {
+                "x86_64-w64-mingw32-ar"
+            };
             (
                 Some("x86_64-pc-windows-gnu"),
                 Some(prefix),
                 Some("x86_64-w64-mingw32-gcc".into()),
-                Some("x86_64-w64-mingw32-ar".into()),
+                Some(archiver.into()),
             )
         }
         ("android", Some(abi @ ("arm64-v8a" | "x86_64"))) => {

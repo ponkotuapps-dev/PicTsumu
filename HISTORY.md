@@ -2009,3 +2009,14 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 
 - 作者の指示で未捕捉例外を保存・既存ハンドラへ委譲した後に終了コード 1 でプロセスを終了し、ハンドラへの再入時はループを防ぐため即時強制終了する。保存失敗時も既存ハンドラへの委譲と終了を行う。
 - コルーチン例外、保存失敗、ハンドラ再入を単体テストし、別 JVM プロセスでは通常時に shutdown hook が実行されて終了コード 1、再入時には hook を経由せず終了コード 1 となることを確認した。Android debug コンパイルと Kotlin 宣言順検査も成功した。
+
+## Windows 環境での文書確認
+
+- README.md、PLAN.md、docs/BuildOnWindows.md を確認した。Windows の製品ビルドと配布、開発用 Python の導入手順は実機未検証と記載されており、今回は文書確認のみを行った。
+
+- 2026-11-21、Windows x64（OS ビルド 26300、PowerShell 7.6.9）で公式インストーラーから uv 0.13.9 を導入し、CPython 3.12.16 と仮想環境を作成した。Pillow 13.0.0 の診断で PNG・JPEG・WebP 対応を確認した。`runPython.bat` 経由のパス衝突検査、同検査の単体テスト２件、終了コード 23 の引き継ぎが成功。実行手順を Windows の文書に反映した。
+
+- 2026-11-21、Ubuntu の手順とビルド設定を参照し、Windows x64 向けの JDK、MinGW、Rust、vcpkg、renderer、Desktop 配布ディレクトリ、Fat JAR の手順を追記した。Android は Linux ホスト用 NDK を使う現行手順に案内した。Windows 上で Gradle 9.9.1 の起動を確認した。製品ビルドと配布物の動作確認は未実施。
+
+- 同日、Windows 11 x64 実機で MSYS2 MinGW GCC 16.2.0、Rust 1.100.0 GNU、vcpkg `24f4f7fb`、Zulu JDK 21.0.5 を使用した。MSYS2 のアーカイバー名に合わせて Windows ホストの `xtask` を修正し、最適化版 renderer、Gradle `:deploy` と `:appJvm:createDistributable` をビルドした。Gradle の構成時に既存の Android SDK に NDK 28.2.13676358 が追加された。
+- 同梱 renderer の SHA-256 一致、Desktop 配布版と両バッチの `--version`、JVM CLI の隣接 renderer による PNG 保存を確認した。最適化版 renderer の PNG・JPEG・WebP とサムネイルの寸法・画素を照合した。`xtask` ４件と `draw_cli` 18 件、`xtask` の rustfmt 検査が成功した。別途実行した Kotlin 宣言順検査は変更対象外の既存 Kotlin ソースの違反で失敗。Desktop の画面操作による保存と別端末での配布物検証は未実施。

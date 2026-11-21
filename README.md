@@ -12,7 +12,7 @@
 ## ビルド
 
 - [Ubuntu でのビルド](docs/BuildOnUbuntu.md)
-- [Windows でのビルド](docs/BuildOnWindows.md)（製品ビルド手順は未記載）
+- [Windows でのビルド](docs/BuildOnWindows.md)
 
 ## 配布パッケージ
 
@@ -27,7 +27,7 @@ appJvm/build/compose/binaries/main/app/appJvm/bin/appJvm
 
 配布ディレクトリに CLI が含まれ、アプリはカレントディレクトリに依存せずこれを呼び出す。CLI は Linux のシステムライブラリに動的リンクするため、配布先にも対応する libpng・libjpeg・libwebp・FreeType・zlib などと互換性のある libc が必要。必要な共有ライブラリはビルドした CLI を `ldd` で確認できる。任意の Linux 環境での互換性は未検証。
 
-Windows x64 の配布ディレクトリも Windows 上で同じ Gradle タスクを実行して生成する。Windows 向けの Rust・C コンパイラと必要なライブラリを別途用意する必要がある。別のビルド済み CLI を同梱する場合は `-PpictsumuRenderer=<実行ファイルのパス>` を指定する。この場合は Cargo による自動ビルドを省略する。Windows 上でのビルド・同梱と実行は未検証。現時点で配布対象として設定したのは Windows／Linux x64 のみ。
+Windows x64 では、先に Windows 用の Rust レンダラーをビルドし、`-PpictsumuRenderer=<実行ファイルのパス>` で Gradle の `:appJvm:createDistributable` に渡す。Windows 11 x64 実機で配布ディレクトリの作成と Fat JAR のローカル配置を確認済み。ツールの導入、コマンド、確認範囲は [Windows でのビルド](docs/BuildOnWindows.md) を参照。現時点で配布対象として設定したのは Windows／Linux x64 のみ。
 
 C ライブラリは事前に用意する。Cargo は必要な Rust クレートを取得する。`createReleaseDistributable` は Compose の ProGuard 依存が別途必要で、この環境のオフライン検証では未取得のため未実施。
 
