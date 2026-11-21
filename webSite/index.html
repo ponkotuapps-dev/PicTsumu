@@ -7,17 +7,29 @@
   <title>PicTsumu</title>
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <style>
-    :root { color: #222520; background: #f4f3ec; font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; }
+    :root { color: #000; background: #fff; font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100svh; }
-    .page { min-height: 100svh; padding: clamp(24px, 5vw, 72px); display: flex; flex-direction: column; }
+    .page { min-height: 100svh; padding-inline: clamp(24px, 5.5vw, 88px); display: flex; flex-direction: column; }
+    header { min-height: 96px; display: flex; align-items: center; justify-content: flex-end; }
+    .languages:not([hidden]) { display: flex; align-items: center; font-size: .875rem; }
+    .languages button {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 6px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    .languages button[aria-pressed="true"] { font-weight: 700; }
     main {
       flex: 1;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: flex-start;
-      border-top: 1px solid currentColor;
       padding-block: clamp(40px, 12vh, 120px);
     }
     .icon { inline-size: clamp(64px, 10vw, 120px); block-size: auto; margin-bottom: clamp(24px, 4vw, 48px); }
@@ -29,28 +41,73 @@
       overflow-wrap: anywhere;
     }
     .status { font-size: clamp(1rem, 1.4vw, 1.2rem); margin: 0; }
-    footer { border-bottom: 1px solid currentColor; padding-bottom: 14px; font-size: .875rem; }
-    footer a { color: inherit; text-underline-offset: .2em; }
-    footer a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-  </style>
-  <script>
-    const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
-    if (languages.some(language => /^ja(?:-|$)/i.test(language))) {
-      document.addEventListener('DOMContentLoaded', () => {
-        document.querySelector('.status').textContent = '準備中';
-        document.documentElement.lang = 'ja';
-      });
+    footer {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 24px 0 30px;
+      border-top: 1px solid #b9bbb0;
+      font-size: .8125rem;
+      line-height: 1.5;
     }
-  </script>
+    footer p { margin: 0; }
+    footer time { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    footer a { color: inherit; text-underline-offset: .2em; overflow-wrap: anywhere; }
+    button:focus-visible, a:focus-visible { outline: 2px solid #dd542f; outline-offset: 4px; }
+    @media (max-width: 600px) {
+      header { min-height: 76px; }
+      footer { flex-direction: column; }
+    }
+  </style>
 </head>
 <body>
   <div class="page">
+    <header>
+      <nav class="languages" aria-label="Language" hidden>
+        <button type="button" lang="ja" data-lang="ja" aria-pressed="false">日本語</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" lang="en" data-lang="en" aria-pressed="true">EN</button>
+      </nav>
+    </header>
     <main>
       <img class="icon" src="./icon-192.png" width="192" height="192" alt="">
       <h1>PicTsumu</h1>
-      <p class="status">Under construction</p>
+      <p class="status" data-ja="準備中">Under construction</p>
     </main>
-    <footer>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></footer>
+    <footer>
+      <p><span data-ja="更新日時">Updated</span> <time datetime="2026-11-21T23:54:57+09:00">2026-11-21T23:54:57+09:00</time></p>
+      <p>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></p>
+      <p><span data-ja="連絡先">Contact</span> <a href="mailto:jinz@ponkotuapps.dev">jinz@ponkotuapps.dev</a></p>
+    </footer>
   </div>
+  <script>
+    const url = new URL(window.location.href);
+    const requestedLanguage = url.searchParams.get('la');
+    const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
+    const browserUsesJapanese = browserLanguages.some(language => /^ja(?:-|$)/i.test(language));
+    const language = requestedLanguage === 'ja' || requestedLanguage === 'en'
+      ? requestedLanguage
+      : browserUsesJapanese ? 'ja' : 'en';
+
+    const languageNav = document.querySelector('.languages');
+    if (language === 'ja') {
+      document.documentElement.lang = 'ja';
+      languageNav.setAttribute('aria-label', '表示言語');
+      for (const element of document.querySelectorAll('[data-ja]')) {
+        element.textContent = element.dataset.ja;
+      }
+    }
+
+    for (const button of languageNav.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.lang === language));
+      button.addEventListener('click', () => {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('la', button.dataset.lang);
+        window.location.assign(nextUrl.href);
+      });
+    }
+    languageNav.hidden = false;
+  </script>
 </body>
 </html>
