@@ -63,7 +63,10 @@ val prepareDesktopRenderer = tasks.register<Sync>("prepareDesktopRenderer") {
 compose.desktop {
     application {
         mainClass = "dev.ponkotuapps.picTsumu.appJvm.MainKt"
-        nativeDistributions { appResourcesRootDir.set(rendererResources) }
+        nativeDistributions {
+            packageName = "PicTsumu"
+            appResourcesRootDir.set(rendererResources)
+        }
     }
 }
 tasks.matching { it.name == "prepareAppResources" }.configureEach {
