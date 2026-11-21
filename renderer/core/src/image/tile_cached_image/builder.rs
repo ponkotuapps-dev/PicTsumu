@@ -1,0 +1,253 @@
+//! 行入力からタイル画像を構築する。
+use super::{invalid, storage_bytes, tile_offset, TileCachedImage, CACHE_BYTES, EDGE};
+use crate::work::render_recovery::RenderWorkDirectory;
+use std::{
+    fs::{File, OpenOptions},
+    io::{self, Seek, SeekFrom, Write},
+    path::Path,
+};
+
+/// 行をタイル単位でまとめて書くためのバッファの最大バイト数。
+const WRITE_BATCH_BYTES: usize = 4 * 1024 * 1024;
+
+/// RGBA 行を上から順に受け取り、一時タイル画像を構築する。
+///
+/// 未完成または失敗したビルダーの破棄時は作業領域を回収する。
+/// [`finish`](Self::finish) は行不足や書込み失敗の画像を返さない。
+pub struct Builder {
+    /// 出力先のタイル配置ファイル。
+    pub(super) file: File,
+    /// 構築する画像の幅。
+    width: u64,
+    /// 構築する画像の高さ。
+    height: u64,
+    /// 次に追加する行の Y 座標。
+    next_row: u64,
+    /// タイル単位の書出しをまとめる入力行。
+    batch: Vec<u8>,
+    /// バッチに蓄積した行数。
+    batch_rows: usize,
+    /// バッファに保持できる行数。ゼロの場合は直接書き込む。
+    batch_limit: usize,
+    /// 書込みが一度でも失敗したかどうか。
+    failed: bool,
+    /// 一時ファイルを登録し、失敗・破棄時に回収する作業領域。
+    pub(super) work: RenderWorkDirectory,
+}
+impl Builder {
+    /// `parent` に一時領域を作り、指定した幅・高さの画像を構築する。
+    ///
+    /// `disk_budget` はパディングを含む画素ファイルに対する
+    /// 上限であり、ファイルシステムのオーバーヘッドは含まない。
+    /// ゼロ寸法、オーバーフロー、予算超過、割当てや I/O の失敗は
+    /// エラーを返す。
+    pub fn new(parent: &Path, width: u64, height: u64, disk_budget: u64) -> io::Result<Self> {
+        let row = width
+            .checked_mul(4)
+            .ok_or_else(|| invalid("row overflow"))?;
+        if width == 0 || height == 0 || usize::try_from(row).is_err() {
+            return Err(invalid("invalid image dimensions"));
+        }
+        let bytes = storage_bytes(width, height)?;
+        if bytes > disk_budget {
+            return Err(invalid("tile image exceeds disk budget"));
+        }
+        let mut work = RenderWorkDirectory::create(parent)?;
+        let path = work.register_file("0.rgba")?;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(path)?;
+        file.set_len(bytes)?;
+        let row_bytes = row as usize;
+        let batch_limit = (WRITE_BATCH_BYTES / row_bytes).min(EDGE as usize);
+        let mut batch = Vec::new();
+        if batch_limit > 0 {
+            batch
+                .try_reserve_exact(batch_limit * row_bytes)
+                .map_err(|_| io::Error::other("cannot allocate tile write batch"))?;
+        }
+        Ok(Self {
+            file,
+            width,
+            height,
+            next_row: 0,
+            batch,
+            batch_rows: 0,
+            batch_limit,
+            failed: false,
+            work,
+        })
+    }
+    /// ビルダーが所有する作業ディレクトリのパスを返す。
+    pub(crate) fn work_dir(&self) -> &Path {
+        &self.work.path
+    }
+
+    /// RGBA の行を 1 行追加する。追加バッファは幅にかかわらず上限を設ける。
+    ///
+    /// `row` は幅の 4 倍のバイト長で、上から順に 1 行ずつ渡す。
+    /// 行数超過・長さ不正・書込み失敗はエラーになる。書込み失敗後は
+    /// ビルダーを完成させられない。
+    pub fn push_row(&mut self, row: &[u8]) -> io::Result<()> {
+        self.push_row_cancelable(row, None)
+    }
+
+    pub(crate) fn push_row_cancelable(
+        &mut self,
+        row: &[u8],
+        cancel: Option<&crate::CancelToken>,
+    ) -> io::Result<()> {
+        if cancel.is_some_and(crate::CancelToken::is_cancelled) {
+            self.failed = true;
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+        }
+        if self.failed {
+            return Err(io::Error::other("tile write previously failed"));
+        }
+        if self.next_row >= self.height {
+            return Err(invalid("too many rows"));
+        }
+        let expected = usize::try_from(self.width * 4).map_err(|_| invalid("row size overflow"))?;
+        if row.len() != expected {
+            return Err(invalid("incorrect row size"));
+        }
+        if self.batch_limit == 0 {
+            let result = self.write_unbuffered_row(row, cancel);
+            if result.is_err() {
+                self.failed = true;
+            }
+            result?;
+            self.next_row += 1;
+            return Ok(());
+        }
+        self.batch.extend_from_slice(row);
+        self.batch_rows += 1;
+        self.next_row += 1;
+        if self.batch_rows == self.batch_limit || self.next_row.is_multiple_of(EDGE) {
+            if let Err(error) = self.flush_batch(cancel) {
+                self.failed = true;
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
+    /// 行がバッチに収まらない場合、タイルごとの範囲へ直接書く。
+    fn write_unbuffered_row(
+        &mut self,
+        row: &[u8],
+        cancel: Option<&crate::CancelToken>,
+    ) -> io::Result<()> {
+        let mut x = 0;
+        while x < self.width {
+            if cancel.is_some_and(crate::CancelToken::is_cancelled) {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            }
+            let tile_width = (self.width - x).min(EDGE);
+            self.file.seek(SeekFrom::Start(tile_offset(
+                self.width,
+                self.height,
+                x,
+                self.next_row,
+            )))?;
+            let start = (x * 4) as usize;
+            self.file
+                .write_all(&row[start..start + (tile_width * 4) as usize])?;
+            x += tile_width;
+        }
+        Ok(())
+    }
+
+    /// 蓄積した行をタイルごとの連続領域に変換して書き出す。
+    fn flush_batch(&mut self, cancel: Option<&crate::CancelToken>) -> io::Result<()> {
+        if self.batch_rows == 0 {
+            return Ok(());
+        }
+        let first_row = self.next_row - self.batch_rows as u64;
+        let row_bytes = (self.width * 4) as usize;
+        let mut tile = [0u8; CACHE_BYTES];
+        let mut x = 0;
+        while x < self.width {
+            if cancel.is_some_and(crate::CancelToken::is_cancelled) {
+                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            }
+            tile.fill(0);
+            let tile_width = (self.width - x).min(EDGE);
+            let part_bytes = (tile_width * 4) as usize;
+            let start = (x * 4) as usize;
+            for row in 0..self.batch_rows {
+                let source = row * row_bytes + start;
+                let destination = row * EDGE as usize * 4;
+                tile[destination..destination + part_bytes]
+                    .copy_from_slice(&self.batch[source..source + part_bytes]);
+            }
+            self.file.seek(SeekFrom::Start(tile_offset(
+                self.width,
+                self.height,
+                x,
+                first_row,
+            )))?;
+            self.file
+                .write_all(&tile[..self.batch_rows * EDGE as usize * 4])?;
+            x += tile_width;
+        }
+        self.batch.clear();
+        self.batch_rows = 0;
+        Ok(())
+    }
+
+    /// 全行を書き終えた画像の所有権を [`TileCachedImage`] に渡す。
+    ///
+    /// 行が不足している場合、過去に書込みが失敗した場合、最後の
+    /// 書出しが失敗した場合はエラーを返し、一時領域を回収する。
+    pub fn finish(self) -> io::Result<TileCachedImage> {
+        self.finish_cancelable(None)
+    }
+
+    pub(crate) fn finish_cancelable(
+        mut self,
+        cancel: Option<&crate::CancelToken>,
+    ) -> io::Result<TileCachedImage> {
+        if cancel.is_some_and(crate::CancelToken::is_cancelled) {
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+        }
+        if self.failed {
+            return Err(io::Error::other("tile write previously failed"));
+        }
+        if self.next_row != self.height {
+            return Err(invalid("image has missing rows"));
+        }
+        self.flush_batch(cancel)?;
+        Ok(TileCachedImage::new(
+            self.file,
+            self.width,
+            self.height,
+            self.work,
+        ))
+    }
+}
+
+#[cfg(test)]
+mod cancellation_tests {
+    use super::*;
+
+    #[test]
+    fn cancelled_final_batch_is_discarded() {
+        let parent =
+            std::env::temp_dir().join(format!("pictsumu-tile-cancel-{}", std::process::id()));
+        std::fs::create_dir(&parent).unwrap();
+        let mut builder = Builder::new(&parent, 128, 1, 32768).unwrap();
+        builder.push_row(&[0; 512]).unwrap();
+        let token = crate::CancelToken::new();
+        token.cancel();
+        let error = match builder.finish_cancelable(Some(&token)) {
+            Ok(_) => panic!("cancelled builder was published"),
+            Err(error) => error,
+        };
+        assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+        assert_eq!(std::fs::read_dir(&parent).unwrap().count(), 0);
+        std::fs::remove_dir(parent).unwrap();
+    }
+}

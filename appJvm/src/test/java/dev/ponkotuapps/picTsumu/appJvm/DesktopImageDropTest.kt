@@ -1,0 +1,47 @@
+package dev.ponkotuapps.picTsumu.appJvm
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.draganddrop.DragAndDropTransferAction
+import io.kotest.core.spec.style.FreeSpec
+import io.kotest.matchers.shouldBe
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
+import java.io.File
+import java.io.IOException
+
+@OptIn(ExperimentalComposeUiApi::class)
+class DesktopImageDropTest : FreeSpec({
+    fun fileList(value: Any): Transferable = object : Transferable {
+        override fun getTransferDataFlavors() = arrayOf(DataFlavor.javaFileListFlavor)
+        override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.javaFileListFlavor
+        override fun getTransferData(flavor: DataFlavor): Any = value
+    }
+    "accepts one file and rejects text or multiple files" {
+        val file = File("/tmp/selected image.png")
+        singleDroppedFile({ fileList(listOf(file)) }) shouldBe DroppedFileResult.Accepted(file.toPath())
+        singleDroppedFile({ fileList(emptyList<File>()) }) shouldBe DroppedFileResult.Invalid
+        singleDroppedFile({ fileList(listOf(file, file)) }) shouldBe DroppedFileResult.Invalid
+        singleDroppedFile({ fileList(listOf("not a file")) }) shouldBe DroppedFileResult.Invalid
+        singleDroppedFile({ StringSelection("/tmp/image.png") }) shouldBe DroppedFileResult.Invalid
+    }
+    "a failing data source is rejected" {
+        val recorded = mutableListOf<Throwable>()
+        val data = object : Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.javaFileListFlavor)
+            override fun isDataFlavorSupported(flavor: DataFlavor) = true
+            override fun getTransferData(flavor: DataFlavor): Any = throw IOException("failed transfer")
+        }
+        singleDroppedFile({ data }) { recorded.add(it); throw IllegalStateException("telemetry failed") } shouldBe DroppedFileResult.TransferFailed
+        recorded.size shouldBe 1
+        recorded.single().message shouldBe "failed transfer"
+        singleDroppedFile({ throw IOException("transfer unavailable") }) { recorded.add(it) } shouldBe DroppedFileResult.TransferFailed
+        recorded.last().message shouldBe "transfer unavailable"
+    }
+    "only copy actions may succeed, preserving the source" {
+        isCopyDrop(DragAndDropTransferAction.Copy) shouldBe true
+        isCopyDrop(DragAndDropTransferAction.Move) shouldBe false
+        isCopyDrop(DragAndDropTransferAction.Link) shouldBe false
+        isCopyDrop(null) shouldBe false
+    }
+})

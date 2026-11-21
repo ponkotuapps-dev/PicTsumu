@@ -1,0 +1,1979 @@
+# 現行試作と検証記録
+
+この文書は、実装済みの試作、実施した検証とその限界、次の作業を分けて記録する。
+要件と受入条件は [IDEA.md](IDEA.md)、
+実装順序と残作業の詳細は [PLAN.md](PLAN.md) を参照。
+過去の旧 API による測定は現行経路の合格結果と区別する。
+
+## 管理ファイル一覧の点検
+
+- `tracked-files.txt` を除外設定および生成物・ローカル設定の候補と照合した。Gradle Wrapper、試験用画像、生成済み OSS 情報は用途を確認し、Cloudflare のアカウント ID と過去の Web 試作は公開範囲・管理方針の確認候補とした。現在の Git インデックスは空である。
+
+## Python キャッシュの除外
+
+- 以前の Git 管理ファイル一覧 `tracked-files.txt` から `.pyc` 3 件を除外し、`__pycache__/` に加えて `*.pyc` も Git の除外対象にした。現在の Git インデックスは空であり、一覧は過去のスナップショットである。
+
+## Git メタデータの削除
+
+- ユーザーの指示により、作業ツリーの `.git` を削除し、コミット履歴とリポジトリ設定を取り除いた。
+
+## Git 管理ファイルの一覧
+
+- Git のインデックスに登録されているファイルの一覧をプロジェクトルートの `tracked-files.txt` に出力した。
+
+## Room スキーマの配置
+
+- Room のスキーマ履歴を `common/schemas/` から `common/src/schemas/` に移し、Room Gradle 設定のスキーマ出力先を変更した。既存の DB スキーマをソースとして保持する。Android・Desktop の KSP を再実行し、共通コードと Android のコンパイル、Kotlin 宣言順検査が成功した。
+
+## P5.3 引継ぎ
+
+- renderer のポータビリティと OSS 依存収集に関する決定、現行スクリプト、作業途中の変更、未検証事項を PLAN の P5.3 に記録した。Linux の debug renderer が共有ライブラリに動的リンクすることを確認し、配布用バイナリの依存は未確定と明記した。
+
+## OSS 情報画面
+
+- 設定タブに Android・Desktop 共通の Compose ダイアログを追加し、各製品のリソースから読み込んだ OSS のタイトル・バージョン・名称・説明とライセンスを表示する。URL は外部で開ける。検索機能は設けない。
+- 共通パーサー試験、Android・Desktop コンパイル、Android 計測テストのコンパイルと Kotlin 宣言順検査が成功。Android 16 の小型エミュレーターで設定からの開閉と実データ表示をテストし、英語・ライトテーマの画面を目視確認した。Desktop の実画面と Android 実機、他のテーマ・言語は未確認。
+
+## OSS 情報の表示名
+
+- Gradle 依存の OSS 情報 JSON に `group:artifact` を `title` として追加した。POM の `name` は保持し、Android・Desktop・CLI のデータに反映した。Gradle 以外の依存への対応は今後の課題。
+
+## OSS 情報 JSON の整理
+
+- 配布する OSS 情報 JSON から表示に使用しない `pomUrl` を削除し、生成スクリプトと Android・Desktop・CLI の生成済みデータに反映した。
+
+## Android の OSS 情報リソース
+
+- OSS 情報 JSON の Android 生成先を `res/raw/oss_dependencies.json` に変更し、`R.raw.oss_dependencies` から参照できるようにした。生成スクリプトと関連文書も更新した。
+
+## Android の利用統計送信と前面状態
+
+- 開始中の Activity と前面化した保存 Service を集合で追跡し、最後の要素が消えてから１秒後にバックグラウンドとする。送信ループはバックグラウンド中、DB 読み出し前に待機し、前面復帰で再開する。開始済みの API 呼び出しは完了させる。
+- Android ホスト単体テストで前面状態の切り替え、共通 JVM テストで待機中の DB 読み出し抑止と再開を確認する。実機でのライフサイクル検証は未実施。
+
+## P5 計測文書の整理
+
+- P5 の確定方針と現行実装の仕様を `docs/telemetry.md` にまとめ、試験項目と実施・未実施の状況を `docs/自動試験計画.md` に整理した。PLAN の P5 は未完了作業と参照先のみとした。旧 SDK の検討記録は現行仕様ではない旨を明示して保持した。
+- 文書と現行コード・既存の検証履歴を照合した。コード変更や新たな実機試験は行っていない。
+
+## OSS 情報リソースの生成
+
+- Gradle の dependencies レポートで製品版 Android・Desktop・CLI の runtime 依存を列挙し、Google Maven と Maven Central の POM・親 POM から名称、URL、ライセンスを収集する Python スクリプトを追加した。URL ごとの取得結果は `cache/oss-poms/` に保存し、１時間以内は再利用する。Gradle プラグインは追加しない。
+- Linux で各リソースを生成し、Android 179、Desktop 124、CLI 132 件にライセンス情報があることを確認した。依存解決と１時間キャッシュの Python テスト、Android の release assets、Desktop のリソース処理と CLI Fat JAR のビルドが成功。ネイティブ依存とライセンス本文・個別条件、Windows での生成は未検証。
+
+## JVM のバージョン表示
+
+- Desktop と JVM CLI の `--version` を追加した。JVM 共通の `APP_VERSION` を Android の `versionName` と同じ `0.1.0` とし、Desktop は初期化前に終了する。CLI は既存の Clikt を使用する。
+- Linux x64 で両 Fat JAR をビルドし、起動スクリプトから表示・正常終了を確認した。ディスプレイなしで Desktop のデータディレクトリが作られないこと、CLI の既存テストと Kotlin 宣言順検査も確認した。Windows は未検証。
+
+## Android Compose UI テストへの移行（作業中）
+
+- Compose UI Test の JUnit 4 依存関係を追加し、Kotest の JUnit 4 `FreeSpec` を `PlatformFreeSpec` として維持した。出力名・マクロ、品質、警告、セル既定値、セル操作、複数選択・結合・移動、欠落画像、処理ログ、表のアクセシビリティの13クラスを Compose セマンティクスによる操作・検証に移行した。
+- 残るアプリ内 UI 操作の Compose UI Test への移行と、OS の権限画面・外部ピッカーの既存の操作手段の維持は [PLAN.md](PLAN.md#p2-ui実装) に記載。検証結果と未了の試験は [自動試験計画](docs/自動試験計画.md#p2-ui-の検証記録) に集約した。
+
+## P3.5 JVM CLI の試作
+
+- `cliJvm` を追加し、指定された kotlinx-cli で入力ディレクトリ／ZIP・出力拡張子・品質を扱い、共通レイアウトから Rust renderer を実行する。ZIP は出力先の一時ディレクトリに展開し、終了時に回収する。`-inDir` の内容は変更しない。
+- Linux の実 renderer を使い、ZIP と展開済み入力から同じ PNG を生成し、入力保持と一時領域の回収を確認した。品質指定の WebP 出力も手動確認。Windows・Android と UI 接続、異常系の網羅は未検証。ZIP 共通処理と設定の復元は引き続き実装中。
+
+## P3.5 共通アーカイブの試作
+
+- 出力先・ファイル名・形式・品質を含まない表・設定の共通マニフェストと、Android／JVM 共有の逐次 ZIP 入出力を追加した。エントリ名・重複・CRC・マニフェストサイズを検査し、展開は１画像 16 GiB・合計 64 GiB に制限する。設定のスナップショット・復元も出力先と形式・品質を除外する。
+- 共通コードは Android／Desktop でコンパイルできた。Desktop の小規模 ZIP 往復・出力設定の除外と不正パス拒否は成功。UI・設定復元の接続、CLI と他の入力異常・各環境の試験は未了。`kotlinx-cli` は公式リポジトリで保守終了扱いとされているが、現時点の計画では指定されている。
+
+## P3.5 インポート失敗時の扱い
+
+- 表データは確認で「はい」を押した後にクリアする。インポートは表データ、サムネイル、設定タブの順に復元し、失敗時は表を空にして設定をなるべく保持する。エクスポート対象外の出力設定は上書きしない。
+
+## P3 コーデック診断のログ通知
+
+- libpng・libjpeg の診断を専用コールバックとスレッド別の bounded な収集領域で取得し、描画・サムネイルの完了時に処理ログとして CLI／JNI に通知する。診断が長い・多い場合は省略を明示し、プロセス共通の標準エラーを切り替えない。
+- Linux の Rust workspace テストは成功（既定で無視する試験あり）。現行の Linux 匿名一時出力を許容するよう、記録ファイルの有無を検査する既存テストを修正した。CLI の描画・サムネイルと Android 14／16 x86_64 JNI で破損 PNG のログと出力非公開を確認した。Windows 向けクロスビルドと Wine でのサムネイルのログも確認した。Android arm64・Windows の実機はリリース前の自動試験計画へ残した。
+
+## 公開用パッケージ名への変更
+
+- Kotlin／Java の名前空間と Android の applicationId を `dev.ponkotuapps.picTsumu` 以下に統一し、ソースのディレクトリ、JNI エントリ、Room スキーマ、設定、テストと文書を合わせた。
+- 共通 Desktop・JVM アプリの単体テスト、Android デバッグ APK、Android 計測テストのコンパイル、Kotlin 宣言順検査が成功。Android 14・16 x86_64 エミュレーターで JNI のサムネイル・中止ハンドルを呼ぶ試験が成功した。Android arm64 の APK ビルドは成功したが、実機実行は未検証。
+- 管理対象のソースと文書を旧名で検索し、残存しないことを確認した。旧名を含む過去の試験ログと実行時クラッシュログは、リリース前に再試験する方針に従い削除した。過去の記録に記載したログファイルは現在存在しない場合がある。
+
+## P3 の未実装項目の整理
+
+- P3 から実装済みのログ・通知、OS 別保存と後片付け、管理コピーの保護、Desktop の子プロセス停止の説明を除き、未実装のコーデック診断の処理ログ取込みを残した。現行仕様と環境別の未検証項目はアプリ仕様・CLI／JNI 仕様・自動試験計画を参照する。
+
+## P2 の検証項目の移動
+
+- Android の Compose UI Test の実施結果、失敗の切り分けと再試験、実機・外部プロバイダーの未検証事項を自動試験計画に集約した。未完了のテスト移行作業は P2 の実装計画に残した。
+
+## テストディレクトリの Git 除外設定
+
+- `tests/.gitignore` に Python のバイトコード、テストキャッシュ、カバレッジ生成物を追加した。テストコードや画像フィクスチャは追跡対象として残す。
+- `git check-ignore` でキャッシュが除外され、テストコードと画像フィクスチャが除外されないことを確認した。
+
+## Kotlin 宣言順チェッカーの Kotlin 化
+
+- 宣言順チェッカーを Java から Kotlin に移し、Gradle からプロジェクトの Kotlin コンパイラで独立してコンパイルするよう変更した。既存の `checkKotlinDeclarationOrder` と各モジュールの `check` との依存関係は維持した。
+- 同タスクで Kotlin 198 ファイルの検査が成功。関数の後にプロパティを置いた一時ソースを使い、違反行を検出して失敗することを確認した。一時ソースは削除した。
+
+## 未追跡ファイルの整理方針
+
+- `test-reports/` は試験結果・作業領域、`.wrangler/` は Cloudflare のローカルキャッシュとして Git の除外対象にした。どちらも削除していない。
+- `icons/generate.py` の出力先 `icons/generated/` は従来どおり除外し、旧範囲の確認画像 `icons/preview-1024.png` も除外した。手作業で更新する派生 SVG `icons/icon.svg` は除外せず追跡候補とする。
+- `renderer/core/profiles/` の ICC ファイルは Rust のビルド時に埋め込むため、同梱条件を記載した README とともに追跡が必要。Kotlin 宣言順チェッカーの `.kt` も追跡が必要で、ステージ済みの旧 `.java` の削除と併せて反映する。
+
+## Linux の共有保存先に関する判断
+
+- Linux Desktop の共有保存先では、強制終了後に残った一時出力を自動回収しない。通常の中止・失敗時の後片付けと、Windows の既存の回収処理は維持する。不要になった Linux の隔離・移動用試作とその試験を削除し、未回収記録の通知は維持した。
+- `PLAN.md`、`IDEA.md`、アプリ仕様、回収設計と自動試験計画に判断を反映した。Desktop 単体試験の結果 XML は 101 件、失敗・エラー・スキップは各 0 件。ただし今回の Gradle プロセスの終了コードは取得できなかった。Windows 実機と Android arm64 実機の検証は引き続き未了。
+- Linux の Rust work 関連単体試験は 25 件成功、匿名出力公開の環境依存試験１件は除外。CLI の Desktop 要求・出力記録の統合試験６件が成功した。途中、回収記録の試験データが現在の整合性検査に合っていないことが分かり、旧形式の再現を修正して再試験した。
+- Windows GNU 向け Desktop CLI 統合試験はクロスコンパイル成功。Rust core・CLI の全ターゲット・全 feature を対象とする Clippy と rustfmt の検査も成功した。Windows 実機での実行は未検証。
+
+## Android 計測試験の一括実行
+
+- API 36 x86_64 の小画面エミュレーターで一括試験を試み、不正な共有の試験がプロセス共通のエラーを残して後続画面を妨げることを確認した。試験の終了処理でエラーを解除し、共有画像とセル既定値の試験を連続実行して５件成功した。
+- セルメニューの試験は子のテキストではなく操作可能なボタンの有効状態を確認するよう修正し、単独実行で成功した。ファイル名ダイアログも単独で成功し、画像ピッカー方針の個別試験は１件成功・１件スキップした。
+- 一括実行は別の失敗が連鎖したため途中で停止した。復旧試験の単独再実行は 180 秒でタイムアウトし、今回の環境では未検証。Android の全計測試験の一括成功、スキップされた権限・ピッカー試験、Android arm64 実機と Windows 実機は引き続き未了。
+- Android ビルド中に検出した Rust の未使用 `mut` 警告を除去した。試験後にエミュレーターを停止した。
+- 新規起動した API 36 x86_64 エミュレーターでは、前回タイムアウトした復旧試験４件が成功した。一括試験も最後まで実行し、結果 XML は 161 件中６件失敗・６件スキップだった。結果は `test-reports/android-p2-full-api36.xml` に保存した。
+- 回収失敗の警告を確認する試験は現行のエラー文に合わせて修正し、関連クラスの再試験で成功した。同クラスの長文エラー詳細のスクロール試験は単独でも失敗。飛び地移動は単独で成功したが、警告バッジと四辺のアクセシビリティ試験は単独でも失敗した。Activity 終了待ちの失敗とともに原因の切り分け・再試験が必要。個別結果は `test-reports/android-p2-followup-api36.log` に保存した。
+- 警告バッジ試験が表示用文字列ではなく読み上げ用文字列を参照するよう修正した。表のセル選択に英語・日本語の読み上げ用状態説明を追加し、Android のアクセシビリティツリーで説明を持つ子と操作可能な親をたどって状態を確認するよう試験を修正した。API 36 x86_64 で警告バッジ・四辺と選択状態の２試験、共通 Desktop の単体試験が成功。API 26 などの旧 Android での読み上げと Android 実機は未検証。長文エラーのスクロール、Activity 終了待ち、一括試験の再実行は残る。
+- Android 試験のスクロール操作を非同期の反映待ちに合わせ、ActivityScenario の終了監視に必要な起動 Intent を試験後に復元した。取込み試験 22 件、作業領域・エラー表示試験５件は個別に成功。一括実行で発見したマクロ一覧のスクロール方向と表の操作可能状態の待機も修正し、対象２件の連続実行が成功した。
+- API 36 x86_64 小画面の Android 計測試験を一括実行し、結果 XML は 161 件中失敗・エラー０、６件スキップ（`test-reports/android-p2-full-api36-success.xml`）。全画像アクセス、権限要求・拒否、Photo Picker、保存権限待ちに関するスキップは未検証として残す。Android arm64 実機と Windows 実機も未検証。
+- 上記６件は API 36 x86_64 小画面エミュレーターで条件を切り替えて追加実行した。画像権限の拒否と実 Photo Picker からの取込み、画像権限の許可、全画像アクセス時の chooser 発行と模擬結果の管理コピー、通知権限待ちの保存要求の画面再生成は成功。全画像アクセス時のコピーは模擬結果であり、実際の外部プロバイダの検証ではない。エミュレーター停止後も、Android 実機・他 API と Windows 実機は未検証。
+- Android 14 x86_64 の一括試験は結果 XML で 161 件中１件失敗・６件スキップ（`test-reports/android-p2-full-api34.xml`）。ピンチ試験の移動量が高密度端末のタッチスロップに近かったため、しきい値を超えた後にも十分な指移動を与えるよう試験を修正し、Android 14 と 16 の両エミュレーターで拡大と斜め移動が成功した。Android 14 でスキップされた権限・実 Photo Picker・chooser・通知権限待ちの６項目は条件を指定した個別実行で成功。修正後の一括再実行と、実機・外部プロバイダは未検証。
+- Linux の Xvfb（1280×900）で `:common:desktopTest :appJvm:test --rerun` を実行し、結果 XML は共通 114 件・Desktop アプリ 101 件、失敗・エラー・スキップは各０件。Windows 実機での UI 操作と配布物の検証には代用しない。
+- Android 14 の一括再試験では 161 件中４件失敗・６件スキップ（`test-reports/android-p2-full-api34-rerun.xml`）。ファイル名試験は保存先ダイアログが出る前の入力欄を拾う競合を修正して単独成功。移動試験は画面上の相対位置ではなく行・列のアクセシビリティ名で移動先を指定し、結合・飛び地移動と出力設定の３件は連続実行で成功した。
+- その後の Android 14 一括試験は 161 件中２件失敗・６件スキップ（`test-reports/android-p2-full-api34-rerun2.xml`）。結合操作の選択モード遷移と結合セルの移動結果が単独実行と一致せず、原因は未確定。試験の状態共有・非同期処理と実装の両面を調べる必要がある。失敗を合格扱いにしない。
+
+## 現行試作の説明
+
+### 構成・ビルド
+
+- Gradle は `common`、`appAndroid`、`appJvm` の３モジュール。
+- 共通 UI は Compose、共通・Desktop の単体テストと Android の計測テストは Kotest FreeSpec を使用する。
+- Rust workspace は `pictsumu-renderer-core`、`pictsumu-renderer-cli`、`pictsumu-renderer-android` と開発用 `xtask`。
+- `codecs` と `protocol` は core の Rust module。
+- プロジェクトの C ソースは Cargo の build script がコンパイルする。外部ライブラリは事前準備し、`xtask` は前提条件の確認と対象別 Cargo ビルドを担当する。
+- 実行例は [README.md](README.md) に記載した。
+- Android の JNI 入口は `appAndroid/src/main/cpp` にあり、Gradle・NDK・CMake で Rust staticlib とリンクする。
+- Rust 側の Android ABI は描画、サムネイル生成、キャンセルに必要な５関数で、C ヘッダーに宣言している。
+- Gradle のバージョンはバージョンカタログで管理し、Rust はプロジェクト固有の固定なしで rustup の stable を使用する。
+
+### レンダラーと呼出し
+
+- Rust は位置確定済みの矩形塗り・矩形枠・画像命令を受け取り、PNG を行単位で描画する。
+- Builder は行入力を最大 64×64 のタイルごとに連続したディスク配置へ書き、一時ファイルを回収対象に登録する。PNG／JPEG デコーダは Builder を使用し、読み出し時は画像の長辺をタイル数に切り上げた容量の LRU を使う。PixelStore は削除済み。
+- 最大 64×64 のタイルキャッシュと Exif Orientation の８方向ビューを使い、描画・サムネイル・画像リサイズで Lanczos 3 を共有する。PNG／JPEG／WebP の入力をタイル画像経路に接続している。巨大画像の性能と総資源量は未検証。
+- CLI と JNI は描画の要求解析・実行を共有し、進捗・警告・ログ・エラーを出力／コールバックで返す。キャンセルレジストリは core にあり、CLI の現行描画・取込みコマンドはシグナルを中止要求に変換する。
+- サムネイル専用操作は正立後の元画像寸法とサムネイル寸法を構造化結果で返し、アルファを保持した可逆 WebP を出力する。色空間警告はセルに保持し、セルの警告表示とダイアログに表示する。専用のセル設定ダイアログは未了。
+- Rust 内部には中間画素・JPEG 係数の合計 1 TiB と行バッファ 64 MiB の部分上限がある。空き容量、コーデック内部、同時保持分を含む総資源予算を保証するものではない。
+
+### 共通モデルと Desktop
+
+- 共通モデルは表・セル参照・画像のフルパスと寸法、追加・削除後の最小矩形への正規化、画像設定、ファイル名マクロを扱う。表から寸法と描画命令を作るレイアウト、画像別・全体のサイズ制限を試作している。
+- Desktop は画像選択、管理コピーとサムネイル、表の永続化、保存先選択、共通レイアウトから単発 CLI への描画を画面へ接続した。進捗・警告・ログの表示、中止と終了時の子プロセス停止を実装。Linux の管理経路は試験済みで、実 UI の操作、Windows 実行、配布用 CLI の同梱や異常終了後の回収は未了。
+- 旧常駐 worker と所有台帳の Desktop 試作、旧 renderer の grid・crop 等の試作用 CLI を削除した。
+
+### Android と共通 UI
+
+- 共通 Compose 画面に設定・テーブル・保存の３タブ、表の表示、四辺・空セルへの画像追加、画像削除とファイル名編集を試作した。製品としての設定編集・保存、セル連結操作、処理中の編集禁止などは完成していない。
+- Android は Photo Picker の結果をアプリ管理領域へコピーし、サムネイル作成後に画像の絶対パスと正立後寸法を表に保存する。コピー名は日時と連番を使い、サムネイルは隣接する `.thum` に置く。旧保存データの ID を管理領域のパスへ移行する処理もある。
+- 表と設定は版付き JSON と `AtomicFile` で保存・復元する試作を持つ。参照されない管理コピーの削除や異常終了後の回収には未接続・未検証の部分がある。Foreground Service による製品ジョブ管理、通知、ログ保持と表示は未完成。
+
+## 検証結果
+
+以下は記録時点の結果であり、今回の文書整理で再実行した結果ではない。特に巨大画像試験は現行の描画 API や製品全体を検証したものではない。
+
+### 現行に近いコードのビルド・自動テスト
+
+- Builder で完了・Linux 検証済みの範囲と、デコーダー接続・LRU・対象 OS での未了を PLAN.md のチェックリストに分けて反映した。文書のみの追記のためテストは再実行していない。
+
+- Builder と PNG の 67×67 画像で部分タイル、境界をまたぐ読出し、使用中の回収抑止と終了時の削除を確認。LRU の再利用・追い出し・読取失敗と 2 GiB を超えるオフセット計算を Linux で確認。さらに 2 GiB 超の疎ファイルへ実際に書き込み、タイル読出しと回収を確認。Rust workspace テストおよび Android arm64／x86_64 のクロスビルドは成功。Windows ビルドは zlib ソースの取得がネットワーク制限でできず、Android Gradle ビルドは既存キャッシュが読取専用で、別キャッシュ・直接起動でもネットワーク／ソケット制限により実行できなかった。実機と巨大画像の実行は未検証。
+
+- タイル読出し LRU の容量を固定８個から、画像の長辺を 64 ピクセルで割り切り上げたタイル数に変更した。タイルは読出し時に確保する。Linux で縦長・横長・端数付き・小画像の容量と、10 タイルの保持・LRU 追い出し・読取失敗を検証。大画像や複数画像を同時に扱う場合の総メモリ・性能は未測定。
+
+- Linux で Rust workspace のテストと CLI の描画・サムネイル検証が成功。小画像の描画順、寸法・画素、進捗、Exif、透明、失敗時の未完成出力の非公開を確認した。既定で実行しない 2 GiB 超のテストがある。
+- Linux JVM で共通テスト 20 件、Desktop 単体テスト９件が成功。表の追加・削除・正規化、寸法制限、ファイル名、CLI との小画像の画素、試作セッションの編集禁止・中止などを検証した。
+- Android API 34 x86_64 エミュレーターの通常アプリ UID で計測テスト23件が成功。JNI 描画・進捗・中止、サムネイル、画像取込み、表保存・復元、旧データ移行などを含む。JNI コールバックの例外時に出力を公開しない検証も実施した。実際のシステムピッカー操作や製品 Service の検証ではない。
+- Linux から Windows の CLI・テストと Android arm64-v8a／x86_64 をクロスビルドした。Android arm64 と Windows 11 の実機実行は未検証。Wine の成功は Windows 実機の代わりにはならない。
+- Linux で CLI に SIGINT／SIGTERM を送り、未確定出力が公開されないことを確認した。Windows コンソールイベントの実行と、製品 UI からの協調中止は未検証。
+
+### 旧 API による巨大画像・コーデックの参考測定
+
+旧回転・部分領域 API や削除済みの専用試験 APK で実施したものであり、現行 CLI／JNI・Service の受入結果ではない。生成・検査器の条件も含めて再現と現行経路での再検証が必要。
+
+| 条件 | 記録された結果と制約 |
+|---|---|
+| Linux、100,000×100,000 RGB8 PNG、90度回転 | 仮想アドレス空間上限 128 MiB、raw ストア上限 30,000,000,000 バイト。改善後の release CLI は 7分44.72秒、最大 RSS 13,076 KiB。独立 PNG デコード後の全画素照合は成功したが、入力パターンが256画素周期のため同周期の位置ずれを検出できない。 |
+| Linux、1,000,000×10,000 RGB8 PNG、90度回転 | 同じ仮想アドレス空間・raw ストア上限で完了し、独立デコード後に全画素照合。改善前の release CLI は 5分9.52秒、最大 RSS 18,396 KiB。座標色に衝突の可能性がある。 |
+| Linux、32,768×32,784 Progressive グレースケール JPEG | 係数 2,148,532,224 バイトと raw RGB 3,222,798,336 バイトを使用。回転・全画素照合は 27.68秒、最大 RSS 11,676 KiB。両者の合計ちょうどの予算で部分出力に成功し、１バイト不足で拒否した。周期的なパターンであり、生成側は製品の係数退避実装を再利用した。 |
+| Android API 34 x86_64 エミュレーター、8192×8192 Progressive グレースケール JPEG | 旧 JNI による部分出力で画素一致。シェル UID の測定は 17.59秒、最大 RSS 112,348 KiB（ART 等を含む）。別の旧試験 APK でも確認したが、製品 Service、arm64、2 GiB 超係数の検証ではない。 |
+| Windows クロスビルドを Wine で実行 | 小画像の PNG・JPEG、透明、文字を含むパス等を確認。2 GiB 超の係数を必要とする上記 JPEG の部分出力も確認した。Windows 11 実機の動作・資源測定ではない。 |
+
+Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デコード後に全画素比較した。37 GiB 相当の出力、Android／Windows 実機、現行描画経路全体の資源予算を満たすことは確認していない。I/O 測定値にはページキャッシュ等の影響があり、物理ディスク転送量と同一視しない。
+
+## 文書の整備
+
+- `image::Rect` を `left`・`top`・`right`・`bottom` の半開区間に変更し、幅・高さをメソッドから求めるよう読込み・回転・リサイズ・描画・テストを更新。逆転・空範囲を拒否し、端と最大値を検証した。作業途中の `Size` 移動も接続し、既存の `orientation::Size` 参照を維持。Linux の Rust workspace テスト、Windows クロスビルド、Android 両 ABI のデバッグ APK ビルドが成功。端末での実行は未実施。
+
+- Rust の `ExifOrientation` 型を `Orientation` に改名し、画像読込み・座標変換とテストの参照を更新した。列挙値と外部データ表現は変更していない。Linux の Rust workspace テスト・rustdoc、Windows クロスビルド、Android 両 ABI のデバッグ APK ビルドが成功。端末での実行は未実施。
+
+- `loaded_image.rs` を `image/` から `codecs/` へ移し、既存の `image::LoadedImage` と `image::load_any_image` を再公開して参照を接続した。Linux の Rust workspace テストが成功。端末での実行は未実施。
+
+- 画像読込みの `load_jpeg.rs`・`load_png.rs`・`load_webp.rs` を `codecs/` に移し、画像ストア・EXIF ビューと接続し直した。既存の `image::load_*` 公開 API は再公開して維持。Linux の Rust workspace テスト・非公開項目を含む rustdoc、Windows クロスビルド、Android 両 ABI のデバッグ APK ビルドが成功。端末での実行は未実施。
+
+- `codecs::ImageEncoder` を追加し、共通の RGBA 行入力から PNG（圧縮レベル）、JPEG（品質・不透明背景）、WebP（品質・可逆）を出力する。JPEG は baseline で透明を背景に合成し、WebP 可逆は透明画素の RGB も保持。CLI・JNI 共通要求と KMP の出力形式・品質を接続した。Linux の Rust workspace・CLI 画素試験、KMP Desktop・JVM テスト、Windows クロスビルドと Android 両 ABI のリンク、API 34 x86_64 エミュレーターの JNI ８試験が成功。WebP エンコードの大画像ピークメモリ、Windows・Android arm64 実機、保存 UI からの出力接続は未検証または未実装。
+
+- `codecs/` の利用箇所を調査。`png_rotate.c` は現在の画像ビューには不要だが、旧 CLI の rotate・crop・grid・stack と worker の一部から参照されている。`jpeg_to_rgba` と `normalized_png_to_rgba_cancelable` の Rust 公開関数は呼出しが見つからない。PNG 行デコード・エンコード、JPEG／WebP 行デコード、一時ファイル・原子的公開は現行経路で使用中。旧 CLI 契約と関連テストの整理が次の作業であり、調査ではコードを削除していない。
+
+- `codecs` をデコード・PNG・出力確定に分割し、旧 PNG 回転、不要な JPEG／PNG 中間変換、SHA-256 照合と旧 worker・grid・stack・crop CLI および専用試験を削除。PNG 行入出力、一時ファイルと既存出力の非上書き確定は保持。現行出力も回収可能な staging を使用し、活動中・異常終了後の一時出力の回収を単体試験した。Linux の Rust workspace テスト・サムネイル CLI 試験、Windows クロスビルド、Android 両 ABI を含むデバッグ APK ビルド、API 34 エミュレーターの androidTest 23 件が成功。最終修正後に JNI の７試験も再実行し成功。Windows 実機・Android arm64 実機、および回収 API をアプリのライフサイクルから呼ぶ接続は未了。
+
+- `CachedTile::pixels` のコメントに、端タイルを含む行ストライド、パディング、有効範囲とオフセットの計算方法を明記した。動作変更はない。
+- `CachedTile::pixels` の全アクセスとタイルファイルへの書込み位置を確認し、実幅を使う行ストライドと有効範囲に一致することを確認。67×67 の全画素・ファイル配置、部分タイルをまたぐ読出し、バッチ境界、LRU 再利用の Linux テストが成功。コード変更はない。
+
+- タイル配置を端も含めて 64×64 RGBA の固定長に変更し、ディスクとキャッシュの行ストライドを 256 バイトに統一。中間画像サイズはパディング込みで計算し、複数画像の合計と JPEG 係数用の予算にも反映。固定配置の全画素・パディング、予算境界、既存の画像・描画テストを Linux で確認。巨大画像・対象端末の性能は未測定。
+
+- `renderer/core/src/image/` の各モジュールと画像契約・デコーダー・タイルストア・回転・リサイズにドキュメントを追加し、所有権、領域・画素形式、予算、エラー・中止と WebP のメモリ制約を明記。非公開項目を含む rustdoc 生成、リンク検査、フォーマット検査と doc test が成功（doc test の実行例は 0 件）。
+
+- `renderer/core/src/image/` の移動・分割に合わせ、モジュール宣言、公開する型・読込関数、画像ストアとタイル実装の参照を接続した。Linux の Rust workspace テストとフォーマット検査、Windows クロスビルド、Android 両 ABI を含むデバッグ APK ビルドが成功。端末での実行は未検証。
+
+- `tile_image/view.rs` を `rotate.rs` に改名し、モジュール参照を更新。公開 API と回転処理の動作は変更しない。
+
+- README に Linux・Windows クロスビルド・Android の事前準備と対象別ライブラリの指定方法を記載した。`xtask` による外部依存の取得・展開・ビルドを削除し、必要なファイルがなければエラーを表示するようにした。Linux と、事前準備したライブラリを使う Windows／Android 両 ABI のクロスビルドが成功。依存未設定・ファイル不足での停止テストも成功。Android Gradle 実行と実機は未検証。
+
+## ビルド環境の前提条件の確認
+
+- Linux の `xtask build linux` は環境変数の追加なしで成功。Windows は `PICTSUMU_WINDOWS_PREFIX` が未設定で停止したが、既存の `/tmp/pictsumu-win-script/prefix` を指定するとクロスビルドが成功した。`/tmp` の成果物は恒久的な依存配置ではない。
+- Android の直接ビルドは `ANDROID_NDK_HOME` 未設定で停止した。既存の NDK 29 と ABI ごとの `renderer/target/android-native-*/prefix` を指定すると arm64・x86_64 の両方が成功した。
+- `./gradlew :appAndroid:assembleDebug --offline` は Android arm64 prefix 未設定で停止。２ prefix 指定での再試行は Gradle Wrapper のロックファイルが読取専用となり、APK の成否は確認できなかった。実機・エミュレーターでの実行は未検証。
+
+- README の Windows 向け手順に `PICTSUMU_WINDOWS_PREFIX` の意味と必要なディレクトリ構成を追記。クリーン環境でのライブラリ準備手順は未整備であることと、検証に使った `/tmp` が一時領域であることを明記した。文書のみの変更のためテストは再実行していない。
+
+- README に vcpkg の `x64-mingw-static` を使う Windows 向け依存の準備例と prefix の指定・確認方法を追記。vcpkg の取得からリンクまでの実行は未検証で、リビジョンは未固定。
+
+- WebP を後回しにしていた問題を受け、libwebp を Linux・Android・Windows のネイティブ依存とし、必要なヘッダー・ライブラリの検査とビルド設定に追加。Linux では encoder／decoder のリンクと Rust workspace テストが成功。WebP サムネイル出力は未実装。
+
+- ユーザーが準備した `vcpkg/installed/x64-mingw-static` の libpng・libjpeg・libwebp を使用。WebP の静的リンクで追加の `libsharpyuv.a` が必要と分かり、依存検査・リンク設定を修正した。Windows CLI と WebP の encoder／decoder を参照するテストバイナリのクロスビルド、Linux の Rust workspace テストが成功。Windows 実行と Android 向け libwebp／libsharpyuv は未検証。
+
+- `load_any_image` から libwebp 増分デコーダーを呼び、行単位でタイルストアへ渡し、Exif ビューを適用する。WebP の画像全体相当の一時メモリを許容し、プロセス内 mutex でデコードを直列化、待機中の中止にも対応。圧縮入力は 1 GiB 以下に制限するが、出力・内部バッファ等を含む総メモリが 1 GiB 以下という保証ではない。Linux で小画像の可逆・非可逆・透明・Exif・異常入力・待機中の中止・後始末と Rust workspace テストが成功。Windows クロスビルド成功、Windows 実行・Android と大画像のピークメモリは未検証。Android 両 ABI のビルドは vcpkg の対象 prefix に png.h がなく開始できなかった。描画・サムネイルへの接続と色空間の警告は次の作業。
+
+- WebP の既存 EXIF 読取りと座標変換について、非正方形画像の Orientation 全８方向、TIFF 両バイト順、`Exif` 接頭辞の有無を Linux で全画素照合し、不正な Orientation の拒否も確認。方向 6 はサムネイル生成と位置指定描画の出力寸法・画素も確認した。Android・Windows 実行、残りの方向の出力経路は未検証。
+
+- Android の前提ファイルを追加調査。vcpkg の既定 prefix には `png.h` がない一方、`renderer/target/android-native-arm64-v8a/prefix` と `renderer/target/android-native-x86_64/prefix` には `png.h` と libpng・libjpeg が存在する。両 prefix を明示して再試行すると、どちらも `include/webp/decode.h` 不足で停止し、`libwebp.a` と `libsharpyuv.a` も見つからなかった。前回は既存 prefix を探さず既定 prefix の失敗だけを報告した。
+
+- README の vcpkg Android 準備例を Linux・NDK 29.0.14206865 で実行し、既存のソースキャッシュから両 ABI の libpng・libjpeg-turbo・libwebp をインストールした。`xtask` が既定の vcpkg prefix を検出し、両 ABI の Rust クロスビルドが成功。`./gradlew :appAndroid:assembleDebug --offline` は Gradle 選択の NDK 28.2.13676358 で JNI の CMake リンクを含めて成功。API 26 での実行は未検証。vcpkg の外部バイナリキャッシュ保存には失敗の警告が出た。
+
+- README に Android ABI ごとの prefix の意味・ファイル構成と、vcpkg の API 26 overlay triplet を使う準備例を追記。既定 triplet は API 28 のためそのまま使用しない。準備例のビルド・リンク・API 26 実行は未検証。
+
+- `xtask` はプロジェクト内 `vcpkg/installed/` の対象別ライブラリと SDK 設定内の NDK を自動検出し、指定された環境変数を優先する。Windows は環境変数なしでクロスビルド成功。Android は NDK を検出後、未準備の Android 向け vcpkg ライブラリを理由に停止。Rust workspace と NDK 検出テストは成功。Gradle の設定確認は Wrapper ロックが読取専用のため未実施。
+
+- README の旧画像回転・常駐 worker 等の試作説明と古いモジュール名・検証コマンドを整理し、現行の準備手順・ビルド／テスト・未完成の機能へ集約した。文書のみの変更のためテストは再実行していない。
+
+- README の状態説明を冒頭の「開発の早期段階」にまとめ、詳細な進捗は PLAN.md と HISTORY.md の参照に整理した。文書のみの変更のためテストは実行していない。
+
+- TileCachedImage の Builder に最大 4 MiB の行バッファを設け、タイルごとに書込みをまとめた。4096×64 の Linux 試験で書込みシステムコールは70回以下、部分タイル・バンド境界・失敗時の回収を確認。テスト専用の矩形・三角形・四角形を描く `mock_image` も追加し、入力順の画素を検証した。
+- Linux ext4 の `/tmp` で 100,000×10,000 RGBA（中間画素 4,000,000,000 バイト）を行生成して書き込み、５地点の画素と終了時の削除を確認。デバッグ試験バイナリ単体の `/usr/bin/time -v` は 28.98 秒、最大 RSS 6,600 KiB。全画素比較・コーデック・総資源量・RAM 超・他 OS の受入検証ではない。Rust workspace テストと Windows 向けテストバイナリのクロスビルドは成功。Android は vcpkg の対象 ABI 向けライブラリが未準備で実行できなかった。
+
+- 非インターレース PNG の行デコードを拡張し、低ビット深度グレースケール・パレット透過・グレースケールアルファ・16 bit RGB／RGBA とグレースケールを RGBA8 タイルへ変換する。小画像の期待画素を Linux で検証。Adam7、色空間警告、巨大画像・他 OS は未検証または未対応。
+
+- `ImageLike` に画像寸法・RGBA 領域読出しをまとめ、タイル画像と Exif／回転ビューに実装。回転は参照元の座標変換として遅延評価し、回転画像の追加ファイルは作らない。Linux で３方向・Exif ８方向・任意実装に対するビューの合成・ファイル非作成と Rust workspace テストが成功。Windows 向けクロスビルドは成功し、Android は対象 ABI の vcpkg ライブラリ不足で未ビルド。ビューの巨大画像性能と実機は未検証。
+
+- `resized` に Lanczos 3 を導入し、縮小時の支持幅拡大とアルファ乗算による補間、等倍画素の保持を実装。Linux で Pillow 10.2.0 の独立参照との比較、透明色のにじみ・タイル境界・中止を検証。Rust workspace テストと Windows クロスビルドは成功。Android は ABI 向けライブラリ不足、Windows 実行・巨大画像性能・現行描画／サムネイルへの接続は未検証または未実装。
+
+- `tile_image.rs` を `tile_image/` の画像契約・タイル保存・座標変換ビュー・入力デコード・Lanczos リサイズへ分割し、外部に公開する名前を維持した。Linux の Rust workspace テストと Windows 向けクロスビルドが成功。Android は対象 ABI 向けの vcpkg ライブラリ不足で未ビルド。
+
+- タイル画像の Builder と読出し側の ImageStore を別ファイルに分割し、タイルのオフセット計算を共有モジュールに移した。Linux の Rust workspace テストと Windows 向けクロスビルドは成功。Android 実行は未検証。
+
+- PNG／JPEG の正立済み画像は `LoadedImage::Original` から元のタイル画像へ直接領域読出しし、それ以外の Exif 方向だけ座標変換ビューを使用する。８方向の選択と画素・回収、PNG／JPEG の入口を Linux で確認し、Rust workspace テストと Windows クロスビルドは成功。Android は ABI 向け vcpkg ライブラリ不足で未検証。
+
+- 画像領域と向き変換で重複していた `Rect` を `image::Rect` に統合し、半開区間の端と不正な矩形の検査を共有した。Linux の Rust workspace テストが成功（巨大ファイルを必要とする２件は除外）。
+
+- `Rect` の座標を符号付き 64 bit に変更し、符号なし座標からの変換時に範囲を検査する。画像内読出しでは負座標を拒否し、Linux の Rust workspace テストで上限・負座標・回転を確認した（大容量ファイル試験２件は除外）。Windows・Android 実行は未検証。
+
+- 描画コマンドの範囲を `left`・`top`・`right`・`bottom`（右・下は含まない）に統一。KMP のレイアウト・JSON、Rust の解析・クリッピング・画像描画、CLI／Android の試験要求を更新した。Linux の Rust workspace テストと KMP／Desktop テスト、Android の両 ABI を含む試験 APK ビルド、および Android 14 エミュレーターでの androidTest 24 件が成功。
+
+- 描画要求の入力検証に項目別エラーを追加し、出力サイズは生成時に検証して必要時に再計算する。WebP は品質 100 を可逆、100 未満を非可逆ととした。Linux の Rust workspace・KMP／Desktop テストと Android 14 エミュレーターの関連 androidTest 12 件が成功。
+
+- 旧 WebP 可逆フラグの移行処理を削除し、Android の保存 JSON は未知フィールドを無視する設定に変更。既知項目の不正値と文書バージョンの検証は維持する。Android 14 エミュレーターの保存データ試験４件が成功。
+
+- OutputName のマクロ展開を正規表現置換に戻し、連番の衝突処理を検証した。共通 Desktop テストと Android 14 エミュレーターでの画像取込みテスト４件が成功。
+
+- OutputName は空でない `${name}` だけをマクロ展開し、単独の `$` や空の `${}` は展開せず、残る波括弧をサニタイズする。`$$` の特別扱いを廃止し、共通 Desktop テストで確認した。
+
+- 未知のファイル名マクロのエラーメッセージにマクロ名を含め、共通 Desktop テストで確認した。
+
+- OutputName の日時を kotlinx-datetime の LocalDateTime に移行し、Windows 禁止文字・波括弧を `-` に置換して連続ハイフンをまとめる。ファイル名検証エラーには対象名を含め、共通・Desktop テストと Android 14 エミュレーターでの画像取込みテスト４件が成功。
+
+- FreeType の存在検査・リンクと各対象の準備手順を追加した。text は Box と行ごとの start／center／end 揃えを指定し、Rust が文字範囲を計測して出力寸法を決める。KMP の outputSize は text を含む場合は未確定。Linux の Rust workspace・KMP／CLI 結合試験、Windows 向けクロスビルド、Android 14 x86_64 エミュレーターで JNI テスト９件を確認。複雑な文字組版、RTL、フォント選択 UI は未対応、Windows と Android arm64 の実機実行は未検証。
+
+- README の FreeType 前提条件を整理し、Linux の pkg-config、Windows・Android 向け vcpkg の準備と確認方法を記載した。この環境で Linux の検出と３対象のヘッダー・ライブラリの存在を確認した。
+
+- image 配下へ移動した Orientation・Affine・Transform・GeometryError の参照を接続し、ユーザー指定の回転・反転を Transform から除去した。EXIF ８方向の座標・画素テストと実際に EXIF を付けた PNG の描画テスト、Rust workspace と KMP／Desktop 単体テスト、Windows クロスビルド、Android 両 ABI を含む APK ビルドが成功。Windows・Android 実機での実行は未検証。
+
+- render・thumbnail の要求実行、文字描画、画像検査、中止、資源制限、作業領域と関連描画コードを core の `render/` に移動し、CLI・JNI とテストの参照を更新した。Rust workspace・KMP／Desktop テスト、Windows クロスビルド、Android 両 ABI を含む APK ビルド、Android 14 x86_64 エミュレーターの JNI テスト９件が成功。
+
+- Argb 型を scene から image/argb.rs に移し、描画・旧シーンとテストの参照を更新した。Linux の Rust workspace テストが成功（大容量ファイル試験２件は除外）。
+
+- 現行コマンドが使わない Rust の旧テーブル、レイアウト、サイズ制限、シーン、コンポジターと専用テストを削除した。現行描画の色合成、一時領域回収の上限、PNG の透過・色メタデータ検査は残した。Linux の Rust workspace・KMP／Desktop テスト、Windows クロスビルド、Android 両 ABI の APK ビルドが成功。実機実行は未検証。
+
+- Rust workspace のフォルダ・ファイル配置をレビューし、画像メタデータ検査と一時領域管理の依存方向、Builder の分離、文字描画とネイティブ境界、リサイズ処理の重複を整理した。レビューのみでコード変更・ビルドは行っていない。
+
+- 上記レビューを PLAN に反映し、画像情報検査を codecs、作業領域・中止・出力確定を work、FreeType の境界を font に整理した。タイル画像の書込み・読出し・配置計算、サムネイルの要求処理、形式別 FFI を分離した。描画とサムネイルの縮小を共通の Lanczos 3 に変更し、独立参照画素、透明境界と中止を検証した。Linux の Rust workspace・KMP／Desktop テストと Windows クロスビルド、Android 両 ABI のビルド、Android 14 x86_64 エミュレーターの JNI テスト９件が成功。大容量ストレス試験２件、巨大画像の性能・総資源量、Windows と Android arm64 の実機実行は未検証。
+
+- Rust workspace に Clippy を適用し、画素処理・テストの指摘と Android ABI の安全性ドキュメントを修正した。引数が多い２関数は用途をコメントして個別に lint を抑制した。Linux ホストで全 Cargo ターゲット・全 feature の Clippy（警告をエラー化）、rustfmt 検査、workspace テストが成功。大容量ストレス試験２件は除外され、Windows／Android 向け Clippy は実行していない。検査コマンドを README に追記した。
+
+- サムネイルを PNG からアルファを保持する可逆 WebP に変更し、共通エンコーダーを使用する。Linux の Rust workspace テストで WebP の署名、Exif、Lanczos 画素、透明と CLI の結果寸法を確認。Windows クロスビルド、Android 両 ABI のビルド、Android 14 x86_64 エミュレーターの JNI テスト９件が成功。Clippy も成功。Windows・Android arm64 実機と大画像の資源量は未検証。既存のタイル・リサイズ実装と自動テストを照合し、確認済みの PLAN チェック項目を更新した。
+
+- P0 のチェックリストを整理し、実製品で使わない JNI 試験条件と巨大画像試験の重複を除いた。エンコーダーとキャンセルの書きかけを具体的な検証・調査項目に置き換え、WebP の全画像相当メモリ使用を巨大画像の条件に明記した。文書のみの変更で、新たな実行試験は行っていない。次は未完了の検証と実装を進める。
+
+- `json5` を追加し、render／thumbnail の共通要求読込みを JSON5 対応にした。通常の JSON との互換性、コメント・末尾カンマ・単一引用符・16 進数、不正構文・非有限値・サイズ上限・入れ子上限を検証した。Linux の Rust workspace テスト・Clippy・rustfmt、Windows クロスビルド、Android 両 ABI ビルド、Android 14 x86_64 エミュレーターの JNI テスト10件が成功。大容量ストレス試験２件と Windows・Android arm64 実機は未検証。次は残る P0 の画像形式・資源量・各対象の検証を進める。
+
+- PLAN の試験・検証項目を [自動試験計画](docs/自動試験計画.md) に移し、Linux・Windows・Android の実行環境、各層の試験、巨大画像の資源計測とリリース前の再実行を整理した。実装チェックと受入完了を区別し、実機・手動試験や未作成の自動試験も明記した。文書変更のみで実行試験はしていない。次は計画に沿って未実装の機能と試験を整備する。
+
+- PLAN の render 項目を Rust core の共通処理と CLI 接続に分け、KMP の形式・品質、保存 UI・フォント指定 UX、総資源予算をそれぞれの責務に移した。サムネイルも共通処理と CLI 接続を区別した。文書変更のみで実行試験はしていない。次は各責務の未完了項目を進める。
+
+- Adam7 PNG を行単位でデコードし、パス間は作業ディレクトリ上の一時ファイルに退避、最後のパスをタイル Builder に渡す。パディング済みタイルと退避画素の合計をディスクの部分上限に含め、中止・失敗時に一時ファイルを解放する。Linux で独立生成の RGB・RGBA・4 bit パレット透過・1 bit グレースケール・16 bit RGBA の全画素、上限の境界とパス途中の中止を確認し、Rust workspace テスト・Clippy・rustfmt が成功。Windows クロスビルド、Android 両 ABI のビルドと Android 14 x86_64 エミュレーターの JNI 11件も成功。巨大 Adam7 の資源量・性能と Windows／Android arm64 実機は未検証。共通 render とキャンセルの実装済み項目を照合して PLAN を更新し、親項目は受入試験まで未完了とした。
+
+- PLAN の appDesktop／appAndroid の進捗表示と協調中止のチェック項目を P2 に移した。Windows CLI のイベント受信と Rust 側のキャンセル対応は P0 に残し、呼出し側と処理側の責務を分けた。文書のみの変更で実行試験は行っていない。次は各チェック項目を実装し、自動試験計画に従って確認する。
+
+- PNG の未対応色指定を拒否せず、RGB 値を変換せずに処理して render／thumbnail の CLI・JNI へ警告を返すようにした。サムネイルのイベント API を一本化し、警告を無視する旧インタフェースを削除した。Linux で gAMA 指定画像の画素と両 CLI コマンドの警告、Rust workspace・Clippy・rustfmt を確認し、Windows クロスビルド、Android 両 ABI ビルド、Android 14 x86_64 エミュレーターの JNI テスト12件が成功。その後の JPEG／WebP 対応と残課題は次項に記録する。
+
+- JPEG の最初のスキャン前の APP2 と WebP の ICCP の埋込み ICC プロファイルを検出し、内容は展開・判定せずに警告するようにした。sRGB ICC も判定不能として警告する。Linux の CLI 描画・サムネイルで両形式の警告と画素の維持、Rust workspace・Clippy・rustfmt、Windows クロスビルド、Android 両 ABI ビルド、Android 14 x86_64 エミュレーターの JNI テスト13件が成功。Android は試験素材を重複配置した初回ビルドが失敗したため重複を削除し、再試験した。その後の EXIF 色空間対応と残課題は次項に記録する。
+
+- PNG／JPEG／WebP の EXIF ColorSpace を ExifIFD から読み、sRGB 以外と解析不能な指定を警告する。参照先の範囲・型・重複を検査し、ICC と EXIF が共存する場合も両方の警告を返す。Linux で両エンディアン、sRGB、非 sRGB、不正ポインタ・型・重複、ICC との同時警告を確認した。PNG の cICP の PQ／HLG、および mDCV／cLLI を HDR 関連メタデータとして警告し、Linux で警告、CRC エラーと RGB 値を確認した。JPEG の最初のスキャン前の標準 XMP または ISO 21496-1 APP2 識別子を検出した場合、gain map がある可能性と HDR を再現できないことを警告する。合成メタデータで ICC・EXIF 警告と同時に通知されることを Linux で確認した。Rust workspace・Clippy・rustfmt、Windows クロスビルド、Android 両 ABI ビルド、Android 14 x86_64 エミュレーターの JNI テスト16件が成功。実 gain map データの検証や再現は行っていない。拡張 XMP やスキャン後のメタデータ、表・UI への警告保持、Windows と Android arm64 実機は未完了または未検証。
+
+- 描画の矩形塗り・枠の画素ループと多数の命令の走査中に定期的なキャンセル確認を追加した。Linux の `thumbnail` CLI に SIGINT／SIGTERM を送る試験を追加し、未完了出力を公開せず一時領域が回収されることを確認した。Windows のコンソールイベントと各コーデック内部の中止対応の調査は引き続き未完了。
+
+- 厳密な総メモリ・ディスク・I/O 予算の実装項目を PLAN から外し、[自動試験計画](docs/自動試験計画.md) に対象ごとのプロファイリング条件、指標、入力・同時保持の比較、失敗時の確認と判定方法を記載した。IDEA と AGENTS も、部分的な上限・失敗処理を残しつつ、全アロケーションの統合管理を必須としない方針へ整理した。文書変更のみで新たな実行試験は行っていない。次は試験計画に従って各対象で測定する。
+
+
+- PNG・JPEG・WebP のメタデータ走査と色警告の検出にキャンセル確認を追加し、中断を不正画像エラーに変換せず CLI／JNI 共通処理へ返すようにした。Linux の Rust workspace テスト、走査途中の中断テスト、Clippy が成功（大容量試験２件は除外）。OS の I/O やコーデック内部の単一呼出しを即時中断できる保証はなく、残りの中止経路と Windows・Android での実行は引き続き確認が必要。
+
+- 描画・サムネイル要求の読込みと JSON5 の深さ走査、タイル画像のバッチ書込み・最終確定で中止を確認し、出力確定前の同期に入る際も中止を確認する。中止済み要求と未完成タイルの回収を Linux で確認し、Rust workspace テスト・Clippy が成功（大容量試験２件は除外）。Windows と Android 両 ABI のクロスビルドが成功。JSON5 パーサーやコーデック内部、OS の各単一呼出しは協調的に中断できない区間が残る。Android 14 x86_64 エミュレーターでは、進捗コールバックから render／thumbnail を中止して出力を公開しない試験を含む全34件が成功した。試験開始後に加えた変更を含めた JNI 試験17件も再実行して成功。
+
+- JPEG 色警告の検査を後続スキャン・EOI まで拡張し、標準 XMP、ICC、ISO 21496-1 識別子を検出する。圧縮データを展開せず追加で逐次走査し、FF00・再開マーカーとバッファ境界を扱う。拡張 XMP は GUID ごとに最大合計 4 MiB・1024 断片をオフセット順に走査し、gain map 名前空間を検出する。欠落・不正・上限超過は判定不能と警告し、未参照 GUID も保守的に走査する。Linux の CLI・Rust workspace・Clippy と Windows クロスビルドが成功（大容量試験２件は除外）。Android 両 ABI ビルドと Android 14 x86_64 エミュレーターの JNI 試験18件も成功した。実 gain map 画像、その他の HDR 拡張、巨大 JPEG の追加 I/O・性能、Windows／Android arm64 実機は未検証。
+
+- KMP の保存画像全体のサイズ制限を修正し、極端に細長い画像でも短辺を最低 1 px とする。長辺・短辺の固定／以内と面積以内を丸め後に検査し、Float 座標への変換によって意図した出力寸法を保てない場合はエラーにする。Linux の共通・Desktop 試験と、10,000×1 の PNG を KMP レイアウトから CLI で 10×1 に描画する統合試験が成功。appJvm に Kotest の試験依存を追加した。空表では 1×1 の画像を出力せず、描画要求の作成を拒否する。JPEG／WebP の形式別寸法上限も KMP 側で検査する。空表・細長い画像・WebP 上限の Android 14 x86_64 エミュレーター試験３件が成功。Windows と Android arm64 実機、全境界の網羅は未検証。
+
+- Linux の DesktopRender の中止を SIGTERM による協調中止へ変更し、２秒以内に応答しない子プロセスだけを強制終了する。実 CLI の描画中に中止し、キャンセルログ・未公開の出力・一時領域の回収を確認した。SIGTERM を無視する子の時間切れ停止を含む Desktop テストが成功。Windows のコンソールイベントと製品 UI への接続は未了。JPEG 色警告の説明を実装に合わせた。
+
+- Desktop の画像ピッカー、アプリ管理領域へのコピー、CLI のサムネイルと元寸法、表の原子的な永続化・復元、画像削除を接続した。保存先フォルダを選び、名前マクロと共通レイアウトから CLI の描画要求を作成する。処理中の編集禁止・行進捗・ログ・中止、ウィンドウ終了時のプロセス停止も接続した。Linux の Desktop 単体・実 CLI 統合試験で取込み・復元・保存画素・削除失敗・破損プロジェクトの保護・処理中終了と回収が成功し、Android debug APK のビルドも成功。Xvfb でアプリの起動を試したが GL フォールバック警告があり、画面操作は確認していない。Windows 実行、CLI の同梱、色警告のセル保持、異常終了後のコピー回収は未了。
+
+- Android の JNI と Desktop の CLI がサムネイル生成時に返す警告を画像セルへ保存し、再起動後も復元する。共通 UI に警告表示とセルダイアログの説明を追加し、件数と長さを制限する。Linux の共通・Desktop テストで PNG の色警告の保存・復元とデータ分離を確認。Android では JNI の警告保存・復元を確認した。実画面試験は Pixel Launcher・Process system・System UI の応答停止ダイアログが最前面を覆い失敗した。画面検査サービス停止後も再発したため、警告表示の操作は未確認。専用のセル設定ダイアログ、Desktop 実 UI と Windows・Android arm64 実機は未検証。
+
+- CLI の手動引数解析を clap derive に変更し、`render`・`thumbnail`・`inspect` の既存位置引数、処理結果とシグナル中止を維持した。`--help`・`--version`、引数の不足・過剰・不正、Unix の非 Unicode パスを確認。Linux の Rust workspace テスト、Clippy、rustfmt、Desktop テストと Windows クロスビルドが成功。大容量試験２件と Windows 実行は未検証。
+
+- CLI の `inspect` を削除し、既存の `thumbnail` で EXIF 正立後の元画像寸法を取得する形に Windows 用試験を更新した。Rust 内部のヘッダー・EXIF 検査はデコード用に維持。Linux の Rust workspace・Clippy・Desktop テストと Windows クロスビルド、Windows 用試験の Python 構文検査が成功。大容量試験２件は除外し、Wine と Windows 実機での実行は未検証。
+
+- `textBounds` を追加し、フォント・ピクセル単位のサイズ・文字列から描画と同じグリフ矩形を CLI と Android JNI で返す。結果は start 揃え基準・ベースライン原点の半開矩形で、描画画素がなければ空矩形。Linux の CLI で描画画素との対応・空白・不正値を確認し、Rust workspace テストと Clippy が成功。Windows クロスビルドと Android 両 ABI のビルドが成功。Android 14 x86_64 エミュレーターでは CLI と同じ境界値と中止を含む JNI 試験19件が成功。Windows・Android arm64 実機での実行は未検証。
+
+- `textBounds` に任意の最大幅、Unicode 拡張書記素クラスタ単位の折返し、行高・最終ベースライン・行別 X 座標を追加し、CLI と JNI で共通の結果を返す。Linux の Rust workspace テスト（大容量試験は除外）、結合文字を含む CLI 試験、Clippy、rustfmt と Android 両 ABI の試験 APK ビルドが成功。改行を含む入力や複雑な組版は未対応。Android 14 x86_64 エミュレーターの JNI 試験19件も成功。Windows と Android arm64 実機での実行は未検証。
+
+- `render` の text に描画 Box を追加し、`textBounds` と共通の拡張書記素クラスタ境界で折り返す。行ごとの start／center／end 揃えと Box 外のクリップを実装した。Linux の CLI 画像試験で折返し・各揃え・小さい Box のクリップ・不正な指定を確認し、Rust workspace テスト、Clippy、rustfmt が成功（大容量試験は除外）。Android 両 ABI の試験 APK はビルド成功。Windows 実行は未検証。
+
+- `text` の要求を Box 指定に統一し、旧 x・y パラメータを Rust と KMP から削除した。KMP の JSON 生成、Desktop・CLI・Android の試験と仕様書を更新。Linux の Rust workspace・KMP／Desktop 試験、Clippy、rustfmt と Android 両 ABI のビルドが成功。旧形式を拒否することを CLI で確認。Android 14 x86_64 エミュレーターでは Box 指定の文字描画を含む JNI 試験19件が成功。Windows と Android arm64 実機は未検証。
+
+- P0 の現行設計を [Rust レンダラー](docs/renderer.md)、呼出し・イベント・中止を [CLI／JNI](docs/protocol/cli-jni.md) に整理し、描画要求とサムネイルの仕様を補った。削除済みのクロップ・FD 取込み API の説明を現行の Android 契約へ更新。PLAN は完了済みの実装詳細を除き、未完了の実装・受入を残した。Markdown の相対ファイルリンクと、Linux CLI の render／thumbnail／textBounds の要求例を確認した。文書整理のため各対象の受入試験は新たに実施していない。
+
+- [Rust レンダラー仕様](docs/renderer.md) を P0 の項目と現行コードに照らして章分けし、入力条件・期待動作・失敗時の扱い・未検証項目を参照 ID 付きで記載した。タイル、各コーデック、色警告、描画・文字、サムネイル、エンコード、中止と資源を分離し、[自動試験計画](docs/自動試験計画.md) に ID 対応と文字の試験観点を追加した。文書整理であり、新たな製品機能の受入完了は意味しない。
+
+- Windows の `ctrlc` 実装が `CTRL_C_EVENT`／`CTRL_BREAK_EVENT` のハンドラーを登録することを確認し、描画・サムネイルの実行中に CTRL_BREAK を送って一時ファイルと未公開出力を確認する Windows 専用試験を追加した。Linux から Windows CLI と試験のクロスビルド、Windows ターゲットの Clippy が成功。Windows 実機と Wine は利用できず試験の実行は未検証。Unix 専用の可変束縛を分け、Windows のビルド警告を解消した。
+- Android の Ultra HDR 仕様と Apple の HDR gain map 説明、および現行の JPEG／WebP 走査を比較し、一次 JPEG の EOI 後・Apple の補助画像や MakerNote・WebP XMP の HDR 検出を保証できないことを仕様に明記した。実画像による確認と HDR 拡張の網羅は未了。
+
+- Linux x86_64（kernel 7.0.0-42、HEAD `0d48c51` と未コミット変更）で、通常は除外される 100,000×10,000 のタイル書込み・ランダム読取りと 2 GiB 超の疎ファイルオフセット試験が成功。タイル試験バイナリ単独の `/usr/bin/time -v` は 10.61 秒、最大 RSS 6,600 KiB、ファイル出力 7,815,024 ブロック（OS 報告）だった。全画素照合ではなく５地点の検査。
+- 同じ Linux で 8,192×12,288 の座標パターン PNG に Exif Orientation 6 を付け、仮想メモリ上限 128 MiB で release CLI の等倍描画を実行。12,288×8,192 PNG を生成し、独立した `pngtopnm` と C 検査器で全画素の90度回転を照合して成功。CLI 単独の経過 7.27 秒、最大 RSS 7,900 KiB。約 384 MiB の RGBA 画素量はプロセスの上限より大きいが、搭載 RAM より大きい画像の受入ではなく、ピーク一時ディスク・総 I/O の時系列は未測定。Windows／Android 実行も未検証。
+
+- `PLAN.md` の対象環境での受入確認・UI 操作検証を [自動試験計画](docs/自動試験計画.md) に整理し、P0 の実装・調査として残る HDR 拡張と中止処理は計画に残した。各対象の未実施・未検証は合格扱いにしない。文書の整理であり、新たな受入試験は行っていない。
+- 直前に開始した Android 14 x86_64 の JNI 試験は19件成功。130,000×130,000 PNG の生成はゴールの一時停止に伴って中断し、巨大画像の描画・検証は未実施。
+
+- WebP の XMP チャンクを固定長バッファで走査し、Adobe HDR gain map 名前空間があれば ICC と別に警告する。入力の 1 GiB 上限を色検査前にも適用し、読取り境界をまたぐ識別子と走査中の中止を確認した。JPEG の拡張 XMP 再結合にも中止確認を追加。Linux の Rust workspace テストと Clippy・rustfmt、CLI の render／thumbnail で警告と画素一致が成功し、Windows クロスビルドが成功。実 gain map の有無や XML の妥当性は検査せず、Apple 独自形式など他の HDR は未対応。Android 14 x86_64 エミュレーターで WebP の HDR と ICC の警告を含む JNI 試験20件が成功。
+
+- Apple が公開する HDR gain map 補助画像識別子についても、JPEG 一次画像の標準・拡張 XMP および WebP XMP 内で検出すると警告するようにした。分割・走査バッファ境界をまたぐ識別子と、JPEG の ICC・Exif 警告との共存を合成メタデータで確認した。補助画像自体や JPEG 一次画像 EOI 後の解析は行わず、実際の Apple HDR ファイルでの検出は未検証。
+
+- Linux 用の Exif 90 度回転・PNG 全画素照合ツール `tests/stress/rotated_png_render.py` を追加した。行単位の独立生成・検査器を使い、CLI の RSS、作業領域の論理／確保サイズ、I/O を0.5秒間隔で記録する。8,192×12,288、仮想メモリ上限128 MiB の補助試験では全画素一致、標本ピーク RSS 8,302,592 バイト、一時ファイルの確保量 404,357,120 バイト、経過 7.52 秒だった。OS の読取りバイトはページキャッシュのため 0 と観測され、標本間のピークも保証しない。搭載 RAM を超える入力の受入とは区別する。
+- Android 14 x86_64 エミュレーターで、Adobe と Apple の合成 XMP 識別子による WebP 警告を含む JNI 試験20件が成功。Apple 実画像・Windows／Android arm64 実機は未検証。
+
+- 色空間情報がない PNG／JPEG／WebP を警告せず sRGB として扱い、ICC の行列とトーンカーブが sRGB に一致する場合は警告を出さない。PNG の iCCP は zlib 展開を 4 MiB に制限し、JPEG の分割 ICC は順序を復元して欠落・重複・上限超過を判定不能とする。WebP の ICCP と PNG の sRGB cICP も判別する。非 sRGB・不正・判定不能な ICC は警告し、色変換は行わない。
+- Linux の Rust workspace・Clippy・rustfmt、KMP／Desktop テスト、CLI の各形式の色情報なし／sRGB／非 sRGB の render・thumbnail と画素一致、JPEG 分割 ICC 試験が成功。Windows クロスビルドと Android 両 ABI のビルド、Android 14 x86_64 の JNI 試験21件が成功。LUT 型などは sRGB でも現状判定不能として警告し得るため未完了。Windows と Android arm64 実機は未検証。
+- 一時停止後も残っていた巨大 PNG 試験の子レンダラーへ SIGTERM を送り、終了と一時作業領域の回収を確認した。巨大画像の結果は未取得。
+
+- MPF の参照先を解析する案は過剰との判断を反映し、実装対象から外した。参照先解析のコードは追加されていない。JPEG は引き続き一次画像の既存のメタデータ走査範囲で警告する。文書変更のみで新たな実行試験は行っていない。
+
+- ICC が配布する sRGB v4 preference と display-class の LUT 型プロファイルを、プロファイル全体の SHA-256 を既知値と比較して判別する。埋込まれた名前や自己申告の ID だけは信用しない。このダイジェストは既知の色プロファイルの識別専用で、入力画像の所有・ファイル名管理には使わない。ICC 公開の無改変サンプルを試験用に保存し、改ざん時の拒否と PNG／JPEG／WebP の CLI render／thumbnail で警告が出ないことを確認した。任意の LUT 型 sRGB ICC は引き続き未対応。
+- この変更を含む Linux の Rust workspace テスト・Clippy・rustfmt、Windows クロスビルド、Android 両 ABI のビルドと Android 14 x86_64 エミュレーターの JNI 試験21件が成功。Windows と Android arm64 実機は未検証。
+- ICC 公開の LUT 型 sRGB プロファイルは色変換に関係するタグも照合し、説明文や著作権表示の変更で誤って警告しないようにした。色変換タグや PCS の基準値、説明文の構造が不正な場合は認識しない。Linux の Rust workspace テスト・Clippy・rustfmt は成功。その他の LUT 型の一般的な判定と各対象環境での検証は未完了。
+- ICC 検査にも中止を伝播し、WebP のプロファイル読取り、JPEG 断片連結、長いトーンカーブの判定、PNG メタデータの CRC 計算中に確認する。PNG の zlib 展開は最大 4 MiB で、ネイティブ呼出しの前後で確認する。中止済みの場合の伝播を試験し、Linux の Rust workspace テスト・Clippy・rustfmt、Windows と Android 両 ABI のクロスビルド、Android 14 x86_64 エミュレーターの JNI 試験21件が成功。ICC 検査の処理途中の中止と Windows／Android arm64 実機の検証は残る。
+- Linux CLI で公開 Ultra HDR JPEG の実画像２点を一時取得して確認した。[libultrahdr の mountains.jpg](https://github.com/imazen/codec-corpus/blob/main/ultrahdr-conformance/valid/jpeg/libultrahdr-benchmark/mountains.jpg) は 4080×3072 から 128×96、[gain map グレーチャート](https://github.com/imazen/codec-corpus/blob/main/ultrahdr-conformance/valid/jpeg/awesome-gain-maps/gain_mapped-test_chart-gray_51.jpg) は 600×600 から 32×32 のサムネイルを生成し、いずれも HDR 警告を返した。後者は等倍 PNG 描画の全画素が Pillow の通常 JPEG デコードと一致した。両ファイルとも Adobe の gain map 名前空間を含み、ISO のみの実画像や Android／Windows での実行は未検証。
+- [公開 Apple HDR JPEG サンプル](https://github.com/grapeot/AppleJPEGGainMap/blob/master/HDR.jpg) を Linux CLI で確認した。このサンプルの Apple gain map 識別子は一次 JPEG の EOI より後にあり、現行の走査範囲では HDR 警告は出ず、525×361 から 16×11 のサムネイルを生成した。これは現仕様の検出限界であり、MPF 参照先を解析していない。他の Apple 実画像や Android／Windows の結果は未検証。
+- [ICC 4.4 仕様](https://www.color.org/specifications/ICC.1-2022-05.pdf) の `cicp` が HDR を指定できることを確認し、sRGB の行列・トーンカーブと矛盾する PQ／HLG や不正な `cicp` を無視しないようにした。ICC の未対応・判定不能として警告する。合成 ICC の単体試験と、PNG／JPEG／WebP の CLI 描画・サムネイルで PQ 指定の警告と画素維持を確認した。Linux の Rust workspace テスト・Clippy・rustfmt、Windows クロスビルド、Android 両 ABI ビルド、Android 14 x86_64 エミュレーターの JNI 試験21件が成功。Windows と Android arm64 の実機は未検証。
+- ICC 公開の別の LUT 型 [sRGB v4 Appearance](https://registry.color.org/rgb-registry/srgb_appearance) を判別対象に追加し、PNG／JPEG／WebP の CLI 描画・サムネイルで警告なしと画素維持を確認した。Linux の Rust workspace テスト・Clippy・rustfmt、Windows クロスビルド、Android 両 ABI ビルド、Android 14 x86_64 エミュレーターの JNI 試験21件が成功。一般的な LUT の判定方法も調査したが、moxcms と Pillow／LittleCMS による試行では公式 sRGB v4 preference を sRGB v2 に変換した場合も大きな RGB 差が出た。ICC 自身も [v4 と v2 のレンダリング意図と黒点の差](https://www.color.org/ICC_White_Paper_26_Using_the_V4_sRGB_ICC_profile.pdf)を説明しているため、少数の色を変換して同一と見なす方法は採用していない。一般の LUT 型と Windows／Android arm64 実機での検証は引き続き未完了。
+- RGB LUT の判定に `moxcms` を追加し、公式 sRGB v4 の２種と行列型 sRGB を参照して、３つのレンダリング意図における全 8-bit RGB 入力の変換結果を比較する。成分差 2/255 以下を量子化誤差として許容し、D2B の前向き変換や矛盾した CICP は警告する。比較は画素の変換に使わない。LUT の一部を変えた入力で微小差の許容と局所的な大きい差の拒否を Linux の単体試験で、微小差の許容を CLI サムネイルで確認。Linux の Rust workspace・Clippy・rustfmt、Windows クロスビルドと Android 両 ABI のビルドが成功。Linux の該当単体試験は release 0.73 秒、デバッグ版は色管理ライブラリの最適化前 25.35 秒・最適化後 3.56 秒だった。Android エミュレーターの初回試験は最適化前に長時間かかったため中断し、同じケースを最適化後の版で再実行した。Android 14 x86_64 エミュレーターでは JNI 試験22件が成功し、Gradle 実行全体は7分9秒だった。連続値の同一性・全 ICC 形式・実機性能は保証しない。
+- LUT 数値比較の根拠と制限、採用した依存関係を [設計判断](docs/decisions/0002-icc-lut-comparison.md) に記録した。
+- LUT 全色比較の途中で中止された場合、次の中止確認で `Interrupted` を返すことを決定的な単体試験で確認した。Linux CLI のサムネイルへ SIGTERM を送る試験でも、失敗終了し未完成の出力と一時ファイルを残さないことを確認。Linux の Rust workspace テスト・Clippy・rustfmt が成功。Android 14 x86_64 エミュレーターでは JNI を別スレッドから中止するケースを含む22件が成功し、未完成出力がないことを確認した。JNI 試験は後述の許容差変更より前の結果。
+- 独立した Little CMS の sRGB→XYZ 変換から 33³ の LUT を生成したところ、sRGB であるにもかかわらず参照との差が全 8-bit 値で最大約 0.00579 となり、以前の 1/255 の閾値では誤警告した。生成器と生成済み ICC を試験データに加え、閾値を 2/255 に変更して Linux の単体・CLI 試験と Android 14 x86_64 エミュレーターの JNI 試験22件で認識を確認した。Gradle 実行全体は22分20秒で、一部は他の測定と同時に走った。小さな実際の差も許容されるため、判定の限界として記録する。
+- Android の CMake が release APK にも Rust debug 静的ライブラリをリンクしていたため、Gradle の debug／release に応じた Rust ビルドとリンク先に変更した。Linux 上の Android debug／release APK ビルドは両 ABI とも成功し、生成された Ninja 定義でそれぞれのアーカイブへのリンクを確認した。release APK の署名・実機実行と性能は未検証。
+- Android 14 x86_64 エミュレーターで、最適化済み Rust 静的ライブラリの C ABI を一時プログラムから直接呼び、独立生成 LUT 入力の 2×2 サムネイルが警告なしで成功した。処理時間は 478.418 秒で、同じエミュレーター上で JNI 試験が同時実行されていた。これは JNI や実機の性能測定ではなく、エミュレーターと負荷の影響を含む。release 版の実機性能と資源使用は未検証。
+- 巨大回転画像の処理に向け、タイル LRU の線形検索を HashMap と連結リストに変える試作を比較した。Linux の 2,048×130,000、Exif 90 度回転では両方とも独立検証で全画素が一致し、同時実行時のレンダリング時間は元の実装 25.05 秒、試作 28.58 秒だった。負荷が重なる参考値だが改善を確認できず、試作は戻した。より大きな画像の試験は別途継続する。
+- 等倍・整数位置の描画で、除算と乗算の丸めによって整数画素が Lanczos の経路へ入り、透明画素の RGB が失われる場合を修正した。幅 130,000 の座標 63 と透明画素で直接読取と画素維持を確認し、幅 11 の透明 RGB を Linux CLI と Android 14 x86_64 エミュレーターの JNI サムネイル経由でも確認した。Linux の Rust workspace テスト・Clippy・rustfmt、Windows release クロスビルドと Android 両 ABI の debug／release ビルドが成功。Linux の 2,048×130,000、Exif 90 度回転では修正前後とも独立検証で全画素が一致し、同時実行時のレンダリング時間は修正前 25.56 秒、修正後 22.05 秒だった。負荷が重なる参考値であり、巨大画像と他対象の受入は継続中。
+- 130,000×130,000 の巨大 PNG 試験は作業ターンの割込み後に試験プロセスの終了を確認した。修正前の描画済み PNG を使って全画素照合を再開し、修正後は 60,038 行までの未完成一時領域を回収して同じ入力から再実行した。いずれも完了結果はまだない。
+- 巨大画像試験の進捗を、最終結果だけでなく実行中も report 隣の `*.logs/` に保存するようにした。生成・描画・照合の行数、作業領域、子プロセスの RSS／I/O、PC 全体の空きメモリ・ページキャッシュ・スワップ・pressure、空きディスクを約５秒ごとに記録し、状態とログを同期する。小画像の正常完了、疑似レンダラー実行中の SIGKILL 後のログ読取り、SIGTERM 時の中断記録と回収を確認した。C の警告チェックと Python の構文検査も成功。フリーズ時の正確な停止点・瞬間的なピークや、大きい画像の試験完了を保証するものではない。
+- JPEG の baseline／progressive と WebP の可逆／非可逆について、デコーダーが１行を呼び出し側へ渡した後の中止を検査し、中止結果と一時ファイルの回収を Linux で確認した。各対象環境での検証は引き続き必要。
+
+- Linux x86_64 で 130,000×130,000 PNG の Exif Orientation 6 描画を、試験用 cgroup のメモリ上限 2 GiB・スワップ禁止・CPU 上限１コア、renderer の仮想メモリ上限 128 MiB の下で再試験した。描画 1,591 秒、全 130,000 行の独立した画素照合に成功。５秒間隔の観測値は renderer RSS 最大 40,968,192 bytes、一時領域の割当最大 67,949,572,096 bytes、読み取り 122,701,496,320 bytes、書込み 72,513,429,504 bytes。測定値は瞬間的ピークを保証せず、この条件や Linux 以外を代表しない。詳細は `test-reports/rotated-130k-retest2.json` と同名の `.logs/` に保存した。
+- その直前の試験は描画完了後、照合用 `pngtopnm` が画像全体相当のメモリを確保しようとして試験用 cgroup の OOM に遭い、照合が中断した。カーネルログで対象が `pngtopnm` と確認できたため、libpng の行単位デコーダーに変更し、小画像の正常・強制終了・中断に関する試験３件と C の警告チェックを通した上で再実行した。前回 PC がフリーズした原因そのものは確定していない。
+- 追加調査で、この環境の `pngtopnm` は `pngtopam` へのシンボリックリンクであり、既定では画像全体をメモリに展開すると公式マニュアルで確認した。130,000×130,000 の RGBA は約 63 GiB で、制限なしで行った過去の巨大画像の照合が PC のフリーズを招いた可能性は非常に高い。ただし当時の直接測定はない。`-byrow` で行単位の読取りが可能だが、インターレース画像には制約がある。
+
+- R-61／R-62 を現行実装と試験計画に照合し、未認識の sRGB ICC は判定不能の警告として扱う現状と、sRGB に警告しない目標に対する未達を区別して記録した。CLI と Android JNI の ICC 試験に、独立した既知の画素値による色変換なしの確認を追加した。Linux では ICC 単体試験10件、３形式の CLI 描画／サムネイル試験、Exif 色指定試験、PNG メタデータ試験２件、rustfmt が成功した。Android の試験 APK はビルド成功したが、端末が接続されず `/dev/kvm` もないため、追加した JNI 試験の実行は未確認。Windows と Android arm64 実機、認識できない sRGB ICC は引き続き未検証・未達。
+
+- PNG の描画／サムネイルで、警告取得後のデコードが同じ ICC の LUT 全色比較をもう一度実行していた。デコード時は色チャンクの構造を検査し、ICC の分類は警告取得時の１回だけにした。構造検査でも IDAT 後の不正な色チャンクを拒否することを単体試験で確認し、Linux CLI の PNG／JPEG／WebP の ICC・Exif 等の描画／サムネイル試験は成功。対象 CLI 試験の経過は変更前 11.97 秒、変更後 5.02 秒だが、厳密に統制した性能測定ではない。Android／Windows 上で変更後の実行時間と挙動は未検証。
+- 上記変更後の Windows GNU クロスビルドと Android 両 ABI の debug ネイティブビルドが成功し、Android 14 x86_64 エミュレーターの JNI 22 試験が成功した。追加した既知画素の試験は、当初異なる画素パターンの試料にも同じ期待値を適用して失敗し、CLI 側では検査を別の試験へ誤配置して実際には実行していなかった。対象試料と配置を修正し、CLI と JNI の試験を再実行して成功した。Windows 実機と Android arm64 実機、release の実機性能は未検証。
+- PNG エンコードの完了処理が JPEG／WebP と異なり、完了処理の実行中に受けた中止を検査せずに戻る経路を修正した。完了処理を模した関数内で中止を発生させる単体試験、Linux のエンコーダー試験５件と rustfmt が成功。実際の libpng 完了処理の途中での中止を決定的に再現する試験と、変更後の各対象環境の検証は未実施。
+- 実際の libpng の PNG 完了処理を呼んだ直後、共通の完了後中止確認の前に中止を発生させる単体試験が Linux で成功した。libpng の関数内で中止する試験ではない。変更後の Windows GNU クロスビルドと Android 両 ABI の debug ビルド、Android 14 x86_64 の JNI 23 試験も成功。Windows と Android arm64 の実機実行は未検証。
+- JPEG 標準 XMP の `HasExtendedXMP` が指す断片が全く存在しない、または別 GUID しかない場合を判定不能として警告する。属性・要素、GUID の大小文字、不正参照や参照なし断片を扱い、名前空間の完全な XML 解析は行わない。Linux の XMP 単体試験５件と CLI 描画／サムネイル、Clippy・rustfmt が成功。Android 14 x86_64 の JNI 描画／サムネイルを含む23件と Windows GNU クロスビルドも成功。Windows と Android arm64 実機は未検証。
+
+- ICC の LUT 比較を、従来の全 8-bit RGB 点から、赤・緑・青・グレー各16段階の64パターンへ変更した。0、17、…、255 を３つのレンダリング意図で比較し、許容差 2/255 は維持する。標本外の局所的な色差は見逃し得ることを実例の単体試験で確認した。比較が短くなり 200 ms 待って実行中を前提とする CLI／JNI 中止試験は削除し、比較直後の決定的な中止試験を残した。Linux の LUT 単体６件・ICC 関連 CLI７件・Clippy・rustfmt、Windows GNU クロスビルドが成功。Android 14 x86_64 の JNI 23 件は比較ロジック変更後、標本生成部分の同等な関数抽出前に成功。Windows と Android arm64 実機は未検証。
+
+- 64パターンの標本生成を関数に分けた最終状態を含め、Linux Rust workspace の非 ignore 試験を cgroup メモリ上限 3 GiB・単一試験スレッドで実行し成功した。4 GB タイル負荷試験などの ignore 試験は実行していない。
+- WebP エンコードでは libwebp の進捗に加え、出力コールバックでも中止を確認するようにした。ネイティブエンコードの完了処理中に中止コールバックを発火させる Linux 単体試験とエンコーダー試験５件、Clippy、Windows GNU クロスビルドが成功。Android 両 ABI の debug ビルドと Android 14 x86_64 の JNI 23 件も成功したが、この JNI 試験で WebP の出力コールバック中止そのものは再現していない。Windows・Android arm64 実機は未検証。
+
+- 巨大画像ログの一時ディスク計測に、Linux procfs 経由で子プロセスが保持する unlink 済みの係数・Adam7 用ファイルを追加した。重複 FD を１回だけ数える小規模試験を含むログ試験５件が成功。５秒標本のため短時間のピークや終了済みプロセスの値は得られない。
+- Progressive JPEG 用の記録付き試験を追加し、小画像と 8,192×12,288 で生成・Exif Orientation 6 描画・独立した PNG 行デコードによる全画素照合を確認した。65,000×65,000 のグレースケール Progressive JPEG でも Linux x86_64 release CLI の回転描画と全画素照合が成功。renderer の仮想メモリ上限 128 MiB、試験全体の cgroup 上限 2 GiB・スワップ禁止・CPU １コア・低 I/O 優先度で、描画 374.78 秒。５秒標本で renderer RSS 最大 23,351,296 bytes、一時ファイル割当最大 23,785,119,744 bytes、読み取り 67,483,828,224 bytes、書込み 67,995,656,192 bytes。生成器は製品の係数退避コードを再利用するため独立した入力生成ではない。入力の展開 RGBA は約 15.7 GiB で、この PC の物理 RAM を超える試験ではない。Windows・Android の巨大 Progressive JPEG は未検証。詳細は `test-reports/progressive-jpeg-65000.json` とその `.logs/` に保存した。
+
+- 記録付き PNG 試験に行単位の Adam7 生成を追加し、17×19 と 8,192×12,288 の Exif 90 度回転と全画素照合を確認。Linux x86_64 release CLI では 65,000×65,000 Adam7 も同条件で全画素が一致した。renderer 仮想メモリ上限 128 MiB、試験 cgroup メモリ上限 2 GiB・スワップ禁止、低 I/O 優先度。ディスク待ちが上がった読み戻し中は CPU 上限を１コアから 25% に下げ、描画時に１コアへ戻した。I/O 帯域上限の設定は試みたがホストで I/O コントローラーが有効でなく、適用されていない。描画経過 618.86 秒、５秒標本で RSS 最大 23,121,920 bytes、一時ファイル割当最大 33,762,635,776 bytes、読み取り 123,600,048,128 bytes、書込み 119,571,349,504 bytes。CPU 制限が途中で変わったため性能比較には使えず、標本は瞬間的なピークを保証しない。展開 RGBA は約 15.7 GiB でこの PC の RAM は超えず、Windows・Android の巨大 Adam7 は未検証。詳細は `test-reports/adam7-png-65000.json` とその `.logs/`。
+- Adam7 生成・回転の小規模試験を含む試験ログ関連６件、PNG 生成器の C 警告チェック、Python 構文検査が成功した。
+
+- 固定 seed の座標ノイズを Progressive JPEG の試験に追加した。JPEG 品質100でも不可逆誤差があるため各成分３以内を許容し、照合器が誤差４を拒否する小規模試験も行った。Linux x86_64 の 32,768×32,768、入力 JPEG 1,139,026,702 bytes の Exif 90 度回転・全画素照合は最大成分誤差２で成功。renderer 仮想メモリ上限 128 MiB、cgroup メモリ上限 2 GiB・スワップ禁止・低 I/O 優先度。CPU 上限は当初 50%、ディスク待ちが増えた係数処理中に 25%、描画中に１コアへ変更した。描画 201.71 秒、５秒標本で RSS 最大 14,557,184 bytes、一時領域割当最大 5,996,990,464 bytes、物理読書き 18,024,656,896／18,840,125,440 bytes、キャッシュを含む論理読書き 21,597,148,820／18,839,997,366 bytes。これらは描画全体で、JPEG メタデータ走査単独の I/O ではない。生成器は製品の係数退避コードを再利用する。結果は `test-reports/progressive-jpeg-noise-32768.json` とその `.logs/`。Windows・Android 実機は未検証。
+- 資源ログに procfs の論理読書きカウンターも追加し、ページキャッシュのため物理読取りが０と記録される場合を区別できるようにした。ログ関連試験８件と C の警告チェックが成功。
+
+- JPEG の追加メタデータ走査が入力バッファを読み進めた後に中止を検出することを決定的な Linux 単体試験で確認した。さらに CLI で 512 MiB の疎ファイルを用い、`/proc/<pid>/io` の読み込み量が 8 MiB を超えた後に SIGTERM を送り、失敗終了・出力非公開・一時領域の回収を確認した。これは走査中止のための人工データで、画像デコードの成功を確認する試験ではない。JNI と Windows 実機での同段階の中止は未検証。
+
+- Android 14 x86_64 エミュレーターの JNI で、JPEG の追加メタデータ走査中の中止を確認した。512 MiB の疎ファイルを使い、通常の開始ログコールバックでスレッドを同期し、JNI 実行スレッドの procfs 読込み量が 8 MiB 以上増えてから中止を要求した。中止結果、出力非公開と一時領域の回収を確認し、既存を含む JNI 試験24件が成功。画像としてデコード可能な JPEG の試験ではなく、Android arm64／Windows 実機と他 Android バージョンは未検証。
+
+- Android 14 x86_64 JNI の JPEG 追加走査中止試験を描画に加えてサムネイルにも拡張した。JNI 実行スレッドの読み込みが 8 MiB 以上進んでから中止し、両経路の中止結果・出力非公開・一時ファイル回収と、サムネイル成功結果を通知しないことを確認。JNI 試験24件が成功。Android arm64 と Windows の実機では引き続き未検証。
+
+- JPEG 追加走査中の中止試験を Linux CLI と Android 14 x86_64 JNI の描画・サムネイル両方に拡張した。読み込みが 8 MiB 以上進んだ後に中止し、失敗／中止結果、成功結果・出力が公開されないことと作業領域の回収を確認。CLI の対象試験と Android JNI 24件が成功した。疎ファイルによる人工データであり、実機または画像としてのデコード成功は未検証。
+
+- Linux CLI の JPEG 追加走査中止を描画・サムネイル両方で確認し、成功結果と出力を公開しないことを検査した。Android 14 x86_64 JNI も同２経路で確認し、加えて PNG／JPEG／WebP 描画と WebP サムネイルの最終行進捗から中止して、出力・サムネイル結果を公開せず一時ファイルを回収することを確認した。JNI 24件が成功。最終行の中止は libwebp 圧縮中の中止を証明せず、Android arm64・Windows 実機は未検証。
+
+- Linux x86_64 で、固定 seed ノイズによる 32,768×32,768 Progressive JPEG（1,139,026,702 bytes）のメタデータ追加走査を描画と分離して測定した。release の試験専用バイナリ、仮想メモリ上限 128 MiB、cgroup メモリ上限 2 GiB・スワップ禁止・CPU 上限 50%・低 I/O 優先度。走査 1.002 秒、論理読み取り 1,139,135,311 bytes、物理読み取り 91,230,208 bytes、書込み０、試験プロセス起動からの RSS 最大 4,415,488 bytes。キャッシュ状態や CPU 制限に依存する一例であり、描画・画素照合はこの測定では行っていない。同じ生成条件の描画・照合結果は別途記録済み。Windows・Android の実機は未検証。結果は `test-reports/jpeg-metadata-scan-32768-v2.json` とその `.logs/`。
+- 上記走査用の `--profile-metadata`／`--metadata-only` と、測定のみを描画成功と混同しない小規模試験を追加。関連するログ試験９件、Clippy、rustfmt が成功。通常の API・コマンドへ測定専用入口は追加していない。
+
+- Linux x86_64 release CLI で 1,560×1,560 の座標識別 PNG を 64×64 枚（4,096 画像命令）配置し、99,840×99,840 の出力を独立した PNG 行デコードと座標計算で全画素照合した。RGBA 換算 39,872,102,400 bytes（約 37.1 GiB）、圧縮 PNG 175,524,114 bytes。renderer 仮想メモリ上限 128 MiB、cgroup メモリ上限 2 GiB・スワップ禁止・CPU １コア・低 I/O 優先度で描画 528.33 秒。５秒標本で RSS 最大 35,971,072 bytes、一時領域割当最大 817,565,696 bytes、論理読書き 41,909,645,158／41,071,431,894 bytes、物理読書き 0／41,303,748,608 bytes。物理読み取り０はキャッシュの影響を含み、瞬間ピークは標本に含まれない場合がある。入力は１枚を多数の命令で参照するため、異なるファイルを多数配置する試験ではない。Windows・Android 実機は未検証。結果は `test-reports/tiled-output-37g.json` とその `.logs/`。
+- 多数の画像命令による出力と行単位の独立した画素照合を行う記録付き試験を追加し、小画像の正常・意図的な画素不一致の検査２件、C 警告チェックと 6,400×6,400 出力も確認した。
+
+- sRGB の LUT 判定が赤・緑・青・グレー各16段階の64パターンになっていることを再確認した。Linux の対象単体試験６件が成功し、標本外の差を検出できない場合があることも確認した。次は対象 OS・実機での検証を進める。
+
+- Linux の WebP 入出力の重なりを release CLI で測定し、可逆出力を独立した libwebp 増分デコーダーと座標計算で全画素照合した。8,192×8,192 の圧縮しやすい模様では入力 25,668 bytes、レンダラーの観測 RSS 高水位 547,684,352 bytes。6,144×6,144 の固定 seed ノイズでは入力 113,264,592 bytes、観測 RSS 高水位 1,289,547,776 bytes、描画 37.11 秒。これはデコード単独ではなく、出力・圧縮入力などを含むプロセス全体の値。cgroup メモリ上限 2 GiB・スワップ禁止・CPU １コア・低 I/O 優先度、renderer 仮想メモリ上限 1,536 MiB で実行した。結果は `test-reports/webp-overlap-8192-v2.json` と `test-reports/webp-noise-overlap-6144.json`。Windows・Android 実機や最大寸法は未検証。
+- WebP の記録付き試験を追加し、照合用デコーダーを含む RSS を記録するようにした。ピークは約１秒ごとの標本、永続ログは約５秒ごとであり、終了直前のピークやページキャッシュは含まれない場合がある。4,096×4,096 ノイズで照合用デコーダーの観測高水位 216,035,328 bytes と全画素一致を確認した。結果 `test-reports/webp-noise-overlap-4096-v2.json` の描画段階の `combined_rss_bytes` は当時の記録処理の不備で 0 であり、代わりに同段階の `rss_bytes` を参照する。その後記録処理を修正した。ログ関連の小規模試験13件、WebP 小規模試験２件、C の警告チェックが成功。
+
+- WebP ネイティブデコーダーの増分入力途中の中止を、小さな画像データの前に大きな補助チャンクを置いた合成ファイルで確認した。正常時に67行すべてをデコードできることと、最初の入力ブロックの後・画像データ到達前に中止すると行を返さず中止結果になることを Linux で確認。圧縮画像データ自体の読取り途中や CLI／JNI の伝播をこの試験で証明するものではない。Rust core ライブラリ試験53件成功・２件除外、Clippy と rustfmt 確認成功。次は各プラットフォームの処理途中の中止と後片付けを検証する。
+
+- 続けて固定 seed のノイズで生成した可逆 WebP の画像データを含む最初の 16 KiB を libwebp に渡した後、中止結果となり行が公開されないことを Linux のネイティブデコーダー単体試験で確認した。最初の中止確認を通過してから２回目で中止し、入力が 16 KiB を超えることを確認している。CLI／JNI、非可逆画像の同段階と一時ファイルの回収はこの試験では確認していない。Rust core ライブラリ試験54件成功・２件除外、Clippy と rustfmt が成功。次は上位経路と対象環境を検証する。
+
+- WebP 画像データの最初の入力ブロック処理後の中止試験を非可逆にも拡張した。可逆・非可逆の双方について、先に中止なしで 256 行の正常デコードを確認し、その後の試験で画像データ処理直後の中止と行未公開を確認した。Linux の Rust core ライブラリ試験54件成功・２件除外、Clippy と rustfmt が成功。CLI／JNI、対象実機での処理途中の中止と一時ファイル回収は引き続き必要。
+
+- Linux CLI の描画・サムネイルで、可逆・非可逆 WebP のデコード途中の中止試験を追加した。1,024×1,024 の固定 seed ノイズ画像の入力 FD 位置を `/proc` で監視し、画像データの最初と末尾を除いた位置に到達後 SIGTERM を送る。４組合せすべてについて、失敗終了、進捗・成功結果・出力が公開されないことと一時領域の回収を確認した。対象テストは計６回成功し、CLI の Clippy と rustfmt も成功。監視と送信の間には競合があり、特定のネイティブ命令内での中止を保証しない。Android JNI、Windows 実機での同段階は未検証。次は JNI と対象実機の検証を進める。
+
+- Android JNI の WebP デコード中止試験を追加し、Android 14 x86_64 エミュレーターの描画・サムネイル、可逆・非可逆の４組合せで中止結果、進捗・成功結果・出力の非公開と一時領域の回収を確認した。対象スレッドの `/proc` 読取り量が 512 KiB 増えた時点で中止するため、監視と中止要求の間の競合は残る。API 29 以下では Bitmap で非可逆のみ生成する。互換性修正後の JNI 25件はすべて成功、試験 APK のビルド成功。初回は AVD がゲスト RAM を 4 GiB に引き上げたため cgroup 4 GiB に達してエミュレーターが終了し、試験開始前に失敗した。再試験は cgroup 最大 8 GiB・スワップ禁止・CPU ２コアで成功し、終了後にエミュレーターを停止した。Windows・Android arm64 実機と API 29 以下の可逆入力は未検証。次は残る対象環境と中止経路を検証する。
+
+- ICC の既知 LUT プロファイルで長い `mluc` 説明文や重複参照を検証する途中にも中止を確認し、色変換タグのハッシュも 16 KiB ごとに中止を確認するようにした。8,192 文字の説明文を途中で決定的に中止する単体試験を追加。Linux の ICC 関連単体13件・CLI 関連６件、Clippy と rustfmt、Windows GNU と Android 両 ABI のクロスビルドが成功。JPEG 断片連結・WebP プロファイル読取り・トーンカーブ評価の実行途中の中止、JNI と Windows／Android 実機で今回の変更を通した試験は未検証。次はこれらを確認する。
+
+- JPEG の ICC 断片連結、WebP の ICC 読取り、8,192 点のトーンカーブ評価のそれぞれの途中から中止が `Interrupted` として伝播する決定的な Linux 単体試験を追加した。WebP の読取りは最後のブロック直後にも中止を確認する。Rust core ライブラリ試験58件成功・２件除外、ICC 関連 CLI 試験６件、Clippy と rustfmt、Windows GNU と Android 両 ABI のクロスビルドが成功。これらは内部処理の中止を確認する試験であり、CLI／JNI の各形式で同じ途中段階を再現したものではない。Windows・Android 実機でも未検証。次は各経路と対象環境での伝播を確認する。
+
+- ICC の中止確認変更後、既知 LUT の説明文を有効な別の内容へ変更した JPEG を Android JNI の描画試験に追加した。プロファイル全体の一致ではなく `mluc` 検証と色変換タグの照合を通り、警告なしで描画されることを確認。Android 14 x86_64 エミュレーターで NativeRenderTest 25件が成功し、debug と androidTest APK のビルドも成功した。試験中のエミュレーターは cgroup 8 GiB・スワップ禁止・CPU ２コア、終了後に停止した。JNI での ICC 検査途中の中止、Android arm64 と Windows 実機は未検証。次は残る中止経路と対象環境を検証する。
+
+- 既知 ICC LUT の `mluc` 説明文について、同じ範囲への参照は一度だけ検証し、異なる重複範囲の検証量はタグサイズの８倍までとした。大量に重複する参照によるタグ照合の処理量を抑える。上限到達時は既知タグ照合で認識せず、通常の LUT 数値比較へ進むため、ICC 判定全体の処理時間の上限ではない。Linux の ICC 関連単体16件・CLI 試験６件、Clippy、rustfmt、Windows GNU と Android 両 ABI のクロスビルドが成功。今回の変更後の JNI と実機での試験、数値比較側を含む処理量の測定は未実施。次は対象経路と実機を検証する。
+
+- 重複する `mluc` 文字列範囲を含む JPEG の ICC を生成する `tests/stress/generate_icc_overlap.py` を追加した。説明文 145,424 bytes に 1,024 個の異なる重複範囲（論理参照合計 134,217,728 bytes）を作り、Linux x86_64 の debug CLI サムネイルでタグ照合から後続の判定まで実行した。ICC は判定不能として警告され、出力は成功。cgroup 512 MiB・スワップ禁止・CPU １コア、15 秒の時間上限、低 I/O 優先度で `/usr/bin/time -v` の経過 0.02 秒・最大 RSS 8,176 KiB。時間の表示分解能や入力条件に依存する一例で、すべての ICC への上限を保証しない。生成器の出力を元の試行入力とバイト一致で確認し、Python の構文確認も成功した。詳細は `test-reports/icc-overlap-resource.txt`。JNI・Windows・リリース版では未測定。次は各対象の色警告と中止を検証する。
+
+- ICC 処理と中止試験の変更後に Linux x86_64 で Rust workspace の既定テストを再実行し、139件成功・３件除外・失敗なし。除外は入力指定の巨大 JPEG プロファイル、2 GiB 超疎ファイル、4 GB タイル試験であり合格に含めない。`cargo fmt --all -- --check` と workspace 全ターゲット・全 feature の Clippy（警告をエラー）が成功。cgroup 2 GiB・スワップ禁止・CPU １コア・低 I/O 優先度、テストは単一スレッドで実行し、出力は `test-reports/p0-workspace-regression.log` に保存した。Windows・Android 実機での受入、除外した試験と直近変更後の JNI 実行は別途必要。次は残る対象環境の検証を進める。
+
+- 既定テストから除外されていた 2 GiB 超位置のタイル読書きを Linux の ext4 上で別途実行し成功した。疎ファイルの対象位置へ１画素を書き、同位置を読み、作業領域の回収を確認する試験。cgroup 512 MiB・スワップ禁止・CPU １コア・低 I/O 優先度で実行した。4 GB の全書込み試験と巨大 JPEG の入力指定プロファイルはこの実行では行っていない。次は他環境と残る除外試験を確認する。
+
+- 既定では除外される横長タイル試験を Linux x86_64 の release ビルドで実行した。100,000×10,000 画素をタイル配置に書き込み、パディング込み 4,020,486,144 bytes のファイルについてタイル境界と離れた位置の５画素を照合し、作業領域の回収を確認。全画素の読戻し試験ではない。ext4、cgroup 2 GiB・スワップ禁止・CPU １コア・低 I/O 優先度、試験時間 5.55 秒。256行ごとの進捗を `test-reports/p0-wide-tile.log` に記録した。rustfmt 確認成功。Windows・Android 実機の同条件、全画素の独立照合、今回の試験における厳密なピーク資源は未測定。次は対象環境の受入を進める。
+
+- PNG・JPEG・可逆 WebP の非正方形 3×2 入力に Exif Orientation 1〜8 を付けた独自試験画像24個を Pillow で生成した。独立した文字配置表と JPEG 別デコーダーの期待画素を用い、Linux x86_64 CLI と Android 14 x86_64 JNI の描画・サムネイルで、正立後の元画像寸法・出力寸法・全画素を確認した。PNG／可逆 WebP は完全一致、JPEG は各成分差３以内。CLI の48組合せ、JNI を含む NativeRenderTest 26件が成功し、24画像の Exif 値も独立確認した。Android エミュレーターは cgroup 8 GiB・スワップ禁止・CPU ２コアで実行し、終了後に停止した。Windows・Android arm64 実機、非可逆 WebP と巨大画像の全方向は未検証。次は残る対象環境を確認する。
+
+- Exif ８方向の試験に非可逆 WebP を追加した。3×2 の独自画像を Pillow で生成し、別デコーダーで展開した期待画素と比較。Linux CLI の描画・サムネイルは PNG／JPEG／可逆・非可逆 WebP の計64組合せが成功し、Android 14 x86_64 JNI の NativeRenderTest 26件も成功した。非可逆 WebP と JPEG は成分差３以内、PNG と可逆 WebP は完全一致。32画像の寸法と Exif 値を確認し、Android エミュレーターは cgroup 8 GiB・スワップ禁止・CPU ２コアで実行後に停止した。Windows・Android arm64 実機と巨大画像の全方向は未検証。次は残る対象環境を確認する。
+
+- Exif ８方向の試験にリトルエンディアンの TIFF を追加し、PNG・JPEG・可逆／非可逆 WebP の両バイト順、描画・サムネイルについて Linux CLI 128組合せの寸法・全画素が成功した。Android 14 x86_64 JNI の NativeRenderTest 26件も成功し、64入力の Exif 値を独立確認した。エミュレーターは cgroup 8 GiB・スワップ禁止・CPU ２コアで実行し、試験後に停止した。Windows・Android arm64 実機、巨大画像の全方向は未検証。Wine は現在 PATH 上に存在せず補助試験も未実行。次は残る対象環境の確認を進める。
+
+- Exif ８方向・両バイト順の試験に Adam7 PNG と progressive JPEG を追加した。独自生成の 3×2 入力について、Linux CLI の描画・サムネイル計192組合せで寸法と全画素を照合し、Android 14 x86_64 JNI の NativeRenderTest 26件も成功。96画像の寸法・Exif 値と Adam7／progressive 指定を独立確認した。入力生成には Pillow と ImageMagick を使用。エミュレーターは cgroup 8 GiB・スワップ禁止・CPU ２コアで実行し終了後に停止した。Windows・Android arm64 実機および巨大画像の全方向は未検証。次は残る対象環境を確認する。
+
+- ICC 説明文の重複測定に対照を追加した。Linux CLI サムネイルで短い説明文と同一範囲を1,024回参照する分割 ICC は警告なしで認識し、異なる重複範囲の入力は警告し、３ケースとも期待画素を維持した。同一範囲のケースを cgroup 512 MiB・スワップ禁止・CPU １コア・15 秒上限で測定し、経過 0.01 秒、最大 RSS 7,920 KiB。初回は前の出力が残っていたため `File exists` で失敗し、出力を削除して再試験した。Python の CLI 回帰試験と構文確認が成功。これは一組の合成データであり、すべての ICC の正当性や処理時間は保証しない。JNI・Windows・Android arm64 実機は未検証。次は対象環境の確認を進める。
+
+- 短い説明文・同一範囲の反復・異なる重複範囲を含む JPEG ICC の３ケースを Android JNI の描画・サムネイル試験に追加した。Android 14 x86_64 エミュレーターで前２者は警告なし、異なる重複範囲は警告し、サムネイルの寸法と両経路の画素を確認。NativeRenderTest 26件と試験 APK ビルドが成功した。エミュレーターは cgroup 8 GiB・スワップ禁止・CPU ２コアで実行し、終了後に停止した。Windows・Android arm64 実機と今回の入力での JNI 処理途中の中止・厳密な資源測定は未検証。次は対象実機と残る中止経路を検証する。
+
+- PATH 上には Wine がなかったが、既存の Steam Proton Experimental に同梱された Wine 11.0 で Windows GNU debug CLI を補助実行できた。既存の Unicode パス・描画・サムネイル試験、PNG／JPEG／可逆・非可逆 WebP の Exif 両バイト順・８方向の描画／サムネイル計192組合せ、ICC 重複参照３ケースの警告と画素が成功した。Exif の各ケースは `test-reports/p0-wine-exif.log` に記録。cgroup 1 GiB・スワップ禁止・CPU １コア、試験別の時間上限、一時 Wine prefix で実行し、終了後にプロセス不在を確認して prefix を削除した。試験スクリプトに Wine 引数を追加後、Linux ネイティブでも同じ Exif と ICC の回帰が成功。Wine は Windows 実機ではなく、Windows 11 実機、Windows 固有の中止、Android arm64 実機は未検証。次は実機と残る中止経路を確認する。
+
+- Windows 協調中止テストがクロスコンパイル時にビルドホストの CLI パスを埋め込む問題を修正し、テスト実行ファイルの親ディレクトリから Windows CLI を探すようにした。Windows GNU テストのクロスビルドと rustfmt が成功。Proton 付属 Wine 11.0 で CTRL_BREAK_EVENT の補助試験を２回実行したところ、送信は成功したが描画が30秒以内に中止せず、テストは失敗し強制終了したため、サムネイル側は実行されていない。ログは `test-reports/wine-windows-cancel.log`。独立した Windows API の小プログラムでも送信成功後に子が登録ハンドラーによる正常終了をせず終了コード１となった。端末なしでは AllocConsole 自体がエラー５となった。独立プログラムの MinGW 警告チェックは成功、ログは `test-reports/wine-console-probe-tty.log` と `test-reports/wine-console-probe.log`。Wine の特性か CLI の実機上の問題かは未確定で、Windows 11 実機での CTRL_BREAK_EVENT／CTRL_C_EVENT と両経路の回収は未検証。cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限を設定し、試験プロセス不在を確認して一時 Wine prefix を削除した。次は実機で原因を切り分ける。
+
+- Wine 11.0 の Windows コンソール中止失敗を、仮想ディスプレイと独立した Windows API プログラムで追加切り分けした。端末なしでは `AllocConsole` がエラー５、端末付きでは `GenerateConsoleCtrlEvent` が成功を返したが、子がハンドラー内で通知する独立イベントは６秒でタイムアウトし、子の終了コードは１だった。結果は `test-reports/wine-console-delivery.log`。これは今回の Wine と仮想コンソール条件で独立試験も期待どおり動かなかった証拠であり、Windows 実機で CLI が正常と証明するものではない。独立検査プログラムの MinGW 警告チェックが成功。cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限で実行し、一時 Wine prefix を削除した。次は Windows 実機の CTRL_BREAK_EVENT／CTRL_C_EVENT と出力回収を確認する。
+
+- Windows CLI の `CTRL_C_EVENT` 試験を追加した。子専用コンソールへテスト側を接続して自身は Ctrl+C を無視し、描画・サムネイルそれぞれの中止・出力非公開・一時ファイル回収を確認する。Windows GNU のクロスビルド、対象テストの Clippy、rustfmt が成功。Proton Wine 11.0 と仮想ディスプレイで２回成功した。共通化後の `CTRL_BREAK_EVENT` は同条件で再び描画の中止を待って30秒で失敗し、サムネイルに到達しなかった。ログは `test-reports/wine-windows-control-c.log`、`test-reports/wine-windows-control-c-repeat.log`、`test-reports/wine-windows-control-break-xvfb.log`。cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限で実行し、一時 Wine prefix を回収した。Wine は実機ではないため、両イベントの Windows 11 実機検証は引き続き必要。次は実機で `CTRL_BREAK_EVENT` を切り分ける。
+
+- Wine 11.0 の `CTRL_BREAK_EVENT` を独立した Windows API プログラムで、子プロセスグループ指定と子専用コンソールへのブロードキャストの両方で追加調査した。グループ指定では親の送信呼出しは戻ったが子ハンドラーの通知はなく、ブロードキャストでは親が送信直前まで進んだ後に終了し、親・子のハンドラー実行は記録されなかった。到達点はそれぞれ `test-reports/wine-break-group.parent`／`.child`、`test-reports/wine-break-broadcast.parent`／`.child`。初回の親子共通ファイルではログが競合したため、再試験は親子別に記録した。仮想ディスプレイ、cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限付きで実行し、MinGW 警告チェックが成功。Wine 環境での独立試験の結果であり、原因の断定や Windows 実機での CLI の合否はできない。試験プロセス不在を確認して一時 prefix を削除した。次は Windows 実機で検証する。
+
+- Windows GNU 向け Rust core 単体試験をクロスビルドし、Proton Wine 11.0 で既定59件が成功、疎ファイル試験１件は既定では除外された。除外された 2 GiB 超位置の疎タイル読書きは ext4 上で別途実行し、１画素の読戻しと作業領域の回収が成功。各試験は cgroup 1 GiB・スワップ禁止・CPU １コア・低 I/O 優先度・120秒上限で実行し、`test-reports/wine-core-tests.log` と `test-reports/wine-sparse-tile.log` に記録した。試験後に Wine プロセス不在を確認し一時 prefix を削除。Wine は Windows 実機ではなく、Windows 11 実機の巨大画像・協調中止や Android arm64 実機は未検証。次は残る対象実機と CLI 境界を確認する。
+
+- Windows GNU 向け Rust core の統合テストをクロスビルドし、Proton Wine 11.0 で12スイート45件が成功、4 GB 書込み試験１件は既定で除外された。除外された 100,000×10,000 の横長タイル試験を release バイナリで別途実行し、パディング込み 4,020,486,144 bytes の書込み、５箇所の読戻し、一時領域の回収が 6.09 秒で成功。全画素読戻しや厳密な資源ピークの測定ではない。cgroup 1 GiB・スワップ禁止・CPU １コア・低 I/O 優先度、時間上限付きで実行し、`test-reports/wine-core-integration.log` と進捗を含む `test-reports/wine-wide-tile.log` に記録した。Wine プロセスの終了を確認して一時 prefix を削除。Windows 11・Android arm64 実機は未検証。次は実機の受入と残る CLI 境界を確認する。
+
+- Windows 向け CLI 統合テストが Linux ビルドホストの埋込みパスを使わず、テスト実行ファイルから CLI とリポジトリを探せるようにした。Wine で初回実行すると文字計測・文字描画の２件が、試験コード内でタイル画像を保持したまま一時ディレクトリを削除して失敗したため、画像を先に解放するよう修正。再試験では失敗時のディレクトリと Wine 内 PID 再利用による衝突が順に発生し、それぞれ回収してから再実行した。最終的に Wine 11.0 で引数・描画・文字計測・文字描画の４スイート23件が成功。既知の Wine `CTRL_BREAK_EVENT` 失敗を含む `windows_cancel` は一括実行から除外し、別途の結果を維持する。ログは `test-reports/wine-cli-integration.log` と `-v2`／`-v3`／`-v4`。Linux CLI の28件、Linux／Windows 対象 Clippy、rustfmt、Windows クロスビルドも成功した。Wine は cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限、Linux は 2 GiB で実行し、一時 Wine prefix を削除。Windows 11 実機と Android arm64 実機は未検証。次は実機の受入と残る中止経路を確認する。
+
+- Linux x86_64 でプロジェクト内の C コーデック・フォント・ファイル操作８オブジェクトを GCC AddressSanitizer で計装し、Rust core の既定単体・統合テスト107件が成功、３件は大容量・計測用として除外された。ASan／LeakSanitizer のエラー報告なし。計装オブジェクトの確認結果は `test-reports/asan-instrumented-objects.txt`、試験出力は `test-reports/asan-core.log`。初回は Rust の `-nodefaultlibs` により ASan ランタイムがリンクされず失敗し、`-lasan` と対象テストの `LD_PRELOAD` を明示して再試験した。ext4 の独立ターゲット、cgroup 2 GiB・スワップ禁止・CPU １コア・低 I/O 優先度・時間上限で実行し、試験後に一時ビルド領域を削除した。Rust 本体とシステムの libpng／libjpeg／libwebp／FreeType は ASan 計装していないため、依存ライブラリを含む全体のサニタイザー受入には不足する。Windows・Android のサニタイザーと実機も未検証。次は依存ライブラリを含む計装方法と対象環境の確認を進める。
+
+- ローカルの vcpkg 作業領域に既にあった zlib v1.4・libpng 1.6.59・libjpeg-turbo 3.2.1・libwebp 1.6.0・FreeType 2.15.0 のソースを、追加ダウンロードせず一時領域へ ASan 計装の静的ライブラリとして構築した。プロジェクト C コードと共にリンクし、Linux x86_64 の core 単体・統合107件、文字計測・描画 CLI ４件が成功、ASan／LeakSanitizer のエラー報告なし。core の３件は大容量・計測用として除外。各 C アーカイブの ASan シンボルと、テスト実行ファイルがシステムの画像ライブラリを動的リンクしていないことを `test-reports/asan-deps-instrumentation.txt` に確認した。JPEG SIMD と FreeType の bzip2・PNG・HarfBuzz・Brotli は無効、Rust 自体は未計装のため、配布構成全体や実機の受入を証明しない。構築と試験は ext4・cgroup 2 GiB・スワップ禁止・CPU １コア・低 I/O 優先度・時間上限で実行。詳細は `test-reports/asan-deps-build.log`、`asan-deps-core.log`、`asan-deps-text.log`、再現手順は `docs/asan-c-dependencies.md`。次は配布構成と対象実機での検証を進める。
+
+- Linux のシステム C ライブラリを使い、Valgrind Memcheck で core の106件と文字計測・描画 CLI の４件を確認した。core は大容量試験３件を既定で除外し、書込み回数の１件を別途除外した。CLI は子プロセスを含む25件のログでメモリエラー０件・確定的リーク０件だったが、Rust のテストスレッド由来の64 bytes と CLI のシグナル処理スレッドの TLS に関係する320 bytes がそれぞれ `possibly lost` と報告されており、リークがないことを証明するものではない。初回の書込み回数試験は Valgrind 下で134回となり上限70回を超えたため、除外して再実行し、通常実行では成功した。`test-reports/valgrind-core.log`、`valgrind-core-v2.log`、`valgrind-text-v3.log` と `valgrind-text-processes/` に結果を保存。cgroup 2 GiB・スワップ禁止・CPU １コア・低 I/O 優先度・時間上限で実行した。Windows・Android の実機は未検証で、次は残る対象環境と未確認の資源・中止条件を確認する。
+
+- Progressive JPEG の係数退避に初めてアクセスした時点で中止を返す決定的な単体試験を追加した。最初の画素行を通知せず中止コードを返し、作業ファイルを回収することを Linux の小画像で確認した。対象単体試験、core の全ターゲット Clippy、rustfmt が成功。CLI／JNI と巨大 Progressive JPEG の同じ段階、Windows・Android 実機は未検証。次はそれぞれの経路と対象環境を確認する。
+
+- Linux CLI の Progressive JPEG 中止試験 `tests/integration/progressive_cancel_cli.py` を追加した。Pillow で生成した 4096×4096 の単色画像を使い、unlink 済みの係数退避ファイルを `/proc/<pid>/fd` で観測後、描画・サムネイルそれぞれに SIGTERM を送り、中止メッセージ、進捗・成功結果と出力の非公開、一時領域の回収を確認した。cgroup 1 GiB・スワップ禁止・CPU １コア・90秒上限・低 CPU 優先度で２回成功。観測と送信の間に競合があり、係数処理中の特定命令で中止した保証ではない。巨大画像、JNI と Windows・Android 実機は未検証。次は残る対象経路と実機を確認する。
+
+- Android JNI の Progressive JPEG 中止試験を追加した。4096×4096 の単色試験画像で、描画・サムネイルの係数退避ファイルを観測後に中止し、進捗・成功結果・出力の非公開と作業領域の回収を確認する。初回はファイルを観測できなかった。アプリ領域のパス別名を考慮して共通部分で判定するよう修正後、Android 14 x86_64 エミュレーターの NativeRenderTest 27件と試験 APK ビルドが成功したが、初回失敗の原因は断定できない。ログは `test-reports/android-progressive-coeff.log`。エミュレーターは cgroup 8 GiB・スワップ禁止・CPU ２コア、Gradle は 3 GiB・CPU １コア・時間上限で実行し、終了後に停止した。観測と中止の間には競合があり、特定命令中の中止を保証しない。巨大画像と Android arm64 実機は未検証。次は残る対象環境を確認する。
+
+- Progressive JPEG の係数退避への初回アクセス中止を、システムの JPEG ライブラリをリンクした Linux core 単体試験として Valgrind Memcheck でも実行した。試験１件成功、メモリエラーと確定的リークは０件。Rust テストハーネスのスレッド関連に `possibly lost` 64 bytes の報告が残る。結果は `test-reports/valgrind-progressive-cancel.log`。cgroup 2 GiB・スワップ禁止・CPU １コア・時間上限で実行。ローカルには JPEG SIMD の再ビルド用 nasm／yasm が見つからず、SIMD を含む ASan 構成や実機の検証は引き続き未完了。次はそれらの準備と対象環境の受入を進める。
+
+- Ubuntu の nasm 2.16.01 パッケージを明示的に一時領域へ取得・展開し、システムにインストールせず libjpeg-turbo 3.2.1 を SIMD 有効・C 部分を ASan 計装して構築した。初回は JPEG 62 のヘッダーとシステムの JPEG 8 ライブラリが混在して２件失敗したため、JPEG 8 ABI に揃えて再構築し、`ldd` で試験用ライブラリと ASan を確認した。再試験では Linux core の108件が成功、３件は大容量等のため除外、ASan のエラー報告なし。GDB で画像デコード時の `jsimd_idct_islow_avx2` 到達も確認した。ビルド、初回・再試験と GDB のログは `test-reports/asan-jpeg-simd-build.log`、`asan-jpeg-simd-core.log`、`asan-jpeg-simd-core-v2.log`、`asan-jpeg-simd-gdb.log`。メモリ 2 GiB・スワップ禁止・CPU １コア・時間上限を設定。手書き SIMD アセンブリと Rust は ASan 計装されず、他の C 依存はシステムの非計装ライブラリであり、全体や実機の完全なメモリ安全性を証明しない。次は残る対象環境を確認する。
+
+- 4096×4096 の単色 Adam7 PNG を試験用に生成し、Linux CLI と Android JNI の描画・サムネイルで退避ファイルを観測後に中止した。両経路で進捗・成功結果・出力が公開されず、一時領域が回収された。CLI の試験を Progressive JPEG と共通化し両形式で成功、Android 14 x86_64 エミュレーターの NativeRenderTest 28件が成功。結果は `test-reports/linux-adam7-cancel.log`、`linux-progressive-cancel-regression.log`、`android-adam7-cancel.log`。画像生成はメモリ 512 MiB、CLI は 1 GiB、エミュレーターは 8 GiB、Gradle は 3 GiB の cgroup 上限を設け、スワップ禁止・CPU 上限・時間制限を設定して実行し、エミュレーターは試験後に停止した。観測と中止の間の競合はあり、巨大画像や Android arm64・Windows 実機は未検証。次は残る対象環境を確認する。
+
+- ローカルにある実 ICC を指定して CLI の描画・サムネイルを確認する `tests/integration/icc_real_profiles_cli.py` を追加した。Ubuntu の colord-data 1.4.7 の sRGB、Adobe RGB、ProPhoto RGB、Rec.709、赤緑入替と libgs-common 10.02.1 の sRGB を、Pillow 10.2.0 で生成した PNG／JPEG／WebP に埋め込み、Linux の36組合せで期待どおりの警告と、Pillow の色変換なしデコードに対し成分差２以下の画素を確認した。ログは `test-reports/linux-real-icc-profiles.log`。メモリ 512 MiB・スワップ禁止・CPU １コア・時間上限で実行。対象は６プロファイルと小画像であり、他の ICC、JNI、Windows・Android 実機の受入は未検証。次は残る対象環境とプロファイルを確認する。
+
+- colord-data 由来の sRGB １種・非 sRGB ４種を埋め込んだ PNG／JPEG／WebP の小画像と、Pillow の色変換なしデコードによる期待画素を試験用に用意した。Android JNI の描画・サムネイルで30組合せについて警告、寸法と成分差２以下の画素を確認し、Android 14 x86_64 エミュレーターの NativeRenderTest 29件が成功。入力のライセンス・生成方法は `tests/fixtures/real-icc/README.md`、ログは `test-reports/android-real-icc.log`。エミュレーターはメモリ 8 GiB・CPU ２コア、Gradle は 3 GiB・CPU １コアの cgroup 上限とスワップ禁止・時間制限で実行し、終了後にエミュレーターを停止した。Android arm64・Windows 実機や全 ICC 形式は未検証。次は残る対象環境を確認する。
+
+- 実 ICC の CLI 試験に Wine 対応を追加し、Windows GNU debug CLI を Proton Wine 11.0 で補助確認した。Linux と同じ colord と Ghostscript 由来の sRGB ２種・非 sRGB ４種について、PNG／JPEG／WebP の描画・サムネイル計36組合せで警告、寸法と成分差２以下の画素が期待どおりだった。Wine 対応追加後の Linux 回帰も sRGB・Adobe RGB の12組合せで成功。ログは `test-reports/wine-real-icc-profiles.log` と `linux-real-icc-wine-option-regression.log`。Wine は隔離 prefix、cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限で実行し、終了後に wineserver と prefix を回収した。Wine は Windows 実機ではなく、他の ICC・Windows 11 実機・Android arm64 実機は未検証。次は対象実機を確認する。
+
+- 公開の [Ultra HDR グレーチャート](https://github.com/imazen/codec-corpus/blob/main/ultrahdr-conformance/valid/jpeg/awesome-gain-maps/gain_mapped-test_chart-gray_51.jpg) と [Apple HDR サンプル](https://github.com/grapeot/AppleJPEGGainMap/blob/master/HDR.jpg) を使い、Linux CLI と Windows GNU CLI の Wine 補助試験で描画・サムネイルを確認した。前者は HDR 警告あり、後者は一次画像 EOI 後に識別子があるため警告なしで、どちらも等倍出力の標準画像部分は Pillow の色変換なしデコードと成分差２以下だった。試験 `tests/integration/hdr_real_cli.py` の初回は Pillow が前者を MPO と識別することに未対応で失敗し、対応後の再試験が成功。ログは `test-reports/linux-real-hdr-cli.log`、`linux-real-hdr-cli-v2.log`、`wine-real-hdr-cli.log`。Linux は cgroup 512 MiB、Wine は 1 GiB、共にスワップ禁止・CPU １コア・時間上限で実行し、隔離 Wine prefix を回収した。これは２画像の範囲であり、HDR の再現、Apple HDR の一般的検出、Android JNI や実機での検証ではない。次は残る実画像と対象環境を確認する。
+
+- 公開 Ultra HDR グレーチャートと Apple HDR サンプルをリポジトリへ追加せず、Pillow による色変換なし期待 RGB と共に Android の試験用アプリ領域へ一時配置した。明示オプションで実行する JNI 試験を追加し、Android 14 x86_64 エミュレーターで両サンプルの描画・サムネイルを確認。Ultra HDR は警告あり、Apple は現行走査範囲で警告なし、等倍描画の全画素は期待値と成分差２以下だった。外部サンプル試験を含む NativeRenderTest 30件と APK ビルドが成功し、`test-reports/android-real-hdr.log` と `android-real-hdr-build.log` に記録した。エミュレーターは cgroup 8 GiB・CPU ２コア、Gradle は 3 GiB・CPU １コア、スワップ禁止・時間上限で実行。Gradle の試験終了時にアプリがアンインストールされ、追加のアプリ内データ削除は対象パッケージなしとなった。エミュレーターは停止し、ホストの期待 RGB 一時ファイルも削除した。２画像に限定した確認であり、Android arm64 実機と HDR 再現は未検証。次は残る対象環境を確認する。
+
+- 巨大画像試験の共通監視に任意の `--min-available-mib` と `--max-io-full-avg10` を追加した。子プロセス実行中と PNG／JPEG の入力コピー中に空きメモリ・I/O pressure を確認し、閾値到達または監視値取得失敗時は理由を永続記録して子プロセスを終了する。主・補助プロセスの終了、低メモリ、既存の中断・記録を含む小規模テスト15件が成功。小画像で意図的に閾値を超えた実行でも `guard_triggered` と理由を記録し失敗として終了した。ログは `test-reports/stress-guard-tests.log` と `guard-e2e.json.logs/`。いずれも cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限で実行。監視は約１秒間隔、I/O 指標は10秒平均であり、急激な負荷や I/O の停止を防ぐ保証はない。現在のユーザー cgroup では I/O 帯域制限を設定できないため、物理 RAM 約58.5 GiB を超える巨大 PNG の再試験は今回実行していない。次は十分な I/O 制御と対象実機を確保して受入を進める。
+
+- Windows GNU 向け core の現行単体テストをクロスビルドし、Proton Wine 11.0 で `codecs::decode::tests` の６件が成功した。通常 PNG の行間、Adam7 のパス、baseline／progressive JPEG の行出力と progressive JPEG の係数アクセス、WebP の入力ブロック・出力行での中止を含み、該当テストの一時ファイル回収も確認した。`test-reports/windows-core-cancel-build.log` と `wine-native-codec-cancel.log` に記録。隔離 Wine prefix、cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限で実行し、終了後に prefix と wineserver を回収した。Wine は実機ではなく、CLI の CTRL_BREAK_EVENT や Windows 11 実機での中止は未検証。次は対象実機を確認する。
+
+- 行列／トーンカーブ方式の sRGB ICC で、色判定に直接使わないタグが範囲外でも sRGB と判定され得る問題を修正した。行列型・LUT 型の共通検査で全タグの範囲、最小８バイト、タグ表への重なりと署名重複を検査し、異なる署名の同一データ共有は許可する。範囲外・表内参照・短いタグ・署名重複を単体試験に追加し、説明タグを壊した実 sRGB を PNG／JPEG／WebP に埋め込んで描画・サムネイルの警告と画素を確認した。Linux core 単体61件成功・２件除外、Rust workspace Clippy・rustfmt、Linux CLI、Windows クロスビルドと Wine 補助試験、Android 14 x86_64 エミュレーターの JNI 29件が成功。ログは `test-reports/linux-invalid-icc-tag.log`、`wine-invalid-icc-tag.log`、`android-invalid-icc-tag.log`。CLI は cgroup 512 MiB、Wine は 1 GiB、エミュレーターは 8 GiB、Gradle は 3 GiB、スワップ禁止・CPU 上限・時間上限で実行し、Wine とエミュレーターを停止した。Android arm64 と Windows 実機、全種類の不正 ICC は未検証。次は対象環境の受入を進める。
+
+- 行列型 ICC がヘッダーの主バージョンとプロファイルクラスを検査せず、デバイスリンクなどを sRGB と誤認し得る問題を修正した。主バージョン２／４と入力・表示・出力・色空間クラスを対象とし、デバイスリンク、抽象、名前付き色、未知クラスや未対応バージョンは警告する。Linux core 単体62件成功・２件除外、Clippy・rustfmt が成功。実 sRGB のクラスまたはバージョンを変更した PNG／JPEG／WebP の描画・サムネイルで警告と画素を確認し、Linux CLI、Windows 向け CLI の Wine 補助試験、Android 14 x86_64 JNI 29件が成功。ログは `test-reports/linux-icc-header.log`、`wine-icc-header.log`、`android-icc-header.log`。cgroup のメモリ・CPU 上限、スワップ禁止と時間上限を設定し、Wine とエミュレーターを停止した。Windows・Android arm64 実機は未検証。次は残る対象環境を確認する。
+
+- Android 16／API 36 の x86_64 エミュレーターで NativeRenderTest の既定29件が成功した。ICC・合成 HDR・各形式、Exif、描画、サムネイル、中止などを含む。外部実 HDR サンプルは別途明示指定が必要で今回の29件には含まれない。ログは `test-reports/android-api36-native.log` と `android-api36-emulator.log`。エミュレーターは cgroup 8 GiB・CPU ２コア、Gradle は 3 GiB・CPU １コア、スワップ禁止・時間上限で実行し、試験後にエミュレーターを停止した。x86_64 エミュレーターは Android arm64 実機の代替ではなく、Windows 実機も未検証。次は対象実機の受入を進める。
+
+- 最小対応 Android 8.0／API 26 の Google APIs x86_64 システムイメージを既存の承認済み SDK ライセンスを使って ext4 の一時 SDK に取得し、隔離 AVD で NativeRenderTest の既定29件が成功した。ICC・HDR 警告、各形式、Exif、描画・サムネイルと中止を含む。API 29 以下の Bitmap API に可逆 WebP エンコード指定がないため、該当するデコード途中中止試験の入力は非可逆 WebP のみ。最初は AVD が既存 SDK を参照して起動できず、一時 AVD のパスを修正して再起動した。ログは `test-reports/android-api26-emulator.log`、`android-api26-emulator-v2.log`、`android-api26-native.log`。エミュレーターは cgroup 6 GiB・CPU ２コア、Gradle は 3 GiB・CPU １コア、スワップ禁止・時間上限で実行し、終了後に一時 SDK と AVD を削除した。x86_64 エミュレーターは Android arm64 実機や Windows 実機の代替ではない。次は対象実機と API 29 以下の可逆 WebP 中止入力を確認する。
+
+- API 29 以下の WebP デコード途中中止試験に可逆入力を追加した。Bitmap の PNG から製品 renderer の品質100で可逆 WebP を生成し、非可逆入力と共に RIFF の画像チャンクで方式を確認した上で、描画・サムネイルの中止、出力非公開と作業領域回収を検査する。Android 8.0／API 26 と Android 14／API 34 の x86_64 エミュレーターで NativeRenderTest 各29件が成功。API 34 の初回は先頭40バイトに画像チャンクがあると仮定した試験側の判定が失敗し、チャンクを順に読むよう修正して両 API で再試験した。ログは `test-reports/android-api26-lossless.log`、`android-api26-lossless-v2.log`、`android-webp-lossless-api34.log`、`android-webp-lossless-api34-v2.log`。エミュレーターと Gradle はメモリ・CPU 上限、スワップ禁止・時間上限で実行し、一時 SDK と AVD を回収した。可逆入力は製品側で生成したものであり独立エンコーダーによる大画像試験ではない。Android arm64 実機は未検証。次は実機を含む残る受入を確認する。
+
+- Windows の協調中止試験で、CLI が最初の進捗を出さない場合に無期限待ちとなる問題を修正した。進捗待ちを30秒に制限し、タイムアウト時に子を終了・回収する。進捗を出さない子のタイムアウトテストと既存の CTRL_C 描画・サムネイル試験は Proton Wine 11.0 で成功し、Windows クロスビルド、対象 Clippy、rustfmt も成功。ログは `test-reports/wine-progress-timeout.log`。Wine は隔離 prefix、cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限で実行した。Windows 実機で再現するための実行手順を README に追加したが、CTRL_BREAK_EVENT と CTRL_C_EVENT の Windows 11 実機受入は未実施。次は実機で実行する。
+
+- ICC 検査と Windows 協調中止試験の変更後、Linux の Rust workspace 既定テストを再実行し、23スイート142件成功・失敗０件・大容量／計測用３件除外となった。workspace の全ターゲット・全 feature Clippy と rustfmt の確認も成功。ログは `test-reports/rust-workspace-current.log` と `rust-clippy-current.log`。試験は cgroup 3 GiB、Clippy は 2 GiB、いずれもスワップ禁止・CPU １コア・時間上限で実行した。除外項目と Windows・Android 実機の受入はこの結果に含まれない。次は対象実機と残る巨大画像条件を確認する。
+
+- 最新の ICC 検査を含む Windows GNU 向け Rust core と CLI のテストを再クロスビルドし、Proton Wine 11.0 で core 13スイート107件と CLI 統合４スイート23件が成功した。core の大容量２件は既定で除外。CLI の `windows_cancel` は既知の Wine 上の CTRL_BREAK_EVENT 失敗を含むため一括試験から除外し、別に記録した CTRL_C と進捗待ちの結果を維持する。ログは `test-reports/wine-core-current.log` と `wine-cli-current.log`、成果物一覧は `windows-core-current-artifacts.jsonl` と `windows-cli-current-artifacts.jsonl`。隔離 Wine prefix、cgroup 1 GiB・スワップ禁止・CPU １コア・時間上限で実行し、終了後に prefix と wineserver を回収した。Windows 実機受入や除外テストの代替にはならない。次は対象実機を確認する。
+
+- ICC v4 の D2B 検出範囲を調査した。ICC.1:2022 §8.10.2 は対応する D2B を A2B や行列より優先する一方、現在使用する moxcms 0.9.2 は D2B を評価しないため、単に無視すると色空間の誤認につながる。Little CMS 2.18 の sRGB→XYZ 変換を17³の D2B0／1／2 浮動小数点 CLUT に格納する独自試験入力と生成器を追加し、Pillow の Little CMS 2.14 で３意図の64標本が８ビット値では完全一致することを確認した。D2B1 の CLUT をゼロ化すると、元の行列がそのままでも赤が黒となり D2B 優先を確認。renderer はこの入力を PNG／JPEG／WebP の描画・サムネイルで警告し、標本上 sRGB 相当の入力を無警告にできないことを確認した。最初の33³版は Pillow の PNG ICC 展開上限を超え、17³版で再試験した。`test-reports/linux-srgb-d2b-limit.log` と `linux-srgb-d2b-limit-v2.log` に記録。対象単体試験・core Clippy・rustfmt が成功。D2B の実装・安全な資源制限・中止・Android／Windows への配布と各対象での検証は未完了。次はこの未達の解消方法を実装・検証する。
+
+- D2B 対応の土台として、ICC MPE の３入力・３出力、単一浮動小数点 CLUT の検査・補間をテスト専用コードに追加した。長さ・オフセット・格子サイズ・有限値・4 MiB 上限を検査し、CLUT 読取中の中止も確認する。Little CMS 生成試料の64標本を独立計算の sRGB→D50 XYZ と比較し、切詰め・不正形状・NaN・事前中止も確認した。対象２試験、core Clippy、rustfmt が成功。Clippy 初回は固定長 chunks の警告で失敗し修正後に再実行した。これは単一 CLUT の検証だけで、曲線・行列・複数要素、D2B の意図ごとの優先順位、色判定への接続と対象環境の検証は未完了。製品では D2B を引き続き警告する。次は残りの MPE 処理と比較・中止の接続を進める。
+
+- D2B のうち ICC v4・XYZ PCS で３意図すべてが単一の３入力３出力浮動小数点 CLUT となる構成を、製品の sRGB 判定に接続した。CLUT の有限値・範囲・4 MiB 上限を検査し、四面体補間した D50 XYZ を sRGB に換算して各意図の64標本を比較する。D2B1 の変換をゼロ化した試料、意図の欠落、未対応要素、NaN、切詰めと中止は拒否または中断する。Linux CLI、Android 14 x86_64 JNI、Windows CLI の Wine 補助試験で、試料の警告なしと変換を変えた試料の警告、PNG／JPEG／WebP の画素を確認。Linux workspace 既定146件成功・３件除外、Clippy・rustfmt、Android JNI 29件、Windows クロスビルドが成功。ログは `test-reports/linux-d2b-clut.log`、`android-d2b-clut.log`、`wine-d2b-clut.log`、`rust-workspace-d2b-clut.log`。cgroup のメモリ・CPU 上限、スワップ禁止・時間上限を使用しエミュレーターと Wine を停止した。D2B の曲線・行列・複数要素、代替タグ、Lab PCS や Windows・Android arm64 実機は未対応・未検証。次は残る D2B の構造と対象環境を進める。
+
+- D2B の MPE 評価を、３入力３出力の浮動小数点 CLUT と行列を組み合わせた複数要素へ拡張した。各意図につき要素数50・合計4 MiB を上限とし、オフセット、サイズ、行列の有限値と中止を確認する。Little CMS で CLUT 後に単位行列を持つ sRGB 試料を生成し、別バージョンの Little CMS で64標本と D2B 優先を確認。行列の変更、NaN と範囲外オフセットは警告する。Linux CLI と Windows CLI の Wine 補助試験で各12組合せ、Android 14 x86_64 JNI 29件、ICC 単体23件、Clippy・rustfmt が成功。ログは `test-reports/linux-d2b-matrix.log`、`wine-d2b-matrix.log`、`android-d2b-matrix.log`。cgroup のメモリ・CPU 上限、スワップ禁止・時間上限を使い、一時エミュレーターと Wine を停止した。曲線・代替タグ・Lab PCS と Android arm64・Windows 実機は未対応または未検証。次は残る要素と対象環境を進める。
+
+- sRGB の LUT 判定について、赤・緑・青・グレー各16段階（0、17、…、255）の64パターンを使う既存実装と仕様を再確認した。黒は重複し、標本外の色差は見逃し得る。Linux で ICC 関連単体試験23件が成功。次は未対応 ICC 形式と対象環境の検証を進める。
+
+- D2B の曲線集合について、数式３種類と標本区間を順に評価する処理を追加。１曲線256区間、要素合計4 MiBの上限、不正値と中止を検査する。Little CMS で生成済み CLUT に独立生成した曲線を追加し、Little CMS による64標本・３意図と D2B 優先を確認。Linux core ライブラリ試験70件成功・２件除外（ICC 関連26件を含む）、曲線を含む CLI の PNG／JPEG／WebP 描画・サムネイル12件、core Clippy と rustfmt が成功。Windows クロスビルドは成功したが、Wine の補助試験は資源制限用 `systemd-run --user` がユーザーバスへのアクセスを拒否され開始できなかった。Android・Windows の実行と実機は未検証。次は対象別試験と意図代替・Lab PCS を進める。
+
+- ICC.1:2022 §8.10.2 の優先順位に従い、一部の D2B がない場合も残りの D2B と下位 A2B／行列を比較するようにした。下位変換の全意図を保守的に検査するため、D2B に上書きされる A2B が異なる場合は警告し得る。D2B1 を除いた試料で Little CMS が行列にフォールバックし、行列変更により赤が変化することを確認。Linux の ICC 関連単体26件と PNG／JPEG／WebP の描画・サムネイル12件が成功。Android／Windows の検証、Lab PCS は未了。次はそれらの検証と未対応形式に進む。
+
+- ICC.1:2022 の浮動小数点 Lab PCS を D50 XYZ に変換して D2B を判定する処理を追加した。既存の sRGB→XYZ CLUT の節点を Lab に変換した独自試料は、Little CMS の３意図・64標本で最大１階調差。改変試料と共に Linux CLI の PNG／JPEG／WebP 描画・サムネイル12件、ICC 単体27件、core Clippy・rustfmt が成功。Windows クロスビルドと Wine 補助試験の同じ12件も成功。Wine はメモリ 1 GiB・スワップ禁止・CPU １コア・時間120秒の上限で実行し、試験用プロセスとプロファイルを回収した。Android・Windows 実機は未検証。次は各対象と未対応要素を検証する。
+
+- 曲線集合・Lab PCS・D2B 欠落時の行列フォールバックを含む ICC の正常／改変６種類を PNG／JPEG／WebP の小画像18点に埋め込み、既存の Android JNI 描画・サムネイル試験へ追加した。Android 14 x86_64 エミュレーターで NativeRenderTest 29件が成功し、追加分36組合せの警告と画素を確認した。Windows クロスビルドの Wine 補助試験でも曲線・フォールバックの24組合せが成功。エミュレーターは 8 GiB・CPU２コア、Gradle は 3 GiB・CPU１コア、Wine は 1 GiB・CPU１コア、各スワップ禁止と時間上限で実行し、エミュレーターと Wine を停止した。Android arm64・Windows 実機は未検証。次は残る実機検証と未対応 ICC 要素を進める。
+
+- D2B のない意図だけで下位 A2B を比較するよう変更した。意図０・２の D2B が異なる A2B0 を上書きし、意図１は A2B1 を使う試料を追加。Little CMS の３意図・64標本と、A2B1 改変が意図１のみを変えることを確認し、Linux CLI の３形式・描画／サムネイル12組合せ、ICC 関連28件、core Clippy が成功。Android・Windows は未検証。次は各対象で確認する。
+
+- 意図別 D2B／A2B 混在の正常・改変 ICC を各３形式の試験画像へ追加した。Android 14 x86_64 の NativeRenderTest 29件が成功し、両試料の描画・サムネイル12組合せの警告と画素を確認。Windows クロスビルドと Wine 補助試験の12組合せも成功した。エミュレーター 8 GiB・CPU２コア、Gradle 3 GiB・CPU１コア、Wine 1 GiB・CPU１コア、スワップ禁止・時間上限で実行し、エミュレーターと Wine を停止した。Android arm64・Windows 実機は未検証。次は残る実機と未対応要素を進める。
+
+- PNG の HDR 拡張を調査し、Skia の私有 `gmAP`／`gdAT` と PNG WG が提案中の `gMAP`／`gDAT` を IDAT の前後で検出し警告するようにした。内容は読み込まずチャンクを範囲確認して飛ばす。Linux の色メタデータ単体試験２件（４識別子の前後配置とサムネイル警告・画素を含む）と core Clippy が成功。CLI／JNI・各対象と実画像は未検証。次はそれらを検証する。
+
+- PNG gain map の４識別子を IDAT の前後に置いた８画像と通常 PNG の対照を追加。Linux CLI と Windows Wine で各18組合せ、Android 14 x86_64 JNI の描画・サムネイルを含む NativeRenderTest 29件が成功し、警告文と画素を確認した。エミュレーターは 8 GiB・CPU２コア、Gradle 3 GiB・CPU１コア、Wine 1 GiB・CPU１コア、スワップ禁止・時間上限で実行し、エミュレーターと Wine を停止した。合成チャンクは実 gain map ではなく、実画像と Android arm64・Windows 実機は未検証。次はそれらを確認する。
+
+- Skia 公開の実 PNG gain map（128×128、1,059 bytes、`gmAP` と PNG 内包 `gdAT` を含む）を取得し、Linux CLI・Windows Wine・Android 14 x86_64 JNI の描画とサムネイルで HDR 警告と基底画像を確認した。描画の全画素は Pillow の色変換なし値と成分差２以内。Android の実画像試験を任意指定で再実行できるようにし、NativeRenderTest 30件が成功。エミュレーター 8 GiB・CPU２コア、Gradle 3 GiB・CPU１コア、Wine 1 GiB・CPU１コア、スワップ禁止・時間上限で実行し停止した。実画像１点のみで HDR 再現、Android arm64・Windows 実機は未検証。次は残る実機と他の実画像を検証する。
+
+- ICC と PNG HDR の変更後、Linux で Rust workspace の既定テストを再実行し、23スイート152件成功・３件除外。除外は指定 JPEG の大規模走査、2 GiB 超の疎ファイル、4 GB タイル書込み。workspace 全対象・全 feature の Clippy と rustfmt も成功。テスト・Clippy は各 3 GiB・CPU１コア・スワップ禁止・時間上限で実行し、`test-reports/rust-workspace-post-hdr.log` と `test-reports/rust-clippy-post-hdr.log` に記録した。巨大画像と Windows／Android 実機の受入は未検証。次は残る対象環境と大容量受入を確認する。
+
+- Linux ext4 の疎タイル試験を実行し、論理サイズ 2,147,500,032 bytes・実割当 4,096 bytes で 2 GiB 超位置の４バイト読書きと作業ファイルの回収を確認した。試験に確保量の表示と 1 MiB 未満の検査を追加し、512 MiB・CPU１コア・スワップ禁止・時間上限で実行した。ログは `test-reports/sparse-tile-post-hdr.log`。core Clippy と rustfmt も成功。この試験は全画素を持つ巨大画像の描画ではない。次は実機と残る巨大画像の受入を確認する。
+
+- ICC の曲線分岐点が同値でもよいという仕様に合わせ、到達しない幅ゼロの数式区間を許容した。幅ゼロの標本区間は引き続き判定不能とする。同値分岐点を持つ試料は Little CMS の３意図・64標本で完全一致し、使用される数式の改変例と合わせ Linux CLI の PNG／JPEG／WebP 描画・サムネイル12件、ICC 関連30件、core Clippy・rustfmt が成功。Android・Windows は未検証。次は各対象で確認する。
+
+- 同値分岐点を持つ D2B の正常・改変 ICC を３形式へ埋め込み、Android 14 x86_64 の NativeRenderTest 29件と Windows 向け CLI の Wine 補助試験12組合せで警告・画素を確認した。エミュレーター 8 GiB・CPU２コア、Gradle 3 GiB・CPU１コア、Wine 1 GiB・CPU１コア、スワップ禁止・時間上限で実行し、エミュレーターと Wine を停止した。Android arm64・Windows 実機は未検証。次は残る実機と未対応の曲線形式を確認する。
+
+- D2B の行列と曲線集合を最大16中間チャンネルに拡張し、各要素の入出力数と最終３チャンネルを検査するようにした。３→４行列・４曲線・４→３行列・CLUT の独自試料は Little CMS の３意図・64標本で完全一致。改変行列と接続不正も検査し、Linux CLI ３形式の描画／サムネイル12件、ICC 単体31件、core Clippy・rustfmt が成功。CLUT 自体は３入力３出力に限定され、Android・Windows は未検証。次は残る CLUT 次元と各対象を確認する。
+
+- D2B の CLUT を最大16入力・16出力に拡張し、３次元は四面体、他の次元は線形で補間するようにした。１・２次元の線形補間と、４次元の非線形試料を検査。独自４次元 sRGB CLUT は Little CMS の３意図・64標本で一致し、改変試料は Linux CLI の３形式・描画／サムネイルで警告された。関連単体試験、core Clippy・rustfmt が成功。５〜16次元、最悪時の資源と中止、Android・Windows は未検証。次はこれらを確認する。
+
+- 多次元 CLUT の補間再帰中にも中止を確認し、中止を呼出し元へ伝播するようにした。16入力・15出力、約 3.75 MiB の表で２入力の積の補間値と257回目の再帰での中止を単体検証。Linux の 512 MiB・CPU１コア・スワップ禁止下で１標本約54.6 ms、試験コマンド全体の最大 RSS 25,856 KiB、ICC 単体34件・core Clippy・rustfmt が成功。ログは `test-reports/icc-16d-clut-v2.log`。１標本の値で全プロファイル・対象機器の性能を代表せず、５〜15次元と Android・Windows は未検証。次は残る次元と各対象を確認する。
+
+- 多次元 CLUT の５〜15入力について、先頭と末尾の積・末尾３次元の四面体補間を独立した式と照合した。４次元 CLUT と中間４チャンネルの正常・改変４試料を PNG／JPEG／WebP に埋め込み、Android 14 x86_64 JNI の NativeRenderTest 29件と Windows Wine の描画・サムネイル24組合せが成功。core Clippy も成功。エミュレーター 8 GiB・CPU２コア、Gradle 3 GiB・CPU１コア、Wine 1 GiB・CPU１コア、スワップ禁止・時間上限で実行し停止した。全ての格子や Android arm64・Windows 実機は未検証。次は残る実機受入を確認する。
+
+- Apple 公開資料と Skia の XMP 実装を再確認し、一次画像に現れる HDR 名前空間と補助画像識別子は検出済みと確認。補助画像だけにある場合は MPF 参照先を解析しないため未検出のまま。多次元 CLUT では重み０の枝を省き、16次元の全ゼロ格子点は14回の再帰訪問で評価できるようにした。Linux で ICC 単体35件、４次元 ICC の CLI 12組合せ、core Clippy が成功。512 MiB・CPU１コアの16次元試験では中点１標本約56 ms、ログ `test-reports/icc-16d-endpoint.log`。Android・Windows での最終変更と実機は未検証。次は各対象を確認する。
+
+- 多次元 CLUT の重み０の枝の省略後、Android 14 x86_64 JNI の NativeRenderTest 29件と、Windows CLI の Wine 補助試験12組合せで正常・改変 ICC の警告と画素を再確認した。エミュレーター 8 GiB・CPU２コア、Gradle 3 GiB・CPU１コア、Wine 1 GiB・CPU１コア、スワップ禁止・時間上限で実行し停止した。Android arm64・Windows 実機は未検証。次は残る実機と巨大画像受入を確認する。
+
+- 同一分岐点による幅ゼロの標本区間を許容し、次の標本区間の暗黙点に境界を含む最初の区間の値を使うよう修正した。空の標本区間と次の標本区間を持つ試料は Little CMS の３意図・64標本で一致。改変試料と Linux CLI の PNG／JPEG／WebP 描画・サムネイル12組合せ、ICC 単体37件、core Clippy・rustfmt が成功。Android・Windows は未検証。次は各対象を確認する。
+
+- 同値分岐点を持つ標本曲線の正常・改変 ICC を３形式へ埋め込み、Android 14 x86_64 JNI の NativeRenderTest 29件と Windows Wine の描画・サムネイル12組合せで警告と画素を確認した。エミュレーター 8 GiB・CPU２コア、Gradle 3 GiB・CPU１コア、Wine 1 GiB・CPU１コア、スワップ禁止・時間上限で実行し停止した。Android arm64・Windows 実機は未検証。次は残る実機と巨大画像の受入を確認する。
+
+- ICC 多次元補間・同値分岐点の最終変更後、Linux の Rust workspace 既定試験を再実行し、23スイート161件成功・３件除外。除外は指定 JPEG の大規模走査、2 GiB 超疎タイル、4 GB タイル書込み。全ターゲット・全 feature の Clippy と rustfmt も成功。テスト・Clippy は各 3 GiB・CPU１コア・スワップ禁止・時間上限で実行し、`test-reports/rust-workspace-final-icc.log` と `test-reports/rust-clippy-final-icc.log` に記録した。大容量試験と Android arm64・Windows 実機はこの再試験に含まれない。次は残る対象環境と大容量受入を確認する。
+
+- Little CMS 2.14 の独立した浮動小数点 CLUT 評価で、１・２・３・４・５・８・12・15入力それぞれ４点、合計32点の期待値を生成し、Linux の Rust 補間と照合した。端点と範囲外入力も含む。Windows クロスビルドの core 単体を Wine で補助実行し、同照合を含む多次元 CLUT ４件が成功。Wine は 1 GiB・CPU１コア・スワップ禁止・時間上限で実行し停止した。core Clippy と rustfmt も成功。Little CMS 2.14 は16入力を実装しないため別の期待式で検査しており、Android arm64・Windows 実機は未検証。次は残る対象環境の受入を確認する。
+
+- 多次元 D2B と PNG gain map 検出の変更後、Android 16／API 36 x86_64 エミュレーターで NativeRenderTest の既定29件を再実行し成功した。ICC、HDR、描画・サムネイル、中止を含む。エミュレーター 8 GiB・CPU２コア、Gradle 3 GiB・CPU１コア、スワップ禁止・時間上限を設定し、試験後に停止した。外部の実 HDR 試料はこの既定試験に含まれず、Android arm64 実機は未検証。次は実機と残る P0 の受入を確認する。
+
+- P0 の実機受入環境を再確認したが、`adb devices -l` に Android 端末はなく、`virsh list --all` に利用可能な仮想マシンもなかった。後者は仮想マシンが実機を代替できることを意味しない。Windows 11 実機の CTRL_C／CTRL_BREAK と巨大画像、Android arm64 実機の JNI と巨大画像は未実施のまま。次は対象実機に接続し、自動試験計画の条件・ログ・資源測定を実行する。
+
+- 最新の Windows 向け Rust core 単体テストをクロスビルドし、Wine で82件成功・疎ファイル１件除外を確認した。D2B の多次元・同値分岐点などを含む。Wine は 1 GiB・CPU１コア・スワップ禁止・時間上限で実行し停止した。ログは `test-reports/wine-core-final.log`。Windows 実機と CLI の協調中止、Android arm64 実機の受入は未検証。次は実機で自動試験計画を実行する。
+
+- 最新の Windows 向け CLI 統合試験をクロスビルドし、Wine で引数・描画・文字境界・文字描画の４スイート23件が成功した。既知の実機検証が必要なコンソール中止スイートは除外した。Wine は 1 GiB・CPU１コア・スワップ禁止・時間上限で実行し停止。ログは `test-reports/wine-cli-final.log`。Windows 実機、Android arm64 実機の P0 受入は未検証。次は実機で指定された中止・巨大画像などを確認する。
+
+- 最新 Windows CLI の CTRL_C_EVENT による描画・サムネイル中止を Wine で再確認した。非端末での２回は終了コード101となりテスト結果を出力しなかった。疑似端末 `script -e` を使用した再試験では１件成功、未完成出力の非公開と回収を確認。Wine は 1 GiB・CPU１コア・スワップ禁止・時間上限で実行し停止した。ログは `test-reports/wine-ctrl-c-final.log` と `test-reports/wine-ctrl-c-final-pty.log`。非端末での失敗原因と Windows 実機での CTRL_C／CTRL_BREAK は未確認。次は Windows 実機で各コンソール条件を検証する。
+
+- Windows 中止試験に任意の永続トレースを追加し、Wine 非端末の失敗が描画後のコンソール切離しに続くサムネイル子プロセス起動時の無効ハンドルと判明。子の標準入力を NUL に指定したところ、非端末・疑似端末とも CTRL_C による描画／サムネイル中止と回収が成功した。非端末では通常の試験結果表示は消えるが終了コード０とトレースで両処理の成功を確認。Windows 向け Clippy と rustfmt が成功。ログは `test-reports/wine-no-tty-trace.log`、`wine-no-tty-trace-v2.log`、`wine-tty-run-v2.log`。Wine は 1 GiB・CPU１コア・スワップ禁止・時間上限で実行した。Windows 実機と CTRL_BREAK は未検証。次は非端末の結果表示と実機を確認する。
+
+- Windows 中止試験のコンソール切替で、非端末のリダイレクト済み標準ハンドルを復元するようにした。元がコンソールのハンドルは切離し後に無効となるため復元せず、再接続時のものを使う。Wine の非端末と疑似端末それぞれで CTRL_C による描画・サムネイル中止と試験結果表示が成功。非端末の結果・詳細は `test-reports/wine-no-tty-final-output.log` と `wine-no-tty-final-trace.log`、疑似端末は `wine-tty-restore-v2-output.log`。各 1 GiB・CPU１コア・スワップ禁止・時間上限、Windows 向け Clippy と rustfmt も成功。Windows 実機と CTRL_BREAK は未検証。次は実機で確認する。
+
+- Wine の CTRL_BREAK 補助試験を永続トレース付きで再実行。描画の進捗と送信 API 成功後、30秒以内に停止せず失敗した。独立 Windows API 試験でも子ハンドラーが通知されなかった既存結果と一致するが、Windows 実機での原因や合否は未確定。失敗時に試験用ディレクトリが残らないよう後片付けガードを追加し、疑似失敗時の回収と CTRL_C 正常試験を Wine で確認。Windows 向け Clippy・rustfmt が成功。診断ログは `test-reports/wine-break-diagnostic-trace.log` と `wine-break-diagnostic-output.log`。Wine は 1 GiB・CPU１コア・スワップ禁止・時間上限で実行し停止した。次は Windows 実機で両イベントと回収を確認する。
+
+- Wine の CTRL_BREAK 補助試験を後片付けガード追加後に再実行し、送信後30秒で停止せず失敗する実際のケースで、試験が作成したディレクトリを回収することをトレースとファイル一覧で確認した。中止自体は失敗であり、製品の Windows 実機挙動は未確認。テストに回収成功のトレースを追加し、Windows 向け Clippy・rustfmt が成功。Wine は 1 GiB・CPU１コア・スワップ禁止・時間上限で実行し停止。ログは `test-reports/wine-break-cleanup-trace.log` と `wine-break-cleanup-output.log`。次は Windows 実機で中止と回収を検証する。
+
+## 未完了・次の作業
+
+- `docs/自動試験項目.md` の P1 試験項目を `docs/自動試験計画.md` の P1 節へ統合し、旧ファイルを削除して PLAN.md の参照を更新した。過去の作業記録にある旧ファイル名は当時の記録として残した。文書のみの変更で試験は行っていない。
+- PLAN.md の P1 から、`docs/layout.md` と `docs/自動試験項目.md` に記載済みの仕様・試験説明と実装済みの記述を整理し、設定 UI、Android 保存、保存先の排他確保、プレビュー品質の未完了作業を残した。文書のみの変更で試験は行っていない。
+- Android 計測テストのアセット追加を非推奨の `srcDir` から `directories.add` に変更した。Gradle のタスク設定とアセット結合が成功し、共有の試験画像が結合先に含まれることと対象の警告が出ないことを確認した。
+- P1 の再確認として、全体サイズ制限による縮小時に二重外枠・セル余白・画像が同じ倍率で描かれることを、Linux CLI で独立した８画素の期待値と照合した。JUnit 4 に切り替えた Android ホスト共通試験と Desktop 共通試験、および CLI 描画結合試験が成功した。
+- AGP のホスト・計測テストを JUnit 4 に統一した。Kotest の `io.kotest.runner.junit4.FreeSpec` が Runner 指定を継承するため、Android 計測テストから `@RunWith` と JUnit の import を除去した。共通テストはプラットフォーム別の FreeSpec 基底クラスで Android では JUnit 4、Desktop では従来の Kotest を使う。Android ホスト43件、Android アプリのホスト１件、Desktop 44件が成功。Android 14 x86_64 エミュレーターで `@RunWith` のない計測テスト４件が自動検出され成功した。エミュレーターは読み取り専用・メモリ 7 GiB 上限・スワップ禁止・CPU２コア相当で実行し停止した。
+- common の Android ターゲットで `withHostTest` を有効にし、Kotest の JUnit 5 ランナーを設定した。Android ホスト JVM で共通テスト43件が成功し、ホストテスト未有効の警告が出ないことを確認した。実行コマンドを README.md に追加した。
+- P1 レイアウトエンジンの最終確認として、共通の単体試験44件と Desktop の CLI・取込み結合試験９件が成功した。最新コードの Android 14 x86_64 JNI 計測試験２件も成功。決定済み仕様を `docs/layout.md`、追加試験を `docs/自動試験項目.md` に記載した。設定 UI・Android 保存経路・Windows／Android arm64 実機受入は後続フェーズの未完了項目として保持する。
+- 描画要求の 1 MiB 上限とパスの UTF-8 4096 バイト上限を KMP 側でも検査するようにし、非 ASCII・JSON エスケープ時の上限試験を追加した。共通全単体試験、Linux CLI の PNG／JPEG／WebP 小画像試験が成功。最新 APK で Android 14 x86_64 エミュレーターのレイアウト・取込み設定試験２件を再実行し成功、読み取り専用・スワップ禁止・メモリ 7 GiB 上限・CPU２コア相当の端末は停止した。
+- Desktop の実際の保存経路で空行・空列の最低寸法とセル内中央配置を画素まで確認し、サイズ制限の異なる縦横比・目標値の組合せを共通試験で確認した。Linux CLI を経由する PNG／JPEG／WebP の出力形式・品質指定も小画像で試験した。Desktop の保存経路試験はメモリ上限 3 GiB・スワップ禁止・CPU 1.5 コア相当で実行。
+- 保存済み表がない場合の出力形式・品質を `AppPref` のスナップショットから作り、既存表は保存済み値を保持するよう Android／Desktop に接続した。共通単体試験と Desktop の画像取込み・再読込、CLI 小画像の結合試験が成功し、Android 14 x86_64 エミュレーターで変更後の JNI・取込み試験２件を再実行して成功した。エミュレーターは読み取り専用、スワップ禁止、メモリ上限 7 GiB・CPU２コア相当で実行し、終了した。
+- Android 14 x86_64 の読み取り専用エミュレーターで `LayoutRenderTest` の２件が成功した。共通レイアウトから JNI へ渡した半透明・二重外枠と画像の画素、画像取込み時の既定設定コピーと再読込を確認した。APK は Gradle １ワーカー・メモリ 3 GiB でビルド。エミュレーターは最初の 4 GiB 上限で起動後に終了し、再試験はスワップ禁止・CPU２コア相当・メモリ上限を 6 GiB から 7 GiB に変更して実行し、試験後に停止した。Android arm64 および Windows 実機は未検証。
+- P1 の描画要求を kotlinx.serialization の型付きプロトコルデータへ変換して JSON 化した。レイアウトの設定コピー・保存復元、複数結合の順序不変性、空行列・２枠、サイズ制限の縦横比組合せを共通試験で確認した。Linux CLI の小画像で不透明な２枠と半透明枠の合成を画素比較し、Desktop で取込み既定値のコピーと再読込を確認。Android JNI の同等の計測試験はコンパイル済みだが端末では未実行。後日 Android／Windows 実機と Android 保存への接続後に自動試験を行う。
+- P1 レイアウトに結合セルの独立した等分と各行・列の最大値、空行／空列の最低寸法、セル余白の内側での中央配置、二重外枠、Float の論理座標を実装した。画像別制限後の寸法は小数を保持する。両アプリの画像取込み時に新規セル設定をコピーし、Desktop の保存に空行列の設定を渡す。`docs/layout.md` と自動試験計画を追加・更新し、共通全単体試験、Android／Desktop の Kotlin コンパイル、Linux CLI の小画像結合試験が成功。既存セルへの確認付き反映、Android 保存接続、他環境の描画・画素試験は未了。
+- Android／Desktop の Koin に `AppPref` をシングルトン登録し、共通の `app` ストア名で各環境の `PrefStoreFactory` から取得するようにした。分離された `PrefStoreFactory` 型と Desktop の `DispatcherProvider` 引数にも起動設定・試験を合わせた。Desktop の DI 試験が成功し、Android アプリと計測試験の Kotlin コンパイルが成功。接続済み Android 端末がないため計測試験の実行は未了。
+- 行高・列幅を個別に指定する設定は要件ではないと確認し、IDEA.md から当該記述と派生した「収める／埋める」等の配置提案を削除した。PLAN.md に、画像サイズ・画像ごとのサイズ制限・余白・結合と空行／空列の最低寸法から計算する方針を明記した。文書のみの変更で試験は行っていない。
+- レイアウトの `Float` による丸め誤差が見た目の問題になる場合は、ユーザーが余白を調整する方針を PLAN.md に記載した。文書のみの変更で試験は行っていない。
+- P1 のレイアウト計算は Kotlin の `Float` を使用し、巨大な座標での丸め誤差を許容する方針を確認した。PLAN.md の記述を揃えた。文書のみの変更で試験は行っていない。
+- P1 の結合セルの寸法計算は、結合セルごとに独立して要求寸法を等分し、各行・列で空行列、非結合セル、各結合セルの要求値の最大を取る方針を確認した。既存寸法に対する不足分を配分する `IDEA.md` の記述を修正し、`PLAN.md` に処理順序に依存しないことを明記した。文書のみの変更で試験は行っていない。
+- common の非推奨 Compose 依存アクセサーをバージョンカタログの直接指定に変更した。変更前の解決結果に合わせ foundation・resources は 1.12.2、Material 3 は 1.9.0 とした。Android 共通コードのコンパイルと Desktop の設定単体試験が成功し、対象の警告は出なくなった。別の Android Gradle 設定および `TabRow` の非推奨警告は残る。
+- `AppPref` に言語・テーマ・プレビュー品質・空行列・利用統計、新規セルの余白・背景・サイズ制限、および出力形式・品質の既定項目を定義し、英語／日本語のタイトルと説明を追加した。設定の文言 ID は Compose の `StringResource` 型にした。移動済み `commonMain/java` と `commonTest/java` を Gradle の対象に接続し、設定の Desktop 単体試験と Android 共通コードのコンパイルが成功、両言語のリソースキーも一致した。プレビュー品質の選択肢・空行列サイズの初期値は暫定で、設定 UI・機能への接続、新規セルへのコピー、既存セルへの確認付き反映は未実装。
+- `LogTag.Printer` を Android では Logcat、Desktop では日時付きの標準エラーに出力するよう実装し、各アプリの起動時に Koin 登録した。ログレベル・タグ・カテゴリ・例外の独立試験と Koin の取得確認が成功。本体の Android／Desktop 試験は編集中の `AppPref.kt` の `titleId` 引数不足でコンパイルできず、Android 実機／エミュレーターでの Logcat 出力と各アプリの DI 試験は未実施。設定コード完成後に再試験する。
+- Compose Resources を common に導入し、現在の画面・画像選択・エラー表示に英語の既定文言と日本語訳を追加した。Rust の処理ログは原文のまま表示する。Desktop で英語フォールバック・日本語・引数付き文字列の試験が成功し、common の Android／Desktop、Android アプリと Android 計測試験の Kotlin コンパイルが成功。Desktop アプリのコンパイルは、編集中の `JvmPrefStore.kt` の未完成コードで停止した。Android の実機・エミュレーターでの言語表示と Desktop アプリの実行確認は未実施で、該当コードの完成後に再確認する。
+- `PrefItemEnum` と `PrefItemNullableEnum` を追加し、enum 名で保存・復元する。列挙値は `enumEntries<T>()` で取得する。独立した一時プロジェクトでコンパイルと読み書き・null の動作を確認した。本体の Desktop 対象試験と Android コンパイルは、編集中の `AppPref.kt` の未完成コードにより実行できておらず、完成後に再試験する。
+- Android と Desktop の起動時に `DispatcherProviderImpl` を `DispatcherProvider` として Koin に登録し、Desktop の起動クラス名も現在のパッケージに合わせた。Desktop の `Dispatchers.Main` 用に `kotlinx-coroutines-swing`、Android 用に `kotlinx-coroutines-android` を明示した。一時プロジェクトで共通実装の Koin 取得と Swing Main／Main.immediate／IO を確認した。プロジェクト本体のコンパイル・計測試験は、編集中の `PrefDelegate.kt` に同名クラスが２つあるため実行できていない。Desktop の `JvmPrefStore.kt` にも編集中の未完成コードがあるため、完了後に両アプリの試験を再実行する。
+- Android アプリに `koin-android` を追加し、`App1` で `androidLogger`・`androidContext` と `PrefStore.Factory` のモジュールを登録した。`AndroidPrefStoreFactory` は渡された Context をそのまま保持し、適切な寿命の Context は呼び出し側が用意する。Android 14 x86_64 エミュレーターの計測テスト２件で、`applicationContext` の取得を許さない Context の利用と Koin 登録を確認した（`test-reports/android-pref-store-context.log`）。
+- `PrefStore` の名前別ストアを Android の SharedPreferences と Desktop のストア別 JSON で実装し、各アプリ起動時に Koin の `PrefStore.Factory` を登録した。同名ストアの共有、監視、更新・削除・全消去、保存後の復元、同時更新と更新中例外を対象とする試験を追加した。`update` のブロックは `suspend set` を呼べるように変更した。両ターゲットのコンパイル、Desktop の対象試験２件、Android 14 x86_64 エミュレーターの計測試験１件が成功。Windows・Android arm64 実機は未検証。設定項目・画面への接続は今後行う。
+- `commonMain` に Koin Core 4.2.2 を導入し、バージョンを Gradle カタログで管理する。Android／Desktop の compile classpath で依存解決を確認した。両ターゲットのコンパイルは既存の `SettingStore.kt` の `expect getSettingStore` に対応する `actual` がないため失敗しており、次にストアの実装と接続を行う。
+- P1 の全体外枠は、全体背景の上に外枠１、さらにその内側に外枠２を描く順序と決め、PLAN.md に反映した。設定の具体的な保持方法は引き続き検討する。文書のみの変更で試験は実行していない。
+- P0 を概ね実装済みとして整理し、複数環境での自動試験を他フェーズの実装後に行う方針に合わせて、次の着手単位と自動試験計画を更新した。実機やリリース候補の受入は未実施のまま保持する。文書のみの変更で試験は実行していない。
+- P0 の実装済み仕様を [Rust レンダラー](docs/renderer.md) に補い、個別の検証項目と実施状況を [自動試験計画](docs/自動試験計画.md#p0-の試験と実施状況) に移した。PLAN.md には当時、Windows／Android 実機向け巨大画像試験環境の未完了作業を残した。チェック済み試験はリリース候補・実機の合格を意味しない。文書のみの変更で試験は実行していない。
+- D2B の未対応要素・形式への対応範囲の強化を初回リリースの目標から外し、[PLAN.md の将来の課題](PLAN.md#将来の課題) に移した。現行対応の検証と判定不能時の警告は引き続き必要とし、[自動試験計画](docs/自動試験計画.md) も修正した。文書のみの変更で試験は実行していない。
+- 現在の検出範囲外にある HDR 拡張の追加調査は初回リリースの目標から外し、[PLAN.md の将来の課題](PLAN.md#将来の課題) に移した。実装済みの検出範囲の試験と未検証の実機受入は引き続き必要とし、[自動試験計画](docs/自動試験計画.md) も修正した。文書のみの変更で試験は実行していない。
+- Windows 11 と Android arm64 の実機は後日用意できるとの回答を受け、未実施の描画・ICC／HDR・中止・巨大画像・資源測定を [自動試験計画](docs/自動試験計画.md#後日実施する実機試験) に整理した。実機を用意できた時点で実行し、結果に基づき P0 の受入を判断する。今回の変更は文書のみで試験は実行していない。
+- 実機受入の準備状況を再確認した。`adb devices -l` は接続なし、`virsh list --all` に利用可能な仮想マシンはなく、Windows 11 および Android arm64 実機での試験は実施できていない。次は実機へのアクセスが得られ次第、Windows の中止・各画像試験と Android JNI・巨大画像の受入を行う。
+- D2B の中間 CLUT １〜16次元を持つ合成 PNG と CLI／JNI 試験を追加した。１・２次元は色の欠落を警告し、それ以上は追加の各次元が赤へ寄与する sRGB 変換と D2B1 の行列を変えた試料の警告を確認する。Linux CLI、Windows CLI の Wine 補助試験、Android 8／14／16 x86_64 JNI で各30試料の描画・サムネイルの警告と画素が一致し、JNI は各31件成功した（`test-reports/linux-d2b-dimensions.log`、`test-reports/wine-d2b-dimensions.log`、`test-reports/android-d2b-dimensions.log`、`test-reports/android-api26-d2b.log`、`test-reports/android36-d2b-dimensions.log`）。CLI 試験はメモリ 1 GiB・スワップ禁止・CPU １コア・時間制限付き。API 26 と API 36 のエミュレーターは 6 GiB・２コア、Gradle は 3 GiB・１コア、いずれもスワップ禁止・時間制限付きで実行し、API 26 の一時 SDK と AVD を回収した。最新の Linux Rust workspace 既定試験も 3 GiB・単一試験スレッド・スワップ禁止で成功し、workspace 全体の Clippy と rustfmt も成功した（`test-reports/rust-workspace-current.log`、`test-reports/rust-clippy-current.log`）。Windows／Android arm64 実機での受入は未了。
+- PNG の未対応 ICC・HDR・判定不能 XMP が共存する場合に ICC や XMP の警告が隠れる問題を修正した。３警告と画素保持を Linux CLI、Android 14 x86_64 JNI、Wine の Windows CLI の描画・サムネイルで確認した（`test-reports/android-png-combined-warnings.log`、`test-reports/wine-png-combined-warnings.log`）。さらに未対応 `gAMA` や非 HDR `cICP` と gain map の共存で色警告が隠れる問題を修正し、Linux CLI と Wine の描画・サムネイルで両方を、Android 14 JNI で `gAMA` を確認した（`test-reports/wine-png-color-hdr.log`、`test-reports/android-png-color-hdr.log`）。Linux の core 単体84件・画像メタデータ統合２件、Clippy、rustfmt が成功し、Windows と Android 両 ABI のビルドも成功。実機での再確認は未了。
+- PNG の XMP `iTXt` から Adobe／Apple gain map 識別子を検出するようにした。IDAT 前後の圧縮・非圧縮に対応し、入力と展開結果の累計を 4 MiB に制限する。破損・上限超過は判定不能として警告する。Linux の core 単体83件と CLI の描画・サムネイル、Android 14／16 x86_64 JNI の各30件が成功（Android 16 は `test-reports/android36-png-xmp.log`）。Windows CLI と Android 両 ABI のクロスビルドも成功した。Windows CLI の描画・サムネイルを Wine で補助確認し、XMP の圧縮有無・IDAT 前後・識別子の有無の全16組合せで警告と画素が一致した（`test-reports/wine-png-xmp.log`）。CRC 不正・不正圧縮・展開後上限超過の警告と画素も Linux CLI・Wine の Windows CLI・Android 14 JNI の描画とサムネイルで確認した（`test-reports/wine-png-xmp-errors.log`、`test-reports/android-png-xmp-errors.log`）。Wine はメモリ 1 GiB・スワップ禁止・CPU １コア・時間制限付きで実行し、一時環境を終了・削除した。Apple の２識別子、圧縮 XMP の展開上限と複数チャンクの累計上限は Linux の単体試験で追加確認し、Clippy・rustfmt も成功。Windows と Android arm64 実機は未検証。
+- sRGB の RGB LUT 比較について、赤・緑・青・グレー各16段階の64パターンと許容差 2/255 が実装・仕様に反映済みであることを確認した。Linux の ICC 関連単体試験38件が成功した。標本外の色差は見逃し得るため、引き続き対象環境で検証する。
+- [PLAN.md](PLAN.md) の P0〜P4 に従い、Exif ８方向、PNG／JPEG／WebP、透明、色空間警告、サイズ制限を対象経路ごとに検証する。色空間の検出範囲とセル表示の全対象での確認は未完了。
+- 単発 CLI と Android JNI／Foreground Service を製品 UI に接続し、単一処理、編集禁止、進捗・警告・ログ、中止、終了・強制終了後の回収を検証する。
+- 画像コピーの参照管理、削除失敗・異常終了後の回収、Desktop の取込み・保存、Android の代替ボリュームを仕上げる。システムピッカーやセル操作は実 UI でも確認する。
+- タイル書込みの I/O 効率と、複数画像の LRU を含む総メモリ・ディスク予算を検証する。
+- 現行 API で巨大画像を再試験し、コーデック内部を含むピークメモリ・一時ディスク・I/O を計測する。Windows 11・Android arm64 実機を含む全対象で、実施環境と未検証項目を記録する。
+- Firebase 計測とプライバシー設定は仕様に記載された段階で、実装・オフライン動作・送信停止の検証は未了。
+- 本文書は時系列の作業日誌から、現行試作・検証結果・未完了事項の章に整理した。今回の変更は文書のみで、ビルド・実行テストは行っていない。今後の作業結果も該当章に追記する。
+- P2 の空行・空列の寸法設定を、行・列ごとの指定ではなく空セルの最低幅・最低高さの共通設定として IDEA.md、PLAN.md、docs/layout.md に明記した。文書のみの変更のためビルド・テストは未実施。次は P2 の設定 UI に接続する。
+- フォント指定 UX とフォント選択 UI を P2 から PLAN.md の将来の課題へ移動した。文書のみの変更で試験は行っていない。次は初回リリース対象の P2 項目を進める。
+- 保存プレビューは UI 指定サイズで生成し WebP 品質 90 に固定する方針を IDEA.md と PLAN.md に記載し、未使用のプレビュー品質設定と文言を削除した。`:common:compileKotlinDesktop --offline` は成功（既存の TabRow 非推奨警告あり）。プレビュー生成への接続は P2 で実施する。
+- 保存ボタンの無効条件をプレビュー処理中・処理エラーとピッカー画像の取込み処理中として IDEA.md と PLAN.md に明記した。取込みエラー自体は保存を妨げない。文書のみの変更のため試験は未実施。次は P2 の UI に状態を接続する。
+- Android の通知権限が拒否された場合は設定画面への導線を表示して保存操作を終了し、設定変更後は保存ボタンの再操作が必要であることを IDEA.md と PLAN.md に明記した。文書のみの変更で試験は未実施。次は P2 の権限確認と保存 UI に反映する。
+- Room KMP 2.8.5、KSP と BundledSQLiteDriver を導入し、自動採番 ID・epoch milliseconds・エラー詳細を持つ保存失敗履歴 DB と DAO を追加。Android／Desktop の Koin に単一 DB を登録し、Room スキーマを生成した。Desktop の Koin・DB 永続化／再オープン／削除試験と Android／Desktop のコンパイル、Android 試験コードのコンパイルは成功。Android は接続端末がなく実行未検証。保存失敗時の記録と履歴画面への接続は P2 の残作業。
+- P2 の検討結果を文書に整理し、複数選択モードへの TopBar からの移行と選択数 0 の維持、通常時の長押しメニューを明記した。解消した長押しの未決事項を削除し、セル操作・プレビュー・通知権限・失敗履歴の試験項目を追加した。文書のみの変更で実行試験は未実施。次は P2 の UI と試験を実装する。
+- Desktop の画像ドラッグ移動という未指定の仕様を削除し、単一セルはセルメニュー、複数セルは複数選択メニューから移動する方針を IDEA.md・PLAN.md・自動試験計画に反映した。文書のみの変更で試験は未実施。次は P2 の移動 UI と試験を実装する。
+- 複数選択の移動は移動先セルを上書きするという方針に合わせ、IDEA.md と自動試験計画の上書き禁止を修正した。文書のみの変更で試験は未実施。飛び地・重なり・結合セルの詳細を整理して移動 UI を実装する。
+- セル移動時、移動先の上書き対象に選択範囲外の画像入りセルがある場合は直前に確認し、キャンセルでは表を変更しない仕様と試験項目を追加した。文書のみの変更で試験は未実施。次は P2 の移動操作と確認ダイアログを実装する。
+- Android・Windows・Linux 向け Compose Multiplatform UI のデザイン、画面ごとの操作、アクセシビリティ、実装と実画面確認の指針を docs/デザインガイド.md に追加し、PLAN.md から参照した。文書のみの変更で実行試験は未実施。次は P2 の UI 実装と実画面確認に適用する。
+- Android・JVM Desktop の Compose UI 設計、実装、視覚確認に使う `compose-multiplatform-design` Skill をユーザー用 Codex skills に作成した。Skill の形式検証は成功。次は P2 の UI 作業でプロジェクトのデザインガイドとともに適用する。
+- P2 の共通セル移動モデルを追加。飛び地の相対配置、重なった移動の元データ保持、選択範囲外の上書き画像検出と、結合セルへの影響を避ける暫定拒否を実装した。共通 UI に複数選択の開始・選択・解除を追加し、選択数 0 を維持する。Desktop の対象単体試験と Android 共通コードのコンパイルは成功。移動 UI・永続化と結合セル対応は未接続。実画面・Android 実行・Windows 実機は未検証。
+- Desktop の保存失敗を Room 失敗履歴へ日時・例外スタックトレース付きで記録するよう接続した。中止は失敗履歴に記録しない。存在しない保存先による失敗から DB 記録までの統合試験は成功。Android の保存サービスと履歴画面の接続は未了。
+- 設定画面に空セルの最低幅・最低高さを追加し、非負整数の検証と Android／Desktop の共通設定ストアに接続した。両アプリの Kotlin コンパイルは成功。Compose リソース生成物不足で一度失敗したが、生成タスクを再実行後に成功した。Android 保存側の設定接続と実画面での確認は未了。
+- セルメニュー／複数選択からの移動先選択、選択範囲外の画像上書き確認とキャンセル、通常セルの長押しメニューを共通 UI に追加し、Android／Desktop の表の永続化に接続した。保存直前に確認時のセル・結合が変わっていないことを検査する。Desktop の表保存・再読込と古い確認の拒否の試験、Android 試験のコンパイル、両アプリの Kotlin コンパイルが成功。結合セル移動、上書きで参照されなくなった管理コピーの回収、実画面・Android 端末での検証は未了。
+- 結合セルの一部を選択すると結合全体を選択・移動し、移動先の結合を完全に覆う上書きは確認対象として処理し、部分的に壊す移動は拒否するよう変更した。空の結合セルへの画像追加も代表セルで受け付ける。共通モデルの試験と Android／Desktop の Kotlin コンパイルは成功。独立した Xvfb で Desktop の空表を撮影し、空セルの文字の余白と中央揃えを修正して再撮影・確認した。結合の実画面操作・上書き後の管理コピー回収・Android 実機は未検証。
+- セル移動で上書きされた画像について、表の保存後に未参照の管理コピーとサムネイルを削除し、残る参照があれば保持する処理を両アプリに接続した。後片付けの失敗は表の保存失敗として扱わず警告する。Desktop の削除・共有参照保持と古い表の拒否の試験が成功し、Android 試験はコンパイル済み。Android 実行・異常終了後の回収は未検証。
+- 保存プレビュー用に、最終レイアウトを UI 指定範囲内へ縮小して WebP 品質 90 の描画要求に変換する共通処理を追加した。縦横比、拡大しない場合、細長い画像の最低 1px を Desktop 単体試験で確認。CLI／JNI 生成、UI 表示、他対象での検証は未了。
+- 保存タブの表示領域に合わせたプレビューを Desktop CLI と Android JNI に接続し、更新中表示・エラー表示・保存ボタンの抑止・処理開始時の表と設定のコピーを追加した。Desktop の小画像 CLI 描画・画像化・一時ファイル回収、Android 16 x86_64 エミュレーターで JNI プレビュー 1 件、取込み／保存タブからの自動プレビューを含む Activity 試験 5 件、および移動を含む repository 試験 6 件が成功した。Android arm64 と Windows 実機、広範な画素・UI 状態の試験は未了。
+- Android Activity 試験で Compose Resources が APK に入らず起動時に失敗する問題を検出し、KMP Android ターゲットで androidResources を有効にして再試験を成功させた。仮想画面・エミュレーターで空表を確認し、Android の旧アクションバーによるタブの被覆とシステムバーの文字色を修正、再撮影して確認した。ダークテーマへの追従は未実装。
+- Android 保存先アダプタに Pictures 相対パスの検証、MediaStore の pending 公開、中止時の削除、確定後の実際の名前・保存先取得を追加した。Android 16 x86_64 エミュレーターで小ファイルの公開、中止、同名衝突を試験。公開前に取得した名前が公開時の自動改名を反映しないことを試験で発見し、公開後に再取得して再試験に成功した。API 26–28 の公開方式、Service・保存 UI への接続は未検証・未実装。
+- Android に単一ジョブを保持する Foreground Service を追加し、JNI 描画・進捗・協調中止・失敗履歴・MediaStore 公開の経路を実装した。Android 16 x86_64 エミュレーターで小画像の Service 経由の描画・公開と開始直後の中止・非公開を試験し成功。Service は保存 UI・権限確認への接続、画面再生成、失敗履歴・タイムアウト・Android arm64／API 26–28 の検証が未了。
+- Android 保存 UI に Pictures 以下の相対フォルダ入力・保存・通知権限要求を接続し、処理中の進捗ダイアログと Service 中止を追加した。保存設定は表に保持する。Android 16 x86_64 エミュレーターで、取込み・プレビューから指定フォルダへの保存、権限拒否後は自動保存しないことと手動再保存、Service の成功・開始直後の中止・失敗時の Room 記録を試験して成功。API 26–28、Android arm64、Activity 再生成・長時間処理と履歴画面は未了。
+- 保存画面に PNG／JPEG／WebP と品質・PNG 圧縮レベル、Android の Pictures 相対フォルダを追加し、保存時に表設定を使用するよう接続した。出力名・フォルダ・品質だけの変更ではプレビューを再描画しない。Android 16 x86_64 エミュレーターで WebP 保存と Activity 再生成後の形式・品質・フォルダ復元を確認。Desktop の UI 操作と Android arm64／API 26–28 は未検証。残りの保存設定と失敗履歴画面は未接続。
+- Room の保存失敗履歴を共通 UI に表示し、詳細表示・削除、設定画面と保存失敗からの導線を追加した。Android 16 エミュレーターで失敗通知生成と履歴起動 Intent の試験に成功し、通知から表示された履歴ダイアログもスクリーンショットで確認した。通知を直接送る ActivityScenario 試験は履歴表示後の close が PAUSED のままタイムアウトしたため、通知生成と Intent 処理を分けて試験した。Desktop のスナックバー操作は未検証。
+- Desktop を Gradle 実行時に正しい renderer を探索するよう修正し、保存ボタンを画面下に固定。小画像付き保存タブを Xvfb で再撮影し、プレビューと操作を確認した。Android／Desktop のライト・ダークテーマ切替と、Android のシステムバー色の追従を追加し、Android エミュレーターの明暗と設定画面を撮影して確認した。
+- 管理サムネイルを両アプリで非同期に読み込んで共通の表に表示し、Desktop の試験画像で見た目を確認した。Android 実画面と結合セルの一体表示は引き続き未検証・未完成。
+
+- 矩形セルの結合・解除と確認後の画像削除を共通モデル、UI、Android／Desktop の永続化に接続した。結合済みセルも範囲として扱い、保存後に未参照画像を回収する。共通モデル試験と Android 16 x86_64 repository 試験が成功。結合セルの一体表示と UI 操作の検証は未了。
+- Desktop の保存進捗・中止ダイアログと開始直後の中止、結果のスナックバーを追加し、中止と失敗記録の試験が成功。Android の関連計測試験はまとめて 23 件中 22 件成功・権限試験 1 件スキップし、権限拒否の試験は別途単独でスキップなしの成功を確認した。Windows・Android arm64 実機は未検証。
+- 設定画面に新規画像セルの四辺の余白を追加した。既定値は画像の取込み時にコピーし、既存セルを自動変更しない。Desktop 共通コードと Android アプリのコンパイルが成功。画面上の操作試験は未了。
+- 直前に追加した新規セル余白の設定 UI は、既存セルへの反映確認が IDEA.md の必須仕様であることを再確認し、確認を実装するまで取り除いた。
+- 結合セルのサムネイルを結合範囲全体の同じ座標で描画し、画像を行・列の区切りで分割して表示する。各表示行では結合画像の読込みを共有する。Desktop の Xvfb で 2×2 の４色画像と選択枠を確認し、Android 16 x86_64 エミュレーターでも同じ画素配置の計測試験が成功。横方向の仮想化、結合操作そのものの UI 試験、Windows と Android arm64 実機は未了。
+- 表の初期化を確認付きで追加し、確認時の表が変わっていないことを検査してから画像・結合を消す。保存設定は保持し、未参照の管理コピーとサムネイルを回収する。Desktop の repository 試験と Xvfb での取消・確定・保存結果の確認が成功。Android の同等試験はコンパイル済みで実行は未了。
+- セルごとの設定ダイアログと両アプリの保存経路を追加した。四辺余白、AARRGGBB 背景色、画像サイズ制限を検証して対象セルのみ変更し、警告と拡大可能なサムネイルを表示する。Desktop の repository 試験と Xvfb での余白編集・永続化、Android 16 x86_64 の repository 試験９件（初期化を含む）が成功。Android のダイアログ・ピンチ操作、既定値に戻す操作と一括編集は未検証・未実装。
+- セルメニューと複数選択メニューに既定値へのリセットを追加した。確認時に既定値と表をコピーし、選択された画像セルの余白・背景色・サイズ制限を一括更新する。共通モデルと Desktop の保存試験、Desktop 仮想画面の単一セル操作、Android 16 x86_64 の repository 試験10件が成功。最初の Android 試験は表の内容が元に戻った場合も古いと判定する誤った期待で失敗し、内容が異なるスナップショットを使う試験に修正して再実行した。Android の UI 操作、複数選択画面操作と既定値自体の編集は未了。
+- 複数選択メニューに確認付き画像一括除去を追加した。元の座標で対象画像をまとめて消して一度だけ正規化し、参照の残る画像は保持する。共通モデルの結合セル・一括正規化試験、Desktop の共有コピー保持・古い確認の拒否と Xvfb での飛び地選択・取消・確定、Android 16 x86_64 repository 試験11件が成功。Android の UI 操作と実機は未検証。
+- 複数選択した画像セルの一括設定を追加した。余白の各辺、背景色、画像サイズ制限を個別に選び、選択した項目のみを変更する。共通モデルの対象外維持・不正値試験、Desktop の保存・古い確認の拒否と Xvfb での飛び地選択と項目別変更、Android 16 x86_64 の repository 試験12件が成功。Desktop の入力操作では 7 を設定するつもりが 70 が入力されたが、保存内容を読み直して選択した２セルだけに同値が反映されたことを確認した。Android のダイアログ操作と実機は未検証。
+- 画像セルの既定値と表を一貫して更新する前提として、設定ストアに保存完了を待ち失敗を返す更新 API を追加し、セル既定値を一括検証・保存できるようにした。Desktop の非同期書込みは呼出し順にキューへ入れ、後の同期更新はそれ以前の書込みも待つ。共通設定の試験、Desktop の連続更新・再読込・書込み失敗試験、Android 16 x86_64 の設定ストア試験３件が成功。表と設定の間の中断回復、既定値編集・既存セルへの反映 UI は未実装。Android の保存失敗時の実ストレージ状態と実機は未検証。
+- セル既定値の編集と既存画像への反映確認を追加した。変更項目と対象数を表示し、既存画像にも適用・既定値のみ・取消を選ぶ。変更項目のみを既存セルに反映し、先に表と復旧用の既定値を保存してから設定ストアを同期更新、途中失敗時は次の読込みで復旧する。Desktop の保存失敗注入、既定値のみ更新、古い既定値の拒否、および Xvfb で既存３画像へ変更項目だけ適用する操作が成功。Android 16 x86_64 の repository 試験13件も成功。Android 画面操作、実際の強制終了・実機、継続的な保存失敗後の画面状態は未検証。
+- 保存タブに全体背景、二重外枠の四辺と色、画像間隔、全体サイズ制限の編集ダイアログを追加した。入力を検証し、確定時に表の保存設定をまとめて更新する。Desktop の Xvfb で外枠幅の編集、永続化、プレビュー更新を確認し、Desktop の設定再読込試験と Android 16 x86_64 の Activity 試験６件が成功。Android のダイアログ操作、各設定の描画・実機および狭い画面での確認は未了。
+- 保存タブで実レイアウトから出力寸法と総画素数を非同期計算し、ファイル名の展開例と不正理由を表示する。寸法計算中・失敗時や不正名では保存できない。一致する PNG／JPEG／WebP 拡張子は重複させず、不一致は拒否する。共通の名前試験と Android／Desktop のコンパイル、Desktop Xvfb で寸法・名前の表示と拡張子不一致時の保存無効を確認。Android UI、同名衝突後の名前・参照切れ・容量の事前確認は未了。
+- 保存名に日時マクロのプリセットを追加し、選択範囲を置換またはカーソル位置へ挿入する。共通の絵文字・逆方向選択・文字数上限の試験と Android／Desktop のコンパイルが成功。Desktop Xvfb ではメニューへのフォーカス移動で選択範囲が失われる問題を発見し、マウスと Tab キーの移動前に範囲を保持して再試験した。マウス・キーボードで置換と永続化を確認。Android のタッチ・選択操作は未検証。
+- 保存プレビューに拡大・縮小・全体表示ボタンとピンチ／ドラッグによるパンを追加した。拡大中心と画像端でのパン制限、余白のある画像を共通単体試験で検証し、Desktop Xvfb で拡大とマウスドラッグを確認した。最初の試験では負のゼロが比較上残ったため、パン範囲がゼロの場合を正規化して再試験した。Android のピンチ、狭い画面と実機は未検証。
+- セルメニューに内部の行・列挿入と空行・空列の削除を追加し、両アプリへ保存する。結合内への挿入は範囲を拡張し、結合参照がある行・列の削除を拒否する。共通モデルの座標・結合試験、Desktop の保存・古い表の拒否と Xvfb での列挿入・空列削除、Android 16 x86_64 repository 試験14件が成功。Android の UI 操作、行操作の画面確認と実機は未了。
+- テーブルを縦の遅延行と横の可視列に限定し、全幅の巨大な Compose 要素を作らず画面内へ配置するよう変更した。Desktop Xvfb で20列の先頭・末尾への Shift＋ホイールとマウスドラッグ、Android 16 x86_64 の３倍密度・1024列での表示とスワイプ、標準密度で結合画像の４象限を確認した。初版は３倍密度で Compose の幅上限を超えて落ちたため配置方法を変更し再試験した。３倍密度の結合画像試験は全画像が画面内に入る前提を満たさず失敗し、標準密度で再確認した。Android の斜めスクロール・ピンチ、Desktop の斜めドラッグ、最大行列同時・実機は未検証。空の結合セルのタップは代表セルの画像選択へ接続した。
+- 表にタッチのピンチ拡大・斜め移動を追加し、Android 16 x86_64 エミュレーターで２本指の拡大と１本指の斜め移動を画素位置で確認した。1024 列の横移動試験も標準密度で成功し、画面密度によって可視面積が変わっても位置の変化で判定するよう修正した。試験中、画像の画面端での切れと指種別を指定しない疑似イベントで判定できなかったため、画面内のセルと指イベントで再試験した。Desktop の斜めドラッグ、Android 実機、縮小や各画面密度の追加確認は未了。
+- 表操作の変更後、共通 Desktop と Desktop アプリの単体試験、および Android 16 x86_64 エミュレーターの Activity・取込み・結合セル表示・表操作の計10件が成功した。最初に存在しない `:common:jvmTest` を指定したため実行されず、README の `:common:desktopTest` に直して再実行した。
+- Android の画面操作試験を追加し、２画像を複数選択して連結確認を取り消しても表が変わらないこと、確定すると先頭画像のみを保持した結合表が保存されること、セルメニューから連結を解除できることを Android 16 x86_64 エミュレーターで確認した。解除試験の初回は結合後も選択モードが続くと誤認してタイムアウトし、実際の自動終了に合わせて再試験した。非矩形のエラーと Desktop・実機での操作は引き続き未検証。
+- 上記の Android 画面試験に飛び地を含む非矩形選択を追加し、連結が拒否され表が保持されることを確認した。Desktop と実機での同操作は未検証。
+- Desktop を Xvfb の 800×600 ウィンドウで起動し、20×20 の表をマウスで斜めにドラッグした。画像と格子が横・縦の両方に移動することを前後の画面で確認した。Android 実機と最大行列同時の試験は未了。
+- Desktop の Xvfb で２画像を選択し、確認ダイアログを経て連結、セルメニューから解除し、それぞれの保存結果を確認した。最初にセル上の追加ボタンを押してピッカーが開いたため取り消し、セルを正しく選んで解除した。Windows 実機の画面操作は未検証。
+- 次の作業は P2 の残る保存前確認、Windows の協調中止、保存・設定画面の環境別確認を進めること。`git diff --check` の対象ファイルは成功したが、全体では既存の README.md 末尾の空行を指摘している。Android／Windows 実機の試験は後日実施する。
+- 保存画面の形式別寸法上限を再調査した。JPEG／WebP は共通の描画要求で検査済みで、PNG も全形式共通の出力幅上限がコーデックの１行上限より厳しいため検査漏れはなかった。重複して追加しかけた判定は取り除いた。Desktop の Xvfb で幅 20000 の WebP のエラー表示と保存無効を確認した。ディスク容量・参照切れの事前確認と Android UI は引き続き未了。
+- Android 16 x86_64 エミュレーターで表初期化の画面操作を追加検証した。確認の取消では表を維持し、確定すると画像がなく 1×1 になり、保存ファイル名の設定は維持された。実機は未検証。
+- Android 16 x86_64 の画面試験に、複数選択モードで１画像を選び、削除確認の取消と確定を追加した。取消時は２画像が残り、確定後は選択外の画像だけが表に残ることを確認した。複数画像を同時削除する画面操作と実機は未検証。
+- Android の結合・削除・初期化とジェスチャーの３試験をまとめて実行した際、画像の座標取得と選択モードへの切替のタイミングが合わず、選択待ちが２回失敗した。入力イベントを同期し、選択モードの反映と表示の安定を待つよう試験を修正した後、同じ３試験が２回連続で成功した。
+- 保存画面を開く際、参照する管理画像の存在と読取可否をバックグラウンドで確認し、失敗時に理由を表示して保存を無効化するようにした。Desktop の Xvfb で参照切れと画像復元後の画面、Android 16 x86_64 の参照切れ表示・保存無効と既存の取込み・保存を含む７試験、共通・Desktop の単体試験と Android のコンパイルが成功した。Android は初回に起動前の APK インストールが失敗し、別の初回試験では表示済み文言を検索 API が見つけなかったため階層を直接確認する試験に直して再試験した。外部での変更は保存画面を開き直した時に再確認し、確認後の消失は保存時のエラーとして扱う。実機は未検証。
+- Android 8 x86_64 の一時エミュレーターを用意して旧保存方式を試験した。起動前に外部ストレージ権限を付与した標準 androidTest で、Pictures 内のハードリンク作成が `AccessDeniedException` となり保存失敗を再現した。独立した小さなネイティブ試験でも同じ共有領域の `renameat2(RENAME_NOREPLACE)` は `EINVAL` を返した。初回試験の権限付与は API 非対応とプロセス起動後の権限付与により失敗し、`adb install -g` で付与してから再試験した。既存ファイルを競合から守ることと、未完成ファイルを外部から見せないことを両立する代替方式を検討中。
+- Android 8 x86_64 エミュレーターで表のピンチ・斜め移動・最大列表示、結合画像の表示、選択・連結・解除・削除・初期化、および参照切れ表示の５試験が成功した。ピンチ試験は密度ごとの操作開始閾値で拡大量が異なるため、観測された15%の拡大を検証できる閾値に修正した。結合試験は Android 8 でダイアログを閉じた後にアクティブなアクセシビリティルートが一時取得できず失敗したが、画面が表示されていることを確認し、対話可能な全ウィンドウを検索して再試験した。旧保存方式は未修正で、Android 8 実機も未検証。
+- 上記の UI 試験側の修正後、Android 16 x86_64 エミュレーターでも同じ５試験を再実行して成功した。両エミュレーターを停止し、今回作成した一時 Android 8 SDK と仮想端末を回収した。
+- 保存画面の表示後に管理画像が消える場合に備え、保存ボタンを押した直後にも読取可否を非同期確認するようにした。確認中の二重操作を防ぎ、確認中に表・名前・フォルダ・品質が変われば古い内容を保存しない。Desktop の Xvfb で画像消失後は保存先選択を開かず警告することと、画像復元後は保存先選択へ進めることを確認。Android 16 x86_64 の画面からプレビュー後に画像を消して保存を押す試験と通常の取込み・保存を含む８試験、共通・Desktop の単体試験、Android コンパイルが成功した。確認直後のファイル消失は別途検証する。
+- Desktop の Xvfb でプレビューには実 renderer、最終保存には試験用の失敗を使用し、スナックバーのエラーと履歴ボタン、履歴一覧、例外スタックトレースの詳細表示を確認した。DB を再読込し、自動採番 ID、epoch milliseconds、例外詳細が残ることを確認した。Windows 実機と Android 実機の同画面は未検証。
+- Desktop の Xvfb でプレビューは実 renderer、最終保存は行進捗を出す試験用プロセスとし、モーダルに行位置と総行数、進捗バー、中止ボタンが表示されることを確認した。中止後は表が残り、試験用出力も失敗履歴も増えなかった。実 renderer の画面からの中止と Windows の協調中止は未検証。
+- Desktop の Xvfb から実 renderer で 60×60 PNG を保存し、出力画素と保存先・実ファイル名の成功通知を確認した。同名保存を繰り返し、内容の異なる既存の `PicTsumu (2).png` を保持したまま `PicTsumu (3).png` が作られ、通知にもその名前が表示された。Windows 実機での確認は未了。
+- 保存画面に作業領域の空き容量を追加した。Desktop はアプリの作業ディレクトリ、Android はキャッシュ領域を非同期で取得し、保存操作の直前にも再確認する。計測中とゼロでは保存を開始せず、取得失敗は不明と表示する。容量は B・MiB・GiB・TiB で表示し、保存先が別領域になり得ることを明示した。共通の単位境界・ゼロ・取得失敗の試験、Desktop の画面と実保存、Android 16 x86_64 の容量表示を含む８試験が成功した。圧縮後の必要容量は推定しておらず、別ボリュームの保存先・実際の容量不足・実機は未検証。
+- Desktop の保存先を保存タブで事前に選択・表示し、設定に保持して再起動時に復元するようにした。保存先の空き容量と同名衝突を考慮した候補名を非同期で表示し、保存直前に保存先を再確認する。Linux の Xvfb で別ボリュームの容量表示、保存先復元・消失、PNG／JPEG／WebP の実保存と画素、候補名の保存後更新を確認。共通・Desktop の単体試験、Android ビルドと Android 16 x86_64 の保存・表編集を含む10試験が成功した。適応プレビューの初版は処理中表示の高さに反応して再生成が繰り返されたため、ウィンドウ高さを基準にして修正・再確認した。Android の同名候補、実際の容量不足と実機は未検証。
+- 保存・プレビューなどの処理完了後にも作業領域と保存先の空き容量を再取得するようにした。最後の変更後に共通・Desktop の単体試験、Android ビルド、および Android 16 x86_64 の保存・参照切れ・表編集を含む10試験が成功した。
+- Android の権限確認前に保存要求をコピーし、通知権限の確認中も編集・二重要求を禁止するようにした。プロセス内で保留して Activity 再生成後の結果を受け取り、許可時は元の要求で Service を開始し、拒否・画面終了時は保留を破棄する。Android 16 x86_64 で再生成・許可・要求の独立コピー・二重要求・画面終了の２試験、拒否後の手動再保存の既存試験、Service・取込み・保存など13試験が成功した。共通・Desktop の単体試験と Android コンパイルも成功。修正前は権限待ちの編集禁止試験が失敗し、再生成試験の初版は権限ダイアログ中に `ActivityScenario.recreate()` が RESUMED を待って失敗したため、Activity の再生成を要求してからダイアログを操作する方式で再試験した。プロセス破棄と実機は未検証。
+- Android の保存画面にも、MediaStore の保存先であるプライマリ共有領域の空き容量を作業領域と別に表示し、保存直前にも再確認するようにした。空き容量ゼロ・未マウント時は保存を無効にし、必要量や代替ボリュームについては推測しない。Android 16 x86_64 エミュレーターで両容量の表示・保存ボタン経由の実保存・取込みと参照切れを含む９試験、共通・Desktop の単体試験、Android ビルドが成功。Desktop の Xvfb でも無効な保存先の表示と選択し直した後の実保存を再確認した。空き容量ゼロ・未マウントの実環境、代替ボリュームと実機は未検証。
+- Android の保存 Service 試験に、実 renderer の描画進捗開始後の Activity 再生成を追加した。処理中状態への再接続、Foreground 通知、画面の中止ボタンと中止後に画像が公開されないことを Android 16 x86_64 エミュレーターで確認し、同クラス６試験が成功した。長時間処理と実機は未検証。次は他の UI 操作や Android 8〜9 の公開方式を検討する。
+- Android の起動時に、正常に復元された保存済み表から参照されない管理画像・サムネイルと取込み途中ファイルを回収する。アプリが生成する名前だけを対象とし、表ファイルがない場合、読込み失敗時や保存中・権限待ちは実行しない。プロセス内の初回に限定し、保存開始とも同期して競合を防ぐ。Android 16 x86_64 の回収・Service・取込み14試験、最終版の回収・Service 10試験が成功。保存中の延期は状態を模擬している。最初の実行はエミュレーター起動前でストレージを開けず失敗し、起動とストレージの準備後に再試験した。初回の表保存前に中断したコピー、実際の強制終了、実行中 Service と同時の復旧、他ボリューム・作業領域と実機は未検証・未対応。次は Desktop 側の同等の安全な回収と残る一時ファイルを検討する。
+- Android 16 x86_64 の狭いエミュレーター画面で保存レイアウトを開き、外枠左幅の不正値で確定が無効になること、有効値の保存、実 renderer のプレビューが 2×2 から 14×2 に更新されること、Activity 再生成後の復元を確認した。初回試験はダイアログ表示前に背後の欄を操作して失敗したため、ダイアログの欄の表示を待つよう修正して再試験した。入力はアクセシビリティのテキスト設定を使用し、タッチキーボード、他の項目と実機は未検証。次は残る保存設定と他の画面操作を検証する。
+- Windows Desktop の renderer に専用コンソールを割り当て、ハンドラー準備後に別プロセスから CTRL_C_EVENT を送る協調中止を接続した。対象 PID と開始時刻を照合し、失敗・時間切れ時はログを残して強制終了する。Linux の Desktop 単体試験、Windows GNU クロスビルドと対象 Clippy が成功。メモリ１ GiB・スワップ禁止・CPU１コアの Wine 補助試験で描画中止、開始時刻不一致の拒否、出力非公開と一時ファイル回収を確認した。Windows JVM からの全経路、開始直後・サムネイル・Windows 実機は未検証。次は実機で Desktop 画面からの中止と終了を確認する。
+- Desktop の Windows 向け中止制御を Linux 上の模擬プロセスで試験した。準備通知前に中止しても通知を待って要求すること、補助プロセス失敗時と準備通知が来ない場合にログを残して時間切れで終了することを確認し、既存の Linux 協調中止を含む５試験が成功した。これは Windows のコンソールイベントや JVM 実行の代替ではない。Windows JVM と実機での全経路、サムネイルの中止は引き続き未検証。
+- Desktop 配布ディレクトリに事前ビルドした renderer CLI を含め、配布時のリソースディレクトリから起動するようにした。CLI 不在時は生成を拒否する。Linux x64 で配布物を生成し、リポジトリ外・環境変数なしの Xvfb 画面でプレビューと PNG 保存を実行、19×13 の全画素が入力と一致した。Compose による配置後に実行権限が落ちる問題を検出し、配布ディレクトリ生成後に設定して再確認した。最初の Gradle 接続はタスク登録前の参照で失敗したため遅延設定へ修正した。Linux の共有ライブラリは別途必要。`createReleaseDistributable --offline` は ProGuard が未取得で実行できず、Windows・他の Linux 環境と release タスクは未検証。次はそれらの配布環境と異常終了後の回収を確認する。
+- Android 起動時に、保存・プレビューのアプリ作成済み作業ディレクトリも回収するようにした。名前を限定し、配下のリンクをたどらず、保存中・権限待ちは延期する。Android 16 x86_64 で中間ファイルの削除、外部リンクと未知のディレクトリの保持、表不在時の作業領域回収、保存中を模擬した延期を確認した。関連する回収・Service・取込み16試験と、追加の回収４試験が成功。実際の強制終了と稼働中 Service、実機は未検証。次は Desktop の回収と残る Android 作業領域を検討する。
+- Android 16 x86_64 エミュレーターで 19×13 の入力から 4096×2803 の保存を開始し、実 renderer が一時出力と画素タイルを作成した直後に `am force-stop` した。停止後に残った作業ファイルが再起動で回収され、元画像のバイトと保存済み表が保持され、対象の未完成画像が MediaStore にないことを確認した。進行と結果は `test-reports/android-process-death.log`。これは公開前の描画中に限る試験で、公開中・他ボリューム・実機、実行中 Service と Activity の再接続時の回収保護は未検証。次はそれらと Desktop の回収を確認する。
+- Android 16 x86_64 の実 renderer／Foreground Service で、描画中の Activity 再生成前後に作業ディレクトリと要求ファイル、入力画像が保持され、画面から中止した後は作業ディレクトリが回収されることを追加確認した。Service と中断後の回収を含む10試験が成功。実機、公開処理中の強制終了と他ボリュームは未検証。次は Desktop の異常終了後の回収を進める。
+- Desktop 起動時に、アプリ作業ルート直下の描画タイルを Rust の既存の所有マーカー・ロック検査付き回収処理へ渡すようにした。回収失敗時は表を開いたまま警告する。Linux の CLI 統合・Desktop 単体試験と対象 Clippy、Windows GNU クロスビルドと Wine 補助試験が成功し、使用中と不明な領域を保持した。実際の強制終了、Windows JVM・実機、プレビュー入れ子領域・管理画像・保存先の一時出力は未検証・未対応。次は残りの所有権と安全な回収を進める。
+- Desktop が起動する単発 CLI で親からの標準入力パイプを監視し、EOF または読取り失敗を既存の協調中止へ変換するようにした。Linux の CLI パイプ切断試験と、描画中の親 JVM を実際に強制終了する Desktop 試験で、子の終了・未完成出力の非公開・一時ファイル回収を確認した。試験段階は `test-reports/desktop-parent-death-*.log` に逐次同期する。Windows GNU クロスビルド、Linux／Windows 対象 Clippy、Windows CLI の Wine パイプ切断試験と Desktop 単体試験が成功。通常の CLI はパイプを監視しない。実アプリ UI・サムネイル、Windows JVM・実機での親終了は未検証。次は残る作業領域の回収と実環境の確認を進める。
+- Linux x64 の配布アプリを隔離した Xvfb で起動し、実画面から 4096×2803 の保存を開始、描画タイルを確認した直後にアプリを強制終了した。子 renderer の終了、未完成出力とタイルの回収、元画像・表の保持と、再起動後のプレビューを確認した。試験は `tests/integration/desktop_ui_parent_death.py`、段階ログと再起動画面は `test-reports/desktop-ui-death-*.log`／`*-restart.png`。メモリ２ GiB・スワップ禁止・CPU２コアに制限した。親が作った `.render-*.json` は残り、安全な回収が必要と分かった。次は実行中の子や別インスタンスを保護しながら要求ファイルなどを回収する。Windows JVM・実機とサムネイル中の終了は未検証。
+- Desktop の描画・サムネイル要求を最大 1 MiB の長さ付きパイプ送信に変更し、一時要求ファイルを作らないようにした。既存のファイル指定 CLI／JNI と同じ JSON5 検査を使用し、途中切断とサイズ超過を拒否する。送信先が読まない場合でも中止できるよう非同期で送る。Linux の core 単体84試験（２件除外）・CLI・Desktop 単体試験、Linux と Windows 向け Clippy、Windows CLI の Wine 補助試験、Android 16 x86_64 の JNI 32試験が成功。Linux の配布アプリの保存中に実際に強制終了する試験では要求 JSON が残らず、子終了・入力保持・再起動後のプレビューを確認した。最初のコンパイルはコールバックの寿命指定不足、最初の Clippy 実行は余分な unit 式で失敗し、それぞれ修正後に成功した。以前の試作が残した要求ファイルの回収と Windows JVM・実機は未検証・未対応。
+- Desktop の新しいプレビュー作業領域に親 JVM と renderer の共有ロックを導入し、起動時は排他ロックと所有マーカーを確認して既知のファイルのみ回収する。Linux の Desktop 全単体試験・CLI 試験と Clippy、Windows クロスビルドと Wine の CLI 補助試験で使用中領域の保持と終了後の回収を確認した。Windows では最初の試験で削除済みマーカーのハンドルが残る間ディレクトリ削除に失敗したため、ハンドルを閉じてから削除するよう修正し再試験した。マーカーのない旧領域は保持する。次は実際のプレビュー処理中の強制終了、Windows JVM・実機、未参照画像や保存先一時ファイルの安全な回収を確認する。
+- Android 16 x86_64 の小画面エミュレーターで、保存画面のプレビューをピンチ拡大し全体表示に戻す試験を追加し成功した。初回は端末の起動完了前の APK 導入に失敗し、次は 4 GiB に制限したエミュレーターの System UI が応答しなくなった。メモリ上限を 6 GiB、CPU を４コア相当に変更し、Compose の親ノードにある有効状態を試験側で確認するよう修正して成功した。パン操作と実機は未検証。
+- Linux の隔離 Xvfb 上で実際の Desktop 配布アプリを起動し、プレビュー中の renderer が共有ロックを保持した状態で停止して親を強制終了した。再起動時に使用中の領域を保持し、renderer も強制終了した後の再起動で領域を回収すること、元画像が変化しないことを確認した。試験は `tests/integration/desktop_preview_death.py`、同期した段階ログは `test-reports/desktop-preview-death-*.log`。メモリ２ GiB・スワップ禁止・CPU２コア相当に制限した。Linux の CLI 全試験も成功。Windows JVM・実機での同じ経路は未検証。
+- Android 16 x86_64 小画面エミュレーターで２画像を複数選択し、削除確認の取消で３画像が残り、確定すると選択外の画像だけが正規化され保存されることを `MultipleRemoveInteractionTest` で確認した。実機は未検証。
+- `OutputLayoutUiTest` にプレビューのパン操作を追加し、拡大後のドラッグ前後で画面上の画像が変化することを Android 16 x86_64 小画面エミュレーターで確認した。Android 実機は未検証。
+- `PLAN.md` の構成説明に残っていた Android Service 未接続の古い記述を、現在の接続状況と未検証事項に合わせて修正した。
+- `IDEA.md` の画像コピー中の進捗・中止が UI に未接続であることを確認し、P2 と自動試験計画に残作業を追加した。Android と Desktop のコピー処理に累積バイト数の通知と中止判定を追加し、64 KiB のコピー後に中止して一時ファイルを回収し、Desktop では表を変更しない試験を実施した。Desktop repository 試験と Android 16 x86_64 の `ManagedImageImportTest` ５件が成功。画面接続、サムネイル生成中の中止、ブロックする入力の中断と Activity 再生成は未対応・未検証。次は取込みの状態とキャンセル経路を UI・両プラットフォームに接続する。
+- Desktop の画像取込みにコピー済みバイト数と中止ダイアログを接続し、中止要求をサムネイル renderer にも伝える。表の保存確定開始と中止の競合を同期し、確定開始後は中止を受理しない。複数ブロックのコピー完了時の表示値、試験用 renderer の中止、表と選択元の保持・管理コピーの回収、開始前後の中止と確定の競合を単体試験した。Desktop 全単体試験、共通 Desktop 単体試験、Android のコンパイルが成功。実画面・Windows 実機、Android の画面接続・サムネイル中止、ブロックする入力は未検証・未対応。
+- Android の取込み進捗と中止を共通ダイアログに接続し、処理状態を Activity 再生成をまたいで保持する。JNI のサムネイル中止ハンドルの寿命と表の確定開始を中止要求と同期する。Android 16 x86_64 小画面エミュレーターで、FIFO を用いたコピー中の再生成・ダイアログからの中止・表と管理領域の保持、コピー直後の中止時の回収を含む22試験が成功した。JNI サムネイル進捗時に中止要求を送る試験など２件も成功。FIFO の読込みがブロック中は書込み側を閉じてから中止が完了した。Android 取込みの全経路でサムネイル中に画面から中止する試験、実機と Desktop 実画面は未検証。
+- Linux の Desktop 配布アプリを隔離 Xvfb で起動し、ファイル選択、取込み中の試験用 renderer の中止、入力と空表の保持、一時コピーの回収、実 renderer による再取込みを確認した。最初の画面確認でピッカー表示中にセルメニューが背後に残ることが分かり、ピッカー起動をイベント処理後に遅延して再試験した。進捗文とバーの余白も調整してスクリーンショットを再確認した。`tests/integration/desktop_import_ui.py` は段階ログと画面を `test-reports/` に保存し、メモリ２ GiB・スワップ禁止・CPU２コア相当で実行した。Desktop と共通 Desktop の単体試験および Android のコンパイルも成功した。Windows 実機、取込み中の読込みブロックへの対処は未検証・未対応。
+- Android 16 x86_64 小画面エミュレーターで、4096×4096 の Progressive JPEG を取り込み、実 JNI の中間デコードを観測して画面の中止ボタンを押し、入力・表の保持と一時領域の回収を確認した。試験画像は 65 KiB、エミュレーターのデータはディスク上、メモリ６ GiB・スワップ禁止・CPU４コア相当に制限した。初回は JNI の開始がダイアログ表示より早く試験が失敗し、残った処理が同クラスの後続試験にも影響したためテスト用アプリを停止した。FIFO で画面表示後に入力を完了させるよう修正し、失敗時にも中止・終了を待つ後片付けを追加した後、全８試験を２回実行して成功した。ファイル観測から中止までの競合と実機・巨大画像との差は残る。
+- ブロック中の入力では中止要求から完了まで待つ間があるため、取込みダイアログに「中止しています」を表示するようにした。Android 16 x86_64 の FIFO 試験で待機中の表示を確認し、同じ取込み画面の８試験と共通 Desktop 単体試験が成功した。ブロックした読込みそのものの即時中断は未対応。
+- Android の取込み失敗が Activity 再生成中に旧画面へ送られて失われる問題を FIFO 試験で再現した。失敗をプロセス内に保持して再開済み画面で受け取り、表示済みエラーは保存状態から復元するよう修正した。Android 16 x86_64 で失敗前と表示後の２回の再生成、失敗ダイアログ・空表・一時ファイル回収を確認し、取込み画面の９試験が成功した。プロセス破棄と実機は未検証。
+- Android の初回起動で表ファイルがない場合も、未完の `.import-*.tmp` だけを回収するようにした。完成済み形式の管理画像と外部へのリンクは保持し、表が破損した場合は未完ファイルも含めて回収しない。Android 16 x86_64 エミュレーターで起動時回収の４試験と、取込み・再生成・中止の９試験が成功した。初回コピー中の実際の強制終了と実機は未検証。
+- 仕様にある Android の共有受信と Desktop の D&D が未実装であることを確認し、P2 に追加した。Android では１画像の共有先を登録し、`EXTRA_STREAM`／`ClipData` を受け、空セルや追加位置を選んで既存の取込みへ渡す。配置待ちは再生成時に復元し、次の共有で上書きせず通知する。Android 16 x86_64 の３試験で共有先登録・再生成・配置・元画像保持・取消・不正入力・重複を確認し、小画面の案内と配置ボタンを画像で確認した（`test-reports/android-shared-image-final.png`）。既存取込みとの計11試験も成功。複数共有、別アプリの URI 権限と実機、Desktop D&D は未検証・未対応。Desktop 単体試験は最初、共通文字列アクセサーの生成物が XML を参照して失敗したため、リソース生成とコンパイルを強制再実行した後に全試験が成功した。生成物の不整合が起きた原因は未特定。
+- Desktop の空セルと四方向の追加位置にファイルドロップを接続し、既存の取込み処理でコピーする。元画像の移動を防ぐためコピー操作だけを受け付け、移動操作には Ctrl の案内を表示する。複数ファイルは拒否して１枚ずつ操作するよう案内し、画像入りセル・処理中も拒否する。Linux の隔離 Xvfb で別ウィンドウから実際にドラッグし、全方向の配置・拒否・入力保持・取込み中の二重ドロップ拒否と中止後の回収を確認した。試験は `tests/integration/desktop_drag_drop.py`、別プロセスの試験用ドラッグ元は `tests/integration/DesktopDragSource.java`。メモリ２ GiB・スワップ禁止・CPU２コア相当で実行し、段階ログと拒否画面を `test-reports/` に記録した。初回は `javac` と `java` のバージョン差、次に拒否ダイアログを試験が閉じられない問題で失敗し、試験を修正後に成功した。Desktop・共通 Desktop 全単体試験と Android コンパイルも成功。スクロール・結合セル・実ファイルマネージャーと Windows は未検証。
+- Linux の隔離 Xvfb で13列の表を横スクロールし、空の結合セルの右半分へ別ウィンドウからドロップした。代表セルへの配置、既存セルと元画像の保持を確認した。試験は `tests/integration/desktop_drag_scroll.py`、段階ログとスクロール後の画面は `test-reports/desktop-drag-scroll-*`。メモリ２ GiB・スワップ禁止・CPU２コア相当で実行した。Nemo を独立した X11・DBus セッションで起動する確認も試みたが、ファイル一覧ウィンドウが開かず実ファイルマネージャー経由は未検証。Windows と他のスクロール・結合条件も未検証。
+- Android 16 x86_64 エミュレーターで、別 UID のシェルが作成した画像の共有を `AndroidSharedGrantTest` で確認した。アプリが共有前に読めないこと、`ACTION_SEND` と URI 読取権限の付与後に指定セルへコピーできること、コピーと元画像が一致することを確認し、試験画像を削除した。最初は MediaStore の行だけを作って実ファイルを作れず失敗し、シェルの実ファイルを登録する方法へ修正した。また別 UID の Intent 後に `ActivityScenario.close` が対象を待ち続けたため、通常の Activity 起動と終了を使う試験に変更した。実際の他アプリ・実機と複数画像共有は未検証。
+# 保存形式選択の狭い画面への対応
+
+- 保存画面の PNG／JPEG／WebP 選択肢を折り返し可能にし、画面幅が狭い場合も選択肢を表示できるようにした。
+- `./gradlew :common:desktopTest :appJvm:test :appAndroid:compileDebugKotlin` は成功。狭い画面・文字拡大時の実表示、Android 実機と Windows は未確認。
+- Desktop の中断後の管理画像回収は、別のアプリプロセスが同じ領域で取込み中の可能性があるため、プロセス間の排他を含めて検討が必要。
+- Linux Desktop の配布物をメモリ２ GiB・スワップ禁止・CPU２コア相当の Xvfb で起動し、幅 320 ピクセルで保存画面を表示、幅 200 ピクセルで形式が２行に折り返されることを確認した。折り返された WebP をクリックすると選択状態、品質欄とファイル名の拡張子が更新された。画面は `test-reports/save-format-narrow-save.png` と `test-reports/save-format-narrow-webp.png`。幅 200 ピクセルでは上部の Settings／Table が単語途中で折り返されており改善が必要。Android・Windows、文字拡大は未確認。
+- 幅と文字倍率に対してタブの領域が狭いときは、等幅タブから横スクロール可能なタブへ切り替えるようにした。Linux の幅 200 ピクセルの画面で保存タブをクリックすると選択中のタブが表示範囲に移り、ラベルが単語途中で折り返されないことを確認した。選択外の端のタブは一部が表示範囲外になる。Android のコンパイル、Desktop／共通の単体試験と配布物の生成は成功。Android・Windows と文字拡大時の操作確認は未了。
+- Desktop の保存成功スナックバーに「開く」を追加し、実際に保存された画像のパスを既定アプリへ渡す。起動の失敗は画面に表示する。実 renderer による保存後、正しいパスを開く処理に渡し、起動失敗を表示する Desktop 単体試験を追加した。`./gradlew :appJvm:test :common:desktopTest :appAndroid:compileDebugKotlin` は成功。実画面のスナックバー操作と OS の画像ビューア起動、Android の開く・共有と Desktop の共有は未検証・未接続。
+- Android の保存完了ダイアログに保存先と「開く」「共有」を追加した。公開 URI を外部アプリへ渡す際、MIME と読取許可を設定し、旧方式のファイル URI は Pictures の FileProvider 経由に変換する。Android 16 x86_64 エミュレーターで実保存後の両ボタン表示、開く／共有 Intent の URI・権限・MIME と旧方式 URI 変換の３試験が成功。`./gradlew :appAndroid:compileDebugAndroidTestKotlin :appJvm:test :common:desktopTest`、両 Android APK のビルドも成功した。別アプリへの実際の受け渡し、ボタンを押した後の画面、Android 8–9・実機は未検証。エミュレーターはメモリ６ GiB・スワップ禁止・CPU４コア相当で実行後に終了した。
+- Android 16 x86_64 で実保存後に「開く」「共有」をそれぞれ操作し、選択した別 UID の androidTest 専用 Activity が PNG を読み取ることを確認した。受信前は当該 UID に読取権限がないことも確認した。最初の試験は受信 Activity が別プロセスで Kotlin ランタイムを読めず失敗し、次は Android の選択画面で受信先が既に選択された状態に試験が対応できなかったため失敗した。試験用 Activity と選択操作を修正して成功した。一般の画像アプリ、Android 8–9・実機は未確認。制限付きエミュレーターは試験後に終了した。
+- Android の画像取込みはファイル記述子を poll し、入力待ち中も中止要求を検出するようにした。Android 16 x86_64 で FIFO の書込み側を開いたまま Activity 再生成後の中止が完了し、表と一時ファイルが保持・回収されることを確認した。通常の取込み・共有 URI を含む13試験と両 APK のビルドが成功。入力を開く処理、開始済みの read、poll 非対応記述子や Desktop のブロック読込みは中止が遅れる場合があり、実機は未確認。制限付きエミュレーターは試験後に終了した。
+- Android の画像プロバイダーを開く処理に `CancellationSignal` を渡し、中止通知は画面スレッドとは別に実行する。Android 16 x86_64 の `AndroidImportControlTest` で通知待ちによって呼出しが塞がれないことと、開く前の中止を確認した。取込み・共有 URI を含む13試験と両 APK のビルドが成功。実際に open 中の別プロセスのプロバイダーが中止に応じるか、無視した場合の実挙動、実機は未検証。制限付きエミュレーターは試験後に終了した。
+- Desktop のアプリと renderer が管理画像の共有ロックを持ち、起動時には排他ロックが取れ、表が正常に復元できた場合だけ既知の未参照画像・サムネイルと中断コピーを回収する。表がない場合は中断コピーのみを回収し、未知名・リンクは保持する。マーカー作成初回の起動では回収しない。Linux の JVM・CLI 試験、CLI の Clippy・フォーマット検査が成功。実画面の `desktop_preview_death.py` では停止中 renderer の入力ロックを確認して親を強制終了し、再起動時の入力保持と、子終了後の次の起動での回収・参照画像保持を確認した。小さい画像では子の捕捉に２回失敗し、失敗画面を保存して 4096×4096 progressive JPEG に変更後、メモリ２ GiB・スワップ禁止・CPU２コア相当で成功した。通常の編集時の即時削除と別アプリの競合、旧版 renderer、Windows JVM・実機は未検証・未対応。
+- Desktop でセル削除・移動・結合後に管理コピーを回収する際も排他ロックを要求する。別プロセスが使用中なら削除を延期して通知し、バックグラウンドで再試行する。削除直前に保存済み表を再読込し、再参照された画像を保持する。Linux の controller と実 renderer のプロセス間試験で、使用中の保持と子終了後の自動回収を確認し、再参照の単体試験も成功した。`./gradlew :appJvm:test :common:desktopTest :appAndroid:compileDebugKotlin` は成功。実画面での競合、旧版 renderer、Windows JVM・実機は未検証。
+- `tests/integration/desktop_cleanup_in_use.py` で Linux Desktop の実画面から確認付きで表を初期化し、別 renderer の入力ロック保持中は画像・サムネイルが残って延期理由が表示され、終了後に自動回収されることを確認した。初回は確認ボタンの試験座標が外れて失敗し、画面を確認して修正後に成功。試験は隔離 Xvfb、メモリ２ GiB・スワップ禁止・CPU２コア相当で実行し、段階ログと画面を `test-reports/` に保存した。旧版 renderer と Windows JVM・実機は未検証。
+- Windows 向け renderer と入力ロック試験のクロスビルドが成功し、Wine 11.0 の専用ディスク領域・メモリ１ GiB・スワップ禁止・CPU１コア相当で、renderer の共有ロック中は別プロセスの排他ロックが失敗し、終了後に成功することを補助確認した。初回は試験側の Rust 標準 `unlock` が Wine で余分な解除の戻り値をエラーと扱って失敗し、試験側を Windows API の単一解除に変更して成功した。Linux の同試験、Windows 向け対象 Clippy と rustfmt も成功。Windows JVM・実機は未検証。試験用 Wine 環境は終了・削除した。
+- Desktop の保存成功通知から「開く」または「ファイルをコピー」を選べるようにし、コピーしたファイルを他アプリへ貼り付けられるようにした。`DesktopFileClipboardTest` と Linux の隔離 Xvfb での実保存・UI 操作を確認し、別の `xclip` プロセスがスペースを含むファイル名の URI を取得できた。`./gradlew :appJvm:test :common:desktopTest :appAndroid:compileDebugKotlin` と Android APK ビルドが成功し、共通ダイアログ変更後の Android 16 x86_64 の保存・外部受信３試験も成功。一般アプリへの貼り付け、画像ビューアの起動、Windows と Android 実機は未検証。Desktop 試験はメモリ２ GiB・スワップ禁止・CPU２コア相当、Android エミュレーターは６ GiB・スワップ禁止・CPU４コア相当で実行し終了した。
+- 保存中の進捗モーダルに警告・処理ログを追加した。Android は完了状態やダイアログを閉じてもログを保持し、次の保存開始時に消去する。Desktop は保存のログを別に保持し、後の画像取込みによる進捗の初期化で消さない。Desktop の実 renderer の警告・取込み後の保持と、Android 16 x86_64 の実 JNI 警告・保存後保持、モーダル表示を試験した。Linux の隔離 Xvfb で試験用 renderer の進捗・警告・ログ・中止ボタンを表示し、`test-reports/desktop-saved-clipboard-_7ry2boh-progress-log.png` に記録した。Desktop・共通単体試験、Android の７試験と両 APK のビルドが成功。Windows・Android 実機、プロセス終了後のログ保持は未検証・未対応。Desktop は２ GiB・CPU２コア、Android は６ GiB・CPU４コア、各スワップ禁止で実行し終了した。
+- `GridEditingUiTest` を追加し、Android 16 x86_64 の小画面でセルメニューからの行・列の挿入、空セル長押しによる空行・空列の削除、２画像の保持・座標・永続化と Activity 再生成後の復元を確認した。Android APK のビルドと試験が成功。試験計画の旧「行・列ごとのユーザー指定」を、現仕様の共通の空セル最低寸法に修正した。エミュレーターは６ GiB・スワップ禁止・CPU４コア相当に制限して実行後に終了した。Desktop の行操作、結合途中の挿入の画面操作と実機は未検証。
+- `MoveOverwriteUiTest` を追加し、Android 16 x86_64 の画面で画像入りセルを別の画像へ移動する際の上書き確認・取消・確定を操作した。取消時の表と両管理画像の保持、確定後の移動元画像の保持・移動先コピーとサムネイルの回収、永続化と Activity 再生成後の復元を確認した。最初は移動モードで配置が変わることを試験側が考慮せず移動先を押せなかったため、ボタンの実際の位置を取得して再試験し成功した。エミュレーターは６ GiB・スワップ禁止・CPU４コア相当で実行後に終了した。複数選択・結合セルの画面操作と実機は未検証。
+- `SparseMoveUiTest` を追加し、Android 16 x86_64 で飛び地の２画像を選んで移動し、上書き確認の取消時の保持、確定後の２画像の回収と隙間の画像の保持、Activity 再生成後の復元を確認した。単独試験は成功したが３試験連続時に移動先ボタンの座標分類が揺れて失敗したため、画面上の最下段を距離で判別するよう試験を修正した。修正後は３試験連続と当該試験の再実行が成功。エミュレーターは６ GiB・スワップ禁止・CPU４コア相当で実行後に終了した。結合セル移動の画面操作と実機は未検証。
+- 設定タブに保存・プレビューの作業領域の容量、更新と確認付き削除を追加した。Android は保存中を避けて既存の回収処理を使い、Desktop は renderer の所有マーカーとロックを確認する既存処理を使う。Desktop の単体試験で使用中・未知・リンク・管理入力の保持を、Android 16 x86_64 の画面試験で処理中の保護、取消・削除と外部リンク先の保持を確認した。Linux Xvfb の設定画面は `test-reports/temporary-work-settings.png`。最初の Desktop 試験は期待容量の計算が１バイト不足して失敗し修正後に成功。Desktop・共通の単体試験、Android APK ビルドと Android の２試験が成功。取込み途中、旧作業形式、保存先の一時出力は容量表示・削除の対象外で、Desktop の削除画面操作と Windows／Android 実機は未検証。Android Service のログ保持について古い PLAN の記述も修正した。
+- 設定の一時データに取込み途中のコピーを加え、Android ではサムネイル要求ファイルも対象にした。Desktop は入力の排他ロックを得られないときはファイルを保持して再操作を案内する。Linux の単体・別 renderer を使う試験で使用中の保持と終了後の削除を確認した。Android 16 x86_64 の画面で取消・削除、未知ファイルの保持と通常・中止時の取込みを含む10試験が成功。Desktop・共通の全単体試験と Android APK ビルドも成功した。Android サムネイルの中間画素、旧作業形式、保存先の一時出力は対象外で、実機は未検証。エミュレーターは６ GiB・スワップ禁止・CPU４コア相当で実行後に終了した。
+
+- Android の設定画面でサムネイル中間画素の容量表示と回収を追加した。画像ディレクトリの回収は JNI から Rust の既存の所有マーカー・排他ロック検査に委ね、形式不明や使用中の領域を残す。Android 14 x86_64 画面試験で取消、回収、形式不明の領域と外部リンク先の保持を確認し、両 ABI の APK ビルドと Rust Android パッケージの試験が成功した。エミュレーターは 6 GiB・CPU ４コア相当・スワップ禁止で実行後に終了した。実際にロック中の領域の JNI 経由の確認と Android 実機は未検証。次は残る P2 の UI と保存先、実機試験を進める。
+- Linux の Desktop 配布アプリを隔離 Xvfb で操作し、設定画面に取込み途中の容量を表示し、削除確認の取消で保持、確定で対象のみを削除して対象外ファイルを保持することを確認した。試験は `tests/integration/desktop_temporary_work_ui.py`、段階ログと画面は `test-reports/desktop-work-ui-*`。メモリ２ GiB・CPU２コア相当・スワップ禁止で実行した。Windows と Android 実機は未検証。次は P2 の残項目と対象環境の試験を進める。
+- Android 起動時にもサムネイル中間画素を JNI 経由で回収し、回収失敗は表の読込みを妨げず警告するようにした。Android 14 x86_64 で起動時の既知領域回収・未知領域保持と、設定画面での回収を２試験で確認。最初の連続試験は削除確認ダイアログの表示前に確定を押すタイミング依存で失敗したため、表示・消去を待つよう修正して再試験した。回収失敗時の表示と実機は未検証。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で実行後に終了した。次は P2 の未実装・未検証を進める。
+- Android 14 x86_64 でサムネイル回収先の読取り権限を外し、回収失敗後も表が開き詳細付き警告が表示されることを画面試験で確認した。初回はアクセシビリティ検索が長い文の途中に一致せず失敗し、画面ツリーの文字列を確認する判定へ直して３試験が成功した。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で終了した。実機は未検証。次は残る P2 項目を進める。
+- セル設定に画像の正立後の元寸法と画像サイズ制限後の論理寸法を追加した。制限値の編集中に共通レイアウトと同じ計算を使い、不正な値では寸法を表示できない旨を示す。共通 Desktop 単体試験と Desktop 配布アプリ・Android APK のビルドが成功した。実画面の表示、Android・Windows 実機は未検証。次は狭い画面での表示と操作を確認する。
+- セル設定の寸法表示を Linux Xvfb と Android 14 x86_64 で確認した。Desktop は元寸法と制限後寸法、Android はスクロール後の元寸法を確認。Android 試験は当初アクセシビリティ説明の検索と、セルメニューから設定へ進む操作が不足して失敗したため修正し成功した。共通 Desktop 単体試験・両 APK ビルドも成功。各制限モードの画面操作と Android・Windows 実機は未検証。次はそれらと P2 の残りを進める。
+- Android 14 x86_64 のセル設定で長辺固定 100 を入力し、画像制限後の寸法が更新されることを確認した。入力欄の追加で表示が画面外へ移るため最初の試験は失敗し、スクロールして確認するよう修正した。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で実行後に終了した。その他のモード・実機は未検証。次は P2 の残りを進める。
+- Android 14 x86_64 の設定画面でセル既定値の変更を操作し、取消、既定値のみ、既存画像への変更項目だけの適用、他の個別設定の保持と Activity 再生成後の復元を確認した。既存の失敗注入を含む repository 試験と連続して計16試験が成功。初回はダイアログの表示前に背後の空セル幅を誤編集したため値を元の 0 に復元し、ダイアログと入力反映を待つよう試験を修正した。試験は `CellDefaultsUiTest`。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で実行後に終了した。実際の強制終了・失敗時の画面と実機は未検証。次は結合セルの移動や残る P2 項目を進める。
+- Android 14 x86_64 の画面で結合セルを選び、２画像の上への移動について上書き確認の取消・確定、上書き画像の回収、結合範囲と表の保存・Activity 再生成後の復元を確認した。`MergedMoveUiTest` と飛び地・単一移動の試験を連続実行して３試験が成功。最初は結合が代表セル１点として選択されることを試験側が想定せず失敗し、次は完了条件の待機で失敗したため、選択表現と表の更新完了を確認する条件に修正した。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で実行後に終了した。実機と異常終了後の回収は未検証。次は P2 の残項目を進める。
+- Android 14 x86_64 の保存画面で、アクセシビリティ操作によってファイル名の選択範囲を日時マクロに置換し、永続化と Activity 再生成後の復元を確認した。`FileNameMacroUiTest`、既定値と結合移動を含む画面試験の連続実行３件が成功。指による選択ハンドルと実機は未検証。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で実行後に終了した。次は P2 の残項目を進める。
+- Android の画像ピッカーを仕様に合わせて分岐した。設定画面で全画像権限を任意に要求でき、アプリ権限設定への導線と現在の状態を示す。Android 13 は画像権限、旧 OS は外部ストレージ読取権限、Android 14 以降は画像権限と選択画像権限を一緒に要求し、選択画像だけなら Photo Picker を使用する。全権限があれば画像アプリのシステム chooser とファイル選択を提示し、選択結果は既存の取込みに渡す。権限は画面復帰時・選択直前に再確認し、選択ダイアログを Activity 再生成後も復元する。Android 14 x86_64 で権限ダイアログの全許可・拒否、選択画像のみの権限、chooser／ファイル経路の模擬結果を介した元画像の保持・コピー・サムネイル生成と、既存取込みを確認した。全許可後の両権限同時付与を最初は誤って限定と判定したため、明示的に両権限を要求する場合の全権限優先に修正して再試験した。拒否・Photo Picker・取込みの連続12試験と全権限の経路・取込み３試験、共通 Desktop 試験と両アプリのビルドが成功。説明文追加前のライト権限画面と最終版のダーク選択画面は `test-reports/android-image-access-limited.png` と `android-image-access-choice-dark.png`。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で実行後に終了し、検証用権限を戻した。OS ダイアログでの限定画像選択、実際のギャラリーやクラウド、Android 8–13・実機は未検証。Android 8–9 の保存方式も引き続き未解決。次は残る対象環境と P2 の機能を確認する。
+- Android 14・16 x86_64 の実 Photo Picker で独自の小画像を選び、コピー・サムネイル生成と元画像保持を確認した。Android 16 では全画像権限を OS ダイアログから許可し、実ファイル選択画面の Downloads からも取込みを確認した。試験は `SystemPhotoPickerUiTest` と `SystemDocumentPickerUiTest`、実ピッカー試験と分岐・取込み試験の連続実行が成功した。初回は別 UID への通常の入力注入が拒否され、Android 16 は画像のスクリーンショットの色が一致せず、ファイル選択は一覧表示やタッチ方法の試験側の前提が合わなかったため、それぞれシステム画面に対応する操作へ修正した。Android 16 の AVD は一時ディレクトリ上で６ GiB・CPU４コア相当・スワップ禁止で実行し、停止・削除した。実際のギャラリー・クラウド、Android 8–13 と実機、権限ダイアログからの限定画像選択は未検証。次は P2 の残る環境・操作を進める。
+- Android の画像アクセス権限がある場合の選択を確認し、画像アプリには `ACTION_GET_CONTENT` のシステム chooser、ファイルには `ACTION_OPEN_DOCUMENT` を明示的に発行するよう揃えた。どちらも `CATEGORY_OPENABLE` と `image/*` を指定し、選択結果を既存の画像取込みへ渡す。Android 14 x86_64 で両 Intent の内容と模擬結果からの取込みを含む３試験、両 APK のビルドが成功した。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で実行後に権限を戻して停止した。実際のギャラリーアプリ・クラウドプロバイダと実機は未検証。
+- Android の画像選択から、アプリ独自の「画像アプリ／ファイル」選択画面を削除した。広い画像アクセス権限がある場合は `ACTION_GET_CONTENT` のシステム chooser を直接起動し、権限なし・限定アクセスの場合は Photo Picker を直接起動する。対応アプリやプロバイダの選択は OS に委ねる。Android 14 x86_64 で権限ありの chooser 発行・模擬結果の取込み３試験、権限なしの Photo Picker と実画像取込み３試験、共通 Desktop 試験と Android APK ビルドが成功した。試験用エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で実行し、権限を戻して停止した。実際のギャラリーやクラウドプロバイダ、Android 8–13 と実機は未検証。
+- 保存プレビューの表示部品に市松模様を追加した。PNG／JPEG／WebP にかかわらずプレビュー画像の透明を保持し、不透明な出力背景の指定は画像に反映する。JPEG の保存時の白合成は変更していない。Android 14 x86_64 では透明・白黒画像の画面色、JPEG 選択時の透明と不透明な背景色、既存のピンチ・パンを２試験で確認した。共通 Desktop 試験、Android APK・Desktop 配布物のビルドが成功。Linux Desktop の実画面は `test-reports/desktop-saved-clipboard-kquhpgxg-checker.png`。初回は配布物に古い renderer が残ってプレビューが失敗したため、最新の debug renderer を明示して画面を確認した。Windows・Android 実機は未検証。エミュレーターは６ GiB・CPU４コア相当・スワップ禁止で停止した。次は配布物の renderer 更新を確認する。
+- Android の画像アクセス権限名について、実行時 API レベルで分岐する２関数に `NewApi` の警告抑止を追加した。Android debug ビルドは成功。Android Lint は対象ファイルの警告を報告しなかったが、既存の `styles.xml` にある `windowLightNavigationBar`（API 27）で失敗した。次は必要に応じてスタイルの API 別定義を確認する。
+- Desktop の Gradle 設定を修正し、開発用起動時は debug、配布物作成時は release の renderer を Cargo オフラインビルドに接続した。明示的に別の実行ファイルを指定した場合はビルドを省略する。配布リソースを Gradle の入力に加え、同じパスの実行ファイルが更新された場合も配布ディレクトリを更新する。Linux で両ビルド、配布 CLI の実行、指定ファイルの２回の変更と既定ファイルへの復帰を確認し、同梱内容の一致を検証した。Windows と `createReleaseDistributable` は未検証。次は対象環境で配布と起動を検証する。
+- Android のナビゲーションバーの明色指定を API 27 以上のテーマへ移し、API 26 のテーマから未対応属性を除いた。`:appAndroid:lintDebug --offline` と共通 Desktop・Desktop・Android ホスト単体テストは成功した（共通 Desktop は UP-TO-DATE）。API 26・27 での実画面は未検証。今回の環境では adb がローカル接続を開けず端末を確認できなかった。Android 8–9 の保存は共有ストレージ上での安全な公開方式が引き続き未解決。
+- adb を制限外で再確認し、接続中の Android 端末・エミュレーターがないことを確認した。SDK にあるシステムイメージは API 30 以上で、旧保存方式を直接再試験する API 26–28 はない。既存の API 26 試験ではハードリンクと排他的 rename が使えず、未完成出力の非公開・既存ファイルの保護の両方を維持できる代替が未決のため、旧保存方式は修正済み扱いにしない。次は対応方式を検討し、API 26–28 で同名競合・中止・公開を再検証する。
+- Android の保存状態について、進捗・ログの更新と完了・ダイアログ閉鎖を同じロックで同期し、並行更新時の状態の上書きを防いだ。Android ホスト単体試験で200回の進捗／ログ同時更新と完了後の更新拒否を確認した。実 JNI・端末での並行動作は未検証。次は Android 8–9 の保存方式と対象端末での P2 検証を進める。
+- Android の保存 Service を起動できない場合と foreground 化に失敗した場合も、保存エラーのスタックトレースを失敗履歴に記録してから失敗状態を表示するようにした。履歴記録は画面スレッドを塞がず、foreground 化失敗時も通知を試みる。失敗情報の生成と DB 記録失敗時の扱いはホスト単体試験で確認し、アプリと計測試験の APK ビルドが成功した。Service 起動失敗を注入する androidTest は追加したが端末がないため未実行。foreground 化失敗と実機での通知も未検証。次は端末でこれらの失敗経路を確認する。
+- Android 14 x86_64 の隔離エミュレーターで `AndroidSaveServiceTest` 全７件が成功した。Service 起動失敗を注入した履歴記録・失敗表示に加え、実 JNI の保存、直後の中止、renderer 失敗履歴、Activity 再生成、保存中の再接続と中止、失敗履歴への遷移を確認した。一時 AVD は `/tmp` のディスク領域を使用し、CPU２コア相当・スワップ禁止・メモリ６ GiB 上限で実行後に停止・削除した。エミュレーターは起動時に要求メモリを４ GiB へ引き上げたため、当初の４ GiB 上限を６ GiB に変更した。foreground 化失敗と Android 実機は未検証。次はこの失敗経路と Android 8–9 の保存方式を確認する。
+- Android Manifest の不正な `TODO` アイコンを仮のベクター画像に置き換えた。従来のバックアップ無効方針に合わせ、旧 OS の `fullBackupContent` と Android 12 以降のクラウド・端末間転送の除外ルールを明示した。Android debug APK と lint は成功し、Manifest の対象警告は lint レポートにない。実際の復元・端末間転送は未検証。`dataSync` の種別と権限は既存のままで、Play Console の申告と広い画像権限の適格性はリリース時の未確認事項として PLAN に記録した。次はバックアップ動作と配布ポリシーを確認する。
+- Desktop 配布物を Gradle から再生成し、Linux の隔離 Xvfb で実 renderer による PNG 保存、実ファイル名の通知、別 X11 クライアントからのファイル URI 取得を再確認した。メモリ２ GiB・CPU２コア相当・スワップ禁止・90秒上限で実行し、保存画面 `test-reports/desktop-saved-clipboard-c1ek6v8c-saved.png` のプレビューと通知も確認した。Windows・実際の外部画像ビューアでの動作は未検証。次は Desktop の行操作や結合範囲への挿入と、未検証の対象環境を確認する。
+- Desktop の結合セルに隣接する空セルを長押しし、メニューから結合途中に行を挿入する画面試験を追加した。Linux の隔離 Xvfb で結合範囲の拡張、下の画像の座標変更、入力ファイルの保持、表の永続化を確認した。段階ログと画面は `test-reports/desktop-grid-insert-jftb9jad.log` と同名の PNG、試験は `tests/integration/desktop_grid_merge_insert.py`。メモリ２ GiB・CPU２コア相当・スワップ禁止・60秒上限で実行。Desktop の空行削除、結合途中への列挿入、Windows は未検証。次はそれらの操作を確認する。
+- Desktop の画面試験に `--remove-row` を追加し、画像に挟まれた空セルの長押しから空行を削除した。Linux の隔離 Xvfb で下の画像の座標更新、両入力の保持と表の保存を確認した。既存の結合途中への行挿入も変更後に再試験して成功した。段階ログ・画面は `test-reports/desktop-grid-remove-c_ugfcbc.log` と同名の PNG。各試験はメモリ２ GiB・CPU２コア相当・スワップ禁止・60秒上限で実行。結合途中への列挿入、Windows は未検証。次はこれらを確認する。
+- Android と Desktop で共通の `PicTsumuUiState` を Koin 供給し、編集・プレビュー・保存進捗／ログ／結果を共有型に移した。Android の `MainViewModel` は共有状態と画面固有状態を保持し、Service の保存処理は共有状態を更新する。Android 固有の URI は境界で変換し、画面再生成時も同じ編集状態を使う。Android ホスト・Desktop 単体試験、Android APK・計測試験 APK・Desktop 配布物のビルド、Linux Xvfb の実保存とコピーが成功。Android 14 x86_64 の隔離エミュレーターで画面再生成・保存ログ３件と Service の保存・失敗・再接続・中止７件が成功した。初回 Service 連続試験は低速環境で待機期限が再生成前に尽き、後続にも影響したため、各段階の期限と進捗確認を修正して再試験した。エミュレーターは CPU２コア・スワップ禁止・メモリ６ GiB 上限で起動し、上限到達後７ GiB に変更、終了後に停止・削除した。Windows、Android 実機、プロセス破棄後の新しい状態復元は未検証。次はこれらと P2 の残項目を確認する。
+- Android の `onCreate` で履歴表示 Intent を初回起動時だけ読み、画面再生成時は未処理の要求を保存済み状態から復元するようにした。`onNewIntent` の新規要求は引き続き処理する。Android 14 x86_64 エミュレーターで履歴要求の再処理防止・編集状態復元と共有画像の再生成・重複・不正入力を含む６試験、Android ホスト単体試験と APK ビルドが成功した。エミュレーターはメモリ７ GiB・CPU２コア相当・スワップ禁止で実行後に停止・削除した。プロセス破棄後の履歴要求の復元と実機は未検証。
+- 共通の `BusyReason` と `EditorState.busyReason` に画像選択・取込み・編集・プレビュー・保存・権限待ち・一時領域操作の排他状態を集約し、Android ViewModel の `choosing`／`importing` と Desktop の選択中フラグを削除した。完了時は当該理由だけを解除し、先行操作の完了が別の操作を解除しないようにした。ピッカー結果がエディター読込み前に届いた場合は読込み後に処理する。共通 Desktop／Android ホスト・Desktop・Android 単体試験、両 APK と Desktop 配布物のビルドが成功。Android 14 x86_64 で画面再生成・共有６試験、実 Photo Picker１試験、取込み／プレビュー／保存９試験、通知権限拒否１試験、最終版の再生成３試験が成功した。Linux Desktop の隔離 Xvfb で画像選択・サムネイル中止・再取込みを確認した。エミュレーターはメモリ７ GiB・CPU２コア相当・スワップ禁止で停止・削除。プロセス破棄後のピッカー結果が読込みより先に届く経路、Windows・Android 実機は未検証。
+- `EditorState` を廃止し、表・画面・選択・`BusyReason` と編集操作を `PicTsumuUiState` に統合した。読込み中／成功／失敗を `LoadStatus` で明示し、読込み中・失敗時の編集を拒否する。Android と Desktop は同じ状態オブジェクトへ読込み結果を反映し、Android の画面再生成時にもインスタンスを維持する。共通 Desktop／Android ホスト・Desktop・Android 単体試験と両 APK・Desktop 配布物ビルドが成功。Android 14 x86_64 の計測19試験で再生成、取込み中止、保存、Service 再接続と破損表の拒否を確認。Linux の隔離 Xvfb で取込み中止・再取込みと実保存・ファイルコピーも成功した。エミュレーターはメモリ７ GiB・CPU２コア相当・スワップ禁止で実行後に停止・削除。Windows・Android 実機とプロセス破棄後の復元は未検証。
+- Android の `MainActivity` の I/O 直列化を `PicTsumuUiState` 内の共通 Channel へ移す案を検討した。Android はプロセス共通状態にキューを置けるが、Activity 再生成と再起動時の順序、Compose 状態のメインスレッド更新、Service の保存・中止をキュー外で扱うこと、処理例外と終了時の扱いが必要。Desktop は独自の終了・中止処理を持つため一括移行せず、順序と終了契約を確認してから接続する。コード変更・実行検証はまだ行っていない。
+- `PicTsumuUiState` の表・選択・編集・プレビュー・読込みを不変の `EditorSnapshot` と `StateFlow` に移行し、Compose 側で購読する。保存進捗は別 Flow を維持。状態内に種別付き Channel と遅延開始の `EmptyScope` Job を追加し、Desktop の main 終了時にキャンセルする。キューの中断を挟む順序、失敗後の継続、停止後の投入拒否を Desktop 単体試験で確認した。共通 Desktop／Android ホスト、Android／Desktop 単体試験と両 Android APK・Desktop 配布物のビルドが成功。既存の Android 計測試験の古い Activity 上のプレビュー参照は共有状態への参照に修正した。Linux Xvfb では取込み中止・再取込みを確認した。接続 Android 端末がないため計測試験の実行は未了。既存の各プラットフォームの Executor は引き続き使用しており、新しい Channel への接続が次の作業。
+- Android の表読込み、画像取込み、編集、プレビュー、出力設定保存、一時領域操作を `MainActivity` から `MainViewModel` へ移し、`PicTsumuUiState` の Channel で直列化した。I/O は IO dispatcher で行い、画面状態の反映を待ってから次の処理へ進む。ViewModel 消滅後の古い画面への結果反映を抑え、Activity 再生成では同じ ViewModel の読込みを重複実行しない。Android 14 x86_64 の一時エミュレーターで、取込み中止・失敗・JNI プレビュー・保存・画面再生成・保存 Service 再接続に加え、取込み中の Activity 終了後に再起動して先行取込み完了を待つ試験を含む20試験が成功。エミュレーターは当初メモリ 7 GiB、上限到達後 8 GiB、CPU 2 コア相当、スワップ無効で実行し、停止・削除した。Android 実機とプロセス破棄後の復元は未検証。Desktop の独立 Executor は未移行。
+- Android のキュー処理から ViewModel の破棄による共有状態更新の抑止を除き、I/O の範囲だけ `dispatcherProvider.io` へ切り替えるようにした。表の再読込み開始を先行操作の後へ並べ、待機中の新画面には読込み状態を示す。操作失敗・回収警告・一時領域エラーを共有 `EditorSnapshot` に保持する。`runCatching`／`Result.fold` は必要な箇所で `try`／`catch`／`finally` へ変更し、キューのキャンセルは受信ループの `isActive` で区別する。初回 Android 試験では取込み状態の解除と Compose 側の再設定が競合したため、Activity から重複する取込み状態更新を除き、ジョブ完了後に BusyReason を解除するよう修正した。Android 14 x86_64 の一時エミュレーターで、Activity 終了後の取込み完了・編集失敗と再表示、取込み中止、画面再生成、プレビュー、保存 Service を含む22試験が最終的に成功。共通 Desktop・Android ホスト、Android ホスト単体試験と両 APK ビルドも成功し、個別操作とキュー全体のキャンセルを単体試験で確認した。エミュレーターはメモリ 8 GiB・CPU 2 コア相当・スワップ無効で実行後に停止・削除。Android 実機とプロセス破棄後の復元は未検証。
+- `PicTsumuUiState.enqueueBusy` を追加し、ビジー状態の予約・重複拒否・完了時の解除を共通化した。チャネル投入失敗と未実行のまま破棄された操作も予約を解除し、並行投入を原子的に制御する。Android の画像取込み・表編集・プレビュー・一時領域操作を移行し、編集結果はビジー状態のまま表と名前の下書きを更新する。共通単体試験で待機中・同時投入・例外・キュー停止・投入失敗と下書き保持を確認し、共通 Desktop／Android ホスト、Android／Desktop 単体試験と両 Android APK が成功。Android 14 x86_64 の取込み・中止・画面再生成・プレビュー・保存 Service の22試験が成功した。一時領域試験は前の試験の共有警告が残り１件失敗したため、試験間で警告を初期化して３件すべて成功。エミュレーターはメモリ 8 GiB・CPU 2 コア相当・スワップ無効で実行後に停止・削除した。Android 実機と Windows は未検証。
+- 共通キューの終了を `closeQueue` に整理した。Channel を閉じて処理 Job をキャンセル・完了待ちし、受信側の `finally` で残りを非中断の `tryReceive` で読み切って未実行のビジー予約を解除する。遅延開始前に Job がキャンセルされた場合は未配送コールバックでも解除する。Desktop の main はアプリ終了後に完了まで待つ。共通単体試験で実行中の後片付けの完了待ち、待機中の破棄・予約解除、起動前終了を確認。共通 Desktop／Android ホスト、Android／Desktop 単体試験と Desktop 配布物のビルドが成功。Linux Xvfb のメモリ 2 GiB・CPU 2 コア相当・スワップ無効の環境でウィンドウを通常終了し、プロセスの正常終了を確認した。Windows と Android 実機は未検証。
+- キューの未実行項目を読み切る `discardRemaining` の呼出しを Job 完了ハンドラーの１か所に集約した。`closeQueue` は Channel を閉じて Job をキャンセル・待機し、完了ハンドラーの破棄終了も待つ。受信コルーチンの開始前に親スコープがキャンセルされた場合の予約解除を単体試験に追加し、既存の実行中後片付け・待機中破棄の試験も成功した。共通 Desktop／Android ホスト、Android／Desktop 単体試験と Desktop 配布物のビルドが成功。Linux Xvfb でウィンドウの通常終了も確認した。Windows と Android 実機は未検証。
+- Android の `loadStarted`／`awaitingLoad` と ViewModel 単位の再読込みを廃止した。同一プロジェクトは同じプロセス内では共有状態を再利用し、取込みや保存の進行中に Activity を開き直しても再読込みしない。初期読込みは受付時に `BusyReason.LOADING` を予約し、キュー待ちから編集を禁止する。失敗・未実行での破棄後も予約を解除し、ロード中に届いたピッカー結果は完了後に処理する。Desktop の初期読込みも LOADING のビジー状態とし、保存状態との整合を確認した。共通 Desktop／Android ホスト、Android／Desktop 単体試験と Android の両 APK ビルドが成功。Android 14 x86_64 で取込み・再生成・共有画像・保存 Service の25試験、および初期ロード待ち・選択結果保留を追加した取込み14試験が成功した。一時エミュレーターはメモリ 8 GiB・CPU 2 コア相当・スワップ無効で実行後に停止・削除。実際のプロセス破棄後の復元、Android 実機、Windows は未検証。
+- Kotlin のクラス内宣言順を全 167 ソースファイルで検査し、companion・入れ子型・プロパティ・関数・init の順に整理した。プロパティ同士の初期化順を維持し、init 移動の影響を確認した。Kotlin PSI を使う `checkKotlinDeclarationOrder` を Gradle の各 `check` に接続し、意図的な順序違反を検出して失敗することを確認した。共有 UI 状態、Android ViewModel、設定項目などに KDoc を追加し、既存の説明コメントの一部を KDoc に移行した。共通 Desktop／Android ホスト、Android／Desktop 単体試験、Android 計測試験のコンパイルは成功。KDoc は全宣言にまだ行き渡っていないため、残るクラス・プロパティ・関数を実装と照合して記述する必要がある。
+- KDoc の整備を継続し、共通の表・描画要求・サムネイル・セル設定・保存失敗履歴、Desktop の画像取込み・ドラッグ＆ドロップ・renderer、Android の画像アクセスと取込み中止・進捗を追記した。共通 Desktop／Android ホスト、Desktop／Android 単体試験、Android 計測試験のコンパイルと Kotlin 定義順検査は成功。KDoc 未記述はまだ残るため、残る宣言を実装と照合して追記する。
+- `beginLoading` は IDLE または既に予約済みの LOADING からのみ開始し、他の busy 状態なら表や画面を変更せず例外にするよう修正した。保存中に読込みを重ねる旧試験を廃止し、他の全 busy 理由の拒否と状態保持、既存の LOADING 予約からの開始を試験した。共通 Desktop／Android ホスト、Desktop／Android 単体試験、Android 計測試験のコンパイルと Kotlin 定義順検査が成功。Android 計測試験の実行と実機確認は行っていない。次は未記述の KDoc を整備する。
+- Android のキュー操作で例外捕獲後の共有 UI 状態更新を `isActive` で抑止しないよう変更した。初期読込み、一時領域、設定保存、画像取込み、表編集、プレビューの後処理をキャンセル時にも行い、画像取込みのユーザー中止を失敗通知しない判定は維持した。共通キューのキャンセル時にプレビュー結果と終了状態を更新し、busy を解除できる単体試験を追加した。共通 Desktop／Android ホストと Android 単体試験、Android 計測試験のコンパイル、Kotlin 定義順検査が成功。Android 計測試験の実行は未実施。次は未記述の KDoc を整備する。
+- Android の共有キュー操作の例外捕獲箇所に `LogTag` のエラーログを追加し、読込み、設定保存、取込み、表編集、プレビュー、一時領域処理の例外とスタックトレースを Logcat に記録するようにした。キャンセル後の状態更新とユーザー中止時の通知判定は維持する。Crashlytics は現在 DI 実装がなくフォールバックは無処理。共通 Desktop／Android ホスト、Android 単体試験、Android 計測試験のコンパイルと Kotlin 定義順検査が成功。実機での Logcat 出力は未確認。次は未記述の KDoc を整備する。
+- Android のキュー処理で捕捉した例外を `LogTag` に加えて `crashlytics.record` に渡すようにした。計測実装を後から DI 登録すれば同じ呼出しを利用でき、計測側が例外を投げた場合もログに記録して UI の後処理を続ける。共通 Desktop／Android ホスト、Android 単体試験、Android 計測試験のコンパイルと Kotlin 定義順検査が成功。実際の計測実装と端末での動作は未検証。次は未記述の KDoc を整備する。
+- `reportFailure` のメッセージを省略可能にし、各呼出しの固定文言を削除した。例外計測側が失敗した場合は追加のログを出さず処理を継続する。Android のログ出力を行単位かつ本文 3800 バイト以下に分割し、modified UTF-8 のバイト数とサロゲート対を考慮して長い日本語・絵文字・スタックトレースを保持する。Android ホスト単体試験で長文、絵文字、空行と例外の分割を検証し、Android 計測試験のコンパイルと Kotlin 定義順検査が成功。端末 Logcat の実出力は未確認。次は未記述の KDoc を整備する。
+- `AppendRecorderStack.kt` と `LogTag`・例外計測の呼出し経路をレビューした。同じ例外への繰り返し追加と並行更新、書換え禁止のスタックトレースに対する契約、ログ出力による元例外の改変と後続計測への影響を確認した。実装変更・実機検証は行っていない。次はレビュー結果に基づいて方針を決める。
+- 例外スタックの処理を `mergeStackTrace` と `replaceStackTrace` に分離し、再記録時は以前の区切り以降を新しい記録箇所に置き換える。除外プレフィックスは元と記録側の両方に適用し、生成に失敗しても元の例外を返す。設定が例外を投げた場合は元を cause に持つラッパーを試し、書き換え無効で黙って無視される場合は元の例外をそのまま返す。共通 Desktop 単体試験で両経路・結合・繰返し・除外を確認し、共通 Android ホスト、Android 単体試験、Android 計測試験のコンパイルと Kotlin 定義順検査が成功。実際の Crashlytics は未接続。次は未記述の KDoc を整備する。
+- 例外スタックの結合時、除外プレフィックスの適用を記録箇所のスタックだけに変更し、元の発生箇所はそのまま保持するようにした。同じ除外対象が両方にある場合の保持・除外と再記録時の置換を単体試験で確認。共通 Desktop・Android ホストの単体試験が成功。次は未記述の KDoc を整備する。
+- Android の `MainViewModel` に残っていた Compose `mutableStateOf` ６項目を `MainActivityState` と `MutableStateFlow` に集約し、Compose は `collectAsState()` で購読するよう変更した。既存のプロパティ操作と復元処理を保ち、各項目の更新は `update` で他項目を維持する。Android 単体試験、計測試験のコンパイルと Kotlin 定義順検査は成功。StateFlow 更新と Activity 再生成後の保持を確認する計測試験を追加したが、接続端末がなく実行は未了。次は端末またはエミュレーターで画面試験を実行する。
+- Android の初回ロード中に ACTION_SEND が届く経路を確認した。ロード中の `editor` は null なので busy 判定を通り、画像 URI を `pendingSharedImage` に保持し、ロード完了後に配置待ちへ進む。ロードキューを意図的に停止して保留を確認する計測試験を追加し、ViewModel 整理後に古いエラープロパティを参照していた既存計測試験も修正した。Android 単体試験と計測試験のコンパイルは成功。端末未接続のため追加計測試験は未実行。次はエミュレーターまたは端末で共有画像・再生成を検証する。
+- Android の `MainActivity` に、画面状態、Activity ライフサイクル、ピッカー・権限・共有・保存・容量確認の KDoc を追加した。Android 本体のコンパイル・単体試験と Kotlin 定義順検査は成功。計測試験のコンパイルは既存テストが削除済みの `MainActivity.editor` を参照して失敗したため未検証。次は計測試験を現在の UI 状態 API に合わせる。
+- Android 計測テストを現行の MainActivity／MainViewModel の構成に合わせた。ロード済みの共有 UI 状態をテスト専用補助から取得し、画像取込みや出力設定は ViewModel、表編集は ViewModel と repository へ接続する。表編集の期待値は操作受付時に取得する従来のタイミングを維持した。計測テストのコンパイル、共通 Desktop／Android ホスト・Android 単体試験、Kotlin 定義順検査が成功。接続端末がなく計測試験の実行は未了。次は端末またはエミュレーターで画面試験を確認する。
+- Android の画像アクセス権状態を Compose 側の状態として保持し、Activity の再開時と権限要求結果の受信時に再確認するようにした。設定画面はその状態を参照し、ViewModel の状態から権限情報を更新する処理を廃止。Android 単体試験、計測試験のコンパイル、Kotlin 定義順検査は成功。既存の権限要求・許可画面試験の端末実行は未了。次はエミュレーターまたは端末で権限変更後の表示を確認する。
+- 保存画面の出力名と Android 保存先をタップ式の編集ダイアログに変更し、Desktop 保存先は行のタップで OS のフォルダーピッカーを開く。出力名編集にはリスト図柄のボタンと、日時・連番マクロと説明を並べる一覧ダイアログを追加し、選択範囲の置換とカーソル位置への挿入を維持した。取消時は変更を破棄し、確定時に反映する。英語・日本語リソースと Android のマクロ UI 試験を更新。共通 Desktop／Android ホスト、Desktop／Android 単体試験、Android 計測試験のコンパイル、Kotlin 定義順検査が成功。Linux Xvfb の Desktop で保存画面・入力欄・一覧・挿入後の表示とフォーカスを確認。Android 計測試験の実行、狭い画面、日本語・ライトテーマ、Windows 実機は未検証。次は Android 画面で選択範囲の置換・確定と保存先ダイアログを確認する。
+- Android の出力名・保存先の保存から `Handler` と 400ms の遅延を廃止し、ダイアログ確定または下書き復元時に共有キューへ直ちに投入するようにした。保存失敗時の未保存状態と、画面中断・ViewModel 終了時の再試行は維持し、古い失敗が新しい名前や保存先の状態を汚さないよう両方を照合する。確定後のキュー順序を確認する Android 計測試験を追加。共通 Desktop／Android ホスト、Android 単体試験、計測試験のコンパイルと Kotlin 定義順検査が成功。計測試験の端末実行と保存失敗後の実画面での再試行は未検証。次は Android 端末またはエミュレーターで確認する。
+- 出力名・Android 保存先の編集ダイアログで検証結果が不正なときは OK を無効にし、入力中に修正できるようにした。空の保存先は Pictures 直下として許容する。Android の Bundle から出力名・保存先の下書き保存と復元を削除し、初期ロードは保存済み表の値だけを使う。不正な名前・未知のマクロ・不正な保存先と有効値を対象にした画面試験を追加し、共通 Desktop／Android ホスト、Desktop／Android 単体試験、Android 計測試験のコンパイルと Kotlin 定義順検査が成功。Android 端末での画面試験とプロセス復元の実行は未了。次は端末またはエミュレーターで実行する。
+- Linux Desktop の保存名ダイアログを Xvfb で確認し、空欄の確定拒否と、有効名への修正・確定を操作した。空欄時のエラーに内部例外文言が表示されていたため、英語・日本語の「ファイル名を入力してください」に変更し、Desktop で再表示を確認。共通・Android・Desktop 単体試験、Android 計測試験のコンパイル、Kotlin 定義順検査は成功。最初のビルドは Compose Resources の生成物の不整合で失敗し、共通生成物の再生成後に成功した。Android 14 エミュレーターの画面試験を開始したが、仮想化支援がなくサービスの再起動も発生し、結果を引き続き確認中。次は Android 画面試験結果を確認し、Desktop の独立 Executor 移行を進める。
+- Android 14 x86_64 AVD を読み取り専用・ゲストメモリ 2 GiB・CPU 2 個・KVM なしで起動し、最新のアプリと計測 APK を構築・インストールした。`FileNameMacroUiTest` の開始までは確認できたが、端末内サービスの再起動が続き System UI が ANR となったため、試験結果は未取得のまま一時エミュレーターを停止した。停止時にエミュレータープロセスは異常終了したが、adb に端末は残っていない。ホスト側のエミュレーター RSS は最大約 6.8 GiB、スワップ設定の変更はしていない。最初の計測起動はパッケージ名の指定ミスで失敗し、正しいパッケージで再実行した。Android ダイアログ検証は未了。次は KVM を利用できる環境または Android 実機で再実行し、それまで Desktop 側の P2 残作業を進める。
+- Desktop 保存名ダイアログの Xvfb 試験 `tests/integration/desktop_filename_dialog.py` を追加し、空欄で OK を押してもダイアログが残ること、取消で名前が変わらないこと、有効な名前が保存されることを２回確認した。進捗はディスク上に逐次記録し、画面画像も保存する。試験方法を README と自動試験計画に追加。Android 14 の試験は KVM がない環境で System UI の ANR により未完了。次は Desktop の独立 Executor 移行を進める。
+- Desktop の画像取込み・セル編集などの完了処理を、busy 状態のまま新しい表を共有状態へ反映し、その後 finally で busy を解除する順序に修正した。出力名・保存先の下書きは共通の `replaceTableWhileBusy` で維持する。画像取込み時に古い表が IDLE として通知されない単体試験を追加し、一時的に旧順序へ戻した場合は失敗することも確認。共通 Desktop／Android ホスト、Desktop／Android 単体試験、Android 計測試験コンパイルと Kotlin 定義順検査が成功。Linux Xvfb で取込み中止時の表と元画像の保持・一時ファイル回収、実 renderer による再取込みを確認した。Desktop の独立 Executor から共通キューへの移行、Android／Windows 実機は未了。次は終了・中止の契約を保持して Desktop の処理キューを移行する。
+- 保存名と Android 保存先の編集ダイアログを Compose の `rememberSaveable` で保持し、Activity 再生成時に開閉状態と入力途中の値を復元するようにした。保存名は `TextFieldValue.Saver` で選択範囲も保持し、プリセット一覧の開閉状態も復元する。確定済みの出力設定を ViewModel の Bundle に重複保存する方式は戻していない。Android の画面試験に選択範囲と保存先の入力途中の再生成を追加し、共通 Desktop／Android ホスト、Desktop／Android 単体試験、Android 計測試験のコンパイルと Kotlin 定義順検査が成功。端末・エミュレーターでの追加試験実行は、KVM 不在の Android 14 エミュレーターで System UI が ANR となったため未了。次は端末で再生成とマクロ挿入を検証し、Desktop の処理キュー移行を進める。
+- Desktop の行列編集、セル設定、画像削除、移動、結合・解除を `PicTsumuUiState.enqueueBusy` へ移した。受付時に busy を予約し、既存の単一 IO Executor を coroutine dispatcher として共有することで未移行処理との IO の同時実行を防ぎ、保存後に共通状態へ反映して予約を解除する。先行キュー処理が停止中でも編集受付から busy になり、先行処理後にのみ永続化される単体試験を追加。共通 Desktop／Android ホスト、Desktop／Android 単体試験、Android 計測試験のコンパイルと Kotlin 定義順検査が成功。Linux Xvfb で結合範囲への行挿入と空行削除、画像位置・保存を確認した。初期読込み・取込み・設定保存・プレビュー・最終保存・回収はまだ独立 Executor を使用し、終了時の未実行編集破棄と Windows 実機は未検証。次は終了・中止時の動作を試験し、残る処理を移行する。
+
+- 出力名・Android 保存先のダイアログについて、入力中の検証、不正値の確定禁止、取消時の破棄と確定後の表への保存を確認した。出力名の検証結果は入力値だけでキャッシュせず、検証条件が変わった場合にも再評価する。共通 Desktop・Android ホストの単体試験と Android 計測試験のコンパイルは成功。Android 画面試験は端末が利用できず未実行。次は実機でダイアログの検証と画面再生成を確認する。
+
+- Desktop の作業領域の容量確認・手動削除を共通キューへ移し、受付時に busy を予約して処理結果の反映後に解除するようにした。先行キュー処理を待つことと既存の回収・他プロセス保護を Desktop 単体試験で確認した。終了時に未実行の表編集を破棄して busy を解除する試験も成功。Desktop 全単体試験と Kotlin 宣言順検査が成功。自動回収や初期読込み・取込み・設定保存・プレビュー・最終保存は未移行であり、次に終了・中止の契約を保って移行する。Windows 実機は未検証。
+
+- Desktop の初期読込みを共通キューへ移し、IO は従来の単一 Executor で実行した。先行処理がある間は読込みを開始せず LOADING のまま編集を禁止することを単体試験で確認。Desktop 全単体試験と Kotlin 宣言順検査が成功。設定保存は通常終了時の書込み完了を保証する終了手順との整合が必要で、取込み・プレビュー・最終保存・自動回収とともに移行が残る。Windows 実機は未検証。
+
+- Desktop の画像取込みを共通キューへ移し、受付時から busy を予約し、コピー・サムネイル作成後に表を反映してから解除する。先行処理の待機中に取込みを中止し、表と保存データが変わらないことを単体試験で確認。Desktop 全単体試験と Kotlin 宣言順検査が成功。配布物を更新し、Java ヒープ 512 MiB 上限の Linux Xvfb で画像選択・中止・一時ファイル削除・実 renderer による再取込みを確認した。最初の画面試験はサンドボックス内で Xvfb に接続できず、権限付きで再実行した。設定保存・プレビュー・最終保存・自動回収の共通キュー移行と Windows 実機での検証は残る。
+
+- Desktop プレビューを共通キューへ移し、受付時から busy と表示中状態を保持して、描画結果またはエラーを反映した後に解除する。先行処理待ちの状態、実 renderer による寸法と一時ファイルの回収を Desktop 単体試験で確認。Desktop 全単体試験と Kotlin 宣言順検査が成功。設定保存・最終保存・自動回収の共通キュー移行と Windows 実機の確認は残る。
+
+- Desktop の使用中画像の自動回収再試行を共通キューへ移行した。別 renderer のロック解放後もキューの先行処理が終わるまでは画像・サムネイルを保持し、その後回収されることを Linux の Desktop 単体試験で確認。Desktop 全単体試験と Kotlin 宣言順検査が成功。設定保存と最終保存の共通キュー移行、および Windows 実機での検証は残る。
+
+- Desktop の最終保存を共通キューへ移し、受付時に busy を予約し、結果または失敗履歴の更新後に解除する。先行処理待ちの中止で出力を作らず表を保持する試験を追加し、保存成功・失敗・ログを含む Desktop 全単体試験が成功。共通 Desktop・Android ホスト単体試験、Android 計測試験のコンパイル、Kotlin 宣言順検査も成功。設定保存のキュー移行と通常終了時の永続化、Windows と Android 実機での検証は残る。
+
+- Desktop の出力名・出力設定の保存を共通キューへ移し、通常終了時は最後に受け付けた設定書込みまで完了を待つようにした。先行処理でキューを停止して終了を要求し、出力名と形式・品質などが永続化される単体試験を追加。Desktop 全単体試験、共通 Desktop 単体試験、Kotlin 宣言順検査が成功。Windows・Android 実機、および設定保存の失敗時に通常終了する画面経路は未検証。次は残る P2 チェック項目と各環境の検証を進める。
+
+- 保存ボタン押下後の入力・容量の非同期検査中にプレビューが変化した場合に備え、保存開始直前に最新のプレビュー処理中・エラー・画像の有無を再確認するようにした。未要求・処理中・失敗・画像なしの拒否を共通単体試験で確認。共通 Desktop・Android ホストと Desktop 単体試験、Android 計測試験のコンパイル、Kotlin 宣言順検査が成功。非同期検査中の画面操作と Windows・Android 実機は未検証。次は残る P2 項目の実装と検証を進める。
+
+- 共通キューの予約なし項目に完了・未実行破棄時の後処理を設け、Desktop の設定書込みがキュー終了で破棄された場合も終了待ちを解除するようにした。キューを先に閉じてから Desktop を終了する単体試験を追加。共通 Desktop・Android ホスト、Desktop 単体試験、Android 計測試験のコンパイルと Kotlin 宣言順検査が成功。通常終了時の設定保存待ちは維持する。Android 8–9 は共有領域でハードリンクが拒否される問題が残り、Android 10 以降の IS_PENDING は利用できない（https://developer.android.com/training/data-storage/shared/media）。既存ファイル保護と未完成画像の非公開を両立する方式と実端末検証は未了。
+
+- 共通キューの busy 操作に未実行破棄時の後処理を追加し、Desktop の取込み進捗・プレビュー処理中表示・保存中状態をそれぞれ解除するようにした。先行処理でキューを止めて３種類の要求を破棄し、busy と表示状態が残らないことを Desktop 単体試験で確認。共通 Desktop・Android ホスト、Desktop 単体試験、Android 計測試験のコンパイル、Kotlin 宣言順検査が成功。Android 8–9 の画像公開と Windows・Android 実機の検証は引き続き未了。
+
+- 共通キューの未実行項目の破棄時に後処理が失敗しても、例外を通知したうえで後続項目と busy 予約の解放を続けるようにした。予約なし・busy 操作の後処理をそれぞれ失敗させ、後続の破棄と busy 解除を確認する単体試験を追加。共通 Desktop・Android ホスト、Desktop 単体試験、Android 計測試験コンパイルと Kotlin 宣言順検査が成功し、最後の試験拡充後も共通 Desktop 単体試験が成功。Android 8–9 の画像公開と Windows・Android 実機の検証は未了。
+
+- Android の画像取込みはキューの実行開始前に進捗と中止制御を用意し、先行処理を待つ間も中止できるようにした。投入失敗・未実行の破棄でも進捗を解除する。先行処理を停止して受付・中止・表と元画像の保持を確認する Android 計測試験を追加した。共通 Desktop・Android ホスト、Android 単体試験、計測試験のコンパイル、Kotlin 宣言順検査が成功。接続端末がなく計測試験の実行は未了。Android 8–9 の画像公開方式と Windows・Android 実機での検証も残る。
+
+- Desktop の最終保存を共通キューへ移した後、配布物を更新して Linux Xvfb の実画面から保存とクリップボードへのファイル URI コピーを再確認した。画面試験に生成 PNG を Pillow で読み込み、19×13 の寸法を確認する検査を追加し、Java ヒープ 512 MiB 上限で再実行して成功。画像は小さい固定 fixture を使用。README と自動試験計画を更新した。Windows と Android 実機、Android 8–9 の画像公開は未検証・未解決。
+
+- Desktop の実画面保存試験で小さな不透明 PNG の全 RGB 画素とアルファを入力と照合する検査を追加し、共通キュー移行後の Linux Xvfb 実画面で成功した。19×13 の画像を使用し、保存後の別 X11 クライアントによるファイル URI 取得も成功。Java ヒープは 512 MiB に制限した。Windows・Android 実機と Android 8–9 の画像公開は未検証・未解決。
+
+- DesktopPreviewTest に実 renderer を使った透明画像の試験を追加し、JPEG 出力指定でもプレビューの透明画素・不透明画素が保持され、指定した不透明背景色がプレビューに反映されることを確認した。対象テストは成功。市松模様自体の今回の実画面再検証、Windows・Android 実機、Android 8–9 の画像公開は未了。
+
+- Desktop の透明プレビューの画面試験 desktop_preview_checker.py を追加。JPEG 選択時に透明部分の市松模様と黒白図柄を Linux Xvfb で画素確認し、画面画像でも配置を確認した。60×40 の小画像を使用し、Java ヒープ上限 512 MiB で成功。README・自動試験計画を更新。Windows・Android 実機と Android 8–9 の画像公開は未検証・未解決。
+
+- Desktop の読込み・取込み・編集・プレビュー・保存・回収などの捕捉例外を LogTag と Crashlytics の DI 抽象へ渡すようにした。破損表の読込み失敗が両方に渡り、例外計測処理自体が失敗しても読込み失敗状態と busy 解除が行われる単体試験を追加。Desktop 全単体試験と Kotlin 宣言順検査が成功。計測実装が DI 提供されていない場合は無処理で、Windows 実機と Android 8–9 の画像公開問題は未了。
+
+- Android の表読込み前に届いたピッカー結果について、URI と配置座標を Activity の保存状態に含め、新しい ViewModel で復元するようにした。同じ ViewModel の画面再生成では古い結果を再投入しない。新旧 ViewModel の復元を確認する計測試験を追加し、Android 単体試験・計測試験コンパイル・Kotlin 宣言順検査が成功。端末がなく計測試験と実際のプロセス破棄後の URI 権限は未検証。Android 8–9 の画像公開方式、Windows・Android 実機も未了。
+
+- Android の取込み状態についてホスト単体試験を追加し、受付直後の進捗、中止要求、後着の進捗でも中止状態を維持すること、古い取込みの完了通知が新しい取込みを消さないこと、確定開始後は中止を拒否することを確認した。Android 単体試験が成功。ViewModel・画面を含むキュー待機中止の計測試験と実端末検証、Android 8–9 の画像公開方式は未了。
+
+- Android の保存 Service で捕捉した保存・中止・通知・履歴書込みの例外を LogTag と Crashlytics の DI 抽象へ渡すようにした。履歴書込みの失敗がログと計測に渡り、計測自体が失敗しても元の保存失敗を維持するホスト単体試験を追加。Android 単体試験、計測試験コンパイル、Kotlin 宣言順検査が成功。端末でのログ・計測、Android 8–9 の画像公開と Windows・Android 実機は未検証。
+
+- Android の同じ ViewModel が残る画面再生成では、保存時点から消費済みになった共有画像・共有エラー・履歴表示要求などを古い Bundle から復活させないようにした。新しい ViewModel では保存状態を復元する。ピッカー結果と共有画像の両方を確認する計測試験を拡張し、Android 単体試験・計測試験コンパイル・Kotlin 宣言順検査が成功。端末がないため追加計測試験と実際のプロセス破棄後の URI 権限は未検証。Android 8–9 の画像公開と Windows・Android 実機も未了。
+
+- 共通キューで捕捉された未処理例外の既定通知先を LogTag と Crashlytics の DI 抽象に変更した。例外計測自体が失敗しても次のキュー処理が続く単体試験を追加。共通 Desktop・Android ホスト、Desktop・Android 単体試験、Android 計測試験コンパイルと Kotlin 宣言順検査が成功。保存先の一時出力回収は現在の renderer のパスベース処理がアプリ所有ディレクトリを前提とし、ユーザー選択の共有フォルダへ安全に適用できないため未実装のままとした。Android 8–9 の画像公開と Windows・Android 実機も未了。
+
+- 現行 P2 変更について共通 Desktop・Android ホスト、Desktop・Android 単体試験、Android 計測試験コンパイル、Kotlin 宣言順検査と Desktop 配布物生成を実行し成功した。自動回収の共通キュー移行後、19×13 の小画像と実 renderer を使った Linux Xvfb 画面試験で、表の初期化後も別 renderer 使用中の入力とサムネイルを保持し、その終了後に自動回収されることを確認した。Java ヒープを 512 MiB に制限した。Android 8–9 の画像公開と Windows・Android 実機、共有保存先の一時出力回収は未了。
+
+- 出力設定の共通キュー移行後、Desktop の出力名ダイアログを Linux Xvfb で再試験し、空欄の確定拒否、取消時の保存済み名称保持、有効名の project.json への永続化を確認した。Java ヒープは 512 MiB に制限した。通常終了直前の書込み待ちは別の Desktop 単体試験で確認済み。Android と Windows の画面、Android 8–9 の画像公開、共有保存先の一時出力回収は未了。
+
+- Android で他の処理中にピッカー結果が返ると取込みが拒否されて URI が失われる経路を修正した。結果処理を ViewModel に移し、保留結果を StateFlow で監視して busy 解除後に取込む。busy の状態が短時間で切り替わっても保留結果の変化自体で画面側の処理を起動する。busy 中に結果を受けて解除後に取込む計測試験を追加。Android 単体試験・計測試験コンパイル・Kotlin 宣言順検査が成功。端末がないため追加試験の実行、Android 8–9 の画像公開、Windows・Android 実機は未了。
+
+- Desktop の透明プレビュー画面試験を日本語設定の Linux Xvfb で実行し、JPEG 選択時の市松模様と黒白図柄の画素検査に成功した。画面画像でも日本語ラベルと配置を確認した。Java ヒープ上限は 512 MiB。保存前の非同期検査中にプレビューが変化する画面操作は試験基盤がなく引き続き未検証。Android 8–9 の画像公開、共有保存先の一時出力回収、Windows・Android 実機も未了。
+
+- Desktop の Compose 実画面で、保存前の非同期入力検査を停止中にプレビューを失敗させ、保存が始まらないことを検証する SavePreviewRaceUiTest を追加した。Linux Xvfb で成功し、保存直前のプレビュー再確認を一時的に外すと同試験が失敗することも確認して元に戻した。共通 Desktop・Android ホスト、Desktop・Android 単体試験、Android 計測試験コンパイル、Kotlin 宣言順検査が成功。画面なし環境では本試験をスキップする。Windows・Android 実機、Android 8–9 の画像公開、共有保存先の一時出力回収は未了。
+
+- Desktop の保存前プレビュー競合の Compose 画面試験に正常復帰の検証を追加し、非同期検査中のプレビュー失敗では保存せず、失敗解除後に保存を開始できることを Linux Xvfb で確認した。Java ヒープ上限 512 MiB。Windows・Android 実機、Android 8–9 の画像公開、共有保存先の一時出力回収は未了。
+
+- Desktop の Compose 保存画面試験を拡張し、模擬した画像取込み中は保存ボタンが検査を開始せず、取込みエラー状態が残っていても busy 解除後は保存できることを Linux Xvfb で確認した。併せてプレビューの非同期失敗・復帰後の保存も確認。Java ヒープ上限 512 MiB。実際の取込み失敗から保存までの連続画面操作、Windows・Android 実機、Android 8–9 の画像公開と共有保存先の一時出力回収は未了。
+
+- Desktop の実アプリで壊れた画像の取込み失敗から保存までを続けて検証する画面試験を追加した。Linux Xvfb で renderer の形式エラーと既存表の保持を確認し、エラーを閉じた後に PNG 保存・元画像との全画素一致・ファイル URI コピーが成功した。最初の試験はダイアログを閉じる座標がずれたため保存まで進まず、修正後に成功。Java ヒープ上限 512 MiB。Windows・Android 実機、Android 8–9 の画像公開、共有保存先の一時出力回収は未了。
+
+- Desktop 設定ストアの保存処理で未実装だった例外通知を追加し、LogTag と Crashlytics の DI 抽象へ渡すようにした。書込み失敗は呼出し元へ伝え、計測自体の失敗は無視する。保存先をファイルで塞ぐ単体試験でログ・計測と元の失敗、状態保持を確認し、Desktop 全単体試験と Kotlin 宣言順検査が成功。Android 8–9 の画像公開、共有保存先の一時出力回収と Windows・Android 実機は未了。
+
+- Android でピッカーの配置先や結果を保留中に別の共有画像が届いた場合、共有を busy として拒否し先の入力を保持するようにした。２経路の計測試験を追加し、Android 単体試験・計測試験コンパイル・Kotlin 宣言順検査が成功。初回コンパイルは protected の onNewIntent を直接呼んだため失敗し、Instrumentation の呼出しに修正した。端末がなく計測試験は未実行。PLAN.md の Desktop キュー移行に関する古い未了記述も修正。Android 8–9 の画像公開、共有保存先の一時出力回収、Windows・Android 実機は未了。
+
+- Desktop の出力名ダイアログ画面試験に、確定操作直後に WM_DELETE_WINDOW で通常終了を要求し、正常終了後も出力名が永続化される確認を追加した。Linux Xvfb で空欄拒否・取消・有効名保存とともに成功。Java ヒープ上限 512 MiB。Windows 実機での通常終了、Android 実機、Android 8–9 の画像公開、共有保存先の一時出力回収は未了。
+
+- Desktop の実 renderer 保存中の通常終了試験を見直し、中間作業の検査が旧接頭辞 .render- を使っていた誤りを修正した。現在の .pictsumu-render- が残らず、保存状態が中止となり、表・入力が保持され、出力先が空であることを確認。DesktopControllerTest の13試験が Linux で成功。作業先は ext4 の test-reports/tmp、Java ヒープ上限 512 MiB とし、行進捗開始後すぐ中止した。Windows・Android 実機、Android 8–9 の画像公開、共有保存先の異常終了後の一時出力回収は未了。
+
+- Desktop の通常終了時、保存要求が renderer 起動前でも中止要求を先に記録するようにした。キューで待機中の保存について通常終了後に処理を進めても中止状態となり、出力を作らず表を保持する単体試験を追加。DesktopControllerTest と Kotlin 宣言順検査が成功。実 renderer 描画中の終了試験も同時に成功し、試験領域は ext4、Java ヒープ上限は 512 MiB。Windows・Android 実機、Android 8–9 の画像公開、共有保存先の異常終了後の一時出力回収は未了。
+
+- PicTsumuUiState のキュー投入を trySend から EmptyScope.launch による send へ変更した。無制限 Channel への送信は中断しないため UNDISTPATCHED 開始で受付結果と投入順を確定し、閉鎖時は onUndeliveredElement が未配送項目を破棄する。閉鎖済みキューで busy の破棄と通常項目の完了処理が各１回であることを追加試験した。共通 Desktop・Android ホスト、Desktop・Android 単体試験、Android 計測試験コンパイル、Kotlin 宣言順検査が成功し、追加試験後も共通キュー単体試験が成功。Windows・Android 実機、Android 8–9 の画像公開と共有保存先の一時出力回収は未了。
+
+- send を使う共通キューについて、４スレッドからの投入と終了を競合させる単体試験を追加した。受付前に閉鎖された項目も含め210項目の完了処理がそれぞれ１回だけ呼ばれることを確認し、UiQueueTest が成功。Android・Windows 実機での同時実行、Android 8–9 の画像公開、共有保存先の一時出力回収は未検証・未了。
+
+- Android の保存権限待ち要求についてホスト単体試験を追加し、表のコピーが元データの変更に影響されず、重複要求を拒否し、保留要求を一度だけ取り出せることを確認した。Android 単体試験が成功。権限ダイアログ・画面再生成の今回の端末試験、Android 8–9 の画像公開、共有保存先の一時出力回収、Windows・Android 実機は未了。
+
+- Android の MediaStore 保存失敗後、未完成画像の削除が失敗した場合に、その対象 URI と回収失敗を保存エラーとして表示・履歴に残すようにした。ユーザー中止中でも回収失敗は単なる中止にせず、元の失敗と削除例外を保持する。削除成功・件数ゼロ・削除例外と中止判定のホスト単体試験、Android 単体試験・計測試験コンパイル・Kotlin 宣言順検査が成功。実プロバイダーで削除を拒否された場合の画面試験、Android 8–9 の画像公開、共有保存先の一時出力回収、Windows・Android 実機は未了。
+
+- Android の MediaStore 保存で、IS_PENDING を解除する前にもプロバイダーが返す保存先を照合するようにした。不一致なら公開せず回収し、公開後も再照合して実際のファイル名を取得する。公開前後の不一致・公開後の改名をホスト単体試験で確認し、Android 単体試験・計測試験コンパイル・Kotlin 宣言順検査が成功。変更後の実プロバイダー・実端末、Android 8–9 の画像公開、共有保存先の一時出力回収、Windows 実機は未了。
+
+- AndroidSaveDestinationTest に、MediaStore への一部書込み後の入力読取り失敗と中止を追加し、pending 項目を含む検索で残存しないことを確認する計測試験を用意した。Android 単体試験・計測試験コンパイル・Kotlin 宣言順検査が成功。接続端末がないため追加した計測試験は未実行であり、プロバイダーが削除を拒否する場合の画面検証、Android 8–9 の公開方式、共有保存先の一時出力回収と Windows・Android 実機も未了。
+
+- 出力名と Android 保存先のダイアログ内検証が既に実装され、不正な入力で確定を無効化することと、確定値を表の出力設定として保存する構成を確認した。出力名のマクロ挿入に関する Desktop 単体試験は成功。今回 Android の画面試験は実行していない。
+
+- Android 保存時のストリームコピーが 0 バイトを返し続ける場合、無限ループせず読取り失敗として処理するよう修正した。pending 画像が残らないことを確認する計測試験を追加し、Android 単体試験と計測試験のコンパイルが成功。追加した計測試験の端末実行、Android 8–9 の画像公開と Windows・Android 実機検証は未了。
+
+- Android 保存先へのコピー処理をホスト単体試験から実行できるように分離し、通常コピー、0 バイト読込みの失敗、途中中止を確認した。対象単体試験と Android 計測試験のコンパイルは成功。接続端末はなく、pending 項目の回収と Android 8–9 の共有ストレージ公開は端末での再検証が必要。
+
+- Android の画像取込みで、一時コピー、未確定の管理コピー・サムネイル、サムネイル要求ファイルの削除失敗を既存の回収警告へ渡すよう修正した。削除成功・不存在・失敗のホスト単体試験、Android 単体試験と計測試験コンパイルが成功。実端末での削除失敗と警告表示、Android 8–9 の画像公開は未検証。
+
+- Android のエラーダイアログを閉じる際、表示中のエラーだけを消し、同時に発生していた回収警告・保存エラー・操作エラーを保持するよう修正した。Android 単体試験と計測試験コンパイルが成功。複数エラーが重なった場合の端末画面操作は未検証。
+
+- Android の回収警告と画像削除エラーを同時に設定し、警告を閉じた後に操作エラーが表示されることを確認する計測試験を追加した。コンパイルは成功したが、接続端末がないため試験は未実行。Android 8–9 の画像公開と Windows・Android 実機検証も未了。
+
+- 保存設定の全体背景・二重外枠・間隔・サイズ制限が共通 UI から表設定とレイアウト計算へ接続されていることを確認した。共通レイアウトと Desktop 設定保存の単体試験が成功。PLAN.md の対象不明な「未接続」を整理し、各項目の画面操作と実機検証は未了として残した。
+
+- セル設定ダイアログで、元寸法がない場合も元寸法と制限後寸法を表示できないことを英語・日本語で示すようにした。共通レイアウトの Desktop 単体試験と Android コンパイルが成功。変更後の画面表示、Android・Windows 実機は未検証。
+
+- Android 8.1 の AOSP 共有ストレージ FUSE 実装を確認し、通常の rename は下層の rename に渡されることを確認した。API 26 で排他的 rename とハードリンクが使えなかった既存試験に照らし、上書き防止を満たさない通常 rename への変更は行わない。端末による違いと代替公開方式は引き続き未解決。セル寸法の変更後の実画面確認も未了。
+
+- 寸法不明時のセル設定画面を Linux Xvfb の一時プローブで確認しようとしたが、ダイアログを含む試験が終了待ちとなり中止した。プローブは削除済みで、スクリーンショットを取得できていない。英語・日本語の実画面確認は引き続き未了。
+
+- 寸法不明時のセル設定画面を Desktop 配布物から Linux Xvfb で開き、スクロール後に英語・日本語の両方で元寸法と制限後寸法が表示できない旨を確認した。スクリーンショットは test-reports/cell-unavailable-en.png と cell-unavailable-ja.png。画面操作用の一時スクリプトは削除した。Android・Windows の画面は未検証。
+
+- Desktop の結合セル途中への列挿入を Linux Xvfb の実アプリで検証し、結合範囲の拡張、画像位置、入力保持と表の永続化を確認した。初回はメニューの右挿入を誤選択したため期待値に合わず、左挿入へ修正後に成功。再実行用スクリプトに --insert-column を追加し、README に記載した。Windows・Android 実機は未検証。
+
+- Desktop 保存で中止要求が同時に存在するだけで別の例外を中止扱いにしないよう修正した。明示的な中止例外または renderer の中止状態を使用し、失敗が履歴に残る経路を維持する。既存 DesktopControllerTest は成功。失敗と中止要求の競合を直接再現する試験、Windows 実機は未了。
+
+- Desktop の保存先エラー直後にログ出力経由で中止要求を注入する単体試験を追加し、失敗状態と Room の失敗履歴が保持されることを確認した。実画面と Windows 実機での競合は未検証。
+
+- Android 保存でも中止要求が通常の失敗を隠していたため、JNI の中止戻り値 4、その他の失敗、成功後の中止を区別するよう修正した。公開処理や回収の失敗も中止フラグだけでは隠さない。ホスト単体試験と Android 計測試験のコンパイルは成功。変更後の端末での JNI 中止・失敗競合は未検証。
+
+- JNI から失敗コールバックが来た時点で中止を要求し、戻り値が失敗のままで出力が公開されないことを確認する Android 計測試験を追加した。コンパイルは成功。端末での試験実行は未了。
+
+- Android 画像取込みでも中止要求が通常の読取り失敗を隠していたため、明示的な取込み中止・JNI 中止・要求されたプロバイダー中止を区別するよう修正した。中止要求と読取り失敗の判定を含む Android 単体試験と計測試験コンパイルは成功。端末での競合試験と Desktop 側の同種の判定見直しは未了。
+
+- Desktop 画像取込みの明示的な中止を専用例外で表し、中止要求が別の読取りエラーを隠さないよう修正した。存在しない画像の取込み失敗直後に中止を要求する試験で、エラー表示と表の保持を確認。関連する Desktop 単体試験も成功した。CLI はサムネイルの中止と処理失敗で異常終了コードが共通のため、サムネイル実行中の競合は未解決。
+
+- Desktop CLI の render／thumbnail が協調中止を終了コード 4 で返し、Desktop が中止と失敗を区別するようにした。Linux で実 CLI のサムネイル SIGINT／SIGTERM と描画中の親パイプ切断を確認し、Desktop 全単体試験と cargo fmt の検査が成功。最初の試験は存在しない TMPDIR と旧コードを返す模擬 renderer が原因で失敗し、修正後に成功。強制終了の判別と Windows 実機、変更後の配布物・画面経路は未検証。
+
+- 新しい CLI を含む Desktop 配布物と debug renderer をビルドし、Linux Xvfb の画面で試験用 renderer の取込み中止、表・入力の保持と一時ファイル回収、その後の実 renderer による画像・サムネイルの再取込みを確認した。中止時は試験用 renderer が終了コード 4 を返す。実 renderer を画面から中止する経路と Windows 実機は未検証。
+
+- Desktop のサムネイル renderer が中止要求後に失敗コード 1 で終了するケースを単体試験で再現し、エラー表示と表・入力の保持を確認した。実 renderer を画面から中止する試験は、小画像では操作前に完了するため中止位置を固定する方法が必要で、まだ実施していない。
+
+- 1024×1024 の試験画像で実 renderer の最初の行進捗を受けて一時停止し、Desktop 画面の中止操作を中継して再開・終了コード 4 を確認した。Linux Xvfb で表と入力の保持、一時ファイル回収、実 renderer による再取込みを２回確認。試験用中継プロセスと pidfd による子の後処理を使用する。README に再実行方法を記載。直接起動時の画面中止と Windows 実機は未検証。
+
+- Desktop が実 renderer を直接起動する取込み画面試験を追加し、中止ハンドラー登録後に一時停止、画面から中止して再開し、エラー画面がないこと、表・入力の保持、一時ファイル回収と再取込みを Linux Xvfb で確認した。初回は停止前に renderer が終了したため、ハンドラー登録直後に停止するよう修正して成功。Windows 実機は未検証。
+
+- 実 renderer の画面中止試験で、進捗を待つ間から中継プロセスと子 renderer を pidfd で追跡し、試験失敗時の後処理対象に含めるよう修正した。Linux Xvfb で中止と再取込みを再実行して成功。進捗待ち中の強制失敗を注入した後処理の検証は未了。
+
+- 中継試験の進捗待ち中に意図的に例外を発生させ、renderer と中継プロセスの両方が終了したことを pidfd で確認した。注入試験は意図どおり失敗終了し、直接起動の画面中止・再取込みは後処理変更後も成功。Windows 実機は未検証。
+
+- CLI の協調中止終了コード変更後、Windows GNU 向け CLI をクロスビルドし、Windows 中止試験を終了コード 4 の検査に変更してテストバイナリもクロスビルドした。rustfmt の検査も成功。変更後の Wine と Windows 実機での中止試験は未実行。
+
+- 更新後の Windows CLI を Proton Wine で検証し、Desktop 向け CTRL+C と、描画・サムネイルそれぞれの CTRL+C で終了コード 4、未完成出力の非公開と作業領域の回収を確認した。Wine は専用の ext4 領域、メモリ 1 GiB・スワップ禁止・CPU １コア相当・時間上限で実行し、サーバーと一時 prefix を終了・削除した。到達点は test-reports/wine-p2-control-trace.txt。変更後の CTRL_BREAK_EVENT と Windows 実機は未検証。
+
+- Windows JVM 上の Desktop 画面を Wine で補助検証できるか調べたが、探索した作業領域・/opt・ユーザーのローカルデータには x64 用 Java 実行ファイルが見つからず未実施とした。変更後の Linux CLI について Clippy の全ターゲット・全 feature・警告エラーと rustfmt が成功。Windows 実機・Android 実機と Android 8–9 の画像公開方式は引き続き未了。
+
+- CLI 終了コード変更後の Desktop 配布物で保存成功経路を Linux Xvfb から再確認した。実 renderer が保存した 19×13 PNG を読み込み、入力との全画素一致と不透明度、別 X11 クライアントからのファイル URI 取得が成功。Windows 実機は未検証。
+
+- Android の現在の debug APK を Gradle でビルドし、arm64-v8a と x86_64 の JNI ライブラリが同梱されることを確認した。実機・エミュレーターでの実行は行っていない。Android 8–9 の公開方式は既存ファイル保護と未完成出力の非公開を両立する手段が未確定で、ユーザーに方針を確認中。
+
+- 現在の変更について共通 Desktop 105 件、共通 Android ホスト 79 件、Desktop アプリ 90 件、Android アプリ 21 件の単体試験と Android 計測試験のコンパイルを実行し成功した。一時領域は ext4、Java ヒープ上限は 512 MiB、Gradle は最大２ worker。画面なしの実行であり、端末・画面試験の代替ではない。Android 8–9 の保存方針への回答待ちと Windows・Android 実機検証は継続中。
+
+- 現在の共通 UI で Xvfb の保存・プレビュー競合試験を再実行し、取込み中の保存禁止、入力検査中にプレビューが失敗した場合の保存禁止、復帰後の保存開始を確認した。Java ヒープ上限は 512 MiB、一時領域は ext4。Windows・Android 実機の画面は未検証。
+
+- 保存設定ダイアログを開いた後に処理が始まった場合も、出力名・Android 保存先・全体レイアウトの入力と確定を無効化し、編集途中の値を保持するようにした。共通 Desktop・Android ホストと Desktop アプリの単体試験、Android 計測試験のコンパイルが成功。出力名と保存先の busy 遷移を確認する計測試験は追加済みだが端末実行は未了。Android 8–9 の保存方針は回答待ち。
+
+- 出力名ダイアログの busy 遷移を独立した Desktop Compose 画面試験で確認しようとしたが、ダイアログ操作で終了待ちとなり２回とも中止した。試験用コードは削除済み。実アプリの画面での確認と Android 端末試験は未了。
+
+- Desktop 実アプリで出力名の入力後にウィンドウをリサイズしてプレビューを開始し、処理中の確定が無効であることと処理後に入力値を保存できることを Linux Xvfb で確認した。プレビュー開始を試験用ラッパーで待機させ、入力状態・スクリーンショット・保存済み表を確認。後処理を加えた再試験も成功した。Android 端末と全体レイアウトの同じ遷移は未検証。
+
+- Desktop の全体レイアウト編集中にもプレビューを開始し、処理中の確定拒否、入力した外枠幅の保持と処理後の表への保存を Linux Xvfb の実アプリで確認した。試験用ラッパーと pidfd でプレビューを制御・回収し、再実行手順を README に追加。Android 端末での同じ遷移は未検証。
+
+- 出力名と Android 保存先のダイアログを再確認した。入力中に検証し、不正な値では確定を無効化する実装と、確定値を表の出力設定として永続化する経路は実装済み。確定後のプロセス破棄に備えた Bundle 下書きは保存していない。共通 Desktop 単体試験は成功。Desktop 画面試験は Xvfb のディスプレイを開けず開始できず、Android の画面試験も今回未実行。
+
+- セル設定・複数セル一括設定・セル既定値ダイアログが開いている間に処理が始まった場合、入力と確定を無効にし、入力値を維持するよう修正した。表編集・既定値変更の確認も処理中は確定できない。共通 Desktop・Android ホスト単体試験および Android 計測試験コンパイルが成功。変更後の画面操作、Android・Windows 実機は未検証。次は処理中に開いたセルメニューの各操作を確認する。
+
+- 処理開始前に開いた単一セルメニューと複数選択メニューの編集項目を、処理中は無効化するよう修正した。キャンセルは利用できる。共通 Desktop・Android ホスト単体試験と Android 計測試験コンパイルは成功。busy 遷移時の実画面操作、Android・Windows 実機は未検証。
+
+- Android の行列編集画面試験に、セルメニューを開いたまま busy を開始・解除したときの行追加の無効化・再有効化を追加した。計測試験のコンパイルは成功。端末では未実行で、他のメニュー項目や Desktop の画面も未検証。
+
+- Desktop 配布物を更新し、Linux Xvfb で出力名の空欄拒否・取消・保存・通常終了時の永続化と、プレビュー処理中の確定拒否・入力保持・処理後の保存を再確認した。セルメニューの busy 遷移は未検証。Android は /dev/kvm がなく、端末画面試験は実行していない。
+
+- Android のセル既定値画面試験に、編集中の busy 開始・解除で入力と確定が無効化され、下書きが保持される確認を追加した。計測試験はコンパイル成功、端末では未実行。次は端末を利用できるときにメニューとセル設定の busy 遷移を実行確認する。
+
+- P2 の保存進捗の記述を現行実装と決定済みの構成に合わせた。Service 独自の StateFlow・中止ラムダではなく、共有 PicTsumuUiState の監視と AndroidSaveJob.cancel() を記載した。文書修正のみで新しい動作検証は行っていない。
+
+- 更新後の Linux Desktop 配布物で、マウスドラッグによる表の横スクロール後、空の結合セル右半分へ別ウィンドウから画像をドロップする試験を再実行した。代表セルへの配置と元画像・既存セルの保持を確認。ホイール操作と Windows 実機は今回未検証。
+
+- Linux Xvfb で Desktop の表にマウスホイール入力を送り、表の縦方向の表示位置が変わることを画面の前後比較で確認した。再実行用の試験と README の実行例を追加。横ホイールと Windows 実機は未検証。
+
+- Desktop の縦ホイール試験を強化し、赤い先頭セルが画面外に移動することを画素数で確認した。Linux Xvfb で成功し、ホイール入力を除いた対照は期待どおり失敗した。横方向と Windows 実機は未検証。
+
+- Desktop のホイール試験に横方向を追加した。Linux Xvfb で XTest のボタン 7 を表の端と中央へ送ったが、どちらも先頭セルが移動せず試験失敗。Xvfb／X11 のイベント変換と Compose 側への到達は未確認で、アプリ側の不具合と断定せず引き続き調査する。
+
+- Xvfb の横ホイール試験を独立した AWT ウィンドウで切り分けた。XTest ボタン 5 は MouseWheelEvent として届くが、ボタン 7 は MouseEvent のボタン 5 押下として届いた。前回の方法は JVM へ横ホイールとして伝わっておらず、アプリの横スクロール可否の証拠にはならない。実機器由来の入力は未検証。最初の試行は javac と java のバージョン差で起動せず、Java 17 互換で再試行した。
+
+- Linux Xvfb の Desktop 実アプリで Shift＋縦ホイールを送り、赤い先頭セルが表示範囲から移動することを確認した。再実行用の --shift-wheel を追加。物理的な横ホイール・トラックパッドと Windows は未検証。
+
+- Xvfb のボタン 7 が横ホイールを再現しないことを受け、ホイール試験から誤解を招く --horizontal オプションを削除した。通常の縦ホイールと Shift＋縦ホイールを整理後に Linux Xvfb で再実行し、両方成功。物理的な横ホイール・トラックパッドと Windows は未検証。
+
+- 日本語設定の Linux Desktop 実アプリで出力名ダイアログを確認した。空欄のエラーと確定無効、取消後の値保持、有効名の保存と確定直後の通常終了後の永続化が成功。空欄エラー画面を確認した。プリセット一覧、狭い画面、Android・Windows は今回未検証。
+
+- 出力名ダイアログの Linux Xvfb 試験を拡張し、日本語のマクロ一覧・説明を画面で確認し、日付マクロの挿入と保存を日本語・英語で確認した。初回は試験の座標が３番目の日時マクロを選択し期待値と一致しなかったため、先頭項目に修正して両言語で成功。狭い画面・Android・Windows は未検証。
+
+- Android 保存時の一時作業領域の削除失敗を検出し、保存結果は維持したまま例外を記録して既存の回収警告へ対象を渡すよう修正した。削除成功・失敗・例外・不存在のホスト単体試験と Android 計測試験コンパイルが成功。端末の実際の削除失敗と警告表示は未検証。
+
+- Android の保存・画像操作で回収警告が重なった場合、既存の警告を上書きせず対象と理由を保持するよう共有状態への追加処理を用意した。共通 Desktop・Android ホストと Android アプリの単体試験は成功。複数警告の端末画面表示は未検証。
+
+- 複数の回収警告をパスと理由の別々の連結文字列で保持すると対応が分かりにくいため、組のリストで保持し、表示中の１件を閉じたら次を表示するよう修正した。共通 Desktop・Android ホスト・Android アプリ単体試験と Android 計測試験コンパイルが成功。端末での複数警告の表示は未検証。
+
+- Android の画面試験を２件の回収警告と操作エラーの順次表示まで拡張し、実際の「閉じる」ボタンを探すよう修正した。計測試験のコンパイルは成功。端末では未実行。
+
+- Android 保存 Service の終了処理で foreground 解除、通知文言生成、通知発行が失敗しても例外を記録して保存結果の共有状態への反映を続けるよう修正した。Android 単体試験と計測試験コンパイルが成功。対象の例外を注入した試験と端末実行は未了。
+
+- Android 保存完了処理の通知・状態確定を試験可能にし、foreground 解除と通知の両方が例外を投げてもそれぞれ記録され、保存失敗状態が確定することをホスト単体試験で確認した。中止時は結果通知を出さず中止状態を確定することも確認。Android 計測試験コンパイルは成功、端末での例外注入は未了。
+
+- 回収警告を４スレッドから同時に100件追加し、パスと理由の組を失わず１件ずつ取り除けることを共通 Desktop 単体試験で確認した。adb で接続済み端末はなく、/dev/kvm も利用できないため Android 画面試験は未実行。
+
+- Android リポジトリ内で複数の回収警告が上書きされないよう保持・一括取出しに変更し、表編集が例外で終わる場合も回収警告を共有状態へ渡すようにした。Android アプリ単体試験と計測試験のコンパイルは成功。複数の実際の削除失敗の注入と端末画面は未検証。
+
+- Android リポジトリの計測試験に、２つの作業領域を読み取り専用にして実際の削除失敗を発生させ、両方の警告と一括取出し後の空状態を確認する試験を追加した。後処理で権限を戻す。計測試験のコンパイルは成功、端末での実行は未了。
+
+- Android の保存・プレビュー作業領域の回収を Java ファイル API の独立関数に整理し、Linux ホストで実際に２つの書込み不可ディレクトリを作り、両方の削除失敗と警告を確認した。権限を戻して試験領域を削除。Android 単体試験と計測試験のコンパイルは成功。Android 端末での同条件と画面表示は未検証。
+
+- Android の保存・プレビュー作業領域の回収について、Linux ホスト単体試験で既知の領域の削除、対象外領域の保持、作業領域内と領域名に置いたシンボリックリンクの参照先の保持を確認した。Android 端末での同条件は未検証。
+
+- Android の保存・プレビュー作業領域で一覧取得が失敗した場合に、空の一覧と誤認せず回収警告を返すよう修正した。削除時の SecurityException も警告にする。空ディレクトリ・不存在・通常ファイルのホスト単体試験と Android 計測試験コンパイルは成功。実端末での権限エラーは未検証。
+
+- Android の作業領域回収で捕捉した例外と一覧取得失敗を LogTag・Crashlytics 抽象へ渡すようにした。ホスト試験でログと計測の呼出し、および計測側が例外を投げても回収警告を返すことを確認した。Android 単体試験と計測試験コンパイルは成功、実端末でのログ・計測は未検証。
+
+- Android リポジトリのサムネイル回復・取込み途中・未参照画像の回収警告にも LogTag・Crashlytics 抽象への例外記録を接続した。Android 単体試験と計測試験コンパイルは成功。個々のリポジトリ経路で実際の失敗を起こした場合の端末ログ・計測は未検証。
+
+- Android の取込み途中画像の回収で、画像領域が初回起動時に存在しない場合は正常扱いとし、存在する領域の一覧取得失敗と SecurityException は回収警告・例外記録に渡すようにした。初回不在と画像領域が通常ファイルである場合の計測試験を追加し、コンパイルと既存 Android 単体試験は成功。端末での実行は未了。
+
+- MainActivity の画像ピッカー、共有 URI、保存権限・Service 起動、保存画像を開く／共有する操作で捕捉した例外を LogTag と Crashlytics 抽象へ渡すようにした。保存画像を開く失敗時、メッセージのない例外について誤って画面状態文字列を使っていた箇所も例外文字列に修正。Android 単体試験と計測試験コンパイルは成功。各エラー注入時の端末ログと画面は未検証。
+
+- Android の保存完了後に「開く／共有」の起動が失敗した場合、保存結果を破棄せず、エラーを閉じた後に再試行できるようにした。起動成功時は従来どおり完了表示を閉じる。Android 単体試験と計測試験コンパイルは成功。変更後の端末画面での起動失敗・成功は未検証。
+
+- Android の保存済み画像を開く操作について、不正な URI による起動失敗後も保存結果が保持され、エラーを閉じて再試行できることを確認する画面試験を追加した。計測試験のコンパイルは成功。端末での実行と共有側の失敗は未検証。
+
+- Desktop の保存完了後の開く／コピーは非同期のため、操作開始直後にダイアログを閉じず、エラー後に再試行できるようにした。共通 Desktop・Desktop アプリ単体試験と配布物生成が成功。Linux Xvfb で実保存、別 X11 クライアントへのファイル URI コピー、コピー後のダイアログ保持を確認。成功スナックバーはダイアログ背後に表示されるため要改善。失敗後の再試行画面・Windows は未検証。
+
+- Desktop の保存結果ダイアログ表示中にコピーが成功した場合、成功文言を背後のスナックバーではなくダイアログ内に表示するよう変更した。共通 Desktop・Desktop アプリ単体試験、配布物生成、Linux Xvfb の実保存とファイル URI コピーが成功し、画面で文言を確認した。失敗後の再試行画面、日本語・狭い画面と Windows は未検証。
+
+- Desktop の保存後操作を Linux Xvfb の実画面で試験した。隔離した試験用出力を削除して「開く」を失敗させ、エラーを閉じると保存結果ダイアログに戻り、再試行すると再びエラーが表示されることを確認した。実保存・ファイル URI コピーも成功。Windows とコピー失敗の再試行は未検証。
+
+- Desktop の保存後コピーについても、隔離した出力ファイルの削除による失敗後にエラーを閉じ、同じ操作を再試行できることを Linux Xvfb の実画面で確認した。開く失敗の再試行と実保存・コピー成功も再確認。Windows は未検証。
+
+- 日本語設定の Linux Desktop で保存後の実保存・コピー成功・開く／コピーの失敗後の再試行を確認し、コピー成功文言を画面で確認した。最初の試験は日本語のボタン位置が英語と異なり別操作を押して失敗したため、日本語用の座標へ修正して再試験は成功。狭い画面・Windows は未検証。
+
+- Desktop 保存後コピーの画面試験に、ダイアログ内の成功文言領域がコピー前は空で、コピー後に表示される検査を追加した。Linux Xvfb の英語画面で成功し、ファイル URI コピーと開く／コピーの失敗後の再試行も再確認。日本語画面は変更前の画面記録で同じ領域を確認したが、変更後の試験自体は未実行。
+
+- コピー成功文言を画面上で検査する Desktop 試験を日本語設定でも実行し、成功した。実保存、ファイル URI コピー、開く／コピーの失敗後の再試行も成功。Windows と狭い画面は未検証。
+
+- 共通エラーダイアログの詳細を縦スクロール可能にした。共通 Desktop・Android ホスト単体試験、Android 計測試験コンパイルと Desktop 配布物生成が成功。Linux Xvfb で保存後の開く／コピー失敗・再試行を確認した。最初の画面試験はダイアログ幅変更に伴う古いクリック座標で失敗し、座標修正後に成功。長文の実スクロール・狭い画面・Android／Windows は未検証。
+
+- 共通エラーダイアログについて、Android 画面に100行の詳細を表示し、アクセシビリティ操作で末尾までスクロールして戻る計測試験を追加した。コンパイルは成功。端末では未実行で、Desktop の長文操作と狭い画面も未検証。
+
+- 長い保存先の実画面試験で成功スナックバーが画面を覆う問題を発見し、短縮表示に変更した。保存結果ダイアログは保存先全文をスクロール可能にした。共通 Desktop 単体試験・配布物生成が成功し、Linux Xvfb で長い保存先への実保存とダイアログ内のスクロールを確認。長文エラー自体のスクロール、狭い画面・Android・Windows は未検証。試験途中の既存座標は長文ダイアログには合わず、独立した試験へ分けた。
+
+- 長いスナックバー文言の短縮位置が絵文字のサロゲートペアの途中になる場合、ペアを分断しないよう修正した。短い文言・上限・境界前後の絵文字を共通 Desktop・Android ホスト単体試験で確認。実画面の絵文字入り長文は未検証。
+
+- Linux Xvfb の長い保存先試験で、隔離した出力画像を削除して長文の「開く」エラーを発生させ、エラー詳細を末尾までスクロールできることを確認した。16階層の試験用パスを使用し、保存結果ダイアログ側のスクロールも再確認。Android・Windows と狭い画面は未検証。
+
+- Linux Xvfb でウィンドウを400×500に縮め、長い保存先のエラーをスクロールして閉じ、保存結果ダイアログへ戻れることを確認した。保存結果の操作ボタンも画面内に表示されることを画面で確認。日本語・Android・Windows の狭い画面は未検証。
+
+- 日本語設定の Linux Xvfb でも、長い保存先の保存結果とエラーを表示し、400×500 のウィンドウでエラーのスクロール・閉じる操作と保存結果への復帰を確認した。初回は日本語スナックバーの座標が異なり試験が誤操作で失敗し、座標修正後に成功。Android・Windows は未検証。
+
+- 長い保存先の Desktop 画面試験に、保存成功スナックバーが画面中央を覆わないことの画像検査を追加した。Linux Xvfb の英語画面で成功し、長いパス・エラーのスクロールと400×500での閉じる操作も再確認。追加検査の日本語画面・Windows は未検証。
+
+- 長い保存先の表示範囲検査を日本語設定の Linux Xvfb でも実行し、スナックバーが画面中央を覆わないことを確認した。長文の保存先・エラーのスクロールと400×500での閉じる操作も成功。試験スクリプト中の重複した言語判定を整理した。Windows・Android は未検証。
+
+- 日本語ライトテーマの Linux Xvfb で長い保存先への実保存、通知表示、保存先と長文エラーのスクロール、400×500でのエラー閉鎖と保存結果への復帰を確認した。保存結果の操作ボタンが画面内に収まることも確認。Android・Windows は未検証。
+
+- 更新後の Linux Desktop 配布物で、結合範囲への行挿入・列挿入と空行削除をそれぞれ実画面から再確認した。結合範囲の拡張、画像位置の移動、入力ファイルの保持を確認。小さな独自画像と隔離 Xvfb を使用し、Windows 実機は未検証。
+
+- Android の取込み途中ファイル回収で、画像ディレクトリ自体がシンボリックリンクの場合は回収せず警告するよう修正した。リンク先に試験ファイルを置いて保持を確認する Android 計測試験を追加。Android 単体試験と計測試験コンパイルは成功、端末実行は未了。
+
+- Android の表編集後の未参照画像回収でも、画像ディレクトリ自体がシンボリックリンクならリンク先を管理領域とみなさず回収を中止し、警告するよう修正した。リンク先の元ファイルとサムネイルが残ることを確認する計測試験を追加。Android 単体試験と計測試験コンパイルは成功、端末実行は未了。
+
+- Android 画像領域の回収前チェックを２経路で共通化し、領域不在、有効なディレクトリ、リンクとリンク切れの判定を Linux ホストで実ファイルを使って確認した。リンク先ファイルの保持も確認。Android 単体試験と計測試験コンパイルは成功。リポジトリ経由の端末試験は未了。
+
+- Android 設定画面の画像アクセス権限要求と OS 設定画面の起動で例外が発生した場合、LogTag・Crashlytics 抽象に記録し、英語／日本語の理由を画面に表示するようにした。最初のビルドは追加文言の import 不足で失敗し、修正後に Android・共通 Desktop 単体試験と Android 計測試験コンパイルが成功。端末での失敗注入・画面とログは未検証。
+
+- 保存開始だけでなく画像を開く・共有する操作や権限設定の失敗にも使われる Android Activity のエラー状態を activityError に改名し、説明と関連計測試験を更新した。Android 単体試験と計測試験コンパイルは成功。端末画面は未検証。
+
+- 出力名・Android 保存先の編集時検証と、確定前の入力を表の保存設定へ反映しない既存実装を再確認した。共通 Desktop の `FileNameFieldTest` と `OutputNameTest` は成功。Android 画面は今回未実行。
+
+- Linux Desktop の現行配布物で不正画像の取込み失敗後、既存表と元画像を保持し、19×13 PNG を保存して全画素が一致すること、保存ファイル URI を別 X11 クライアントから取得できることを確認した。初回は試験用パスの `_` がキー入力時に `-` となって失敗したため、試験用ディレクトリ名を入力可能な文字に限定して再試験した。Windows・Android 実機は未検証。
+
+- Desktop の作業領域回収で、描画領域や一つのプレビュー領域の失敗が後続の独立したプレビュー領域を妨げないようにした。失敗した対象と理由はまとめて通知し、中断とキャンセルは伝播する。複数の回収失敗と後続領域の実行を含む DesktopTemporaryWorkTest が成功。実画面での失敗表示と Windows は未検証。次は未検証環境と P2 の残項目を確認する。
+
+- Desktop の手動作業領域回収で、描画・プレビュー領域の失敗後も入力ロックを確認し、取込み途中ファイルの回収を試みるようにした。失敗とロックによる延期が重なれば両方の理由を表示する。独立した複数の失敗と後続ファイルの削除、既存の使用中保護を DesktopTemporaryWorkTest で確認。失敗と延期の同時発生時の実画面・Windows は未検証。次は P2 の残る実装と対象環境での試験を進める。
+
+- Linux の Desktop コントローラー試験に、試験用 renderer のプレビュー回収失敗と実 renderer の入力ロックの同時発生を追加した。両方の理由が UI 状態に含まれ、使用中の取込み途中ファイルを保持し、ロック解除後は回収失敗が残っていてもファイルを削除することを確認。DesktopTemporaryWorkTest は成功。実画面での表示と Windows は未検証。次は P2 の未検証項目と残る実装を進める。
+
+- 現在の P2 変更で共通 Desktop 109 件、共通 Android ホスト 82 件、Desktop アプリ 93 件、Android アプリ 28 件の単体試験と Android 計測試験のコンパイルが成功した。Android アプリ単体試験と計測試験コンパイルは Gradle の最新結果を再利用した。Android・Windows 実機と画面試験は今回未実施。次は端末利用時の検証と P2 の残項目を進める。
+
+- Desktop の手動回収で取込み途中ファイルの一部だけ削除できない場合も、排他入力ロックを保持して他のファイルの回収を続ける。失敗ファイルと管理画像の保持、他ファイルの削除、ファイル名を含む失敗理由を DesktopTemporaryWorkTest で確認した。実画面・Windows の失敗表示は未検証。次は P2 の残項目と実機検証を進める。
+
+- Desktop の管理画像回収で複数の削除失敗を上書きせず保持し、起動時の別の回収失敗ともまとめて通知するようにした。管理画像とサムネイルの２件の削除失敗、保存済み表の保持、両警告の取得と消去を DesktopProjectRepositoryTest で確認。DesktopTemporaryWorkTest も成功。起動時の異なる回収失敗の同時発生、実画面と Windows は未検証。次は P2 の残項目と対象環境の検証を進める。
+
+- Desktop の管理画像回収で捕捉した削除・回収例外を LogTag と Crashlytics の DI 抽象へ渡すようにした。２件の削除例外を計測へ渡し、計測側が例外を投げても表と両方の警告を保持することを DesktopProjectRepositoryTest で確認。DesktopTemporaryWorkTest も成功。実際の計測サービス・Windows は未検証。次は P2 の残項目と対象環境の検証を進める。
+
+- 表のキーボードフォーカスと矢印キーによる縦横移動を共通 UI に追加した。共通 Desktop・Android ホスト単体試験、Android コンパイル、Desktop 配布物生成が成功。Linux Xvfb の実画面で Tab によるフォーカス移動と右矢印による横スクロールを、キーの直前・直後の画面比較で確認した。最初の試験は Tab だけでもスクロールして誤合格したため修正し、矢印を送らない対照試験が失敗することを確認した。左・上下キー、他テーマ・言語、Android・Windows の実画面は未検証。次はそれらと P2 の残項目を検証する。
+
+- Linux Desktop の Xvfb で表に Tab でフォーカスを移し、右・左と下・上の矢印キーでの移動と元位置への復帰を確認した。保存した画面でフォーカス枠も確認。試験は小画像を使い、キー送信の直前・直後を比較した。他テーマ・言語、Android・Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- 表の四辺の画像追加ボタンに、方向と１始まりの行・列番号を含む英語／日本語の読み上げ名を追加した。共通 Desktop・Android ホスト単体試験、Android 計測試験コンパイル、Desktop 配布物生成が成功し、Linux Xvfb で表の表示とキーボードでの横移動・復帰を再確認した。追加した四辺のアクセシビリティ計測試験は端末未実行で、スクリーンリーダー・Windows も未検証。次は端末での読み上げと残る P2 項目を確認する。
+
+- 表セルに行・列位置、複数選択中の選択状態をアクセシビリティ情報として追加した。共通 Desktop・Android ホスト単体試験、Android 計測試験コンパイル、Desktop 配布物生成が成功。Linux Xvfb の実画面で表の表示とキーボード移動・復帰を再確認した。初回コンパイルは `selected` の名前衝突で失敗し、属性の対象を明示して修正した。追加した Android の位置・選択状態試験は端末未実行、スクリーンリーダーと Windows は未検証。次は端末で読み上げと選択状態を確認する。
+
+- セルのアクセシビリティ情報追加後の Linux Desktop 配布物で、セルメニューから結合範囲途中へ列を挿入し、結合範囲の拡張と画像位置の移動を実画面で再確認した。変更後の複数選択操作、Android 端末での読み上げ、Windows は未検証。次は残る表操作と対象環境を確認する。
+
+- セルのアクセシビリティ情報追加後の Linux Desktop 実画面で、複数選択モードの画像セルを選択・解除し、選択数 0→1→0 と枠表示、表データ・入力画像の保持を確認した。初回の画面比較はポインターのホバーによる色変化を検出して失敗したため、ポインターを移動して枠を比較するよう修正し再試験した。Windows とスクリーンリーダーの選択状態は未検証。次は P2 の残項目と実機での検証を進める。
+
+- 共通 UI のサムネイル読込み例外を LogTag と Crashlytics の DI 抽象へ渡し、計測失敗時も代替表示を継続するようにした。コルーチン中止は再送出する。共通 Desktop・Android ホスト単体試験、Android コンパイル、Desktop 配布物生成が成功。Linux Xvfb の実画面で壊れたサムネイルのログ、代替表示、表と入力の保持を確認した。Android・Windows の実画面と実計測サービスは未検証。次は P2 の残項目と対象環境を検証する。
+
+- 壊れたサムネイルの Desktop 実画面試験を日本語ライトテーマでも実行し、失敗ログ、代替表示、表と入力の保持を確認した。画面記録でセルと操作の表示を確認。Android・Windows とスクリーンリーダーは未検証。次は P2 の残項目と対象環境での試験を進める。
+
+- Android と Desktop のサムネイル読込みで、存在する不正なファイルサイズ・寸法と Android のデコード失敗を例外として共通ログ処理に渡すようにした。不在は従来どおり代替表示する。共通 Desktop・Desktop アプリ・Android ホストの単体試験、Android 計測試験コンパイルと Desktop 配布物生成が成功し、Linux Xvfb で破損時のログ・表の保持を再確認した。Android の不在・破損・正常画像の計測試験を追加したが端末未実行。Windows・Android 実機と実計測サービスは未検証。次は端末試験と P2 の残項目を進める。
+
+- Desktop の画像ドロップで転送元のデータ取得例外を LogTag と Crashlytics の DI 抽象へ渡すようにした。非対応形式や複数ファイルは従来どおり拒否し、計測側が失敗しても拒否を続ける。DesktopImageDropTest と配布物生成は成功。変更後の実画面での転送元エラー注入と Windows は未検証。次は P2 の残項目と対象環境の検証を進める。
+
+- ドロップ例外の記録変更後、Linux Xvfb の実画面で四辺へのコピー、移動・複数ファイル・処理中の拒否、取込み中止後の回収と入力保持を再確認した。初回は拒否ダイアログを閉じる試験座標がずれて失敗したため、画面を確認して修正後に成功。メモリ２ GiB、スワップ禁止、CPU２コア相当・JVM ヒープ512 MiBの制限を使用した。実画面での転送元エラー注入と Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Linux Xvfb の別ウィンドウを使うドラッグ試験に転送元の IOException 注入を追加し、アプリ側の例外ログ、ドロップ拒否、表と元画像の保持、その後の正常コピーと中止後の回収を確認した。メモリ２ GiB、スワップ禁止、CPU２コア相当、JVM ヒープ512 MiBで実行。Windows と実際の計測サービスは未検証。次は P2 の残項目と対象環境での検証を進める。
+
+- 日本語ライトテーマの Linux Desktop 実画面で複数選択モードの画像セルを選択・解除し、選択枠、選択数 0→1→0、表と入力画像の保持を確認した。画面記録で選択枠と通常枠が識別できることを確認。Android・Windows 端末とスクリーンリーダーは未検証。次は P2 の残項目と対象環境での検証を進める。
+
+- 結合セルのアクセシビリティ情報に１始まりの結合範囲を追加し、警告のある画像は記号だけでなく英語／日本語の説明で読み上げるようにした。共通 Desktop・Android ホスト単体試験、Android 計測試験コンパイル、Desktop 配布物生成が成功。Linux Xvfb で結合セルのメニューと列挿入を再確認した。結合範囲と警告の計測試験は端末未実行で、スクリーンリーダーと Windows は未検証。次は対象端末での確認と残る P2 項目を進める。
+
+- P2 で追加した表のアクセシビリティ・キーボード操作、サムネイル異常、外部ドロップ失敗の試験条件・実行済み範囲・未検証環境を自動試験計画へ追記した。Android 接続端末はなく、`/dev/kvm` も存在しないため端末試験は実施していない。Desktop の読み上げは必要な試験バインディングが見つからず未検証。次は Android・Windows の対象端末とスクリーンリーダーで計画に従って確認する。
+
+- Linux Desktop の実画面で、マウスで選択したセルへ Tab でフォーカスを移し、Space で選択解除できることと表・入力保持を確認した。最初はフォーカスが「完了」に残っていて Space で選択モードが終了し、次はフォーカスによる色差を試験が誤検出したため、Tab 移動と枠の差分判定を修正した。Space を省く対照試験は期待どおり失敗。キーボードだけでの選択開始・他のセル操作と Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Linux Desktop の Xvfb で Tab と Space のみを使い、複数選択の開始、画像セルの選択・解除、表と入力の保持を確認した。選択数 0→1→0 と選択枠を画面記録で確認し、解除の Space を省く対照試験は期待どおり失敗した。他のセル操作と Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop の Xvfb で Tab により画像セルへ移り、Space でセルメニューを開いて Escape で閉じ、表と入力画像を保持することを確認した。メニュー画面も確認し、Space を省く対照試験は期待どおり失敗した。メニュー内の各操作と Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- 表セルのキーボードフォーカスを選択枠の内側に描き、画像入りセルでも位置を見分けられるようにした。共通 Desktop・Android ホスト単体試験、Android 計測試験コンパイル、Desktop 配布物生成が成功。Linux Xvfb の英語ダーク・日本語ライトでキーボードによる選択・解除とフォーカス枠を画面で確認し、解除後も枠が表示されることを画像比較した。Android・Windows 実画面は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- セルのフォーカス枠追加後、Linux Desktop の英語ダーク・日本語ライト実画面で画像セルへ Tab 移動し、枠の表示、Space によるメニュー表示、Escape による閉鎖と表・入力の保持を確認した。メニュー内の各操作、Android・Windows 実画面は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop の英語ダーク・日本語ライト実画面で、Tab と Space で画像セルの設定を開き、上余白を 7 に編集して Escape で取り消した。画面の入力値、保存済み表の全内容と入力画像のバイト列が変わらないことを確認した。設定の確定操作と Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop の英語ダーク・日本語ライト実画面で、Tab と Space によるセル設定の上余白の編集・確定と、再起動後の値の復元を確認した。他の余白と別セル設定、座標、入力画像のバイト列も保持された。試験には小画像と隔離データ領域を使用。Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop の英語ダーク・日本語ライト実画面で、セル設定を開き Tab で右余白まで移動した際、ダイアログ内が自動スクロールしフォーカス欄全体が表示されることを確認した。入力途中に Escape で取り消し、表と入力の保持も確認。さらに下の設定欄、狭いウィンドウ、Android・Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop の英語ダーク・日本語ライト実画面で、セル設定の余白から背景色・サイズ制限まで Tab で移動し、自動スクロールと Space によるメニュー表示・Escape による取消、表と入力の保持を確認した。メニュー項目の選択、狭いウィンドウ、Android・Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop の英語ダーク・日本語ライト実画面で、セル設定のサイズ制限メニューをキーボードで開き、長辺以内を選択して数値 10 を入力し、Escape で取り消して表と入力を保持することを確認した。入力欄への自動スクロールも画面記録で確認。サイズ制限の確定、狭いウィンドウ、Android・Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop の英語ダーク・日本語ライト実画面で、キーボードから画像サイズ制限「長辺以内」10 と上余白を確定し、保存済み設定、別セル設定と入力画像の保持、再起動後の数値表示を確認した。初回の再表示画像比較はフォーカス時のスクロール位置とカーソル位置が異なって失敗したため、位置差を考慮して再試験し、画面記録でも復元値を確認した。狭いウィンドウ、Android・Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop のセル設定でサイズ制限を入力した後にウィンドウを 400×500 に縮め、英語ダーク・日本語ライトの両画面で数値欄と確定ボタンの表示、キーボードでの確定と再起動後の復元を確認した。狭い状態から設定を開いて全項目を操作する試験、Android・Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- Linux Desktop のウィンドウを最初から 400×500 にし、英語ダーク・日本語ライトで Tab と Space によるセル設定の表示、上余白・サイズ制限の入力と確定、他セル・入力の保持と再起動後の復元を確認した。狭い画面の各段階は画像比較と画面記録で確認し、復元値は保存データと画面を確認した。他の設定値の変更、Android・Windows は未検証。次は P2 の残る操作と対象環境を確認する。
+
+- 出力名と Android 保存先の入力中の検証は既に実装済みであることを確認した。不正値の理由表示と確定無効、取消時の変更破棄、確定値の表への保存を既存実装で扱い、確定直後のプロセス破棄に備える永続的な下書きは設けていない。共通 Desktop の FileNameFieldTest・OutputNameTest と Android 計測試験のコンパイルに成功。Android 計測試験は端末未実行。次は利用可能な端末で画面操作を確認する。
+
+- Desktop の画像ドロップで転送元の読取り例外をファイル数の誤りと区別し、再試行を案内する英語・日本語の文言を追加した。DesktopImageDropTest と配布物生成に成功。Linux Xvfb の英語画面で実際に転送元の例外を注入し、文言、ログ、拒否と表・元画像の保持を確認し、通常コピーと中止も再確認した。試験はメモリ２ GiB・スワップ禁止・CPU２コア相当・JVM ヒープ512 MiBに制限した。日本語画面・Windows と実計測サービスは未検証。次は P2 の残項目と対象環境を確認する。
+
+- Linux Xvfb の日本語画面でもドロップ元の読取り例外を注入し、再試行を促す文言が収まること、ログ・拒否・表と入力の保持、その後の正常な取込みと中止を確認した。メモリ２ GiB・スワップ禁止・CPU２コア相当・JVM ヒープ512 MiBに制限。Windows と実計測サービスは未検証。次は P2 の残項目と対象環境を確認する。
+
+- 共通キューで処理例外の通知先も失敗すると後続処理が停止する問題を修正した。ログ出力と例外計測は独立して試み、通知先の失敗は無視してキューを続行する。失敗通知後の次の操作を確認する Desktop 単体試験と共通 Android ホスト単体試験が成功。Android 実機は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Android の手動回収で一件の失敗後も他の回収を実行して失敗をまとめ、先に集めた警告も失敗時に表示待ちへ渡すようにした。複数の独立処理の失敗・継続と中止のホスト単体試験、および Android 計測試験のコンパイルが成功。実ファイルの削除失敗と端末画面での警告表示は未検証。次は端末での確認と P2 の残項目を進める。
+
+- Android の取込み一時ファイル回収をフォルダー単位でも独立させ、片方の列挙失敗で他方の回収を妨げないようにした。ホスト単体試験で実ファイル１件の削除失敗を注入し、失敗ファイル・管理画像を保持して他の一時ファイルと要求ファイルを削除することを確認した。Android 計測試験のコンパイルも成功。列挙失敗の注入と端末画面は未検証。次は P2 の残項目と端末試験を進める。
+
+- P2 の現行変更に対し、共通 Desktop 113 件、Desktop アプリ 94 件、Android アプリ 31 件の単体試験を実行し、共通 Android ホスト 82 件と計測試験コンパイルの Gradle 最新結果も含めて成功を確認した。メモリ３ GiB・スワップ禁止・CPU２コア相当で実行。端末や実画面での確認を代替するものではない。次は P2 の残実装と対象端末での検証を進める。
+
+- Android の取込み一時領域の属性取得で、アクセス失敗を不存在と誤認しないようにした。不在とシンボリックリンクを無視しリンク先を保持するホスト単体試験は成功。実際の属性取得拒否と端末画面の通知は未検証。Android 8–9 の共有ストレージで既存ファイル保護と未完成画像の非公開を両立する公開手段は未解決。次は対象端末の検証と保存方式の検討を続ける。
+
+- Linux ホスト単体試験で Android の取込み一時フォルダーの読取りを実際に拒否し、列挙エラー、別フォルダーの要求ファイルの回収、権限復帰後の元ファイル保持を確認した。権限変更が効かないホストでは該当部分を実行しない。Android 端末画面の警告表示は未検証。次は P2 の残る保存方式と対象端末での検証を進める。
+
+- Android の初期読込み時、強制終了などで残ったサムネイル要求 JSON も、画像の作業領域とは独立して回収するようにした。ホスト単体試験で対象の要求だけを削除し、別名のファイルと取込み途中ファイルを保持することを確認。Android 計測試験のコンパイルも成功。強制終了後の端末での回収は未検証。次は P2 の残実装と対象端末での試験を進める。
+
+- Android の起動時回収の計測試験に、サムネイル要求 JSON の削除、未知名の保持、破損した表の読込み時の要求保持を追加した。計測試験のコンパイルは成功し、端末での実行は未了。次は Android 端末で実行し、強制終了後の回収も確認する。
+
+- Desktop 保存時、renderer への中止要求後に失敗終了した場合に理由を「中止」で上書きせず、renderer の失敗ログを保持するよう修正した。Linux の試験用プロセスに中止後の失敗を発生させ、失敗状態とログを確認。初回試験は画像寸法のない試験データで renderer 起動前に失敗したため、寸法を追加して再試験した。実 renderer・Windows での競合は未検証。次は P2 の残実装と対象環境を確認する。
+
+- Desktop の中止要求と renderer 失敗の競合試験を拡張し、失敗履歴 DB にも renderer のログを含むエラー詳細が１件保存されることを Linux ホストで確認した。実 renderer と Windows での競合は未検証。次は P2 の残実装と対象環境を確認する。
+
+- Desktop の終了待ち中に新しい画面操作が終了処理と競合しないよう、待機ダイアログを追加した。設定書込みを待つ間に終了状態となり、書込み完了後に終了する単体試験と配布物生成が成功。初回コンパイルで Desktop に Material 3 の直接依存がないことを確認し、共通 UI にダイアログを配置した。実画面での表示・操作拒否と Windows は未検証。次は画面での確認と P2 の残項目を進める。
+
+- Desktop 終了待ちダイアログの独立 Compose 画面試験を試みた。初回は表示を別ウィンドウとして判定して失敗し、判定を変更した再試験も35秒の時間制限に達したため試験コードを撤回した。表示と背後の操作拒否は未検証。次は独立試験でなく、終了を遅らせた実アプリで画面を確認する。
+
+- Linux Xvfb の実アプリでプレビューの試験用 renderer の終了を遅らせ、終了待ちダイアログ、背後のタブ操作の拒否、renderer 終了後のアプリ終了と入力保持を確認した。初回の画面でダークテーマなのにダイアログがライト表示となったため、アプリの設定に合わせて修正し再確認した。試験はメモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBに制限。日本語・ライトテーマ、実 renderer と Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Linux Xvfb の日本語ライトテーマでも終了待ちダイアログの文言・配色、背後のタブ操作拒否、試験用 renderer 終了後のアプリ終了と入力保持を確認した。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBに制限。実 renderer と Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Desktop 終了画面試験のアプリと試験用 renderer を専用セッションに置き、試験終了時に残存プロセスを終了するようにした。変更後の Linux Xvfb 試験は成功。試験途中での異常終了時の回収は未検証。次は P2 の残項目と対象環境を確認する。
+
+- 終了画面試験に SIGTERM 時の後始末を追加し、終了待ち中に試験を時間切れにしてアプリと試験用 renderer のプロセスグループが残らないことを確認した。同時に Xvfb が終了するため X11 接続終了の診断は出る。次は P2 の残項目と対象環境を確認する。
+
+- Linux Xvfb の実アプリで 4096×4096 の試験画像を使い、実 renderer のプレビュー作業ロックを確認して一時停止し、終了待ち画面とタブ操作の拒否を確認した。renderer を再開後、プロセス終了・プレビュー作業領域の回収・入力保持を確認。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBに制限した。日本語・ライトテーマと Windows の実 renderer は未検証。次は P2 の残項目と対象環境を確認する。
+
+- 日本語ライトテーマの Linux Xvfb 実アプリでも、実 renderer のプレビュー中の終了待ち画面、タブ操作の拒否、renderer 終了後の作業領域回収と入力保持を確認した。4096×4096 の試験画像を使い、メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBに制限した。Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Desktop の保存先ピッカー表示中も busy 状態を予約し、プレビューや画像ピッカーとの競合を防ぐようにした。画像・保存先ピッカーの予約を原子的にし、異なる操作の予約を誤って解除しないことを Desktop 単体試験で確認した。共通 Android ホスト単体試験と Android 計測試験のコンパイルも成功。実フォルダーピッカーとの競合と Windows は未検証。次は実画面と P2 の残項目を確認する。
+
+- Linux Xvfb の実アプリで保存先ピッカーを２回開いて取り消し、その後の出力名の編集・保存と終了後の復元を確認した。追加した試験は空表で実行し、ピッカー表示中のプレビュー競合は対象外。英語画面・メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBに制限した。日本語・Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- 日本語設定の Linux Xvfb 実アプリでも保存先ピッカーの取消・再表示と、その後の出力名の編集・保存・終了後の復元を確認した。空表で実行し、メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBに制限。ピッカー表示中のプレビュー競合と Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Desktop の画像・保存先ピッカーの起動失敗を記録し、種類に応じた理由を画面へ渡すようにした。各例外の詳細が表示状態に入ることを Desktop 単体試験で確認し、Android 計測試験もコンパイルした。端末確認のため adb を調べたが接続端末はなく、KVM も利用できない。Desktop の実ピッカー起動失敗と Windows は未検証。次は P2 の残項目と対象端末での試験を進める。
+
+- Desktop の保存先選択の予約・失敗通知・解除をまとめ、選択処理に例外を注入して busy が解除され、再試行できることを単体試験で確認した。実ピッカー起動失敗時の画面と Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Linux Xvfb の実 renderer 保存中に画面を記録し、106／2803 行の進捗、バー、画像の警告と処理ログを確認した。その後アプリを強制終了し、renderer の終了・未完成出力と一時領域の回収・入力と表の保持・再起動後のプレビューを確認した。4096×2803 の出力、メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBで実行。実 renderer の画面からの中止、Android・Windows 実機は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Linux Xvfb の実 renderer 保存を進捗画面から中止し、ダイアログ閉鎖と中止表示、未完成出力・作業領域の回収、入力と表の保持・再起動後のプレビューを確認した。初回は進捗値の変化をダイアログ閉鎖と誤認したため判定範囲を修正し、再試験して画面も確認した。4096×2803 出力、メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBで実行。Windows・Android 実機は未検証。次は P2 の残項目と対象環境を確認する。
+
+- 保存先ピッカー予約とプレビューのキュー投入を同時に試みる共通 Desktop 単体試験を追加し、50回とも一方だけが受け付けられることを確認した。実ピッカー表示中の競合と Windows は未検証。次は P2 の残項目と対象環境を確認する。
+
+- Linux Xvfb の実アプリで画像入り表の保存先ピッカーを開き、ウィンドウのリサイズ後もプレビューが開始せず、ピッカー取消後に開始することと表・入力の保持を確認した。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBで実行。Windows は未検証。Android 8–9 の共有ストレージで安全な公開操作が使えない場合の対応方針はユーザー回答待ち。次は回答を反映し、対象端末で検証する。
+
+- 表のピンチ拡大時に使うセル幅の丸めを表示側と揃え、スクロール上限が切り捨てでずれないようにした。共通 Desktop・Android ホスト単体試験と Android 計測試験コンパイルが成功。変更後の Android タッチ操作は端末未実行。次は端末で確認し、Android 8–9 の保存方式についての回答を反映する。
+
+- 最近のピッカー・終了処理・表操作の変更を含め、共通 Desktop 114 件、共通 Android ホスト 82 件、Desktop アプリ 96 件、Android アプリ 34 件の単体試験と Android 計測試験コンパイルの Gradle 最新結果が成功した。メモリ３ GiB・スワップ禁止・CPU２コア相当で実行。Android 8–9 の保存方式はユーザー回答待ち、Android・Windows 実機は未検証。次は回答の反映と対象環境での確認を進める。
+
+- ピッカーの予約・例外処理を整理した後の Desktop 配布物で、Linux Xvfb の画像入り表からフォルダーピッカーを開き、表示中のリサイズではプレビューを開始せず、取消後に開始することと表・入力の保持を再確認した。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBで実行。Windows は未検証。Android 8–9 の保存方式はユーザー回答待ち。次は回答の反映と対象環境での確認を進める。
+
+- 現在の変更で Android debug APK と計測テスト APK をオフラインビルドし、アプリ APK に arm64-v8a と x86_64 の JNI ライブラリが含まれることを確認した。Rust 等の一部タスクは Gradle の最新結果を再利用。メモリ３ GiB・スワップ禁止・CPU２コア相当で実行した。端末での実行は未検証で、Android 8–9 の保存方式はユーザー回答待ち。次は回答の反映と端末試験を進める。
+
+- Android 8–9 の公開用一時ファイルの削除失敗を無視せず、対象と原因を回収警告に渡すようにした。公開済み画像の保存結果は変更しない。削除失敗・通知側の失敗・正常削除・不存在のホスト単体試験と Android 計測試験コンパイルが成功。端末画面での警告は未検証で、旧公開方式の対応方針はユーザー回答待ち。次は回答を反映して対象端末で確認する。
+
+- Android の画像ピッカー開始時と配置先復元時の busy 予約を原子的にし、並行する別操作を上書きしないようにした。共通予約の競合試験、Android ホスト単体試験と計測試験コンパイルが成功。変更後の端末画面での競合・復元は未検証。Android 8–9 の保存方式はユーザー回答待ち。次は回答の反映と対象端末での確認を進める。
+
+- Android で選択・共有された画像の取込み予約が拒否された際に URI を失わないよう、予約成功後にだけ保留を解除するようにした。取込み制御が使用中のピッカー結果の保持・解放後の取込みを確認する計測試験を追加し、コンパイルした。Android ホスト単体試験も成功。端末での実行と共有画像の競合は未検証。Android 8–9 の保存方式はユーザー回答待ち。次は対象端末で確認する。
+
+- Android の共有画像の予約と保留解除を ViewModel にまとめ、取込み制御使用中の予約拒否で URI が残り、解放後に再試行できることを確認する計測試験を追加した。Android ホスト単体試験と計測試験のコンパイルは成功。端末での実行は未了。次は端末でピッカー・共有の両競合を確認する。
+
+- 共有画像の保留処理を含む Android debug APK と計測テスト APK のオフラインビルドが成功した。Rust 等の一部は Gradle の最新結果を再利用し、メモリ３ GiB・スワップ禁止・CPU２コア相当で実行した。Android・Windows 実機の検証と Android 8–9 の保存方式は引き続き未了。次は回答の反映と端末試験を進める。
+
+- 日本語ライトテーマの Linux Xvfb 実アプリでも、実 renderer の保存中に行進捗・バー・警告・ログを確認し、画面から中止した。未完成出力と作業領域の回収、入力・表の保持と再起動後のプレビューも確認した。4096×2803 出力、メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBで実行。Android・Windows 実機は未検証。次は対象端末の試験と Android 8–9 の方針への回答を待つ。
+
+- Android の保存要求前に busy を原子的に予約し、同時に始まる別操作を上書きしないようにした。権限要求の失敗・取消・Activity 終了時にも予約を解除する。共通予約の競合試験、Android ホスト単体試験と計測試験コンパイルが成功。変更後の権限画面・Service 開始と Activity 終了は端末未実行。Android 8–9 の保存方式はユーザー回答待ち。次は対象端末で確認する。
+
+- Android の権限待ち中に Activity を終了する計測試験へ、保留要求の破棄に加えて busy 状態の解除を確認する検査を追加した。計測試験のコンパイルは成功し、端末実行は未了。次は端末で権限画面と終了時の動作を確認する。
+- 出力名・保存先の入力中検証が既に実装されていることを確認した。Linux Xvfb で出力名の空欄の確定拒否、取消時の設定保持、有効名とマクロの保存、通常終了時の保存を再確認した。メモリ２ GiB・スワップ禁止・CPU２コア相当に制限して実行。Android 保存先ダイアログの実端末での検証は未実施。
+- Linux Xvfb の実アプリで全体レイアウトの背景色、二重外枠それぞれの四辺と色、水平・垂直間隔を Tab で入力し、表の保存値を確認した。`tests/integration/desktop_layout_fields.py` と経過ログ・画面画像を残した。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBで実行。全体サイズ制限、Android・Windows の画面操作は未検証。次は残る UI 操作と対象端末を確認する。
+
+- Linux Xvfb の全体レイアウト画面試験にサイズ制限を追加し、長辺固定で空欄の確定を拒否し、16 を入力した後にモードと値が保存されることを確認した。試験中に選択したメニュー項目と期待値の不一致を修正して再試験した。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiB。ほかの制限モードと Android・Windows の画面操作は未検証。次は P2 の残項目と対象端末を確認する。
+
+- Linux Xvfb の全体レイアウト画面試験で、長辺固定 16 と背景・枠を設定した後のプレビュー画面を記録し、出力寸法 16×15 px と更新された画像を目視で確認した。保存値と空欄拒否は自動判定。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiB。他の制限モード、Android・Windows は未検証。次は P2 の残項目と対象端末を確認する。
+
+- Linux Xvfb の保存画面で PNG 圧縮レベル 7、JPEG 品質 73、WebP 品質 64 を入力し、それぞれの保存値と PNG 再選択時の値の保持を確認した。初回は試験用クリックの位置を修正して再試験した。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiB。Android・Windows での同操作は未検証。次は P2 の残項目と対象端末を確認する。
+
+- Linux Xvfb の保存画面で WebP 品質に 101 を入力し、範囲外の値は保存されず、入力欄にエラー表示が出ることを確認した。入力途中の有効値 10 は保存される。保存先未選択で実行したため、品質不正だけによる保存ボタン無効化は未検証。Android は接続端末なし、KVM は利用不可。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiB。次は残る P2 試験と対象端末を確認する。
+
+- Linux Xvfb で保存先を選択した状態から WebP 品質 101 を入力し、有効だった保存ボタンが無効になることと押しても出力が作られないことを確認した。64 に戻すと実 renderer で 19×13 の WebP を保存できた。ボタンの表示状態は画面を目視確認し、ファイルの有無・形式・寸法は自動判定した。メモリ２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiB。Android・Windows は未検証。次は P2 の残項目と対象端末を確認する。
+
+- Linux Xvfb で保存先を指定し、PNG 圧縮レベル 10 と JPEG 品質 0 を入力するとエラー表示・保存ボタン無効になり、出力が作られないことを確認した。有効値に戻すと実 renderer で各形式の 19×13 画像を保存できた。表示は目視、出力の有無・形式・寸法は自動判定。各試験はメモリ１ GiB・スワップ禁止・CPU１コア相当、JVM ヒープ384 MiBに制限。Android・Windows は未検証。次は P2 の残項目と対象端末を確認する。
+
+- Linux Xvfb の PNG・JPEG・WebP 品質試験で、保存可能・不正値・修正後の保存ボタンの表示を画面画像から自動判定するようにし、３形式とも実保存まで成功した。README に実行方法を追記した。各試験はメモリ１ GiB・スワップ禁止・CPU１コア相当、JVM ヒープ384 MiB。Android・Windows は未検証。次は P2 の残項目と対象端末を確認する。
+
+- Android の保存画面で WebP 品質の範囲外入力時に保存が無効になり、修正後に有効へ戻ることを確認する計測試験を追加した。オフラインの `:appAndroid:compileDebugAndroidTestKotlin` は成功（大半のタスクは最新結果を再利用）。接続端末がなく KVM も使えないため画面試験は未実行。次は端末で試験し、P2 の残項目を確認する。
+
+- Android の品質画面試験で同じ「保存」文言のタブと保存ボタンを取り違えないよう、既存の保存画面試験と同じ画面上の位置による選択に修正した。計測試験の Kotlin コンパイルは成功。端末未接続のため実際のアクセシビリティツリーでの判定と試験実行は未検証。次は対象端末で確認する。
+
+- 現在の変更で共通 Desktop、共通 Android ホスト、Desktop アプリ、Android アプリの単体試験と Android 計測試験コンパイルを Gradle で確認した。結果 XML は順に 114・82・96・35 件、失敗０件。共通 Desktop のみ今回実行し、それ以外は最新結果を再利用した。メモリ３ GiB・スワップ禁止・CPU２コア相当に制限。Android・Windows 実機試験と Android 8–9 の保存方式は未了。次は対象環境と未決方針を確認する。
+
+- Android の現行変更と品質画面試験を含む debug APK・計測試験 APK のオフライン Gradle ビルドが成功した。アプリ APK に arm64-v8a・x86_64 の JNI ライブラリが入ることを確認。Rust の両 ABI ビルドなどは最新結果を再利用し、端末での実行は未検証。メモリ３ GiB・スワップ禁止・CPU２コア相当で実行。次は Android 端末と Windows で検証する。
+
+- P2 の残検証について Android 接続端末なし、KVM 利用不可、探索範囲に Windows x64 JVM なしを再確認した。Android 8–9 の保存公開方式も方針待ち。Android の計測試験実行、Windows Desktop のビルド・実行と対象実機での検証は未了で、環境または判断が得られた後に再開する。
+
+- Android 8–9 の共有保存を、ハードリンク方式から最終名の排他的作成・直接書込み・完了後のメディアスキャンへ変更した。中止・通常失敗時は未完成ファイルを削除し、削除失敗は元の失敗とともに報告する。強制終了後の残骸は自動回収しない。ホスト単体試験で同名保護、別名保存、途中中止と読取り失敗時の削除を確認し、Android 単体試験・計測試験コンパイル・debug APK ビルドが成功。初回は回収失敗メッセージの期待値を修正して再試験した。Android 8–9 端末での排他的作成・中止・メディア登録は未検証。
+
+- PLAN.md の P2 から検証結果・未検証条件を docs/自動試験計画.md の「P2 UI の検証記録」へ移し、共通状態、タブ UI、保存サービス、renderer 呼出し、編集・保存 UI に分けた。PLAN にはチェック項目と実装内容を残し、試験計画への参照を追加した。文書差分の空白チェックは成功。
+
+- PLAN.md の P2 にあった実装済みのアプリ仕様を docs/app.md に整理し、画面・入力・保存・状態管理と回収に分けた。PLAN から重複を削除し、未着手の旧作業領域・旧要求ファイルの回収と仕様・試験計画への参照を残した。実装済みと対象環境での検証完了は区別する。
+
+- ユーザーの指示により、旧試作の Desktop 要求 JSON と旧プレビュー作業領域の移行・回収は不要とし、PLAN と自動試験計画の残課題から除外した。現行形式の作業領域と共有保存先の取扱いは別途維持する。
+
+- Desktop の共有保存先に残る一時出力について、renderer の staging と `output_recovery::recover` を確認した。既存回収は信頼できるディレクトリ向けで、共有保存先への直接適用は安全性を保証できない。所有の確認、実行中ロック、リンク・パス差替えと OS 別削除の設計が必要なことを PLAN と自動試験計画へ記録した。実装と Linux・Windows での検証は未了。
+
+- renderer の一時出力初期化中にマーカーを作る前のエラーが起きると、空の staging ディレクトリが残る問題を修正した。未知の内容があるディレクトリは削除しない。Linux で output_recovery の２試験が成功し、cargo fmt を実行した。共有保存先に残った中断後の一時出力を安全に回収する機能は引き続き未実装。
+
+- 共有保存先の一時出力回収に向け、描画要求がアプリ管理の作業ディレクトリを renderer に渡す経路を確認した。直前の staging 初期化失敗時の修正を含む renderer core 単体試験バイナリの Windows GNU 向けクロスビルドは成功。Windows での実行と共有保存先の回収機能は未了。
+
+- renderer の既存出力回収部品に別プロセス試験を追加し、staging ロックを保持する子プロセスの実行中は保持、強制終了後は回収することを Linux で確認した。output_recovery の３試験と cargo fmt が成功。信頼できる試験ディレクトリでの確認であり、共有保存先で安全に回収する機能は未接続・未検証。Windows での試験実行は未了。
+
+- 追加した別プロセスの staging 回収試験を含む renderer core 単体試験バイナリを Windows GNU 向けにクロスビルドした。ビルドは成功し、Windows での試験実行および共有保存先の安全な回収機能は未了。
+
+- Desktop の共有保存先の一時出力回収について、アプリ管理領域の記録、生成と記録のクラッシュ順序、実行中ロック、リンク・パス差替え、OS 別削除と検証の未決点を docs/decisions/0003-desktop-output-recovery.md に整理した。記録・回収の実装と Linux／Windows 検証は未了。
+
+- renderer の既存出力回収部品に、未知ファイルを含む staging、完成画像を指すシンボリックリンク、完成画像自体を保持する Linux 単体試験を追加した。関連４試験と cargo fmt が成功。信頼されたディレクトリでの静的な入力に限り、共有保存先での競合・パス差替えや Windows は未検証。共有保存先の回収は未実装。
+
+- 共有保存先回収の準備として、staging の絶対パスをアプリ管理領域に新規記録し、ファイルを同期・ロックして明示的に削除する部品を試作した。Linux 単体試験で記録保持、既存記録の保護、明示削除、不正パス拒否を確認した。まだ描画経路・回収処理に接続しておらず、記録ディレクトリの同期や削除時のロック競合・Windows は未検証。利用者の保存動作は変更していない。
+
+- 出力回収記録の試作に Unix での記録ディレクトリ同期と、記録削除までロックを保持する処理を追加した。Linux 単体試験で別ハンドルからロックできないこと、記録の保存・削除を確認し、cargo fmt を実行した。Windows のディレクトリ同期とロック中削除は未検証で、描画・回収経路にも未接続。
+
+- 一時出力 staging の記録付き生成を追加した。作業領域の記録を作ってから staging を作り、正常に staging を片付けられた場合だけ記録を消す。未知の内容でディレクトリ削除が失敗した場合は記録を残す。Linux の関連５単体試験と cargo fmt が成功。描画処理にはまだ接続しておらず、クラッシュ後の記録読込み、安全な共有保存先回収、Windows は未検証。
+
+- 記録付き staging を別プロセスで生成し、実行中の記録ロックと強制終了後のロック解放・記録と staging の残存を Linux 単体試験で確認した。既存回収は記録を処理しないため残ることも確認。関連５試験と cargo fmt が成功。共有保存先の記録読込み・安全な回収と描画経路への接続、Windows は未了。
+
+- アプリ管理領域の保存記録をロックして検査する部品を追加した。記録名と staging 名の一致、バージョン、絶対パス、親への遡り、サイズ、不正形式を検査し、使用中の記録は対象外とする。Linux 単体試験で記録ロック、正しい記録の取得、名前不一致の拒否を確認。記録の列挙、描画への接続、共有保存先の安全な削除と Windows での検証は未了。
+
+- アプリ管理領域の出力回収記録を１件ずつ列挙してロックする部品を追加した。使用中・不正記録を除外し、処理失敗後も別の記録を続行して件数を分ける。ロック非対応などの実エラーは使用中と区別する。Linux 単体試験２件と cargo fmt が成功。描画への接続と共有保存先の安全な削除、Windows での実行は未了。
+
+- 記録付き staging とアプリ管理の保存記録に共通の OS 乱数トークンを追加し、固定の名前・マーカーだけに頼らず対応付ける準備をした。Linux の関連７単体試験と Windows GNU 向けクロスビルドは成功。トークンは共有領域で読まれ得るため、それ自体を認証や差替え対策とは扱わない。実際の照合・安全な回収と描画経路への接続、Windows 実行は未了。
+
+- 記録と staging マーカーの照合部品を追加し、一致した場合は両方のロックを保持する。未知ファイルやリンク、マーカー不一致は対象外とし、属性取得エラーは不存在と区別する。Linux の別プロセス試験で強制終了後の照合成功、二重ロック拒否、マーカー不一致の拒否を確認し、関連７試験と cargo fmt が成功。パス差替えに安全な削除は未実装で、描画経路・実回収への接続と Windows は未検証。
+
+- 回収記録付き staging を使う原子的出力 API を追加した。Linux 単体試験で、書込み中の記録存在、正常確定・書込み失敗・中止・同名衝突での記録回収と既存画像保持を確認した。関連９試験と、同名衝突追加後の出力確定２試験が成功。アプリの描画経路からはまだ呼ばず、共有保存先の安全な回収と Windows 実行は未了。
+
+- 共通描画で記録付き出力を選択できる API を追加した。Linux の実描画試験で行進捗中に記録が存在し、正常終了後に出力が残って記録が消えることを確認。既存の描画呼出しは従来どおりで、CLI・アプリへの接続、共有保存先の安全な回収、Windows は未了。
+
+- CLI の Desktop パイプ経由 render に記録付き出力の内部オプションを追加し、共通 renderer の要求解析から選択できるようにした。Linux で実際の描画の行進捗後に CLI を強制終了し、保存記録・対応する staging とマーカーが残り完成画像がないことを確認した。既存パイプ要求を含む３試験が成功。試験には時間45秒・メモリ２ GiB・スワップ禁止・CPU１コア相当の上限を設けた。アプリからは未接続で、共有保存先の安全な回収と Windows 実行は未了。
+
+- Desktop の最終保存を記録付き CLI 描画へ接続した。プレビューとサムネイルには適用しない。Linux の Desktop 保存・プレビュー・中止の単体試験23件、更新配布物の Xvfb 画面からの実 PNG 保存・元画像との全画素一致・ファイル URI コピーと失敗後の再試行が成功。Gradle 配布物生成を含めメモリ３ GiB、画面試験は２ GiB・スワップ禁止・CPU２コア相当、JVM ヒープ512 MiBに制限。クラッシュ後の記録からの安全な回収と Windows 実行は未了。
+
+- Linux の共有保存先回収に向け、`openat2` で全パス要素のシンボリックリンクを拒否してディレクトリハンドルを取得する部品を追加した。通常のディレクトリ、末尾・中間リンクの拒否、パス差替え後も開いたハンドルが元ディレクトリを指すことを Linux 単体試験で確認。README にヘッダーの前提と openat2 非対応時の扱いを追記した。削除処理には未接続で、Windows の同等処理と安全な回収は未実装。
+
+- Linux の安全なディレクトリ操作に、取得済み親ハンドルを基準として子ディレクトリを開く処理を追加した。親パスを差し替えた後も元の親から子を開き、子リンクと親への遡りを拒否する単体試験が成功。共有保存先の検査・削除への接続と Windows は未了。
+
+- Linux の staging 照合でディレクトリをリンクなしで開いて保持し、所有マーカーをそのハンドルから相対的に開くようにした。マーカーのリンクや通常ファイル以外を拒否する。別プロセスの staging でマーカーをリンクに差し替えた場合の拒否とリンク先の保持を確認し、関連５単体試験が成功。未知項目の列挙も保持したディレクトリを参照する。削除処理への接続と、同時差替え・Windows での安全性は未検証。
+
+- 追加した出力記録・照合と Linux ディレクトリ操作を含め、renderer workspace の rustfmt チェックと Clippy（全ターゲット・全 feature・警告をエラー）が成功した。PLAN の P2 の重複・文の崩れを修正した。共有保存先の削除と回収接続、および Windows での実行は未了。
+
+- 旧試作の Desktop 要求 JSON とプレビュー作業領域は移行・回収を要しないという判断を PLAN の未決事項にも明記した。現行形式の回収は引き続き対象とする。文書のみの変更のためビルド・試験は実施していない。
+
+- Linux の Desktop 保存記録に作成した staging のデバイス番号と inode を同期し、回収候補のハンドルと照合するようにした。不完全な記録と、マーカーを複製して同名に差し替えたディレクトリを拒否することを含む関連７単体試験が成功。保存時には openat2 を要求しない。systemd のユーザーバスに接続できなかったため、試験は仮想メモリ３ GiB・Cargo 並列１に制限して実行した。共有保存先の削除・アプリ起動時の回収接続と Windows の同等処理は未実装。
+
+- 回収側がロックした出力記録を、staging の回収完了後に削除する API を追加した。Linux の関連７単体試験と workspace の Clippy（全ターゲット・全 feature・警告をエラー）が成功。直前の識別情報追加後、Windows GNU 向け core 単体テストバイナリのクロスビルドも成功したが、Windows 実行は未検証。共有保存先の削除と起動時回収への接続は引き続き未実装。
+
+- Desktop 出力の回収記録列挙で、対象のパスと失敗理由を呼出し側に通知し、検査後に回収を見送った記録も成功と区別するようにした。失敗後に後続を処理し、成功・見送り・失敗の件数とエラー詳細が正しいことを Linux 単体試験で確認した。関連７試験と workspace の Clippy が成功。削除と UI の警告表示への接続は未了。
+
+- Windows の記録付き保存で staging ディレクトリのボリューム番号とファイル ID を記録し、回収候補のハンドルと照合する処理を追加した。末尾の reparse point は拒否する。Linux の関連７試験と Windows GNU の core 試験バイナリのクロスビルドが成功。Windows 実行、親パスの reparse point・差替えへの対処、安全な削除と回収の接続は未検証・未実装。
+
+- Linux の共有保存先検査を、親ディレクトリのハンドルを保持して staging を相対的に開く方式に変更した。検査後に親パスを別ディレクトリに差し替えても、保持したハンドルからは元の staging を参照することを単体試験で確認。関連７試験と workspace の Clippy が成功。staging 内や子名の同時差替えに対する安全な削除、および回収の接続は未了。
+
+- Desktop パイプ経由の実 CLI 統合試験に、記録付き保存が正常終了すると完成画像のみを残し、作業記録と staging を除く確認を追加した。強制終了試験では保存されたデバイス番号・inode と実ディレクトリの一致も確認する。Linux の同試験４件が成功（仮想メモリ３ GiB、Cargo 並列１、45秒上限）。Windows での実行と、強制終了後の安全な自動回収は未了。
+
+- Desktop の起動時・手動回収時に出力記録を検査し、ロックされていない有効な記録と検査エラーを既存の回収警告へ渡すようにした。使用中の記録は警告せず、検査ではファイルを削除しない。別領域の回収は警告後も続ける。Linux の実 CLI 試験４件と DesktopTemporaryWorkTest が成功。Gradle は既存キャッシュへの書込みが必要だったため許可された環境で実行した。不正な記録の通知、安全な削除と自動回収、Windows での実行は未了。
+
+- 出力回収記録の検査で、不正な記録を使用中・消滅済みの記録と区別し、パスを回収警告へ伝えるようにした。不正な記録は削除しない。Linux の関連 core 試験７件・実 CLI 試験５件と workspace Clippy が成功。Windows での実行と安全な自動回収は未了。
+
+- 実 renderer を使う Desktop コントローラー試験で、起動時に不正な出力記録のパスが警告状態へ渡り、表の読込みが成功し記録が保持されることを確認した。Linux の DesktopControllerTest が成功。Compose 画面での警告表示と Windows 実行、安全な自動回収は未検証・未実装。
+
+- Linux Xvfb の英語ダーク画面で不正な出力記録の警告を確認した。実際には削除しなかったのに削除失敗と表示され、パスも重複していたため、起動時の警告を後片付け全般の文言に変え、重複と stderr 接頭辞を除去した。DesktopControllerTest・DesktopTemporaryWorkTest と配布物ビルドが成功し、最終画面を `test-reports/desktop-output-record-warning.png` で再確認した。日本語・ライト・Windows の画面と安全な自動回収は未検証・未実装。
+
+- 共通の警告文言リソース追加後、Android の `:appAndroid:compileDebugKotlin` が成功した。Room の expect/actual と Compose タブ API の既存警告が出ている。これは Kotlin とリソースのコンパイル確認であり、APK・JNI・実機の実行検証ではない。Desktop の安全な自動回収も引き続き未実装。
+
+- 実 renderer を使う Desktop の起動試験に、構文上有効な未回収出力記録から保存先の一時領域を警告し、記録と一時画像を保持する確認を追加した。Linux の DesktopControllerTest が成功。`adb devices -l` に接続端末はなく、Android 実機での検証は引き続き未実施。Desktop の安全な自動回収と Windows での実行も未了。
+
+- Linux Xvfb で不正な出力記録20件の警告を表示し、Desktop ウィンドウを 620×460 にリサイズして閉じるボタンが画面内に収まることを目視確認した。画面は `test-reports/desktop-output-record-warning-narrow.png`。記録は保持された。スクロール操作、日本語・ライト・Windows での表示と安全な自動回収は未検証・未実装。
+
+- Linux で保持中ディレクトリを名前の再解決なしに削除できるか、試験用の空ディレクトリで確認した。`/proc/self/fd/<fd>` の `rmdir` は ENOTDIR、`unlinkat` の空パスと `AT_EMPTY_PATH | AT_REMOVEDIR` は EINVAL で、対象は保持された。手引きと合わせて `docs/decisions/0003-desktop-output-recovery.md` に制約と次の検討を記録した。安全な共有保存先の自動削除は未実装。
+
+- 出力記録の検査・警告を追加した後の Desktop パイプ CLI 統合試験を、Windows GNU 向けにクロスビルドした。テストバイナリの生成は成功。実行はしていないため、Windows 上の保存、ロック、警告および自動回収の動作は未検証。
+
+- Linux の出力回収候補について、staging の所有者が現在の実効 UID であり、グループ・その他に権限がないことを検査するようにした。権限を 0777 に変更した候補が見送られ、一時画像を保持することを関連７単体試験で確認し、workspace Clippy も成功。これは検査後の権限変更や同一 UID の競合を防ぐものではなく、安全な削除・自動回収は未実装。
+
+- Linux Xvfb の 620×460 日本語ダーク画面で20件の不正記録の警告を表示し、マウスホイールで警告内容がスクロールし、閉じるボタンが表示されることを確認した。前後の画像は `test-reports/desktop-output-record-warning-ja-before.png` と `desktop-output-record-warning-ja.png`。ライト・Windows の表示と安全な自動回収は未検証・未実装。
+
+- Linux の試験用ディレクトリで `O_TMPFILE` の作成・書込みと `linkat(AT_EMPTY_PATH)` による公開を試した。通常環境では成功したが、サンドボックス内では公開が ENOENT で失敗した。対応差や事前のフォールバック選択、Windows と既存 staging の扱いを `docs/decisions/0003-desktop-output-recovery.md` に記録した。製品経路への導入・安全な自動回収は未実装。
+
+- Linux の匿名一時出力を Rust 側で試作した。未公開時にディレクトリへ名前が現れず、公開失敗後も既存ファイルを保持する単体試験と workspace Clippy が成功。公開可否を一度リンクして検査してから同じファイルを再リンクする案は、リンク削除後の再リンクが ENOENT で失敗したため使えない。Rust API からの公開成功・同名衝突原因の検証、対応可否の事前判定、保存経路への接続は未了。
+
+- Linux の Rust 匿名出力 API を、公開を許可する通常環境の明示試験で実行し、完成データの公開と既存名に対する AlreadyExists・元データ保持を確認した。通常テストでは実行されないため、明示実行コマンドを README に記載した。製品保存経路への接続、非対応環境のフォールバック、クラッシュ時検証、Windows は未了。
+
+- Linux の匿名出力を名前付き staging へ小分けにコピーして確定するフォールバック部品を追加した。コピー・既存名の保持・中止時の出力非公開と記録の後片付けを含む３単体試験と Clippy が成功。実際の保存経路からはまだ呼んでおらず、コピー途中の強制終了後の安全な回収も未実装。
+
+- Linux の Desktop 最終保存に匿名一時出力を接続した。匿名ファイル作成不可時は従来の記録付き staging を使用し、書込み後に公開操作が非対応・権限等で失敗した場合は逐次コピーして staging から確定する。同名衝突と中止はフォールバックせずエラーとする。Linux の core 出力３試験、実 CLI ５試験をサンドボックス内と通常環境で実行し、正常保存、強制終了時の未完成出力非公開と作業領域の扱いを確認。Clippy も成功。フォールバック中の強制終了後と既存 staging の安全な回収、Windows 実行は未了。
+
+- 更新した renderer を同梱する Desktop 配布物をビルドし、Linux Xvfb の実画面から表の画像を PNG 保存した。独立した読込みで 19×13 の寸法・入力との全画素一致、別 X11 クライアントでのファイル URI、存在しない保存画像の操作失敗後の再試行を確認。試験はメモリ２ GiB・スワップ禁止・CPU２コア相当・JVM ヒープ512 MiBに制限した。Windows 実機とフォールバック途中の強制終了後の自動回収は未検証・未実装。
+
+- 匿名出力を使う Desktop 保存について、JPEG 品質73と WebP 品質64を実画面で保存し、Pillow で形式・19×13・元画像との平均差（各色10以下）を確認した。`tests/integration/desktop_save_formats.py` を追加し、Linux Xvfb・メモリ２ GiB・スワップ禁止・CPU２コア相当・JVM ヒープ512 MiBで成功。品質値の正確な符号化結果や Windows 実行を証明するものではない。自動回収は未了。
+
+- 匿名出力を接続した Linux Desktop の実画面で、最大 4096×2803 の保存中に親アプリを強制終了した。子 renderer の終了、未完成画像・中間作業の回収、入力と表の保持、再起動後のプレビュー生成を確認した。`desktop_ui_parent_death.py` を Xvfb・メモリ２ GiB・スワップ禁止・CPU２コア相当・JVM ヒープ512 MiBで実行し、到達点を `test-reports/desktop-ui-death-i69i86qk.log` に保存した。フォールバックのコピー中に子自体が強制終了した場合と Windows は未検証。
+
+- 匿名出力の同期とリンクを分離し、同期エラーをリンク非対応と誤認してフォールバックしないようにした。Linux の匿名公開が許可される環境とサンドボックスの両方で出力関連３試験が成功し、Clippy も成功。従来方式も含めて保存先ディレクトリの同期・電源断後の耐久性は未検証。
+
+- renderer の出力処理変更後、`appAndroid:assembleDebug` を実行し、arm64-v8a と x86_64 の Rust・CMake ビルドおよび APK 生成が成功した。APK 内に両 ABI の `libpictsumu_jni.so` があることを確認。ビルドはメモリ３ GiB・スワップ禁止・CPU２コア相当・Cargo 並列１で実行した。端末上での JNI 実行と Android 実機検証は行っていない。
+
+- 同じ変更後に `:appAndroid:assembleDebugAndroidTest` を実行し、JNI・画面等の計測テスト APK の生成が成功した。メモリ３ GiB・スワップ禁止・CPU２コア相当・Cargo 並列１で実行。計測テスト自体は端末で実行しておらず、Android arm64 実機は未検証。
+
+- Linux の匿名出力フォールバックで、途中の読込みエラーを注入し、既存画像を変更せず staging と記録を通常回収する単体試験を追加した。出力関連５試験と Clippy は成功。実際の容量不足・書込み障害や強制終了後の自動回収はこの試験では確認していない。
+
+- Linux でフォールバックと同じ逐次コピー・記録付き staging の途中に試験用子プロセスを強制終了した。小さな試験データで未完成画像が公開されず、残存記録と一時出力の照合が成功することを確認した。関連６単体試験と Clippy は成功。これは実際の画像描画と匿名公開失敗を経た統合試験ではなく、残骸の自動削除も未実装。
+
+- Linux の実 CLI 強制終了試験を強化し、保存先で匿名一時ファイルを作成できる場合は、描画途中の強制終了後に名前付き staging と回収記録が残らないことを検査した。Desktop パイプ関連５試験が成功。フォールバック中の実描画の強制終了と既存 staging の自動削除は未了。
+
+- Linux の実 CLI で匿名出力の `linkat` に ENOSYS を注入したところ、フォールバックせず保存に失敗する不具合を発見した。ENOSYS を対象に追加して再実行し、失敗注入後に記録付き staging から `renameat2` で正常保存されることを確認した。出力関連７単体試験と Clippy も成功。注入試験のコマンドを自動試験計画に記録した。共有保存先の強制終了後の自動回収は未了。
+
+- 匿名出力の `linkat` だけに EACCES を注入すると保存が失敗することを確認し、通常の staging が利用可能な場合はフォールバックするよう修正した。実 CLI の再試験で注入された EACCES と staging からの rename 成功を確認。出力関連７単体試験と rustfmt チェックも成功。保存先自体の権限不足が解消されるわけではなく、強制終了後の自動回収は未了。
+
+- 最新 renderer を同梱した Linux Desktop 配布物で、保存中に画面の中止ボタンを押す試験を実行した。子 renderer の終了、未完成出力・中間領域の回収、入力と表の保持、再起動後のプレビューを確認した。最大 4096×2803、Xvfb、メモリ２ GiB・スワップ禁止・CPU２コア相当・JVM ヒープ512 MiBで実施し、到達点を `test-reports/desktop-ui-death-penn32sg.log` に記録した。Windows 実行とフォールバック中の強制終了後の自動回収は未了。
+
+- Linux で `:common:desktopTest :appJvm:test` を実行し、共通114件・Desktop 99件が成功、失敗・スキップは０件だった。メモリ３ GiB・スワップ禁止・CPU２コア相当・Gradle 並列１で実施。Wine 実行ファイルはこの環境の通常の配置にはなく、Windows の動作は確認していない。共有保存先に残る名前付き staging の自動回収も未了。
+
+- Linux ホストで `:common:testAndroidHostTest :appAndroid:testDebugUnitTest` を実行し、共通 Android ホスト82件・Android アプリのホスト単体36件が成功、失敗・スキップは０件だった。メモリ３ GiB・スワップ禁止・CPU２コア相当・Gradle 並列１で実施。これは端末上の計測試験・JNI・Foreground Service の実行ではなく、Android 実機は未検証。
+
+- P2 の計画に再び混在していた検証記録と実装済みの説明を、それぞれ自動試験計画と回収設計へ整理した。警告の UI 接続を未了とする古い記述と、Linux の匿名出力を未実装とする回収設計の記述を修正。PLAN には未完了の共有保存先回収だけを残した。文書のみの変更でビルド・試験は実行していない。
+
+- Windows の staging マーカー検査で、末尾の reparse point をたどらずにハンドルを開き、通常ファイル以外を拒否するよう変更した。Linux の回収関連５試験と Windows GNU 向け core 単体テストバイナリのクロスビルドは成功。Windows での実行、親パスの reparse point・差替えへの対処、共有保存先の安全な削除と自動回収は未了。
+
+- Windows の回収候補検査に、各親を reparse point をたどらず順に開き、削除共有を許可しないハンドルを保持する部品を追加した。マーカーも名前変更・削除を許可しない共有モードで開く。保持中の親・staging のリネーム拒否を確認する Windows 単体試験を追加し、Windows GNU 向けテストバイナリのクロスビルドが成功。Windows 上の試験は実行しておらず、ファイルシステム別の挙動と安全な削除・回収接続は未検証・未実装。
+
+- Windows の回収候補について、マーカーと親がシンボリックリンクの場合に拒否し、リンク先を保持する単体試験を追加した。シンボリックリンク作成権限がない場合は理由を出してスキップする。Windows GNU 向けテストバイナリのクロスビルドは成功したが、Windows 上の実行は未了。試験方法と未実施を自動試験計画に記載した。
+
+- 上記の Windows リンク試験を修正し、権限不足で何も検証せず成功扱いになることを避けた。通常試験では ignored とし、権限のある環境で明示実行した場合に作成失敗を試験失敗とする。rustfmt チェックと Windows GNU 向けクロスビルドは成功したが、Windows での試験は未実行。
+
+- Windows のハンドル指定削除について公式 API を確認した。`FileDispositionInfo` にはハンドルを開く時点の DELETE アクセスが必要で、現在の検査用ハンドルをそのまま転用できない。共有モード、他のハンドルが残る場合、空でないディレクトリと記録の削除順を `docs/decisions/0003-desktop-output-recovery.md` に整理した。削除処理・Windows 実行試験は未了。
+
+- Windows の DELETE 権限付きハンドルを開き、末尾の reparse point と種類を検査して `FileDispositionInfo` で削除指定する独立部品を追加した。非空ディレクトリと別ファイル保持の試験を含む Windows GNU クロスビルドは成功。Windows 実行、親の保護・所有者照合との連携、削除完了と記録削除の順序、および自動回収への接続は未了。
+
+- Windows の削除ハンドルに、マーカーを読取り・書込み・DELETE アクセスで開き、同じハンドルでロックと削除指定を行う入口を追加した。そのロック・削除試験を含む Windows GNU クロスビルドは成功。Windows では実行しておらず、共有モードと削除完了の実動作、回収経路への接続は未了。
+
+- Windows の回収候補検査を DELETE アクセス付きマーカーハンドルへ接続し、内容照合と排他ロックを同じハンドルで行うようにした。削除はまだ呼ばない。Linux 回収関連５試験と Windows GNU 向けクロスビルドが成功。Windows 実行、削除の順序と自動回収への接続は未了。
+
+- Windows の回収候補検査で staging 自体を DELETE アクセス付きで開き、親ハンドルを維持したまま同じハンドルを削除部品に渡せるようにした。空の staging のハンドル指定削除試験を追加し、Windows GNU 向けクロスビルドが成功。Windows 上の実行と子ファイル・記録の削除順、自動回収の接続は未了。
+
+- Windows の回収候補検査で、存在する一時出力も DELETE アクセス付きハンドルで開いて保持するようにした。保持中の一時出力のリネーム拒否を試験に追加し、Windows GNU 向けクロスビルドが成功。Windows 実行、削除の順序・失敗後の記録保持と自動回収への接続は未了。
+
+- Windows の照合済み候補について、一時出力、マーカー、staging の順に保持ハンドルで削除指定し、staging 不在を確認した場合だけ回収記録を削除する処理を追加した。Linux の既存回収関連５試験と、削除成功ケースを含む Windows GNU テストバイナリのクロスビルドは成功。Windows 実行、削除遅延・未知項目・エラー時の確認、および CLI・アプリへの接続は未了。
+
+- Windows の回収候補試験に、未知ファイルが検査前からある場合の拒否と、検査後に追加できた場合の削除失敗・記録と未知ファイルの保持を追加した。共有モードで追加が拒否される場合も許容する。Windows GNU 向けテストバイナリのクロスビルドは成功。Windows での実行と自動回収への接続は未了。
+
+- Windows の記録列挙、候補照合、ハンドル指定削除を回収関数として接続し、失敗・不正記録の通知後も別の記録を処理できるようにした。削除成功ケースを回収関数経由にした試験を含む Windows GNU クロスビルドと Linux の既存回収５試験が成功。Windows 実行と CLI・アプリの自動回収への接続は未了。
+
+- Windows GNU 向け renderer core に対し、テストを含む全ターゲット・全 feature の Clippy を警告エラー付きで実行し成功した。実行方法を README に追記。Windows 上での実行と共有保存先回収の CLI・アプリ接続は未了。
+
+- Windows 回収関数で、記録を取得できても staging を安全に照合できない場合は、単なる見送りではなくパス付きエラーとして通知して保持するようにした。未知ファイルを含む候補について通知と保持を確認する試験を追加し、Windows GNU クロスビルドが成功。Windows 上の実行と CLI・アプリへの接続は未了。
+
+- Windows の記録付き出力回収関数を内部 CLI `__recover-output-records` に接続した。不正な記録を通知して保持する CLI 統合試験を含む Windows GNU クロスビルドが成功。Windows 上の実行は未了で、アプリ起動時・手動操作の自動回収にはまだ接続していない。
+
+- Windows の出力記録に、描画前の一時出力ファイルのボリューム番号・ファイル ID を追加し、回収時に保持ハンドルと照合するようにした。ファイルが存在して識別子が未記録または不一致なら削除しない。差替えを拒否する Windows 試験を追加し、Windows GNU クロスビルドと同ターゲットの Clippy、Linux の関連７試験が成功。Windows での実行と自動回収への接続は未了。
+
+- Windows の Desktop パイプ統合試験に、実 renderer の描画中強制終了後、内部回収 CLI で staging と記録を回収し、完成画像と無関係なファイルを保持する確認を追加した。Windows GNU クロスビルドは成功。Windows 上では未実行で、自動回収への接続も未了。
+
+- Windows 回収関数に、使用中・未知ファイルあり・正常の３候補を同時に扱い、１件の検査失敗後も別の候補を処理する試験を追加した。Windows GNU 向けクロスビルドは成功。Windows 上では未実行であり、CLI・アプリの自動回収にもまだ接続していない。
+
+- 匿名出力のフォールバック用コピーを独立した中止可能な処理に整理し、最初の読込み後に中止する試験を追加した。Linux の出力関連４試験で未完成出力が公開されず、staging と記録が通常回収されることを確認し、Clippy も成功。コピー中にプロセス自体が強制終了した場合の自動回収は引き続き未実装。
+
+- Web サイト作業の準備として git status と wrangler.jsonc を確認した。設定は静的アセット ./webSite とカスタムドメイン pictsumu.jinz.dev を指定している。アプリコードは変更していない。
+
+- Windows の共有保存先の回収で、staging と一時出力のファイル ID がゼロの場合は一致と判定せず保持するようにした。ID の照合規則の Linux 単体試験と Windows GNU 向けテストのクロスビルドは成功。Windows 上の動作や各ファイルシステムにおける ID の一意性は未検証で、自動回収も未接続。次は対象環境で回収処理を試験し、Linux の名前付き出力の安全な回収方式も仕上げる。
+
+- Windows の回収候補に検査後の未知ファイルが既にあれば、削除直前の再確認で一時出力・マーカー・記録を保持するようにした。再確認と削除の間に追加された場合の競合は残る。関連する Linux 単体６試験・フォーマット確認と Windows GNU 向けテストのクロスビルドは成功。Windows 実行と自動回収は未了。次は残る競合を扱い、対象環境で検証する。
+
+- Windows の一時出力回収で、マーカー削除後のディレクトリ削除が失敗した場合に、ディレクトリのハンドルを保持したまま所有マーカーの復元を試みるようにした。既存ファイルを上書きせず、復元失敗時も回収記録とエラーを残す。削除直前の再確認後に未知ファイルが追加される試験を追加し、Windows GNU 向けクロスビルドと Clippy、Linux の関連６試験・フォーマット確認は成功。Windows 上の実行と自動回収は未了。次は Windows で復元経路と共有モードを検証し、Linux の名前付き回収も仕上げる。
+
+- 回収時のマーカー復元を独立した処理にし、正しい内容の作成と既存ファイルを上書きしないことを Linux の単体試験で確認した。関連７試験と Windows GNU 向け試験のクロスビルドが成功。Windows の削除失敗からの復元は未実行で、自動試験計画に実行条件と残課題を記載した。次は Windows で回収の実動作を検証し、Linux の安全な名前付き回収を仕上げる。
+
+- Windows のマーカー復元試験を独立した明示実行試験に分離した。未知ファイルを追加できなければ試験は失敗し、復元経路を通らず成功扱いにならない。Windows GNU 向けクロスビルドと Clippy は成功。Windows 実行は未了で、コマンドと実行条件を自動試験計画に記載した。次は対応する Windows 環境で実行する。
+
+- Desktop の未検証画面を試験する準備として Xvfb の起動を試みたが、実行環境でローカルソケットの bind が拒否され起動できなかった。共通・Desktop の Gradle 単体試験も試みたが、既定の Gradle wrapper ロックが読取り専用で書き込めず開始できなかった。どちらも今回の実行では未検証。次は書込み可能な Gradle 環境と画面表示環境で再実行し、Windows・Android 実機と名前付き出力回収の未了分を進める。
+
+- ローカル通信を許可し、Gradle 本体を直接起動して作業領域内の Gradle ホームと既存の読取り専用依存キャッシュを使うことで、前回開始できなかった共通 Desktop 114 件・appJvm 99 件の単体試験を再実行し成功した。画面なしの実行では画面依存の試験を実質的に確認できないため、別途 Xvfb 上で `SavePreviewRaceUiTest` １件を再実行し成功した。最初の代替実行は読取り専用キャッシュの指定先が不正で失敗し、修正して成功。Windows・Android 実機と Desktop の名前付き一時出力の安全な回収は引き続き未了。
+
+- API 36 x86_64 小画面エミュレーターで `OutputQualityUiTest` １件と `AndroidSaveDestinationTest` ４件を実行し成功した。WebP 品質が不正な場合の保存禁止・修正後の復帰、および MediaStore 保存の失敗・中止時の扱いを確認した。エミュレーターは読取り専用で起動し、試験後に終了。Android 実機とプロバイダーが削除を拒否する場合は未検証。次は残る P2 の Desktop 回収と対象環境の試験を進める。
+
+- API 36 小画面で起動時回収・セル既定値・出力名の計測試験を実行した。初回は同一プロセスの Activity 再作成を再ロードとみなす古い期待と、Compose ボタン内のテキストではなく操作ノードに付く無効状態の検査不足で３件失敗した。期待とアクセシビリティ判定を修正し、３クラスを個別および連続実行して計６件成功した。ログは `test-reports/AndroidP2Combined.log` に保存。Android 実機・強制終了後の回収は未検証。次は Desktop の名前付き出力回収と残る対象環境を検証する。
+
+- API 36 x86_64 小画面エミュレーターで全体レイアウト１件、保存画面２件、処理ログ１件の計測試験を個別実行し成功した。各ログは `test-reports/` に保存し、試験後にエミュレーターを終了した。Android 実機と Desktop の共有保存先にある名前付き一時出力の安全な回収は未了。次は回収処理の安全な接続と対象環境での試験を進める。
+
+- Proton Wine の隔離領域で Windows 回収テストを実行したところ、削除権限付きディレクトリハンドルの保持中に `read_dir` が共有違反となり、正常候補の回収にも失敗した。空 staging のハンドル削除と親の名前変更防止の２試験は成功。失敗箇所と候補別エラーを分かるよう診断を追加し、Windows GNU クロスビルド、Linux 関連７試験とフォーマット確認は成功した。最初の診断再試行は前回の試験ディレクトリと衝突し失敗し、隔離領域内の該当ディレクトリを除去して再実行した。Wine サーバーは停止した。次は保持済みハンドルからの列挙を実装・再試験し、Windows 実機でも確認する。
+
+- Windows の staging 列挙を保持済みハンドルに対する GetFileInformationByHandleEx に変更し、Wine での共有違反を解消した。複数候補・別プロセス・未知項目を含む回収関連７試験と、明示実行の未知項目追加・マーカー復元試験１件が Wine で成功。Linux 関連７試験と Windows 向け Clippy も成功した。Clippy 初回は３警告で失敗し修正した。Wine サーバーは停止。Windows 実機・各ファイルシステムの挙動とアプリ接続、Linux の名前付き出力回収は未了。
+
+- Windows の出力記録回収を Desktop の起動時・手動回収に接続し、Linux は引き続き警告のみとした。OS 別のコマンド選択を Desktop 単体試験で確認し、アプリと同じ CLI オプションを使う Windows CLI の６統合試験が Proton Wine で成功した。強制終了後の回収、既存画像と未知ファイルの保持、不正記録の報告を含む。Windows JVM・実機とファイルシステムごとの動作、Linux の名前付き出力回収は未了。次はこれらを検証・実装する。
+
+- Downloads 内の Windows JDK 26 を使い、Proton Wine 上の Windows JVM から `DesktopRender` 経由で実際の Windows CLI を呼ぶ試験を追加した。不正記録のエラー・保持と、記録がない場合の正常終了を確認した。Windows JVM の全画面と実際の記録済み出力の回収、Windows 実機は未検証。Wine サーバーは終了した。次は JVM からの実回収と Linux の名前付き出力回収を進める。
+
+- Windows JVM の回収試験に実 renderer の描画中強制終了を追加し、残った記録付き一時出力を `DesktopRender` 経由で回収し、完成画像と無関係なファイルを保持することを Proton Wine で確認した。初回は Wine の Z ドライブがリンクを含む経路として拒否され失敗し、隔離 C ドライブで再実行して成功。Windows 実機・Windows JVM の全画面と Linux の名前付き一時出力回収は未了。Wine サーバーは停止した。次は Linux の安全な回収と対象環境の試験を進める。
+
+- Proton Wine で Windows の親・マーカーのシンボリックリンク拒否試験を明示実行し成功した。ハンドル指定のファイル削除・非空ディレクトリ拒否・マーカーロックの２試験も成功。Wine サーバーは終了した。Windows 実機と Linux の名前付き出力回収は未了。Linux では検査後の名前差替えに対し `unlinkat` を同一性条件付きで実行できないため、隔離と失敗時の復元を含む方式の検討を続ける。
+
+- Windows JVM の実回収試験を、起動時と手動操作が共用する `DesktopController` の回収処理経由に拡張し、Proton Wine で成功した。描画中の強制終了後の一時出力と記録が消え、完成画像と無関係なファイルが残ることを確認。コントローラーの共通処理を直接呼んだ試験であり、画面からの起動・手動操作、Windows 実機と Linux の名前付き出力回収は未了。Wine サーバーは終了した。
+
+- Linux 回収の隔離部品として、開いた親ディレクトリを基準に既存の移動先を上書きしない `renameat2` を追加した。移動先衝突時の両ファイル保持、複数要素の拒否と、親パス差替え後も保持ハンドルを使うことを単体試験で確認し、Linux の Clippy・フォーマット確認も成功。初回ビルドは定数のヘッダー不足で失敗し、修正後に成功した。移動元の同一性照合、失敗時の復元、クラッシュ回復と回収への接続は未了。NFS のエラー後の状態確認も必要。
+
+- Linux の隔離部品に、移動後のデバイス・inode を保持済みハンドルと照合し、不一致や検査失敗では上書きせず元へ復元する処理を追加した。元の名前が埋まって復元できない場合は隔離先に残してエラーにする。同一対象、不一致の復元、復元先の競合で双方を保持する単体試験と Linux Clippy が成功。隔離先を第三者が変更できないようにする仕組み、クラッシュからの復旧、削除と回収への接続は未了。
+
+- Linux の隔離先作成部品を追加し、実効 UID が所有し他ユーザーが書き込めない親を検査したうえで、既存名を使わず非公開の子を作成する。安全でない親の拒否、権限と既存名の保持を含む４試験と Clippy が成功。同一 UID の他プロセスに対する競合制御、クラッシュ時の既存隔離先の識別、同一ファイルシステム確認と実際の回収は未了。
+
+- Linux の隔離前に隔離先の所有者・非公開権限と対象のデバイス番号を検査するようにした。権限不正なら対象を動かさず拒否することを確認し、関連４試験と Clippy が成功。デバイス番号の一致だけでは異なるマウント間の移動を保証しないため、`EXDEV` や NFS の結果確認、同一 UID の競合、クラッシュ回復と実際の回収は未了。
+
+- Linux の検査済み一時出力を、回収記録とマーカーのロックを保持したまま隔離できる部品を追加した。隔離中に同じ記録とマーカーのロックを別ハンドルが取得できず、復元後の解放を確認する単体試験と Clippy が成功。ロックを無視する同一 UID の操作は防げず、隔離先の記録・クラッシュ復旧・削除と自動回収への接続は未実装。
+
+- Linux の隔離ディレクトリ名を回収記録のトークンから再現し、内部の候補名を固定した。記録を読み直しても同じ名前が得られることを含む出力関連10試験と Clippy が成功。名前だけでは所有を確認できず、隔離先の親の選定、既存領域の照合、クラッシュ後の状態判定、削除と自動回収は引き続き未実装。
+
+- Linux の隔離済み候補について、再取得した記録との識別情報・所有マーカー・権限・未知項目を照合し、記録とマーカーのロックを保持する部品を追加した。不正マーカー、同じマーカーを持つ別ディレクトリ、未知ファイルの拒否と正常候補の再取得を単体試験で確認し、Clippy も成功。プロセスの実際の強制終了、隔離先自体の所有確認、状態判定と削除・自動回収は未了。
+
+- Linux の隔離後に子プロセスを実際に強制終了し、記録から隔離名を再現して候補を再照合する単体試験を ext4 上で実行し成功した。生存中は記録を取得できないことも確認。初回はテストの作業ディレクトリがグループ書込み可能で隔離先作成を拒否したため、試験用ディレクトリを 0700 にして再実行した。Clippy も成功。製品の作業領域は既定権限が異なり得るため、隔離先の選定と所有確認が必要。削除と自動回収は未接続。
+
+- Linux の隔離先に記録トークンを含む所有マーカーを作成・同期し、再取得時に権限・内容・ロック・ハードリンク・未知項目を検査する部品を追加した。マーカー改ざん、未知ファイルとリンクの拒否、および隔離後の強制終了からの再照合を含む12試験と Clippy が成功。初回の一括試験は前回の失敗が残した試験ディレクトリ名との衝突で失敗し、試験名を一意化して再実行した。隔離先の親の選定、実際の削除と自動回収は未了。
+
+- Linux の回収記録から、元の候補、隔離準備済み、隔離済み、曖昧な状態を分類する部品を追加した。隔離前後の状態と元・隔離先の両方に候補が存在する場合の保留・ファイル保持を単体試験で確認し、Clippy が成功。分類後も差替えは起こり得るため後続処理の再確認が必要で、実際の隔離先の親の選定・削除・自動回収は未接続。
+
+- Linux の隔離先の親を回収記録の管理ディレクトリに限定し、同一の開いたディレクトリ・所有者・権限を検査するようにした。別の親やグループ書込み可能な親を拒否する確認を含む出力関連13試験と Clippy が成功。既存のアプリ管理領域が条件を満たさない場合の用意・移行、クラッシュ後の再確認、削除と自動回収は未了。
+
+- Desktop の新しいアプリデータ領域を POSIX 環境では 0700 で作成するようにした。既存領域の権限は変更せず、Windows では通常の作成を使う。新規領域の権限と既存領域の保持を含む Desktop 単体10試験が成功。既存領域の権限が回収の条件を満たさない場合の扱い、Linux の実際の削除と自動回収、Windows 実機は未了。
+
+- Linux の記録付き一時出力にファイルのデバイス・inode を記録し、隔離後に出力が存在する場合は同一性・所有者・ハードリンク数を検査するようにした。差替えファイルとハードリンクの拒否を確認し、出力関連13試験、Linux と Windows 向け Clippy が成功。初回の Linux ビルドは条件付きコンパイルの指定ミスで失敗し、修正後に成功した。照合後の差替え防止、実際の削除と自動回収は未了。
+
+- Linux の記録付き出力は隔離前にもファイルの識別情報・所有者・ハードリンク数を照合し、合格したハンドルを保持するようにした。差し替えられた元の出力を保留し保持する確認を含む出力関連13試験と Clippy が成功。照合後の差替え防止、実際の削除と自動回収は未了。
+
+- Linux の staging 所有マーカーを 0600 で新規作成し、隔離前後に所有者・権限・ハードリンク数を検査するようにした。ハードリンクされたマーカーの保留と保持を含む出力関連13試験、Clippy が成功。従来の広い権限のマーカーは削除せず保留する。隔離後の安全な削除と自動回収への接続は未了。
+
+- Linux Desktop の起動時・手動操作で行う非破壊の出力記録検査に、元の場所・隔離準備済み・隔離済み・不明の分類結果、または分類できない理由のログを追加した。不明な記録を保持し失敗として通知する CLI 統合試験と Linux・Windows 向け Clippy が成功。検査は削除・移動を行わず、安全な削除と自動回収は引き続き未了。
+
+- Linux の匿名出力公開で `AT_EMPTY_PATH` が権限・非対応などで失敗したとき、`/proc/self/fd` 経由の公開も試すようにした。最初の linkat の EPERM 注入で代替公開が成功し、既存画像の上書き拒否も確認。両方式に ENOSYS を注入すると名前付き staging へ移行して保存し、既存画像を保持した。公開関連７試験、Clippy とフォーマット確認も成功。サンドボックス内の最初の試験では両方式が ENOENT で拒否され、隔離領域で再試験した。名前付き staging の異常終了後の回収は未了。
+
+- 出力回収記録の更新をロック済みファイルへの追記に変更し、途中で切れた更新を無視して直前の完全な状態を読めるようにした。更新間のパス・トークン・バージョンの不一致は拒否する。書きかけと改変の単体試験を含む Linux 出力関連14試験、Linux CLI６試験、Wine の Windows 回収７試験・CLI６試験、Linux・Windows の Clippy が成功。実際の書込み中の電源断は未検証。Linux の名前付き一時出力の自動回収と Windows 実機は未了。
+
+- Linux で回収記録の追記途中に子プロセスを実際に強制終了し、最後の完全な記録から一時出力のデバイス・inode を再取得できることを確認した。記録ロックの生存中の競合も含む記録関連４試験と Clippy が成功。試験データは ext4 上に作成した。電源断、Linux の実際の削除・自動回収、Windows 実機は未検証。
+
+- 追記された回収記録について、設定済みの staging・出力の識別情報が後続の更新で変わる、または消える場合を拒否するようにした。識別情報の改変・欠落を含む Linux の記録関連４試験と Clippy、Wine の Windows CLI６試験が成功。Linux の名前付き一時出力の自動回収と Windows 実機は引き続き未了。
+
+- 現行コードで共通 Android ホスト82件と Android アプリのホスト単体36件を再実行し成功した。Rust／JNI を含むデバッグ APK と計測試験 APK もビルドし、API 36 x86_64 小画面エミュレーターで JNI 描画・サムネイル等の33試験が成功した。ログは `test-reports/android-p2-jni-current.log`。エミュレーターは試験後に停止。Android arm64・実機、Windows 実機と Linux の名前付き一時出力の自動回収は未了。
+
+- Linux の隔離移動がエラーを返した場合も、同一対象が隔離先に見つかれば保持して再検査が必要と報告するようにした。実際には移動してからエラーを返す模擬条件を注入し、対象を削除せず隔離先に保持することを含む４試験と Clippy が成功。実 NFS やキャッシュの挙動、自動回復と削除は未検証・未接続。
+
+- Anthropic の frontend-design を参考に、既存 UI・ユーザー指示の尊重、題材に沿うデザインと視覚確認を重視する Codex 用スキルを個人用スキル領域に作成した。Apache 2.0 のライセンスを添付し、quick_validate.py で検証した。
+
+- docs/WebSite.md の TODO と関連文書を確認し、暫定サイトの多言語化と最終サイト用素材の検討事項を整理した。サイトの制作・デプロイは行っていない。
+
+- 試作サイトのアクセス制限について Cloudflare の公式資料を確認した。Workers Static Assets は Worker を先に実行して認証でき、Cloudflare Access でもパス単位の保護が可能。設定変更は行っていない。
+
+- Web サイトの試作を `webSite/proto-20261118-01/` とルートに作成し、`pictsumu` Worker をカスタムドメインにデプロイした。試作 URL の HTTP 200 とブラウザー表示を確認。Worker 名にドットが使えないため Wrangler 設定を修正した。Cloudflare Access は未有効で、接続にも Access 読取り権限が不足しており、設定は未完了。
+
+- Cloudflare Zero Trust 組織の作成後、組織と既定の Cloudflare 認証方式を確認した。Access アプリとポリシーの確認には接続スコープ access.read / access.write が不足しており、試作パスの保護は未設定。
+
+- Cloudflare Access に試作パス `pictsumu.jinz.dev/proto-*` を保護するアプリとアカウント所有者のメールアドレスに限定した再利用ポリシーを作成。未認証の試作 URL・index.html が認証先へ 302、ルートが 200 を返すことを確認。認証後の閲覧は未検証。
+
+- Wrangler の Worker 名を、既存のデプロイ先と一致し命名規則を満たす `pictsumu` に修正した。ドライランは成功（サンドボックスの制限でログ書込みは失敗）。
+
+- 試作ページのフッターに ISO 8601 形式の更新日時を追加し、Wrangler のドライラン後に `pictsumu` をデプロイした。Access 認証後の表示は未確認。
+
+- Web サイトの試作、Wrangler デプロイ、Cloudflare Access と検証状況を docs/WebSite.md に記録した。文書のみの変更のため試験は実行していない。
+
+- 作者による試作サイトの折りたたみ端末での表示確認が問題なしだったことを docs/WebSite.md に記録した。
+
+- ローカル試作をブラウザーで 320×640 の目視と 1440×900 の寸法検査で確認。PC 幅の全体目視と Access 認証後の閲覧は未確認。
+
+- docs/WebSite.md の TODO と試験項目を別リストとし、試験の確認済み・未確認を区別した。
+
+- Cloudflare プラグインの再接続時に指定したスコープ一覧と、Wrangler の認証プロファイルとの違いを docs/WebSite.md に記録した。
+
+- 最終 Web サイト向けに、実画面・独自画像を用いた連結例・アプリアイコンなどの素材候補を整理した。機能の公開表現はリリース時の実装・検証状況に合わせる。
+
+- 最終サイトの素材案に、余白なしの単純な連結例と余白・区切りを使うフォトアルバム風の例を記録した。
+
+- 最終 Web サイトの画像素材案を、優先度・用途・準備方法を含む提案表として docs/WebSite.md に記載した。
+
+- 素材提案表で連結前後のサンプルは元画像を含む組、レイアウト例は完成画像のみと明確にし、兼用できることを記載した。
+
+- 最終サイトの素材表で共有用画像を OGP サムネイルと明記し、推奨寸法・メタデータ・表示確認を記載した。
+
+- 最終サイト用の素材表に、素材ごとの枚数・寸法・形式と日英スクリーンショットの内訳を制作目安として追記した。
+
+- Web サイト用のサンプル画像収集に向け、Pexels・Unsplash・Pixabay の公式ライセンスを比較した。採用サイトと画像は未決定。
+
+- サンプル用画像素材の収集方針が、４テーマ各12枚を ChatGPT で生成し、作者が品質と類似性をレビューする内容に更新されていることを確認した。画像生成は行っていない。
+
+- サンプル素材４テーマ各12枚の生成・保存・レビュー・補充方法を docs/WebSite.md に追記した。
+
+- ChatGPT でサンプル画像を花・猫・集会イベント・アニメ各12枚生成し、samples に保存。全48枚の読込みと完全一致重複なしを確認し、テーマ別のレビュー一覧を作成した。類似ポーズと解像度は作者レビュー・最終素材化時の検討事項。
+
+- サンプルの再生成対象の判定、重複を避けるための題材一覧、補充と検証の手順を docs/WebSite.md に記録し、レビュー一覧の再生成スクリプトを追加した。
+
+- 絵文字テーマを追加し、透明背景と半透明を含む PNG を12枚生成。アルファ画素と市松模様上の一覧を確認し、レビュー方法と未検証事項を記録した。
+
+- 画像タイルを組み合わせたアプリアイコン案を SVG の前景・背景・単色・合成版として icons/ に作成し、1024 px 画像にレンダリングして確認。アプリへの組込みや端末上の検証は未実施。
+
+- SVG 原本の中央72×72座標を共通で切り出す生成スクリプトを追加し、各 density の角丸レガシー PNG、Play 提出用正方形 PNG、角丸宣伝用 PNG を生成・寸法と透過を確認した。Play の角丸は提出後に適用される仕様を記録。
+
+- icons/README.md に Play 提出用・レガシー画像の共通切り出し、角丸の扱い、dp と px の対応および出力先を明記した。
+
+- mblode/agent-skills の ui-animation スキルを参照資料・補助スクリプトと MIT ライセンス付きで個人用 Codex スキル領域に導入し、形式と参照リンクを検証した。
+
+- icons/splash に画像タイル３枚が外側から650 msで集まる AVD と静止版を作成し、Android aapt2 でリソースのコンパイル・リンクを確認した。端末は offline のため再生とアニメーション無効設定は未検証。アプリコードへの組込みは行っていない。
+
+- Web サイトとアイコンの文書を現状に合わせて整理し、作者が了承したアイコン案、原本と派生物、生成済み画像、AVD の検証状況と未実施事項を記録した。
+
+- Web サイトの Wrangler 設定を `pictsumu.ponkotuapps.dev` に変更し、旧ドメインでの公開・Access 検証と新ドメインの未実施事項を文書に記録した。デプロイと Access 設定の変更は行っていない。
+
+- 新ドメイン用の Access アプリに既存の所有者限定ポリシーを適用し、Worker をデプロイ。公開ルートの HTTP 200 と未認証の試作 URL・index.html の Access への HTTP 302 を確認した。認証後の閲覧は未検証。
+
+- Web サイトの公開トップと試作の著作権表記を `ponkotuapps.dev` に変更し、仕様文書と試作の更新日時を揃えた。
+
+- 現在の試作内容を正式公開トップに反映し、著作権表記からデベロッパーサイトへのリンクを設けた。
+
+# P3.5 アーカイブの復元順序と検証
+
+- ZIP の検証と確認が済んでから既存の表と管理画像を消去し、表とサムネイルを復元した後に設定を復元する。キャンセル時は既存データを保持し、復元失敗時は空表を表示する。出力先・名前・形式・品質は引き継ぐ。
+- Android と Desktop の開発者タブ、ZIP の入出力、JVM CLI を実装。ピッカーや権限要求から後続処理へ busy 状態を引き継ぎ、別操作の割込みを防いだ。
+- Linux の共通・Desktop・CLI 単体試験、Android 14・16 x86_64 エミュレーターの確認画面と復元の試験、Kotlin 定義順検査が成功。Wine 上でも Windows 向け CLI を試行した。検証条件と未実施項目は `docs/自動試験計画.md` の P3.5 に記録した。
+
+## CLI 引数解析の移行
+
+- 保守終了扱いの kotlinx-cli を Clikt 5.2.0 に置き換えた。`CommandLineParser.parse` と invocation の確定後に既存の処理を実行し、従来の単一ハイフン形式も受け付ける。
+- Linux で CLI 単体試験と Kotlin 宣言順検査が成功。配布スクリプトの `--help` は終了コード 0、不正なオプションは終了コード 1 を確認した。
+
+## PicTsumu CLI の文書
+
+- JVM CLI の実行例とオプションを `docs/PicTsumuCli.md` に移し、README と PLAN の参照先を更新した。Rust renderer CLI との違いも明記した。
+
+## ローカル Fat JAR とデプロイ
+
+- `buildLocalArtifacts` は実行環境向けの Desktop・CLI Fat JAR と Cargo renderer を生成し、`deploy` は３成果物をプロジェクトルートに内容が異なる場合だけコピーする。Fat JAR は隣の OS・アーキテクチャ別 renderer を探す。
+- Linux x64 でビルドと再デプロイ、CLI Fat JAR を別ディレクトリから起動した ZIP の画像出力を確認。Desktop Fat JAR は Xvfb のソフトウェア描画で起動し、試験時間内に異常終了しなかった。Windows と他アーキテクチャは未検証。
+
+## ビルド文書の分離
+
+- README のビルド前提条件とビルド・テスト手順を `docs/BuildOnUbuntu.md` に移し、関連文書の参照先を更新した。`docs/BuildOnWindows.md` は `TBD` の仮文書として追加した。
+
+## CLI ビルド手順の移動
+
+- Fat JAR・renderer の生成と配置、および CLI の試験コマンドを `docs/BuildOnUbuntu.md` に移動した。`docs/PicTsumuCli.md` には実行方法とビルド文書へのリンクを残した。
+
+## Windows の協調中止試験手順
+
+- Windows 実機での renderer CLI 協調中止試験を Ubuntu のビルド文書から CLI／JNI 仕様へ移し、自動試験計画の参照先を更新した。Linux 上のテストバイナリのクロスビルド手順は Ubuntu 文書に残した。
+
+## Ubuntu ビルド文書と試験計画の整理
+
+- Ubuntu 文書から単体・UI・実機試験、静的検査、ASan・Valgrind の実行手順を `docs/自動試験計画.md` に移した。ビルド依存の準備とビルド・配布物生成の手順は Ubuntu 文書に残し、関連リンクを更新した。
+
+## ICC の説明の配置
+
+- `moxcms` と同梱 ICC プロファイルの説明を Ubuntu のビルド前提条件からレンダラーの色空間仕様へ移した。
+
+## Ubuntu ビルド文書の導入
+
+- 冒頭を対象環境と前提条件の説明に修正し、未説明だった `xtask` は Linux 向けの依存検出を説明する箇所で紹介した。準備の章に重複していたビルドコマンドを取り除いた。
+
+## Cargo ビルド成果物の削除
+
+- 指示により `cargo clean --manifest-path renderer/Cargo.toml` を実行。60,029 ファイル、17.1 GiB のビルド成果物が削除された。
+
+- `cargo fetch --manifest-path renderer/Cargo.toml` を実行し、出力なし・終了コード 0 で完了した。今回、新たなダウンロードが発生したかどうかは出力からは分からない。
+
+- 指示により `cargo clean --manifest-path renderer/Cargo.toml`（削除対象 0 件）、共有 `~/.cargo/registry` の削除、`cargo fetch --manifest-path renderer/Cargo.toml` を順に実行した。キャッシュ削除後の fetch は crates.io のインデックスと依存クレートをダウンロードし、終了コード 0 で完了した。
+
+## Cargo のオフライン固定解除
+
+- Gradle・xtask・補助スクリプトの Cargo 呼出しから `--offline` を削除し、ビルド・試験文書のコマンド例を更新した。C ライブラリは引き続き事前準備し、Cargo は通常の依存クレート取得を行う。
+- `cargo test --manifest-path renderer/Cargo.toml -p xtask` の４件、`cargo fmt --check` と Gradle からの renderer ビルド・CLI ヘルプを確認した。Gradle 自体はローカルキャッシュを使って実行した。
+
+- `openat2` の実行時挙動は対象関数のコードコメントに既に記載されているため、Ubuntu ビルド文書から削除した。
+
+- `xtask` の Linux 向け依存検出とビルドの説明を Ubuntu 文書から `renderer/xtask/src/main.rs` のモジュールドキュメントへ移した。
+
+- CLI の利用方法への案内を Ubuntu ビルド文書から外し、README にリンクを置いた。
+
+- Ubuntu ビルド文書の apt パッケージ一覧を実際のインストールコマンドと一致させ、Rust／Cargo は rustup による別途準備と明記した。
+
+- Ubuntu の `pkg-config` 確認例を libpng・libjpeg・libwebp・FreeType・zlib に拡張し、この環境で各バージョンとコンパイル・リンクオプションを取得できることを確認した。
+
+## Fat JAR 起動スクリプト
+
+- プロジェクトルートに Desktop／CLI 向けの Bash・Windows バッチ起動スクリプトを追加した。OS とアーキテクチャに対応する隣の Fat JAR を選び、引数と終了コードを引き継ぐ。
+- Linux の別ディレクトリから CLI のヘルプを実行し、模擬環境で Linux／Windows Bash の x64・arm64 判定、空白・日本語を含む引数、JAR 不在、終了コードを確認した。Windows の実 Bash とバッチは未実行。
+
+- renderer CLI のヘルプと関連仕様への案内を Ubuntu ビルド文書から CLI／JNI 仕様へ移動した。
+
+- Ubuntu ビルド文書の「Desktop の配布ディレクトリ」以降を README の「配布パッケージ」章へ移動し、関連リンクを修正した。
+
+## Ubuntu ビルド手順のクリーン環境検証
+
+- ビルド文書から実行案内と環境固有の古い記述を除き、Windows のクロスビルド順序、共通 vcpkg 準備、JDK・Android SDK の準備と NDK 選択の説明を修正した。SDK の実際のパッケージ名は `platforms;android-37.0` と確認した。
+- 新規の Ubuntu 24.04 Podman コンテナで準備から実行し、問題を修正した後、別の新規コンテナで再実行した。Ubuntu 依存と pkg-config、Rust 1.100.0 と Cargo 依存、vcpkg 依存、Linux／Windows renderer、Android arm64-v8a・x86_64 renderer、Android debug APK、Gradle 9.9.1 の Fat JAR と deploy が成功した。APK 内の両 ABI の JNI と再 deploy の変更なし判定も確認した。Android renderer の release は両 ABI でビルド成功。Windows と Android の実機実行は行っていない。
+
+## Android debug／release 署名設定
+
+- `appAndroid/signing/debug.properties` と `release.properties` から各ビルドの署名情報を読み込む。debug 未設定時は AGP の既定鍵を使い、release 未設定時は署名タスクをエラーにする。設定ファイルと鍵は Git 管理外とし、手順を `docs/AndroidSigning.md` に記載した。
+- release AAB の生成に必要な初期 `versionCode=1` と `versionName=0.1.0` を設定した。一時的な別々の JKS を使い、Unicode・空白を含むパスの debug／release APK と release AAB を生成して署名証明書を照合した。設定を外した後の既定 debug 鍵での APK ビルドと、release 未設定時のエラーも確認した。試験鍵と試験署名済み release 成果物は削除した。
+
+- 配置済みの Android 署名設定で debug APK・release APK・release AAB をビルドし、各成果物の署名を検証した。APK は各設定の証明書、AAB は release 設定の証明書と一致し、debug と release の証明書が異なることを確認した。
+
+## PLAN の未決事項の確認
+
+- 「実装前または該当段階で決めること」を現行の設計・実装・試験記録と照合し、決定済みの部分と未決定・未検証の部分を整理した。コードや仕様は変更していない。
+
+- 丸めの責務をコードと仕様で再確認した。最終出力寸法と画素化は renderer が決定し、KMP はサイズ制限と事前検証のため同じ寸法を計算する。調査で具体的な不具合は確認していない。その後、KMP は整数寸法を予測せず Float で計算してよいと方針を確認した。
+
+- 描画要求の版互換について現行契約を確認した。版 1 以外と未知フィールドは拒否され、将来の互換方針は具体的な変更時に判断できることを整理した。
+
+- 公開名に関する作者の確認状況を受け取った。製作者・製品サイトのデザインとドメインがあり、既存商標との重複は確認済み、商標登録は予定していない。サイトは調査ツールからアクセスできなかった。
+
+## 未決事項の整理
+
+- 会話で確認した丸めの責務、描画要求の将来の版互換、旧試作データの扱い、製品名・サイト・商標の方針を関連文書に記録し、PLAN の該当章を削除した。KMP の整数寸法を使う現行処理の見直しを P1 に残した。画質・資源・各環境の検証と配布前確認は引き続き別途扱う。
+
+## build-logic とアプリバージョンの共有
+
+- composite build の `build-logic` に何も設定変更しない Gradle プラグインを追加し、`appAndroid` で適用した。`AppVersion.kt` を `common/src/buildConfig/java` に移し、build-logic と commonMain の双方でコンパイルする。Android の `versionName` は同じ `APP_VERSION` を参照する。
+- Gradle 9.9.1 のオフライン環境で Android の設定・マニフェスト生成、common Desktop のコンパイル、Kotlin 宣言順検査を実行し成功した。生成済みマニフェストの `versionName` は `0.1.0`。APK 全体のビルドや実機試験は行っていない。
+
+## P5 計測方式の検討
+
+- PLAN・既存設定と例外記録の抽象、および PostHog KMP の公式資料を照合した。PostHog と Firebase の併記、対象 OS ごとの差、送信設定・未送信キュー、例外に含まれる情報と計測対象を判断点として整理した。実装や既定の送信方針は変更していない。
+
+## 共有アプリバージョン
+
+- `AppVersion` を `object` にし、`versionCode` と `versionName` を共有する。Android のビルド設定は両方を参照し、Desktop と CLI のバージョン表示も `versionName` を使う。
+- Android マニフェスト生成、Desktop・CLI の Kotlin コンパイル、Kotlin 宣言順検査が成功した。マニフェストの値は versionCode 1、versionName 0.1.0。APK 全体のビルドは未実施。
+
+- P5 の検討で、イベント計測用の `EventLog` と Koin 取得 getter、未登録時のダミー実装を確認した。計測引数は TODO で、送信設定の随時反映を会話で確認した。実装は変更していない。
+
+- PostHog KMP のバージョンカタログを 0.10.0 に固定し、P5 の依存例をカタログ参照へ変更した。Gradle のオフライン `help` でカタログの解釈を確認した。依存の取得・利用および互換性は未検証。
+
+## Firebase 記述と例外計測抽象の整理
+
+- Firebase SDK の依存・実装は存在しなかった。Firebase 固有名の `Crashlytics` 抽象を `ExceptionLog` に改名し、呼出し箇所とテストを更新した。計測実装未登録時の無処理と既存の例外処理は維持する。
+- PLAN・IDEA・試験計画から Firebase 前提を除き、PostHog の計画と送信設定の随時反映方針を記した。PostHog の実装や設定変更の即時反映はまだ実装していない。
+- `./gradlew --offline :common:desktopTest :appJvm:test :appAndroid:testDebugUnitTest checkKotlinDeclarationOrder` が成功した。実機試験は行っていない。
+
+## Telemetry の統合
+
+- 例外記録とイベント計測の DI 抽象を `Telemetry` に統合し、`e(Throwable)` とイベント名・プロパティを受ける `log` を設けた。Koin 未登録時は両方とも無処理とし、既存の例外記録箇所とテストを更新した。PostHog 実装とイベントの種類は未実装。
+- 共通 Desktop・Desktop アプリ・Android の単体テストと Kotlin 宣言順検査が成功した。
+
+## P5 実装の着手
+
+- PostHog KMP 0.10.0 を common の依存に追加し、Android と Desktop のコンパイルが成功した。SDK の初期化やデータ送信は未実装。
+- 計測の接続とコンパイルを含む操作は、例外メッセージ・スタックトレース等の PostHog 送信と Android ネットワーク権限追加に対する具体的な送信内容・宛先の明示承認がないとして自動承認審査に拒否された。確認用の実装案を `docs/telemetry-proposal.md` に記載した。
+
+- PostHog のデータ収集資料を確認し、オプトアウト前の未送信イベントが OFF 後も送信され得ることと、機能フラグ取得が別途通信し得ることを確認案に追記した。採用する Android・JVM SDK での実挙動と対策は未検証。
+
+- PostHog KMP の公式設定一覧で、モバイルのライフサイクル・ディープリンク自動取得と機能フラグ事前取得が既定で有効なことを確認案に記録した。SDK の初期化・送信は行っていない。
+
+- 作者の指示により、プライバシーポリシー画面を P5.5 の追加 UI で扱うよう PLAN と計測実装の確認案を更新した。
+
+- 作者の指示により、オプトアウトの変更を遡及的に適用せず、変更前の送信待ち・通信中のデータを取り消さない方針と、ライフサイクル・ディープリンクの自動取得を無効にする方針を記録した。
+
+- 作者の指示により、PostHog の機能フラグは使用せず、事前取得も無効にする方針を記録した。
+
+- 作者の許可を受けて Android マニフェストに INTERNET 権限を追加した。`./gradlew :appAndroid:processDebugMainManifest` が成功し、生成マニフェストへの反映を確認した。PostHog 送信処理は未接続。
+
+## PostHog 計測の接続
+
+- 作者が例外情報の PostHog EU 送信を承認したため、Android と Desktop の `Telemetry` を PostHog KMP に接続した。設定画面に送信スイッチを追加し、設定値の変更を SDK に反映する。ライフサイクル・ディープリンクの自動取得と機能フラグ事前取得は無効にした。未捕捉例外の自動収集は有効。既存のイベント呼出しは増やしていない。
+- 模擬バックエンドで設定変更と例外・イベントの振り分けを確認し、共通 Desktop、Desktop アプリ、Android ホスト単体テストおよび宣言順検査が成功した。実際の PostHog への送信、Android 実機と画面の視覚確認は未実施。プライバシーポリシー画面は P5.5 で扱う。
+
+## PostHog の実 SDK と Android 画面の試験
+
+- Desktop の `PostHogIntegrationTest` で実 SDK をローカル HTTP サーバーへ接続し、合成した例外・イベントの送信と OFF／再 ON を確認した。外部への試験イベント送信は行っていない。
+- `TelemetrySettingsUiTest` で Android 16 x86_64 の読み取り専用 AVD 上の設定スイッチと実 SDK のオプトアウト・再開を確認した。`connectedDebugAndroidTest` は１件成功。作業用エミュレーターは停止した。Android の例外送信と実機、PostHog EU での受信は未検証。
+
+## Android・Desktop の再ビルド
+
+- `PostHogBackend` の debug 引数に既定値がなく Android コンパイルが失敗したため、既定値 false を追加して既存の debug 指定を維持した。
+- `./gradlew --offline --rerun-tasks --max-workers=2 :appAndroid:assembleDebug deploy` が成功し、debug APK と Linux x64 の Desktop／CLI Fat JAR を更新した。renderer は再ビルド後に配置済みファイルと同一だった。両起動スクリプトの `--version` は 0.1.0 を表示した。
+
+## PostHog の debug 指定
+
+- 既定値に頼らず `PostHogTelemetry` の作成元が debug を渡すように修正した。Android は `BuildConfig.DEBUG`、Desktop は JVM プロパティ `pictsumu.debug` を用い、Gradle の開発用 `run` では true、通常の JAR 実行は指定がなければ false とする。テストも値を明示する。
+- Android debug APK の生成、release Kotlin のコンパイル、Desktop コンパイル、PostHog のローカル受信試験と Kotlin 宣言順検査が成功した。生成された Android BuildConfig が debug=true、release=false であることと、Desktop の Gradle run が true を指定することを確認した。Desktop の起動用成果物も deploy で更新した。
+
+## Android のビルド種別定数
+
+- `BuildConfig` の生成指定を除き、Android の `src/debug` と `src/release` に同名の `BuildMode` を置いて、それぞれの debug 値を PostHog 初期化へ渡すようにした。
+- debug APK 生成、release Kotlin コンパイルと Kotlin 宣言順検査が成功。両バリアントのクラスファイルで debug がそれぞれ true／false であることを確認した。
+
+## アーカイブ設定の対象整理
+
+- 出力画像に影響しない言語、テーマ、利用統計設定と新規画像の既定値をアーカイブから除外し、復元時にも変更しない。空行・空列の最低寸法は保持する。旧形式の余分な項目は読み飛ばす。旧アプリによる新形式の読込みは保証されない。
+- 共通 Desktop・Desktop アプリ・CLI の単体テスト、Android 計測テストのコンパイルと Kotlin 宣言順検査が成功。Android 16 x86_64 エミュレーターでアーカイブ復元試験２件が成功した。実機は未検証。
+
+## PostHog 初期化の確認
+
+- 現行の Android debug Kotlin コンパイルと Desktop の deploy が成功し、`debug` は両方の作成元から明示的に渡されていることを確認した。
+- 一時的なデータディレクトリと user.home の Desktop 環境で `-Dpictsumu.debug=true` を指定し、PostHog の例外自動収集有効ログと EU 側の設定応答を確認した。設定ファイルは存在せず `sendUsageStatistics` は既定の true。Xvfb の GL コンテキスト生成が失敗したため、通常の画面表示・イベント送信完了までは検証できていない。20 秒後に試験プロセスを停止した。
+- 使用中の JVM SDK `posthog` 6.47.5 の `PostHog.close()` は内部で `flush()` を呼んでからキューを停止することをバイトコードで確認した。送信完了を同期的に待つかどうかは未検証。
+
+- 作者の指示で `PostHog/ai-plugin` を Codex のマーケットプレイスに追加し、一覧に `posthog` が表示されることを確認した。プラグイン自体のインストールは行っていない。
+
+- 作者の指示で PostHog マーケットプレイスから `posthog@posthog` 1.2.1 をインストールし、インストール済み・有効であることを確認した。
+
+- PostHog MCP の OAuth 認証を PC の既定ブラウザで完了した。現在のチャット環境には追加後の PostHog MCP ツールがまだ読み込まれておらず、プロジェクト情報は未取得。
+
+- 再起動後に PostHog MCP のプロジェクト一覧・設定を読み取り、Default project が１件、EU の API ホスト、例外自動収集が有効であることを確認した。プロジェクト設定の初回イベント取込みフラグは false。イベント検索などの権限は今回の認証範囲に含まれず、実イベントは確認していない。
+
+## PostHog ３環境の試験イベント
+
+- PostHog のプロジェクト読み取りに加え、イベント照会用の読み取りスコープを OAuth で認証した。Android の実アプリの DI を使う計測テストと、appJvm・cliJvm の各テストプロセスから `pictsumu_telemetry_probe` を実 PostHog EU プロジェクトへ送信した。
+- PostHog のイベント行を照会し、probe_id `verify_20261119_01` で appAndroid、appJvm、cliJvm の３種類を確認した。Android は 16 x86_64 エミュレーターで実施した。一時エミュレーターは停止済み。JVM ２件はテストプロセスで共通 Telemetry を明示初期化したもので、CLI の通常起動には現時点で計測が接続されていない。
+
+## CLI の利用統計オプトアウト
+
+- `cliJvm` の通常の描画要求で PostHog を初期化して `cli_started` と対象例外を記録し、`--optOut` の実行では SDK を初期化しない。設定は実行単位で Desktop の設定を変更しない。ヘルプ・バージョンのみは計測を開始しない。
+- `./gradlew --offline --max-workers=2 :cliJvm:test :cliJvm:fatJar checkKotlinDeclarationOrder` が成功。隔離した user.home の実 CLI を `--optOut` で実行し、PostHog の状態ファイルとデバッグログが作られないことを確認した。欠損入力による終了コード 1 は想定どおり。
+- 通常モードの欠損入力による即時終了では、SDK 初期化は確認したが、非同期イベントの送信完了は確認できなかった。短時間終了での配信は引き続き未検証。
+
+## CLI の計測タイミング
+
+- 作者の指示により `cli_started` を廃止し、最初の renderer 呼出し直前に計測を初期化する。生成成功時は `cli_render_succeeded`、開始後の失敗時は例外を記録する。CLI の I/O 例外も記録し、キャンセルは除外する。オプション解析・入力の事前検証だけで終了した場合は計測しない。`--optOut` は引き続き SDK を起動しない。
+- CLI の解析・実 renderer テスト、PostHogTelemetry の I/O 例外記録試験と Kotlin 宣言順検査が成功した。PostHog 実サーバーでの新しい成功・失敗の受信は未確認。短時間での CLI 終了時に非同期送信が間に合わない問題は引き続き残る。
+
+## PostHog 例外の実送信試験
+
+- Android のアプリ DI と appJvm の試験プロセスから識別子付きの合成例外を記録し、CLI は実 Fat JAR で renderer の起動に失敗させた。Android は 16 x86_64 エミュレーターを使用し、試験後に停止した。各テストと Kotlin 宣言順検査は成功したが、テスト成功自体は PostHog 側の受信を保証しない。
+- PostHog のイベント照会で Android と appJvm の例外を確認した。CLI の対象例外は見つからず、短時間で終了する CLI の SDK ログには例外のキュー登録・送信完了が現れなかった。非同期送信を待たずにプロセスが終了する可能性があり、原因と対策は未確定。
+- 試験イベント３環境と Android・appJvm の試験例外を PostHog で照会し、全行に匿名 `distinct_id` とセッション ID、アプリ／OS／SDK の情報があることを確認した。同一試験のイベントと例外では `distinct_id` が一致した。試験イベントには source があるが例外にはなく、受信イベントには IP 由来と考えられるおおまかな地理情報も付与されていた。CLI の通常実行における例外受信・ID の永続性は未確認。
+
+## 例外送信と匿名 ID の追加確認
+
+- Android 16 エミュレーターの同じインストールを保持してアプリプロセスを２回起動し、PostHog の試験イベントで `distinct_id` の一致とセッション ID の変化を確認した。appJvm も同じ一時 user.home で別プロセスを２回起動し、同様の結果を PostHog で確認した。
+- CLI の Fat JAR を同じ一時 user.home で２回実行して renderer 起動を失敗させた。SDK の設定ファイルでは匿名 ID が一致したが、両回ともイベントファイルは 0 バイトで、対象の例外は PostHog 上に見つからなかった。受信イベントでの CLI ID は検証できない。
+- 使用中の JVM SDK 6.47.5 のソースでは通常イベントのキュー追加と flush は非同期、ワーカースレッドはデーモンであり、close は flush の完了を待たない。CLI 側の一時ディレクトリ削除などは例外の計測呼出しより前に完了する。送信処理とプロセス終了の競合が強く疑われるが、対策は未実装。
+
+## CLI 計測後の待機
+
+- CLI でイベントまたは例外を計測した場合、終了時に PostHog の flush を呼び、１秒 delay してから close する。オプトアウト時や計測まで進まなかった場合は待たない。指定された暫定的な待機であり、送信完了を保証するものではない。
+- CLI のテスト、Fat JAR の再ビルド、Kotlin 宣言順検査に成功。実 CLI で renderer の起動失敗を４回発生させたところ、４件すべての試験用例外を PostHog EU のイベント照会で確認した。SDK の終了前ログには送信完了応答が出ていないため、待機時間内の送信完了は保証できない。
+
+## OkHttp の依存追加
+
+- common の Android／Desktop 共通 `jvmSharedMain` に OkHttp 4.12.1 を追加し、バージョンカタログに固定した。既存の PostHog 依存で利用される版を明示し、両ターゲットのコンパイル用依存解決を確認した。
+- Android と Desktop のコンパイルは、既存の作業中の `commonMain` 内 `PostHogApi.kt` に未完成の構文などがあるため失敗した。同ファイルは変更していない。`commonMain` から `jvmSharedMain` の OkHttp を直接参照することはできない。
+- `PostHogApi.kt` を `jvmSharedMain` に移し、OkHttp の import を追加した。両ターゲットで OkHttp の参照エラーは解消したが、ファイル内の未完成の宣言や使用例が原因でコンパイルは引き続き失敗する。
+
+## OkHttp coroutines の導入
+
+- `jvmSharedMain` に `okhttp-coroutines` を追加し、OkHttp 本体とともに 5.5.1 に揃えた。Android・Desktop の両方で依存解決を確認した。coroutines 拡張が必要とする `kotlinx-coroutines` は 1.11.0。
+- Android・Desktop のコンパイルと共通テストを試みたが、作業中の `PostHogApi.kt` の未解決参照などでコンパイルが失敗し、テストは実行されなかった。5.5.1 の非同期 API は `await()` ではなく `okhttp3.coroutines.executeAsync()`。
+
+## PostHog Capture API v1 のレビュー
+
+- Capture API v1 の必須ヘッダー、イベント単位の結果・再送規則と、JVM 共通の独自送信・SDK 実装を照合した。独自実装は未接続で、現時点で SDK を置き換えられない。未実装の UUID、送信終了待ち、送信設定、例外の自動捕捉、ID の永続化などを確認した。
+- `:common:compileKotlinDesktop` は `PostHogEvent.kt` の未解決 import で失敗した。ソースの修正や外部への送信は行っていない。
+
+## Capture v1 独自実装の修正
+
+- 必須 SDK 情報ヘッダーと User-Agent を追加し、200 応答のイベント別結果を JSON として読み、再試行が必要なイベントのみを再送する。OkHttp の自動接続リトライを無効化した。
+- 未解決 import を除き、イベント UUID を生成し、キュー登録を同期的な `trySend` に変更して上限を設けた。例外の先頭 cause の重複を除去し、送信ワーカーを IO dispatcher に移して終了待ち API を追加した。
+- ローカル HTTP サーバーで一部イベントの再送、キューのクローズと例外原因を検証し、Android コンパイルと Kotlin 宣言順検査が成功した。独自実装はまだ既存 Telemetry に接続しておらず、SDK の除去、匿名 ID の移行・永続化、送信設定、未捕捉例外、オフライン時の保存と実 PostHog での検証は未完了。
+
+- 作者の指示により、Capture v1 の `Retry-After` が秒数で指定された場合はその秒数を待ち、未指定または数値として読めない場合のみ指数バックオフとジッターを使うよう修正した。`Retry-After: 0` も指定値として扱う。
+- 再試行待機と CLI の１秒待機を `delay(Duration)` に変更し、時間単位を明示した。
+- 作者の指示により `capture()` の未送信イベント戻り値を廃止し、再試行上限に達したイベントは破棄する。上限回数をローカル HTTP サーバーで検証する。
+- OkHttp が `503` と `Retry-After: 0` で暗黙に再送していたため、各要求のボディを one-shot とし、自前の再試行回数に含まれない再送を防止した。ローカル試験で要求が４回で終了すること、Android コンパイルと宣言順検査を確認した。
+- `PostHogTransmitterJvm.job` を公開し、キューを閉じて `job.join()` すると最後のイベント送信まで待てるようにした。CLI に Main dispatcher がないため、`EmptyScope.launch(Dispatchers.IO)` を使う。
+- チャネル終了時に誤った例外型を捕捉してジョブが終了しない問題を修正し、クローズ後の送信と join をローカルサーバーで検証した。
+- 送信ジョブの dispatcher を Koin の `dispatcherProvider.io` に変更した。CLI から利用する際も `DispatcherProvider` の登録が必要。
+
+## Room による送信待ちキュー
+
+- 独自送信のイベントを Room の別データベースに保存し、チャネルは保存後の通知に使用する。自動採番 ID 順でバッチを読み、試行後にその末尾 ID まで削除する。上限を 2,000 件・１件 64 KiB・７日とし、追加時に古いものを削除する。
+- 送信は最大 100 件／バッチ、１秒以上の間隔、１周期最大 10 バッチ・15 秒、１バッチ最大 10 秒とした。上限後は休止し、キューが閉じた場合や１バッチが時間切れの場合は残件を次回に残す。仮のファイルベース Outbox は取り除いた。
+- Desktop の実 Room とローカル HTTP サーバーで再オープン、件数上限、送信中の追加行の削除境界、ペース制限、残件の次回回収を確認。Android 16 エミュレーターでも Room の再オープン試験に成功し、エミュレーターを停止した。Kotlin 宣言順検査と既存 PostHog SDK のローカル接続試験も成功。独自送信のアプリ・CLI への接続は引き続き未実装。
+- `capture()` は PostHog が `ok` / `warning` と応答したイベント UUID のみを返す。Room 側では従来の合意どおり再試行上限到達や拒否のイベントも破棄するため、送信試行したバッチを引き続き連番 ID で削除する。
+- 作者の指示で `capture()` の返却値を再試行不要の UUID に変更した。`ok`・`warning`・`drop` と、再試行不能な HTTP エラー・再試行上限到達を対象にする。後２者も従来の上限後は破棄する方針に従う。
+- HTTP 200 の部分再試行でも `Retry-After` を参照するよう修正し、変更された `capture(events, ...)` の呼び出しに送信側とテストを合わせた。ローカルサーバーで１秒の待機と部分再送を確認し、Android コンパイルと宣言順検査が成功した。
+- 作者の指摘によりイベント上限を 64 KiB から 900 KiB に引き上げた。PostHog の要求サイズ上限を超えないよう１バッチを最大８件とし、Room 内のイベント JSON の合計を 128 MiB に制限する。制限超過時は古い行から削除する。SQLite 本体や WAL の物理ファイルサイズ自体の上限ではない。
+
+## 未捕捉例外ファイル保存の実装とレビュー
+
+- `saveUncaught` は指定先と同じディレクトリの一時ファイルに JSON を書き、同期してから置換する。指定ファイル・例外情報・時刻と再書込みを Desktop で検証した。通知チャネルの `Unit` 型を送信機に合わせ、既存試験を現在のキュー API に合わせた。
+- Desktop の Capture API 試験、Android 計測テストのコンパイル、Kotlin 宣言順検査が成功。レビューでは、復元後のファイルが削除されず繰り返し登録される点と、非同期 enqueue と close の競合を残課題として確認した。
+- 作者の指示で例外ファイルを直接書き込み、読込み直後に削除するよう変更した。Room への非同期登録完了前に削除するため、その間に終了すると例外が失われ得る。
+
+## TelemetryEventRow の変更追従と送信機レビュー
+
+- JSON カラムの `ByteArray` 化に合わせ、イベントの保存と Desktop／Android テストの読み書きを更新した。Room の `deleteByUuid` の SQL を修正し、変更後の送信機に合わせて関連テストを更新した。
+- 対象 Desktop テスト、Android 計測テストのコンパイル、Kotlin 宣言順検査が成功。送信機レビューでは、渡された通知チャネルが使われないこと、チャネルを閉じても送信ジョブが終了しないこと、周期・送信タイムアウト制限がなくなっていることを確認した。実アプリへの独自送信の接続は未実装。
+
+## PostHog 送信機の再レビュー
+
+- 通知チャネルのクローズと送信ジョブのキャンセルは別の責務であり、前回のチャネルがジョブを終了させるべきという指摘を撤回した。更新後のコードで lazyThreshold が取得件数の上限とサイズ制限後に適用され、大量蓄積でも遅延条件を満たす点を確認した。
+- 共通 Desktop・Android の製品コードはコンパイルできた。Desktop テストは送信機コンストラクタ変更に未追従でコンパイルできず、実行していない。レビューのため送信機の動作は変更していない。
+
+- 送信機の生成時に `lazyThreshold` が非負かつ `maxQueueFetch` 未満であることを検査し、待機判定には JSON のバイト数で送信対象を絞る前の取得件数を使うようにした。Desktop の対象テスト、Android 製品コードのコンパイル、Kotlin 宣言順検査が成功した。
+
+- 更新後の送信機を再レビュー。空キュー待機中の通知チャネル close が待機を解除しないこと、設定検査の例外がジョブ内で捕捉されること、送信ジョブと通知読取ジョブの寿命が独立していることを確認した。宣言順検査は成功したが、Desktop テストはコンストラクタの変更に未追従でコンパイルできなかった。
+
+- 作者との確認により、設定検査エラーのログ記録とジョブ停止は妥当であり、通知読取ジョブの終了はチャネル送信側が close する責務であるため、直前の２点の指摘を撤回した。close 時の通知更新追加後を再レビューし、空キュー待機の解除を確認した。キュー登録と close の競合、および Desktop テストのコンストラクタ未追従は残る。
+
+- 作者の判断により、close と登録の競合で残ったイベントは次回送信でよいものとし、指摘を撤回した。`PLAN.md` の旧送信条件を現在の実装に合わせて更新した。
+
+## PostHog KMP SDK の削除
+
+- PostHog KMP SDK の依存と各起動経路の SDK 初期化・送信処理を削除し、SDK 専用試験と文書を更新した。独自の Room キューと API 送信機は保持しているが、アプリ・CLI への接続は未実装のため、現時点で計測は送信されない。`--optOut` は引き続き受け付ける。
+- 共通 Desktop・appJvm・cliJvm のテスト、Android debug 本体と Android 計測テストのコンパイル、Kotlin 宣言順検査が成功した。Android 端末上でのテストは実行していない。
+
+## MockK の導入
+
+- MockK 1.14.11 をバージョンカタログに追加し、common の Desktop・Android ホスト、appJvm・cliJvm・appAndroid の JVM 単体テストで利用可能にした。PostHog API の実クラスをモックする対象テスト、各アプリのテストコードのコンパイル、Kotlin 宣言順検査が成功した。
+
+## CLI の Koin 設定
+
+- CLI 開始時に Koin を初期化し、DispatcherProvider、HTTP クライアント、Room、PostHog 送信機・キュー・Telemetry を定義した。CLI 専用のインストール ID と送信待ち DB をデータディレクトリに保存し、解析した `--optOut` を Telemetry に渡す。生成開始後に成功・例外を記録し、終了時にキューを閉じて送信ジョブを待つ。
+- CLI の全テスト、DI の実送信機とオプトアウトのテスト、Fat JAR の生成、Kotlin 宣言順検査が成功した。PostHog 実サーバーへの受信は確認していない。
+
+- 作者の指摘を受け、CLI で main と mainImmediate に IO dispatcher を割り当てていた暫定実装を廃止した。Desktop と同じ `DispatcherProviderImpl` と Swing Main dispatcher を使用し、Main 上での immediate の動作をテストした。CLI のテスト、Fat JAR の生成、Kotlin 宣言順検査が成功した。
+
+- Swing 依存の実行時グラフを追加前後で比較し、増えたアーティファクトは `kotlinx-coroutines-swing` のみと確認した。CLI の Fat JAR は同一ソースの再ビルドで 37,044,403 バイトから 37,051,943 バイトへ 7,540 バイト増加した。JRE の `java.desktop` は別途必要。
+
+- Swing のメモリ影響を Linux・Zulu Java 21・headless・`-Xms128m -Xmx512m` で簡易測定した。同じ CLI Fat JAR をクラスパスにした小さな JVM プロセスを各６回起動し、Swing Main dispatcher とイベントスレッドを初期化しない場合の RSS は 57,156〜57,908 KiB、初期化した場合は 66,536〜67,232 KiB。GC 後の値であり、実 CLI の画像処理全体の測定ではない。
+
+- 作者の指示で `PostHogEventQueue.close()` の atomic 更新をコルーチン外へ移し、mutex とチャネル close を IO dispatcher で実行するようにした。CLI の Swing 依存を削除し、CLI に Main dispatcher がないことを DI で明示した。CLI テスト、Fat JAR、Android debug コンパイル、Kotlin 宣言順検査は成功。common Desktop テストは既存の送信機・Telemetry の API 変更にテストが未追従のためコンパイルできなかった。
+
+- 作者の指示で未捕捉例外ハンドラから画像生成開始前の判定を外し、未捕捉例外は開始前も `Telemetry` に渡す。CLI の `--optOut` は通常の引数解析前にも反映し、記録可否は `PostHogTelemetry` で判断する。ハンドラから元のハンドラへの委譲と復元を Desktop テストで確認した。
+
+- 作者の変更に合わせ、CLI の描画開始前の計測制限を文書から削除した。現行の引数解析結果を消費してから処理するよう修正し、解析エラーの終了コードも保持した。CLI テストを現在の二重ハイフンのオプションと `RenderCommand` に追従させた。Clikt の解析エラーは Koin 初期化前に処理されるため現在は計測されない。
+
+## P5 独自送信の接続と検証
+
+- Android・Desktop の Koin に独自送信、Room キュー、インストール ID を接続した。設定の OFF は新規イベント・捕捉例外・未捕捉例外に随時適用し、既に受け付けたイベントは取り消さない。未捕捉例外はファイルに保存して次回起動時にキューへ移し、元のハンドラにも委譲する。Android は画面が前面にあるとき送信を開始する。
+- CLI の終了時に受付済みイベントが非同期登録前に失われる競合を修正した。クローズは登録済みの DB 書込みを待ち、チャネルが閉じられた後は送信機の遅延を省く。送信後は HTTP クライアントと Koin を終了する。通信可能な環境で合成画像の生成・送信後、CLI が約 3.6 秒で正常終了した。
+- PostHog EU に実 CLI・Android 16 x86_64 エミュレーター・Desktop の合成イベントと例外を送り、各環境でイベントと例外の `distinct_id` が一致することを照会した。初回の例外形式には PostHog のスタックトレース診断が付いたため、Java フレームの形式を修正した。修正後は各環境の例外が Java フレーム付き issue に登録され、形式エラーは付かなかった。合成データを実プロジェクトに残している。
+- 共通・Desktop・CLI・Android ホスト単体テスト、Android 計測テストのコンパイル、Kotlin 宣言順検査が成功。Android 16 x86_64 エミュレーター上で設定 UI・キュー再読込の２件と実送信プローブ１件が成功し、終了後にエミュレーターを停止した。実機と Windows では未検証。
+
+## 未捕捉例外時のプロセス終了
+
+- 作者の指示で未捕捉例外を保存・既存ハンドラへ委譲した後に終了コード 1 でプロセスを終了し、ハンドラへの再入時はループを防ぐため即時強制終了する。保存失敗時も既存ハンドラへの委譲と終了を行う。
+- コルーチン例外、保存失敗、ハンドラ再入を単体テストし、別 JVM プロセスでは通常時に shutdown hook が実行されて終了コード 1、再入時には hook を経由せず終了コード 1 となることを確認した。Android debug コンパイルと Kotlin 宣言順検査も成功した。

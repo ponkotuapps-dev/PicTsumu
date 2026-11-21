@@ -1,0 +1,43 @@
+/* Decode the non-interlaced stress-test PNG to PPM using one row of memory. */
+#include <png.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char **argv) {
+    if (argc != 2) return 2;
+    FILE *input = fopen(argv[1], "rb");
+    if (!input) { perror("fopen"); return 1; }
+    png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    png_infop info = png ? png_create_info_struct(png) : NULL;
+    unsigned char *row = NULL;
+    int result = 1;
+    if (!png || !info) goto done;
+    if (setjmp(png_jmpbuf(png))) goto done;
+    png_init_io(png, input);
+    png_read_info(png, info);
+    png_uint_32 width = png_get_image_width(png, info), height = png_get_image_height(png, info);
+    int color = png_get_color_type(png, info);
+    if (png_get_bit_depth(png, info) != 8 || png_get_interlace_type(png, info) != PNG_INTERLACE_NONE ||
+        (color != PNG_COLOR_TYPE_RGB && color != PNG_COLOR_TYPE_RGBA)) {
+        fprintf(stderr, "unsupported PNG format for stress-test verification\n"); goto done;
+    }
+    if (color == PNG_COLOR_TYPE_RGBA) png_set_strip_alpha(png);
+    png_read_update_info(png, info);
+    size_t row_bytes = png_get_rowbytes(png, info);
+    if (row_bytes != (size_t)width * 3) goto done;
+    row = malloc(row_bytes);
+    if (!row) goto done;
+    if (printf("P6\n%u %u\n255\n", width, height) < 0) goto done;
+    for (png_uint_32 y = 0; y < height; ++y) {
+        png_read_row(png, row, NULL);
+        if (fwrite(row, 1, row_bytes, stdout) != row_bytes) goto done;
+    }
+    png_read_end(png, info);
+    if (fflush(stdout)) goto done;
+    result = 0;
+done:
+    free(row);
+    if (png) png_destroy_read_struct(&png, info ? &info : NULL, NULL);
+    fclose(input);
+    return result;
+}

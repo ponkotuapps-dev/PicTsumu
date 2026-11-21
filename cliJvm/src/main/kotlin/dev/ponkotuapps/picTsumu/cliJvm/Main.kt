@@ -1,0 +1,233 @@
+package dev.ponkotuapps.picTsumu.cliJvm
+
+import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.CliktError
+import com.github.ajalt.clikt.parameters.arguments.argument
+import com.github.ajalt.clikt.parameters.options.default
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.versionOption
+import com.github.ajalt.clikt.parameters.types.boolean
+import com.github.ajalt.clikt.parameters.types.int
+import com.github.ajalt.clikt.parsers.CommandLineParser
+import com.github.ajalt.clikt.parsers.flatten
+import dev.ponkotuapps.picTsumu.common.AppVersion
+import dev.ponkotuapps.picTsumu.common.archive.ArchiveIO
+import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.TableLayout
+import dev.ponkotuapps.picTsumu.common.stats.LogTag
+import dev.ponkotuapps.picTsumu.common.stats.PostHogTelemetry
+import dev.ponkotuapps.picTsumu.common.stats.installUncaughtHandler
+import dev.ponkotuapps.picTsumu.common.stats.telemetry
+import dev.ponkotuapps.picTsumu.common.util.localRenderer
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.system.exitProcess
+
+private val log = LogTag("PicTsumuCli")
+
+/**
+ * CLI 引数定義
+ **/
+internal class RenderCommand : CliktCommand(name = "picTsumuCli") {
+    // 利用統計を送らない
+    val optOut by option("--optOut", help = "Disable usage statistics and error reporting for this invocation").flag()
+
+    // 出力画像
+    val outFile by argument(help = "Output image")
+
+    // 出力画像の品質
+    val quality by option("--quality", help = "JPEG or WebP quality").int()
+
+    // 出力画像PNG圧縮レベル
+    val compression by option("--pngCompression", help = "PNG compression 0–9").int()
+
+    // 入力ディレクトリ
+    val inDir by option("--inDir", help = "Exported directory")
+
+    // 入力zipファイル
+    val inZip by option("--inZip", help = "Exported ZIP")
+
+    // renderer CLI 実行ファイル
+    val renderer by option("--renderer", help = "Renderer executable")
+
+    val verbose by option("-v", "--verbose", help = "verbose console log")
+        .boolean().default(false)
+
+    override fun run() = Unit
+}
+
+/** 展開済みフォルダーまたは ZIP をレンダリングする。 */
+fun main(args: Array<String>) {
+    val command = RenderCommand().versionOption(AppVersion.versionName)
+    try {
+        CommandLineParser.parse(command, args.toList()).invocation.flatten().use { it.toList() }
+        // 結果は command に格納される
+    } catch (ex: CliktError) {
+        command.echoFormattedHelp(ex)
+        if (ex.statusCode != 0) exitProcess(ex.statusCode)
+        return
+    }
+    startKoin { modules(cliModule(optOut = { command.optOut })) }
+    val uncaughtHandler = installUncaughtHandler()
+    val status = try {
+        runCli(command)
+        telemetry.log("cli_render_succeeded")
+        0
+    } catch (ex: CliktError) {
+        ex.statusCode
+    } catch (ex: Exception) {
+        telemetry.e(ex)
+        ex.printStackTrace(System.err)
+        1
+    } finally {
+        (telemetry as? PostHogTelemetry)?.let {
+            runCatching { it.close() }
+            runCatching { runBlocking { it.sender.senderJob.join() } }
+        }
+        uncaughtHandler.close()
+        stopKoin()
+    }
+    if (status != 0) exitProcess(status)
+}
+
+/** コマンドを実行し、一時ファイルと子プロセスを終了時に回収する。 */
+internal fun runCli(command: RenderCommand) {
+    val inDir = command.inDir
+    val inZip = command.inZip
+    val quality = command.quality
+    val compression = command.compression
+    val renderer = command.renderer
+    val outFile = command.outFile
+    require((inDir == null) != (inZip == null)) {
+        "Specify exactly one of -inDir and -inZip"
+    }
+    val output = Path.of(outFile).toAbsolutePath().normalize()
+    val format = when (
+        output.fileName.toString().substringAfterLast('.', "").lowercase()
+    ) {
+        "png" -> ProjectTable.OutputFormat.PNG
+        "jpg", "jpeg" -> ProjectTable.OutputFormat.JPEG
+        "webp" -> ProjectTable.OutputFormat.WEBP
+        else -> error("Cannot determine output format from $output")
+    }
+    require(quality == null || format != ProjectTable.OutputFormat.PNG) {
+        "--quality is only for JPEG or WebP"
+    }
+    require(compression == null || format == ProjectTable.OutputFormat.PNG) {
+        "--pngCompression is only for PNG"
+    }
+    val outputParent = requireNotNull(output.parent)
+    require(Files.isDirectory(outputParent)) {
+        "Output directory does not exist"
+    }
+    val inputDir = inDir?.let { Path.of(it).toRealPath() }
+    if (inputDir != null) {
+        val realOutput = outputParent.toRealPath().resolve(output.fileName)
+        require(!realOutput.startsWith(inputDir)) { "Output cannot be inside the input directory" }
+    }
+    val scratch = Files.createTempDirectory(outputParent, ".pictsumu-cli-")
+    var failure: Throwable? = null
+    try {
+        val data = inputDir ?: scratch.resolve("input").also {
+            Files.createDirectory(it)
+            ArchiveIO.extract(Path.of(requireNotNull(inZip)).toFile(), it.toFile())
+        }
+        val manifest = ArchiveIO.readDirectory(data.toFile())
+        val executable = renderer?.takeIf { it.isNotBlank() }
+            ?: (System.getenv("PICTSUMU_ENGINE_CLI")?.takeIf { it.isNotBlank() })
+            ?: (localRenderer(RenderCommand::class.java)?.toString())
+            ?: ("renderer/target/debug/" + when {
+                System.getProperty("os.name").startsWith("Windows") -> "pictsumu-renderer-cli.exe"
+                else -> "pictsumu-renderer-cli"
+            })
+        val missingSizes = mutableMapOf<String, ProjectTable.SourceSize>()
+        for (cell in manifest.cells.filter { it.sourceSize == null }.distinctBy { it.image }) {
+            val thumbnail = scratch.resolve("thumbnail-${cell.image}.webp")
+            val thumbnailRequest = scratch.resolve("thumbnail-${cell.image}.json")
+            val spec = buildJsonObject {
+                put("inFile", data.resolve("images").resolve(cell.image).toAbsolutePath().toString())
+                put("outFile", thumbnail.toString())
+                put("maxWidth", 1)
+                put("maxHeight", 1)
+            }
+            Files.writeString(thumbnailRequest, spec.toString())
+            var result: ProjectTable.SourceSize? = null
+            runRenderer(executable, "thumbnail", thumbnailRequest) { line ->
+                if (line.startsWith("RESULT ")) {
+                    val json = Json.parseToJsonElement(line.removePrefix("RESULT ")).jsonObject
+                    result = ProjectTable.SourceSize(
+                        json.getValue("sourceWidth").jsonPrimitive.long,
+                        json.getValue("sourceHeight").jsonPrimitive.long,
+                    )
+                }
+            }
+            missingSizes[cell.image] = requireNotNull(result) { "Thumbnail result is missing" }
+        }
+        val outputSettings = ProjectTable.OutputSettings(
+            format = format,
+            jpegQuality = if (format == ProjectTable.OutputFormat.JPEG) quality ?: 92 else 92,
+            webpQuality = if (format == ProjectTable.OutputFormat.WEBP) quality ?: 85 else 85,
+            pngCompressionLevel = compression,
+        )
+        val table = manifest.toTable(outputSettings) {
+            data.resolve("images").resolve(it).toAbsolutePath().toString()
+        }.let {
+            it.copy(
+                cells = it.cells.zip(manifest.cells).map { (cell, source) ->
+                    when (cell.sourceSize) {
+                        null -> cell.copy(sourceSize = missingSizes.getValue(source.image))
+                        else -> cell
+                    }
+                },
+            )
+        }
+        table.validate()
+        val options = LayoutOptions(
+            emptyRowHeight = manifest.settings.emptyRowHeight.toFloat(),
+            emptyColumnWidth = manifest.settings.emptyColumnWidth.toFloat(),
+        )
+        val request = TableLayout.plan(
+            table = table,
+            outputPath = output.toString(),
+            workDir = scratch.toString(),
+            options = options,
+        )
+        val requestPath = scratch.resolve("request.json")
+        Files.writeString(requestPath, request.toJson())
+        runRenderer(executable, "render", requestPath) {
+            if(command.verbose) log.i(it)
+        }
+    } catch (error: Throwable) {
+        failure = error
+        throw error
+    } finally {
+        if (!scratch.toFile().deleteRecursively()) {
+            val cleanup = java.io.IOException("Cannot remove CLI temporary directory: $scratch")
+            if (failure != null) failure.addSuppressed(cleanup) else throw cleanup
+        }
+    }
+}
+
+/** renderer の各行を転送し、異常時もプロセス終了を待つ。 */
+private fun runRenderer(executable: String, command: String, request: Path, onLine: (String) -> Unit) {
+    val process = ProcessBuilder(executable, command, request.toString()).redirectErrorStream(true).start()
+    try {
+        process.inputStream.bufferedReader().useLines { lines -> lines.forEach { line -> println(line); onLine(line) } }
+        check(process.waitFor() == 0) { "Renderer failed with exit code ${process.exitValue()}" }
+    } finally {
+        if (process.isAlive) {
+            process.destroyForcibly(); process.waitFor()
+        }
+    }
+}

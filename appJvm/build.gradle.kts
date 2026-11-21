@@ -1,0 +1,99 @@
+plugins {
+    alias(libs.plugins.kotlinJvm)
+    alias(libs.plugins.jetbrainsCompose)
+    alias(libs.plugins.kotlinCompose)
+}
+
+group = "dev.ponkotuapps.picTsumu.appJvm"
+
+dependencies {
+    implementation(project(":common"))
+    implementation(libs.koinCore)
+    runtimeOnly(libs.kotlinxCoroutinesSwing)
+    implementation(libs.kotlinxSerializationJsonJvm)
+    implementation(compose.desktop.currentOs)
+    testImplementation(libs.kotlinTest)
+    testImplementation(libs.kotestRunnerJunit5)
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotestAssertionsCore)
+    testImplementation(libs.junitJupiterApi)
+    testRuntimeOnly(libs.junitJupiterEngine)
+    testRuntimeOnly(libs.junitPlatformLauncher)
+}
+
+kotlin.sourceSets.main { kotlin.srcDir("src/main/java") }
+kotlin.sourceSets.test { kotlin.srcDir("src/test/java") }
+val rendererResources = layout.buildDirectory.dir("desktopRendererResources")
+val hostIsWindows = System.getProperty("os.name").startsWith("Windows")
+val hostIsLinux = System.getProperty("os.name").startsWith("Linux")
+val hostIsX64 = System.getProperty("os.arch") in setOf("amd64", "x86_64")
+val rendererName = if (hostIsWindows) "pictsumu-renderer-cli.exe" else "pictsumu-renderer-cli"
+val rendererInput = providers.gradleProperty("pictsumuRenderer")
+    .map { rootProject.file(it) }
+    .orElse(provider { rootProject.file("renderer/target/release/$rendererName") })
+// Cargo owns dependency tracking, including native libraries and build scripts.
+// Run it on every relevant Gradle invocation and let Cargo decide what to rebuild.
+val buildDesktopRenderer = tasks.register<Exec>("buildDesktopRenderer") {
+    onlyIf { !providers.gradleProperty("pictsumuRenderer").isPresent }
+    doFirst { check((hostIsWindows || hostIsLinux) && hostIsX64) { "Desktop renderer packaging supports Windows/Linux x64 only" } }
+    workingDir(rootProject.file("renderer"))
+    environment("CARGO_TARGET_DIR", rootProject.file("renderer/target").absolutePath)
+    commandLine("cargo", "build", "--release", "-p", "pictsumu-renderer-cli")
+}
+val buildDevelopmentRenderer = tasks.register<Exec>("buildDevelopmentRenderer") {
+    onlyIf { System.getenv("PICTSUMU_ENGINE_CLI").isNullOrBlank() }
+    workingDir(rootProject.file("renderer"))
+    environment("CARGO_TARGET_DIR", rootProject.file("renderer/target").absolutePath)
+    commandLine("cargo", "build", "-p", "pictsumu-renderer-cli")
+}
+val verifyDesktopRenderer = tasks.register("verifyDesktopRenderer") {
+    dependsOn(buildDesktopRenderer)
+    doLast {
+        check((hostIsWindows || hostIsLinux) && hostIsX64) { "Desktop renderer packaging supports Windows/Linux x64 only" }
+        check(rendererInput.get().isFile) {
+            "Desktop renderer not found: ${rendererInput.get()}. Build it first; see README.md or set -PpictsumuRenderer."
+        }
+    }
+}
+val prepareDesktopRenderer = tasks.register<Sync>("prepareDesktopRenderer") {
+    dependsOn(verifyDesktopRenderer)
+    from(rendererInput) { into("common"); rename { rendererName } }
+    into(rendererResources)
+}
+compose.desktop {
+    application {
+        mainClass = "dev.ponkotuapps.picTsumu.appJvm.MainKt"
+        nativeDistributions { appResourcesRootDir.set(rendererResources) }
+    }
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach {
+    dependsOn(prepareDesktopRenderer)
+    inputs.dir(rendererResources)
+}
+tasks.matching { it.name == "run" }.configureEach {
+    dependsOn(buildDevelopmentRenderer)
+    if (this is JavaExec) systemProperty("pictsumu.debug", "true")
+}
+tasks.matching { it.name == "createReleaseDistributable" }.configureEach {
+    dependsOn(tasks.matching { it.name == "prepareAppResources" })
+}
+tasks.matching { it.name in setOf("createDistributable", "createReleaseDistributable") }.configureEach {
+    inputs.dir(rendererResources)
+    doLast {
+        if (hostIsLinux) {
+            val packaged = outputs.files.asFileTree.matching { include("**/resources/$rendererName") }.files
+            check(packaged.size == 1) { "Cannot locate renderer in Desktop distribution: $packaged" }
+            val executable = packaged.single()
+            check(executable.setExecutable(true, false) && executable.canExecute()) {
+                "Cannot make packaged renderer executable: $executable"
+            }
+        }
+    }
+}
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("pictsumu.test.root", rootProject.projectDir.absolutePath)
+    doFirst { systemProperty("pictsumu.test.classpath", classpath.asPath) }
+    inputs.file(System.getenv("PICTSUMU_ENGINE_CLI")?.let { file(it) } ?: rootProject.file("renderer/target/debug/pictsumu-renderer-cli")).optional()
+    inputs.file(rootProject.file("tests/fixtures/rgb8-adam7.png"))
+}

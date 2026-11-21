@@ -1,0 +1,10 @@
+[workspace]
+members = ["core", "cli", "android", "xtask"]
+resolver = "2"
+
+# LUT profile comparison evaluates many colors even in developer builds.
+[profile.dev.package.moxcms]
+opt-level = 2
+
+[profile.dev.package.pxfm]
+opt-level = 2

@@ -1,0 +1,220 @@
+package dev.ponkotuapps.picTsumu.common.model
+
+import kotlinx.serialization.Serializable
+
+/**
+ * 保存対象の表と出力設定。描画コマンドはレイアウト確定後に別途生成する。
+ *
+ * @property revision 表の更新番号。
+ * @property columns 表の列数。
+ * @property rows 表の行数。
+ * @property cells 画像を含むセル。
+ * @property merges 結合されたセルの範囲。
+ * @property output 全体の出力設定。
+ * @property pendingCellDefaults 復旧時に適用するセル既定値の更新記録。
+ */
+@Serializable
+data class ProjectTable(
+    val revision: Long,
+    val columns: Int,
+    val rows: Int,
+    val cells: List<Cell>,
+    val merges: List<Merge>,
+    val output: OutputSettings = OutputSettings(),
+    /** Recovery record for a committed table/defaults update; consumed before opening the project. */
+    val pendingCellDefaults: ImageSettings? = null,
+) {
+
+    companion object {
+        /** １画像につき保持できる警告の最大数。 */
+        const val MAX_WARNINGS_PER_IMAGE = 16
+        /** １警告の文字数の上限。 */
+        const val MAX_WARNING_LENGTH = 1024
+
+        /** Absolute Unix, Windows drive or UNC path; the platform checks containment before deletion. */
+        fun validImageFile(path: String): Boolean =
+            path.isNotEmpty() && path.encodeToByteArray().size <= 4096 && '\u0000' !in path &&
+                (path.startsWith('/') || path.startsWith("\\\\") ||
+                    (path.length >= 3 && (path[0] in 'a'..'z' || path[0] in 'A'..'Z') && path[1] == ':' && path[2] in "/\\"))
+    }
+    /**
+     * 表上の画像セル。
+     * @property x 列位置。
+     * @property y 行位置。
+     * @property imageFile アプリ管理下の画像ファイルのパス。
+     * @property settings 画像ごとの設定。
+     * @property sourceSize EXIF の向きを反映した元画像の寸法。
+     * @property warnings 取込み時に得られた警告。
+     */
+    @Serializable
+    data class Cell(
+        val x: Int, val y: Int, val imageFile: String,
+        val settings: ImageSettings = ImageSettings(), val sourceSize: SourceSize? = null,
+        val warnings: List<String> = emptyList(),
+    )
+
+    /** EXIF の向きを反映した画像の元寸法。
+     * @property width 幅（ピクセル）。
+     * @property height 高さ（ピクセル）。
+     */
+    @Serializable
+    data class SourceSize(val width: Long, val height: Long)
+    /** 表上のセル位置。
+     * @property x 列位置。
+     * @property y 行位置。
+     */
+    @Serializable
+    data class Point(val x: Int, val y: Int)
+    /** 結合セルの範囲。右端と下端は範囲に含む。
+     * @property left 左端の列。
+     * @property top 上端の行。
+     * @property right 右端の列。
+     * @property bottom 下端の行。
+     * @property restore 結合解除時に代表画像を戻す位置。画像がなければ null。
+     */
+    @Serializable
+    data class Merge(val left: Int, val top: Int, val right: Int, val bottom: Int, val restore: Point?)
+    /** 画像領域の切出し座標。
+     * @property x0 左端。
+     * @property y0 上端。
+     * @property x1 右端。
+     * @property y1 下端。
+     */
+    @Serializable
+    data class Crop(val x0: Long, val y0: Long, val x1: Long, val y1: Long)
+    /** 各辺の余白。
+     * @property left 左側の余白。
+     * @property top 上側の余白。
+     * @property right 右側の余白。
+     * @property bottom 下側の余白。
+     */
+    @Serializable
+    data class Padding(val left: Long = 0, val top: Long = 0, val right: Long = 0, val bottom: Long = 0)
+    /** 画像寸法または面積の制限方法。 */
+    enum class LimitMode { NONE, LONG_WITHIN, LONG_FIXED, SHORT_WITHIN, SHORT_FIXED, AREA_WITHIN, AREA_FIXED }
+    /** 論理寸法に適用するサイズ制限。
+     * @property mode 制限方法。
+     * @property value 制限値。制限なしの場合は null。
+     */
+    @Serializable
+    data class SizeLimit(val mode: LimitMode = LimitMode.NONE, val value: Long? = null)
+    /** 保存する画像の符号化形式。 */
+    enum class OutputFormat { PNG, JPEG, WEBP }
+    /** 出力画像全体の背景、余白、形式、保存先に関する設定。
+     * @property outer 外枠の幅。
+     * @property horizontalGap セル間の水平間隔。
+     * @property verticalGap セル間の垂直間隔。
+     * @property backgroundArgb 全体背景の ARGB 色。
+     * @property sizeLimit 出力全体のサイズ制限。
+     * @property format 画像形式。
+     * @property jpegQuality JPEG 品質。
+     * @property nameTemplate 出力ファイル名のテンプレート。
+     * @property webpQuality WebP 品質。
+     * @property pngCompressionLevel PNG 圧縮レベル。null は既定値。
+     * @property outerFrameArgb 外枠の色。
+     * @property innerFrame 内側の枠の幅。
+     * @property innerFrameArgb 内側の枠の色。
+     * @property androidRelativeFolder Android の出力先相対フォルダー。
+     */
+    @Serializable
+    data class OutputSettings(
+        val outer: Padding = Padding(), val horizontalGap: Long = 0, val verticalGap: Long = 0,
+        val backgroundArgb: Long = 0, val sizeLimit: SizeLimit = SizeLimit(),
+        val format: OutputFormat = OutputFormat.PNG, val jpegQuality: Int = 92, val nameTemplate: String = "PicTsumu",
+        val webpQuality: Int = 85, val pngCompressionLevel: Int? = null,
+        val outerFrameArgb: Long = 0,
+        val innerFrame: Padding = Padding(),
+        val innerFrameArgb: Long = 0,
+        val androidRelativeFolder: String = "",
+    ) {
+        /** 設定値と保存先フォルダーの形式を検証する。 */
+        fun validate() {
+            require(horizontalGap >= 0 && verticalGap >= 0 && jpegQuality in 1..100 && webpQuality in 0..100 && (pngCompressionLevel == null || pngCompressionLevel in 0..9))
+            require(nameTemplate.isNotEmpty() && nameTemplate.length <= 1024 && !nameTemplate.contains('\u0000'))
+            ImageSettings(padding = outer, backgroundArgb = backgroundArgb, sizeLimit = sizeLimit).validate()
+            ImageSettings(padding = innerFrame, backgroundArgb = innerFrameArgb).validate()
+            require(outerFrameArgb in 0..0xffffffffL)
+            require(validAndroidOutputFolder(androidRelativeFolder)) { "invalid Android output folder" }
+        }
+    }
+
+    /** 個々の画像セルに保存する描画設定。
+     * @property quarterTurns 90 度単位の回転数。
+     * @property flipHorizontal 水平方向に反転するか。
+     * @property flipVertical 垂直方向に反転するか。
+     * @property crop 切出し範囲。null の場合は画像全体。
+     * @property padding セル内の余白。
+     * @property backgroundArgb 背景の ARGB 色。
+     * @property sizeLimit 画像のサイズ制限。
+     */
+    @Serializable
+    data class ImageSettings(
+        val quarterTurns: Int = 0,
+        val flipHorizontal: Boolean = false,
+        val flipVertical: Boolean = false,
+        val crop: Crop? = null,
+        val padding: Padding = Padding(),
+        val backgroundArgb: Long = 0,
+        val sizeLimit: SizeLimit = SizeLimit(),
+    ) {
+        /** 回転数、色、余白、範囲、サイズ制限を検証する。 */
+        fun validate() {
+            require(quarterTurns in 0..3 && backgroundArgb in 0..0xffffffffL)
+            require(listOf(padding.left, padding.top, padding.right, padding.bottom).all { it >= 0 })
+            crop?.let { require(it.x0 >= 0 && it.y0 >= 0 && it.x1 > it.x0 && it.y1 > it.y0) }
+            if (sizeLimit.mode == LimitMode.NONE) require(sizeLimit.value == null)
+            else require(sizeLimit.value != null && sizeLimit.value > 0)
+        }
+    }
+
+    /** Check persisted structure; layout and render resource checks are separate. */
+    fun validate() {
+        require(revision >= 0 && columns in 1..1024 && rows in 1..1024 && cells.size <= 1000)
+        output.validate()
+        pendingCellDefaults?.validate()
+        require(merges.size <= columns * rows / 2)
+        fun inBounds(x: Int, y: Int) = x in 0 until columns && y in 0 until rows
+        val images = mutableMapOf<Pair<Int, Int>, Cell>()
+        for (cell in cells) {
+            require(inBounds(cell.x, cell.y) && validImageFile(cell.imageFile))
+            cell.settings.validate()
+            cell.sourceSize?.let { require(it.width > 0 && it.height > 0) }
+            require(cell.warnings.size <= MAX_WARNINGS_PER_IMAGE && cell.warnings.all { it.isNotEmpty() && it.length <= MAX_WARNING_LENGTH }) {
+                "invalid image warnings"
+            }
+            require(images.put(cell.x to cell.y, cell) == null)
+        }
+        if (cells.isEmpty()) {
+            require(columns == 1 && rows == 1 && merges.isEmpty()); return
+        }
+        val occupied = BooleanArray(columns * rows)
+        var minX = cells.minOf { it.x };
+        var minY = cells.minOf { it.y }
+        var maxX = cells.maxOf { it.x };
+        var maxY = cells.maxOf { it.y }
+        for (merge in merges) {
+            require(inBounds(merge.left, merge.top) && inBounds(merge.right, merge.bottom))
+            require(
+                merge.left <= merge.right && merge.top <= merge.bottom &&
+                    (merge.left != merge.right || merge.top != merge.bottom),
+            )
+            val representative = merge.left to merge.top
+            require((merge.restore != null) == images.containsKey(representative))
+            merge.restore?.let { require(it.x in merge.left..merge.right && it.y in merge.top..merge.bottom) }
+            for (y in merge.top..merge.bottom) for (x in merge.left..merge.right) {
+                val index = y * columns + x
+                require(!occupied[index] && ((x to y) == representative || (x to y) !in images))
+                occupied[index] = true
+            }
+            minX = minOf(minX, merge.left); minY = minOf(minY, merge.top)
+            maxX = maxOf(maxX, merge.right); maxY = maxOf(maxY, merge.bottom)
+        }
+        require(minX == 0 && minY == 0 && maxX == columns - 1 && maxY == rows - 1)
+    }
+
+    /** 表が参照する管理画像のパスをセル順に返す。 */
+    fun references(): List<String> = cells.map { it.imageFile }
+    /** 警告と結合セルを含むコレクションを複製した表を返す。 */
+    fun detached(): ProjectTable =
+        copy(cells = cells.map { it.copy(warnings = it.warnings.toList()) }, merges = merges.toList())
+}

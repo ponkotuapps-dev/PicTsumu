@@ -1,0 +1,687 @@
+package dev.ponkotuapps.picTsumu.appJvm
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.archive.ArchiveIO
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import dev.ponkotuapps.picTsumu.common.model.OutputName
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.GridEdit
+import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
+import dev.ponkotuapps.picTsumu.common.model.TableLayout
+import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.previewPlan
+import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
+import dev.ponkotuapps.picTsumu.common.db.SaveFailure
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.stats.LogTag
+import dev.ponkotuapps.picTsumu.common.stats.telemetry
+import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
+import dev.ponkotuapps.picTsumu.common.ui.PendingArchive
+import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
+import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import dev.ponkotuapps.picTsumu.common.ui.QueueItemType
+import dev.ponkotuapps.picTsumu.common.ui.SavedOutput
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.Executors
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.swing.SwingUtilities
+import kotlin.concurrent.thread
+import kotlin.time.Clock
+
+private fun message(resource: StringResource, vararg args: Any): String =
+    runBlocking { getString(resource, *args) }
+
+private val log = LogTag("DesktopController")
+
+/** 画面に表示する操作失敗の例外をログと例外計測に送る。 */
+private fun reportFailure(failure: Throwable) {
+    log.e(failure)
+    runCatching { telemetry.e(failure) }
+}
+
+/** UI-thread state and one background queue for the single project and renderer. */
+internal class DesktopController(private val root: Path, cli: Path, private val preferences: AppPref? = null, private val failures: FailureDatabase? = null,
+    private val openImage: (Path) -> Unit = { path -> java.awt.Desktop.getDesktop().open(path.toFile()) },
+    private val copyImage: (Path) -> Unit = { path -> copySavedFile(path) },
+    internal val uiState: PicTsumuUiState = PicTsumuUiState().apply { beginLoading() }) {
+    private val renderer = DesktopRender(cli, System.getProperty("os.name").startsWith("Windows"), root.toAbsolutePath().resolve(DesktopInputLease.MARKER))
+    private var inputLease: DesktopInputLease? = null
+    private val io = Executors.newSingleThreadExecutor()
+    /** 既存の IO 処理と同じ Executor 上で共通キューの処理を実行する。 */
+    private val ioDispatcher = io.asCoroutineDispatcher()
+    private val cleanupTimer = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "desktop-cleanup-retry").apply { isDaemon = true } }
+    private val cleanupScheduled = AtomicBoolean(false)
+    private var cleanupDeferredNotice = false
+    @Volatile private var closing = false
+    /** 終了待ちの間、画面操作を受け付けないための表示状態。 */
+    var shutdownInProgress by mutableStateOf(false)
+        private set
+    /** 通常終了時に最後まで待つ、受付済みの出力設定の書込み。 */
+    @Volatile private var lastSettingsWrite: CompletableFuture<Unit>? = null
+    private val repository = DesktopProjectRepository(root, renderer, preferences) { action ->
+        val cleaned = checkNotNull(inputLease) { "Input lease is unavailable" }.tryExclusive(action)
+        if (cleaned) cleanupDeferredNotice = false else {
+            if (!cleanupDeferredNotice) {
+                cleanupDeferredNotice = true
+                post { error = message(Res.string.cleanup_deferred) }
+            }
+            scheduleCleanupRetry()
+        }
+        cleaned
+    }
+    private var job: DesktopRender.Job? = null
+    private val cancelRequested = AtomicBoolean(false)
+    private var importControl: DesktopImportControl? = null
+    var importCopiedBytes by mutableStateOf<Long?>(null)
+        private set
+    var importCancelling by mutableStateOf(false)
+        private set
+    val saving: Boolean get() = uiState.saveState.value is SaveState.Running
+    val editor: PicTsumuUiState? get() = uiState.takeIf { it.loadStatus == LoadStatus.READY }
+    val loadFailed: Boolean get() = uiState.loadStatus == LoadStatus.FAILED
+    var error by mutableStateOf<String?>(null)
+        private set
+    val saveFailed: Boolean get() = uiState.saveState.value is SaveState.Failed
+    var saveMessage by mutableStateOf<String?>(null)
+        private set
+    val savedImage: Path? get() = (uiState.saveState.value as? SaveState.Succeeded)
+        ?.output?.location?.let { Path.of(java.net.URI.create(it)) }
+    var snapshot by mutableStateOf<DesktopRender.Snapshot?>(null)
+        private set
+    var saveLogSnapshot by mutableStateOf<DesktopRender.Snapshot?>(null)
+        private set
+    var temporaryWorkBytes by uiState::temporaryWorkBytes
+        private set
+    var previewImage by uiState::previewImage
+        private set
+    var previewLoading by uiState::previewLoading
+        private set
+    var previewError by uiState::previewError
+        private set
+    val canCancel: Boolean get() = job != null && snapshot?.exitCode == null
+
+    private fun post(action: () -> Unit) = SwingUtilities.invokeLater { if (!closing) action() }
+
+    fun beginImageSelection(): Boolean {
+        return !closing && uiState.tryBeginBusy(BusyReason.PICKING_IMAGE)
+    }
+
+    fun endImageSelection() { editor?.clearBusyReason(BusyReason.PICKING_IMAGE) }
+
+    /** 保存先ピッカーの表示中は別の操作を受け付けない。 */
+    fun beginDestinationSelection(): Boolean = !closing && uiState.tryBeginBusy(BusyReason.PICKING_DESTINATION)
+
+    /** 保存先ピッカーを閉じたとき、自分の予約だけを解除する。 */
+    fun endDestinationSelection() { uiState.clearBusyReason(BusyReason.PICKING_DESTINATION) }
+
+    /** 保存先選択を予約し、選択失敗時も通知して予約を解除する。 */
+    fun chooseDestination(action: () -> Unit) {
+        if (!beginDestinationSelection()) return
+        try {
+            action()
+        } catch (failure: Exception) {
+            pickerFailed(failure, destination = true)
+        } finally {
+            endDestinationSelection()
+        }
+    }
+
+    /** ピッカーの起動失敗を記録し、操作できなかった理由を表示する。 */
+    fun pickerFailed(failure: Throwable, destination: Boolean) {
+        reportFailure(failure)
+        val title = if (destination) Res.string.folder_picker_failed else Res.string.image_picker_failed
+        error = message(Res.string.message_with_detail, message(title), failure.message ?: failure.toString())
+    }
+
+    private fun scheduleCleanupRetry() {
+        if (closing || !cleanupScheduled.compareAndSet(false, true)) return
+        try {
+            cleanupTimer.schedule({
+                cleanupScheduled.set(false)
+                if (!closing) try {
+                    uiState.enqueue(QueueItemType.CLEANUP) {
+                        try {
+                            val warning = withContext(ioDispatcher) {
+                                repository.retryPendingCleanup()
+                                repository.takeCleanupWarning()
+                            }
+                            if (warning != null) error = warning
+                        } catch (failure: Throwable) {
+                            reportFailure(failure)
+                            error = message(Res.string.cleanup_failed, root.toString(), failure.message.toString())
+                        }
+                    }
+                } catch (_: IllegalStateException) { /* queue is closing */ }
+            }, 1, TimeUnit.SECONDS)
+        } catch (_: java.util.concurrent.RejectedExecutionException) { cleanupScheduled.set(false) }
+    }
+
+    private fun recoverTemporaryWork() {
+        recoverDesktopTemporaryWork(root, recoverRender = { directory ->
+            val recovery = renderer.recoverWork(directory.toAbsolutePath()).await()
+            if (recovery.exitCode != 0) throw IOException(recovery.log.ifBlank { "Renderer recovery failed" })
+        }, recoverPreview = { directory ->
+            val recovery = renderer.recoverPreview(directory.toAbsolutePath()).await()
+            if (recovery.exitCode != 0) throw IOException(recovery.log.ifBlank { "Preview recovery failed" })
+        }, inspectOutput = { directory ->
+            val inspection = renderer.recoverOutputRecords(directory.toAbsolutePath()).await()
+            if (inspection.exitCode != 0) throw IOException(
+                inspection.log.lineSequence().joinToString("\n") { it.removePrefix("[stderr] ") }
+                    .trim().ifBlank { "Output record recovery or inspection failed" }
+            )
+        })
+    }
+
+    fun inspectTemporaryWork(clear: Boolean) {
+        val state = editor ?: return
+        state.enqueueBusy(QueueItemType.CLEANUP, BusyReason.TEMPORARY_WORK) {
+            var deferred = false
+            try {
+                val bytes = withContext(ioDispatcher) {
+                    if (clear) {
+                        runDesktopCleanupActions(
+                            { recoverTemporaryWork() },
+                            {
+                                if (desktopImportTemporaryFiles(root).isNotEmpty()) deferred = !checkNotNull(inputLease).tryExclusive {
+                                    deleteDesktopImportTemporaryFiles(root)
+                                }
+                            },
+                        )
+                    }
+                    desktopTemporaryWorkBytes(root)
+                }
+                temporaryWorkBytes = bytes
+                if (deferred) error = message(Res.string.temporary_work_in_use)
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                val failureMessage = message(Res.string.temporary_work_failed, failure.message ?: failure.toString())
+                error = if (deferred) "$failureMessage\n${message(Res.string.temporary_work_in_use)}" else failureMessage
+            }
+        }
+    }
+
+    fun load() {
+        uiState.beginLoading()
+        uiState.enqueue(QueueItemType.LOAD) {
+            try {
+                val (table, warning) = withContext(ioDispatcher) {
+                    var recovered: ProjectTable? = null
+                    var inputRecoveryWarning: Throwable? = null
+                    if (inputLease == null) inputLease = DesktopInputLease.acquire(root) {
+                        val loaded = repository.load()
+                        inputRecoveryWarning = runCatching {
+                            repository.recoverInterruptedImports(if (Files.exists(root.resolve("project.json"))) loaded else null)
+                        }.exceptionOrNull()
+                        recovered = loaded
+                    }
+                    val table = recovered ?: repository.load()
+                    val warning = runCatching { recoverTemporaryWork() }.exceptionOrNull()
+                    val warnings = listOfNotNull(inputRecoveryWarning, warning, repository.takeCleanupWarning()?.let { IOException(it) })
+                    table to warnings.takeIf { it.isNotEmpty() }?.let { failures ->
+                        IOException(failures.joinToString("\n") { it.message ?: it.toString() })
+                            .also { combined -> failures.forEach(combined::addSuppressed) }
+                    }
+                }
+                uiState.completeLoading(table)
+                if (warning != null) {
+                    reportFailure(warning)
+                    error = message(Res.string.recovery_failed, warning.message ?: warning.toString())
+                }
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                uiState.failLoading()
+            }
+        }
+    }
+
+    fun dismissError() { error = null }
+    fun dismissSaveMessage() {
+        saveMessage = null
+        if (saveFailed) uiState.setSaveState(SaveState.Idle)
+    }
+    fun openSavedImage() {
+        val path = savedImage ?: return
+        io.execute {
+            runCatching { openImage(path) }.onFailure { failure ->
+                reportFailure(failure)
+                post { error = message(Res.string.open_saved_image_failed, failure.message ?: failure.toString()) }
+            }
+        }
+    }
+    fun copySavedImage() {
+        val path = savedImage ?: return
+        io.execute {
+            runCatching { copyImage(path) }.fold(
+                { post { saveMessage = message(Res.string.saved_file_copied) } },
+                { failure -> reportFailure(failure); post { error = message(Res.string.copy_saved_file_failed, failure.message ?: failure.toString()) } },
+            )
+        }
+    }
+
+    fun editOutputName(value: String) {
+        val state = editor ?: return
+        state.updateOutputName(value)
+        if (value.isNotEmpty()) {
+            persistOutputSettings(state.table.detached(), Res.string.save_name_failed)
+        }
+    }
+
+    fun editOutputSettings(value: ProjectTable.OutputSettings) {
+        val state = editor ?: return
+        if (state.isBusy) return
+        state.updateOutputSettings(value)
+        persistOutputSettings(state.table.detached(), Res.string.save_failed)
+    }
+
+    /** 出力設定を他の表操作と投入順に保存し、終了時に完了を待てるようにする。 */
+    private fun persistOutputSettings(table: ProjectTable, failureTitle: StringResource) {
+        val finished = CompletableFuture<Unit>()
+        lastSettingsWrite = finished
+        try {
+            uiState.enqueue(QueueItemType.SETTINGS, onCompletion = { finished.complete(Unit) }) {
+                try {
+                    withContext(ioDispatcher) { repository.save(table) }
+                } catch (failure: Throwable) {
+                    reportFailure(failure)
+                    error = message(Res.string.message_with_detail, message(failureTitle), failure.message.toString())
+                }
+            }
+        } catch (failure: Throwable) {
+            reportFailure(failure)
+            finished.complete(Unit)
+            throw failure
+        }
+    }
+
+    fun importImage(path: Path, x: Int, y: Int) {
+        val state = editor ?: return
+        if (state.isBusy) return
+        snapshot = null
+        val control = DesktopImportControl()
+        importControl = control
+        importCopiedBytes = 0L
+        importCancelling = false
+        val accepted = state.enqueueBusy(QueueItemType.IMPORT, BusyReason.IMPORTING_IMAGE, onDiscard = {
+            importControl = null
+            importCopiedBytes = null
+            importCancelling = false
+        }) {
+            try {
+                val table = withContext(ioDispatcher) {
+                    var lastUpdate = 0L
+                    Files.newInputStream(path).use { input ->
+                        repository.importAt(input, x, y, control = control, onCopyFinished = { count ->
+                            post { if (importControl === control) importCopiedBytes = count }
+                        }, onBytesCopied = { count ->
+                            val now = System.nanoTime()
+                            if (now - lastUpdate >= TimeUnit.MILLISECONDS.toNanos(100)) {
+                                lastUpdate = now
+                                post { if (importControl === control) importCopiedBytes = count }
+                            }
+                        })
+                    }
+                }
+                state.replaceTableWhileBusy(table, BusyReason.IMPORTING_IMAGE)
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                if (failure !is DesktopImportCancelledException) error = message(Res.string.message_with_detail, message(Res.string.image_load_failed), failure.message.toString())
+            } finally {
+                importControl = null
+                importCopiedBytes = null
+                importCancelling = false
+            }
+        }
+        if (!accepted) {
+            importControl = null
+            importCopiedBytes = null
+            importCancelling = false
+        }
+    }
+
+    /** 指定 ZIP を検証してから破棄確認を表示する。 */
+    fun prepareArchive(path: Path, fromPicker: Boolean = false) {
+        val state = editor
+        if (state == null || state.archive.value.pending != null) {
+            if (fromPicker) uiState.clearBusyReason(BusyReason.PICKING_IMAGE)
+            return
+        }
+        val task: suspend () -> Unit = {
+            var directory: Path? = null
+            try {
+                val expected = state.table.detached()
+                val pending = withContext(ioDispatcher) {
+                    Files.createDirectories(root)
+                    val work = Files.createTempDirectory(root, ".archive-import-")
+                    directory = work
+                    val manifest = ArchiveIO.extract(path.toFile(), work.toFile())
+                    PendingArchive(work.toString(), manifest, expected)
+                }
+                if (!closing) {
+                    uiState.archive.update { it.copy(pending = pending) }
+                    directory = null
+                }
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                error = message(Res.string.message_with_detail, message(Res.string.archive_failed), failure.message.toString())
+            } finally {
+                directory?.toFile()?.deleteRecursively()
+            }
+        }
+        val accepted = if (fromPicker) state.enqueueBusyFrom(QueueItemType.IMPORT, BusyReason.PICKING_IMAGE, BusyReason.EDITING_TABLE, block = task)
+            else state.enqueueBusy(QueueItemType.IMPORT, BusyReason.EDITING_TABLE, block = task)
+        if (fromPicker && !accepted) state.clearBusyReason(BusyReason.PICKING_IMAGE)
+    }
+
+    /** 確認を取り消し、検証に使った一時ディレクトリを回収する。 */
+    fun dismissArchive() {
+        val pending = uiState.archive.value.pending ?: return
+        uiState.archive.update { if (it.pending == pending) it.copy(pending = null) else it }
+        io.execute { Path.of(pending.directory).toFile().deleteRecursively() }
+    }
+
+    /** 破棄確認後にアーカイブを復元する。 */
+    fun confirmArchive() {
+        val state = editor ?: return
+        val pending = uiState.archive.value.pending ?: return
+        val accepted = state.enqueueBusy(QueueItemType.IMPORT, BusyReason.EDITING_TABLE,
+            onDiscard = { Path.of(pending.directory).toFile().deleteRecursively() }) {
+            try {
+                val table = withContext(ioDispatcher) { repository.restoreArchive(Path.of(pending.directory), pending.manifest, pending.expected) { empty ->
+                        state.replaceTableWhileBusy(empty, BusyReason.EDITING_TABLE)
+                    } }
+                state.replaceTableWhileBusy(table, BusyReason.EDITING_TABLE)
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                try {
+                    val table = withContext(ioDispatcher) { repository.load() }
+                    state.replaceTableWhileBusy(table, BusyReason.EDITING_TABLE)
+                } catch (loadFailure: Throwable) { failure.addSuppressed(loadFailure) }
+                error = message(Res.string.message_with_detail, message(Res.string.archive_failed), failure.message.toString())
+            } finally {
+                withContext(NonCancellable + ioDispatcher) { Path.of(pending.directory).toFile().deleteRecursively() }
+            }
+        }
+        if (accepted) {
+            uiState.archive.update { if (it.pending == pending) it.copy(pending = null) else it }
+        }
+    }
+
+    /** 表と設定をダウンロードフォルダーに ZIP として保存する。 */
+    fun exportArchive(resolveDownloads: () -> Path) {
+        val state = editor ?: return
+        state.enqueueBusy(QueueItemType.OTHER, BusyReason.EDITING_TABLE) {
+            try {
+                val table = state.table.detached()
+                val target = withContext(ioDispatcher) {
+                    val pref = checkNotNull(preferences) { "Preferences are unavailable" }
+                    val downloads = resolveDownloads()
+                    require(Files.isDirectory(downloads)) { "Downloads directory does not exist: $downloads" }
+                    val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                    val temp = Files.createTempFile(downloads, ".pictsumu-export-", ".tmp")
+                    try {
+                        Files.newOutputStream(temp).use { ArchiveIO.export(it, table, pref.archiveSettings()) }
+                        var result: Path? = null
+                        for (attempt in 0 until 100_000) {
+                            val name = OutputName.candidate("PicTsumu-\${date}-\${time}", now, ".zip") { Files.exists(downloads.resolve(it)) }
+                            val candidate = downloads.resolve(name)
+                            try { Files.move(temp, candidate); result = candidate; break }
+                            catch (_: java.nio.file.FileAlreadyExistsException) { }
+                        }
+                        result ?: throw IOException("Cannot allocate archive name")
+                    } finally { Files.deleteIfExists(temp) }
+                }
+                uiState.archive.update { it.copy(message = target.toString()) }
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                error = message(Res.string.message_with_detail, message(Res.string.archive_failed), failure.message.toString())
+            }
+        }
+    }
+
+    fun cancelImport() {
+        if (importControl?.cancel() == true) importCancelling = true
+    }
+
+    fun rejectDrop(reason: DropFailure) {
+        error = message(when (reason) {
+            DropFailure.COPY_REQUIRED -> Res.string.drop_copy_required
+            DropFailure.SINGLE_IMAGE_REQUIRED -> Res.string.drop_single_image_required
+            DropFailure.TRANSFER_FAILED -> Res.string.drop_transfer_failed
+        })
+    }
+
+    /** 指定セルの画像を除去し、不要になった管理ファイルを回収する。 */
+    fun removeImage(x: Int, y: Int) = editTable(Res.string.image_remove_failed, cleanup = true) {
+        repository.removeAt(x, y)
+    }
+
+    /** 期待した表を前提に行または列を編集する。 */
+    fun editGrid(operation: GridEdit, index: Int, expected: ProjectTable) = editTable(Res.string.grid_edit_failed) {
+        repository.editGrid(operation, index, expected)
+    }
+
+    /** 指定セルの画像設定を更新する。 */
+    fun updateCellSettings(x: Int, y: Int, settings: ProjectTable.ImageSettings, expected: ProjectTable) =
+        editTable(Res.string.cell_settings_failed) { repository.updateCellSettings(x, y, settings, expected) }
+
+    /** 選択したセルの画像を除去する。 */
+    fun removeSelectedImages(points: Set<ProjectTable.Point>, expected: ProjectTable) =
+        editTable(Res.string.image_remove_failed, cleanup = true) { repository.removeSelectedImages(points, expected) }
+
+    /** 画像設定の既定値を更新し、必要なら既存画像へ適用する。 */
+    fun updateCellDefaults(new: ProjectTable.ImageSettings, old: ProjectTable.ImageSettings, apply: Boolean, expected: ProjectTable) =
+        editTable(Res.string.cell_settings_failed) { repository.updateCellDefaults(new, old, apply, expected) }
+
+    /** 選択した画像設定の指定項目を変更する。 */
+    fun patchCellSettings(points: Set<ProjectTable.Point>, patch: ImageSettingsPatch, expected: ProjectTable) =
+        editTable(Res.string.cell_settings_failed) { repository.patchCellSettings(points, patch, expected) }
+
+    /** 選択した画像設定を既定値へ戻す。 */
+    fun resetCellSettings(points: Set<ProjectTable.Point>, defaults: ProjectTable.ImageSettings, expected: ProjectTable) =
+        editTable(Res.string.cell_settings_failed) { repository.resetCellSettings(points, defaults, expected) }
+
+    /** 表を空にし、不要になった管理ファイルを回収する。 */
+    fun resetTable(expected: ProjectTable) = editTable(Res.string.reset_failed, cleanup = true) {
+        repository.resetTable(expected)
+    }
+
+    /** 選択セルを指定位置へ移動し、上書きされた管理ファイルを回収する。 */
+    fun moveCells(selected: Set<ProjectTable.Point>, target: ProjectTable.Point, expected: ProjectTable) =
+        editTable(Res.string.move_failed, cleanup = true) { repository.moveCells(selected, target, expected) }
+
+    /** 選択範囲を結合し、不要になった管理ファイルを回収する。 */
+    fun mergeCells(selected: Set<ProjectTable.Point>, expected: ProjectTable) =
+        editTable(Res.string.merge_failed, cleanup = true) { repository.mergeCells(selected, expected) }
+
+    /** 指定された結合セルを解除する。 */
+    fun unmergeCell(x: Int, y: Int, expected: ProjectTable) =
+        editTable(Res.string.merge_failed, cleanup = true) { repository.unmergeCell(x, y, expected) }
+
+    /** 表の変更を共通キューで予約し、IO 実行後に結果を反映して予約を解除する。 */
+    private fun editTable(failureTitle: StringResource, cleanup: Boolean = false, operation: () -> ProjectTable) {
+        val state = editor ?: return
+        state.enqueueBusy(QueueItemType.EDIT, BusyReason.EDITING_TABLE) {
+            try {
+                val (table, warning) = withContext(ioDispatcher) {
+                    val table = operation()
+                    table to if (cleanup) repository.takeCleanupWarning() else null
+                }
+                state.replaceTableWhileBusy(table, BusyReason.EDITING_TABLE)
+                if (warning != null) error = warning
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                error = message(Res.string.message_with_detail, message(failureTitle), failure.message.toString())
+            }
+        }
+    }
+
+    fun preview(width: Int, height: Int) {
+        val state = editor ?: return
+        if (state.isBusy || state.table.cells.isEmpty()) return
+        val table = state.table.detached()
+        val options = preferences?.layoutOptions() ?: LayoutOptions()
+        previewImage = null
+        previewError = null
+        previewLoading = true
+        val accepted = state.enqueueBusy(QueueItemType.PREVIEW, BusyReason.PREVIEW, onDiscard = {
+            previewError = message(Res.string.operation_cancelled)
+            previewLoading = false
+        }) {
+            try {
+                previewImage = withContext(ioDispatcher) {
+                    DesktopPreviewWork.create(root).use { work ->
+                        val directory = work.directory
+                        val output = directory.resolve("preview.webp")
+                        val request = TableLayout.previewPlan(table, output.toAbsolutePath().toString(), directory.toAbsolutePath().toString(), width, height, options).toJson()
+                        val result = renderer.startJson(request, work.marker.toAbsolutePath()).await()
+                        if (result.exitCode != 0) throw IOException(result.log)
+                        org.jetbrains.skia.Image.makeFromEncoded(Files.readAllBytes(output)).toComposeImageBitmap()
+                    }
+                }
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                previewError = failure.message ?: failure.toString()
+            } finally {
+                previewLoading = false
+            }
+        }
+        if (!accepted) previewLoading = false
+    }
+
+    fun save(directory: Path) {
+        val state = editor ?: return
+        if (state.isBusy || state.table.cells.isEmpty() || state.outputName.isEmpty()) return
+        val table = state.table.detached()
+        val options = preferences?.layoutOptions() ?: LayoutOptions()
+        cancelRequested.set(false)
+        uiState.beginSave()
+        uiState.setSaveState(SaveState.Running)
+        saveMessage = null
+        snapshot = null
+        saveLogSnapshot = null
+        val accepted = state.enqueueBusy(QueueItemType.SAVE, BusyReason.SAVING, onDiscard = {
+            uiState.finishSave()
+            uiState.setSaveState(SaveState.Cancelled)
+        }) {
+            var cancelled = false
+            try {
+                val output = withContext(ioDispatcher) {
+                    if (cancelRequested.get()) throw CancellationException("Cancelled")
+                    require(Files.isDirectory(directory)) { message(Res.string.output_folder_missing) }
+                    Files.createDirectories(root)
+                    val suffix = when (table.output.format) {
+                        ProjectTable.OutputFormat.PNG -> ".png"
+                        ProjectTable.OutputFormat.JPEG -> ".jpg"
+                        ProjectTable.OutputFormat.WEBP -> ".webp"
+                    }
+                    val time = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                    val name = OutputName.candidate(table.output.nameTemplate, time, suffix) { Files.exists(directory.resolve(it)) }
+                    val output = directory.resolve(name).toAbsolutePath()
+                    val request = TableLayout.plan(table, output.toString(), root.toAbsolutePath().toString(), options).toJson()
+                    if (cancelRequested.get()) throw CancellationException("Cancelled")
+                    val running = renderer.startJson(request, trackOutput = true)
+                    if (cancelRequested.get()) running.cancel()
+                    post { job = running; if (cancelRequested.get()) running.cancel(); watch(running) }
+                    val final = running.await()
+                    cancelled = final.exitCode == 4
+                    post { if (job === running) { snapshot = final; saveLogSnapshot = final; updateSaveSnapshot(final) } }
+                    if (final.exitCode != 0) throw IOException(if (cancelled) message(Res.string.operation_cancelled) else final.log)
+                    output
+                }
+                uiState.setSaveState(SaveState.Succeeded(SavedOutput(output.toUri().toString(), output.fileName.toString(), output.parent.toString())))
+                saveMessage = message(Res.string.save_succeeded, output.toString())
+            } catch (failure: Throwable) {
+                reportFailure(failure)
+                if (failure is CancellationException) cancelled = true
+                val database = failures
+                if (!cancelled && database != null) {
+                    try {
+                        withContext(ioDispatcher) {
+                            database.failures().insert(SaveFailure(timestampMillis = Clock.System.now().toEpochMilliseconds(), errorDetail = failure.stackTraceToString()))
+                        }
+                    } catch (recordFailure: Throwable) {
+                        failure.addSuppressed(recordFailure)
+                    }
+                }
+                uiState.setSaveState(if (cancelled) SaveState.Cancelled else SaveState.Failed(failure.message ?: failure.toString()))
+                saveMessage = if (cancelled) message(Res.string.operation_cancelled) else message(Res.string.message_with_detail, message(Res.string.save_failed), failure.message.toString())
+            } finally {
+                job = null
+                uiState.finishSave()
+            }
+        }
+        if (!accepted) {
+            uiState.finishSave()
+            uiState.setSaveState(SaveState.Idle)
+        }
+    }
+
+    private fun watch(running: DesktopRender.Job) {
+        thread(name = "desktop-progress", isDaemon = true) {
+            while (true) {
+                val current = running.snapshot()
+                post { if (job === running) { snapshot = current; saveLogSnapshot = current; updateSaveSnapshot(current) } }
+                if (current.exitCode != null) break
+                Thread.sleep(100)
+            }
+        }
+    }
+
+    private fun updateSaveSnapshot(value: DesktopRender.Snapshot) {
+        val progress = value.progress
+        uiState.updateSaveSnapshot(progress?.row ?: 0, progress?.total ?: 0,
+            (value.warnings.map { "${message(Res.string.warning_label)}: $it" } + value.log).joinToString("\n"))
+    }
+
+    fun cancel() { if (saving) { cancelRequested.set(true); job?.cancel() } }
+
+    fun close(after: () -> Unit) {
+        if (closing) return
+        closing = true
+        shutdownInProgress = true
+        if (saving) cancelRequested.set(true)
+        cleanupTimer.shutdownNow()
+        importControl?.cancel()
+        thread(name = "desktop-shutdown", isDaemon = true) {
+            while (true) {
+                try {
+                    renderer.close()
+                    break
+                } catch (failure: Exception) {
+                    reportFailure(failure)
+                    SwingUtilities.invokeLater { error = message(Res.string.message_with_detail, message(Res.string.waiting_for_processing), failure.message.toString()) }
+                    Thread.sleep(1000)
+                }
+            }
+            lastSettingsWrite?.get()
+            io.shutdown()
+            if (!io.awaitTermination(5, TimeUnit.SECONDS)) io.shutdownNow()
+            while (!io.awaitTermination(5, TimeUnit.SECONDS)) {
+                SwingUtilities.invokeLater { error = message(Res.string.waiting_for_processing) }
+            }
+            uiState.archive.value.pending?.directory?.let { Path.of(it).toFile().deleteRecursively() }
+            uiState.archive.update { it.copy(pending = null) }
+            inputLease?.close()
+            SwingUtilities.invokeLater(after)
+        }
+    }
+}

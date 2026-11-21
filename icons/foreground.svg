@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <title>PicTsumu icon foreground</title>
+  <desc>Three adjoining image tiles arranged as a compact grid.</desc>
+  <rect x="28" y="32" width="25" height="44" rx="5" fill="#f5f2e9"/>
+  <path d="M28 65 35.5 55.5 42 62l3.5-4 7.5 8v5a5 5 0 0 1-5 5H33a5 5 0 0 1-5-5z" fill="#7fa796"/>
+  <circle cx="45" cy="42" r="3.2" fill="#da8468"/>
+  <rect x="56" y="32" width="24" height="20" rx="4" fill="#f5f2e9"/>
+  <path d="m56 46 7-7 5 5 3-3 9 7a4 4 0 0 1-4 4H60a4 4 0 0 1-4-4z" fill="#df9478"/>
+  <rect x="56" y="55" width="24" height="21" rx="4" fill="#f5f2e9"/>
+  <circle cx="72.5" cy="61.5" r="2.8" fill="#e7b65e"/>
+  <path d="m56 70 6-6 5 4 4-4 9 8a4 4 0 0 1-4 4H60a4 4 0 0 1-4-4z" fill="#b0b983"/>
+</svg>

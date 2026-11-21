@@ -1,0 +1,127 @@
+package dev.ponkotuapps.picTsumu.common.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.close
+import dev.ponkotuapps.picTsumu.common.resources.loading
+import dev.ponkotuapps.picTsumu.common.resources.oss_empty
+import dev.ponkotuapps.picTsumu.common.resources.oss_load_failed
+import dev.ponkotuapps.picTsumu.common.resources.oss_no_license
+import dev.ponkotuapps.picTsumu.common.resources.oss_title
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.stringResource
+
+@Serializable
+internal data class OssCatalog(val dependencies: List<OssDependency>)
+
+@Serializable
+internal data class OssDependency(
+    val title: String,
+    val version: String,
+    val name: String? = null,
+    val description: String? = null,
+    val url: String? = null,
+    val licenses: List<OssLicense> = emptyList(),
+)
+
+@Serializable
+internal data class OssLicense(val name: String? = null, val url: String? = null)
+
+private val ossJson = Json { ignoreUnknownKeys = true }
+
+internal fun parseOssCatalog(json: String): List<OssDependency> =
+    ossJson.decodeFromString<OssCatalog>(json).dependencies
+
+@Composable
+internal fun OssInfoDialog(load: suspend () -> List<String>, onDismiss: () -> Unit) {
+    var dependencies by remember { mutableStateOf<List<OssDependency>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        try {
+            dependencies = withContext(Dispatchers.IO) { load().flatMap(::parseOssCatalog) }
+        } catch (ex: Exception) {
+            if (ex is CancellationException) throw ex
+            failed = true
+        }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp).fillMaxHeight(0.88f), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+            Column(Modifier.padding(20.dp)) {
+                Text(stringResource(Res.string.oss_title), style = MaterialTheme.typography.headlineSmall)
+                val current = dependencies
+                when {
+                    failed -> Text(stringResource(Res.string.oss_load_failed), modifier = Modifier.weight(1f))
+                    current == null -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator()
+                        Text(stringResource(Res.string.loading))
+                    }
+                    else -> {
+                        if (current.isEmpty()) {
+                            Text(stringResource(Res.string.oss_empty), modifier = Modifier.weight(1f))
+                        } else {
+                            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                                items(current) { item ->
+                                    OssInfoEntry(item)
+                                    HorizontalDivider()
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OssInfoEntry(item: OssDependency) {
+    val uriHandler = LocalUriHandler.current
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(item.title, style = MaterialTheme.typography.titleMedium)
+        Text(listOfNotNull(item.name?.takeIf { it.isNotBlank() }, item.version).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+        item.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        item.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { url ->
+            TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) { Text(url) }
+        }
+        if (item.licenses.isEmpty()) Text(stringResource(Res.string.oss_no_license), style = MaterialTheme.typography.bodyMedium)
+        item.licenses.forEach { license ->
+            val name = license.name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.oss_no_license)
+            val url = license.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            if (url == null) Text(name, style = MaterialTheme.typography.bodyMedium)
+            else TextButton(onClick = { runCatching { uriHandler.openUri(url) } }) { Text(name) }
+        }
+    }
+}

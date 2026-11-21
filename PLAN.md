@@ -1,0 +1,168 @@
+# 文書
+- README.md プロジェクト概要と導入
+- HISTORY.md AI作業記録
+- IDEA.md 要件定義
+- PLAN.md 実装計画
+- docs/言語別作業分担.md 言語ごとの役割と描画命令
+- docs/renderer.md Rust レンダラーの構成・動作と CLI／JNI 契約への案内
+- docs/デザインガイド.md Compose Multiplatform UI の設計・実装・確認方針
+- docs/自動試験計画.md 対象環境とリリース前に実施する試験
+- 試験の対象環境と内容は [自動試験計画](docs/自動試験計画.md)、過去の作業結果は [HISTORY.md](HISTORY.md) を参照/記録すること。
+
+# Kotlin/Gradle と Rust/Cargo の用語の差異
+|Kotlin/Gradle|Rust/Cargo|概念|
+|-|-|-|
+|rootProject|Workspace|ルートプロジェクト。複数のビルド単位を管理|
+|module/subProject|Package|ビルド・依存関係の管理単位|
+|Package|Rust Module (mod)|名前空間によるコードの整理|
+|build.gradle.kts, settings.gradle.kts|Cargo.toml|ビルド設定・依存関係の記述|
+|JAR/AAR|Library Crate|ビルド済のライブラリ|
+
+# フォルダ構成
+
+## Gradleプロジェクトとモジュール
+|フォルダ|kotlinパッケージ|説明|
+|-|-|-|
+|./|n/a|gradleルートプロジェクト|
+|common/|dev.ponkotuapps.picTsumu.common|KMPライブラリ。アーキ非依存コード。そのうち expect/actualでアーキ依存コードを書くかもしれない|
+|appAndroid/|dev.ponkotuapps.picTsumu.appAndroid|Androidアプリ|
+|appJvm/|dev.ponkotuapps.picTsumu.appJvm|Jvmデスクトップアプリ|
+|cliJvm/|dev.ponkotuapps.picTsumu.cliJvm|エクスポート済み表から出力を生成する JVM CLI|
+
+## Rustプロジェクトとモジュール
+|フォルダ|パッケージ名|説明|
+|-|-|-|
+|renderer/|(n/a)|Cargo Workspace (ルートプロジェクト)|
+|renderer/core|pictsumu-renderer-core|共通コードのライブラリ|
+|renderer/android|pictsumu-renderer-android|Android JNI が呼び出す Rust C ABI の Library Package|
+|renderer/cli|pictsumu-renderer-cli|Jvmデスクトップアプリが使うCLIバイナリ|
+|renderer/xtask|xtask|事前準備済みネイティブ依存の確認・複数ターゲットビルドを呼ぶ開発用 Cargo Package|
+
+- `codecs` と `render` は `core` の Rust module。描画要求・サムネイル・共通処理は `render/` に置く。C ラッパーは Cargo の `cc`、Linux の依存検出は `pkg-config` を使う。ビルド補助 `xtask` は製品 Package と分けて管理する。
+- renderer/target ビルドシステム側で使われる
+- ネイティブ依存は利用者が事前準備する。Cargo `xtask` は依存を確認して対象別 Cargo ビルドを実行し、外部ライブラリの取得・構築を行わない。
+
+# 設計上の原則
+
+- Android・Windows・Linux を対象とするオフライン画像連結アプリ。Kotlin Multiplatform と Compose Multiplatform で編集状態と UI を共有する。
+- KMP Common が表・画像配置・設定から確定レイアウトと描画コマンドを作る。Rust の `pictsumu-renderer-core` は命令の検証、画像情報と処理状態、サムネイル、合成・出力を担当する。
+- Desktop は処理ごとに同梱 CLI を起動し、行位置による進捗と警告を受け取り、その他のテキストを処理ログとして保持する。Android は機能的に同等の処理を JNI で呼び、処理中は Foreground Service を通知領域に表示する。常駐 worker は採用しない。
+- 処理は同時に一つとし、処理中はテーブルと設定を編集できない。Desktop アプリ終了時は子プロセスを中止し、終了を確認する。Android のサービス停止・プロセス終了時も、処理を中断として扱う。
+- 入出力画像や圧縮ファイルは原則として行・小領域とディスク上の中間データを使う。WebP のデコード時は画像全体に相当する一時メモリを例外的に許容し、同一プロセス内の同時デコードを禁止する。Exif の向き補正、リサイズ、キャッシュとコーデック内部を含む資源を Rust 側で管理・検証する。サムネイルと最終出力は同じ描画機能を使い、Exif Orientation を一度適用して正しい向きにする。手動の画像回転・反転編集は要件ではない。
+- 画像別と出力全体のサイズ制限は論理寸法に順に適用し、画素リサンプリングは原則として最終出力に統合する。色処理は Rust 内で行い、色空間を指定する UI は設けない。色値は `0xAARRGGBB`／`#AARRGGBB` とする。
+- 入力は OS の選択元からアプリ管理領域へ逐次コピーし、一意なコピー名とレイアウトからの参照で管理する。使用中の入力は処理終了を確認するまで削除しない。SHA-256 による識別・照合や、複数ジョブ用リースを必須としない。ユーザー向けのクロップ編集は設けない。
+
+# フォルダ構成の実装状況
+
+上記の４ Gradle モジュールと `renderer/` workspace を使用する。`codecs` と `render` は core 内の Rust module。旧 worker と回転・クロップ・grid・stack 等の試作用 CLI は削除済み。Desktop UI から単発 CLI への接続は試作済み。Android JNI の C 入口は `appAndroid/src/main/cpp` にあり、CMake から Rust staticlib にリンクする。
+
+共通単体テストを Kotest FreeSpec に統一し、Android の JNI 描画・配置試験を `androidTest` に移行した。Android の Foreground Service は保存 UI・JNI に接続済みで、対象環境ごとの検証と旧 Android の保存方式には未了の事項がある。試験計画は [自動試験計画](docs/自動試験計画.md)、実施結果と未実施の項目は [HISTORY.md](HISTORY.md) を参照する。
+
+# 実装順序と完了条件
+
+チェック欄の子項目は実装状況を表す。親項目は、実装に加えて [自動試験計画](docs/自動試験計画.md) の対応する受入条件を確認するまで完了にしない。過去の試験結果は [HISTORY.md](HISTORY.md) を参照する。
+
+## P0: Rust レンダリング
+ざっくり実装済み。
+- docs/protocol/cli-jni.md CLI／JNI の仕様
+- docs/renderer.md 現行の設計・実装
+- docs/自動試験計画.md 複数環境での自動試験
+
+自動試験は他フェーズ実装後に行う。
+
+## P1: KMP Common での画像レイアウト処理
+
+- サイズ制限は KMP 側で浮動小数点の論理寸法として計算し、整数化は renderer に任せる方針に合わせて、現行の整数寸法を用いた制限・検証を見直す。
+
+ざっくり実装済み。
+- docs/layout.md 仕様
+- [docs/自動試験計画.md](docs/自動試験計画.md#p1-レイアウトの自動試験) 試験環境・試験項目
+
+## P2: UI実装
+ざっくり実装済み。
+- docs/app.md アプリ仕様と実装済み機能
+- docs/自動試験計画.md #p2-ui-の検証記録 対象環境ごとの試験結果と未検証項目
+
+- [ ] Android の残るアプリ内 UI テストを Compose UI Test API に移行する。Kotest の JUnit 4 FreeSpec を維持し、OS の権限画面・外部ピッカーは対象画面に合うプラットフォームの操作手段を使う。
+
+共有保存先の一時出力の扱いは [回収設計](docs/decisions/0003-desktop-output-recovery.md)、実機を含む未検証項目は [自動試験計画](docs/自動試験計画.md#desktop-共有保存先の一時出力回収) を参照。Linux の強制終了後の残骸は自動回収の対象としない。
+
+## P3: 製品機能と復旧
+ざっくり実装済み。
+
+
+## P3.5 エクスポート/インポート/ CLI
+
+実装済み。アプリの動作は [app.md](docs/app.md)、アーカイブ形式は [archive.md](docs/protocol/archive.md)、CLI の使い方は [PicTsumuCli.md](docs/PicTsumuCli.md) を参照する。各環境の検証結果と未実施項目は [自動試験計画](docs/自動試験計画.md#p35-エクスポートインポートcli) に記録する。
+
+`picTsumuCli` の配布方法は P4 で検討する。
+
+
+## P4 多国語化
+- 共通 UI と現在の Android／Desktop の画面表示には Compose Resources を使用し、既定の英語と日本語を用意する。今後追加する表示文言も同じリソースに定義する。
+- Desktop UI / Android UI は多国語化の仕組みに乗っ取る
+- KMP Desktopには標準の多国語化方式がない
+- Rustの処理ログは翻訳しない
+- 製品名は翻訳しない
+
+## P5 利用状況・例外の計測
+
+- 例外メッセージやスタックトレースに含まれるファイル名・パスなどを、例外の発生・送信箇所ごとにレビューし、検証時・リリース後に必要に応じて減らす。
+- 未実施の検証は [自動試験計画の P5](docs/自動試験計画.md#p5-利用状況例外計測) を参照する。計測の仕様は [telemetry.md](docs/telemetry.md) にまとめる。
+
+## P5.3 ポータビリティ確認とOSSライセンス情報画面
+- 配布パッケージを作る前にJarやrendererバイナリのポータビリティの確認が必要
+- Android, Windows は外部の共有ライブラリにリンクしないのが望ましい
+- Linux x64 は
+  - 共有ライブラリ依存をなくせるならそれがベスト
+  - 依存をなくせないなら、配布パッケージもdpkgやrpmの形にしなければならない。Debian/Ubuntuのメジャーリリース別にdpkgを作る煩雑さが残る
+
+- OSSライセンス情報画面を作り、UIの開発者タブから開けるようにする
+
+### OSS 情報の方針と作業途中の状態
+
+- Android・Desktop は共通 Compose の OSS 情報画面を使う。検索機能は不要。ライブラリのタイトル、バージョン、名称、説明、ライセンスと利用可能なリンクを表示する。CLI も依存情報 JSON をリソースに含める。現状の画面への導線は設定タブにあるため、上記の開発者タブへの移動が必要。
+- Gradle の runtime 依存は製品ごとに `gradlew dependencies` で列挙する。Gradle プラグインや Gradle 内部 API で依存情報を収集しない。Android は `releaseRuntimeClasspath`、Desktop・CLI は `runtimeClasspath` を使い、POM と親 POM から表示情報を読む。POM の URL ごとの取得結果は `cache/oss-poms/` に保存し、１時間以内は再利用する。配布 JSON に `pomUrl` は不要。Gradle 依存の表示タイトルは `group:artifact` とし、POM の `name` も保持する。
+- [generate-oss-info.py](scripts/generate-oss-info.py) が Gradle 依存を収集する。Android の raw リソースは `gradle_dependencies.json`（`R.raw.gradle_dependencies`）、Desktop・CLI は `gradle-dependencies.json`。Android の raw 名にはハイフンを使えない。POM キャッシュと Gradle レポート解釈のテストは `scripts/test_generate_oss_info.py`。
+- renderer の Rust・ネイティブ依存は、製品で使う renderer ごとに別の `rust-dependencies.json`・`native-dependencies.json` として生成し、Gradle 依存とともに表示する。Android の raw リソース名はそれぞれ `rust_dependencies.json`・`native_dependencies.json` とする。Android は JNI 用 renderer、Desktop・CLI は renderer CLI を対象とし、Android の arm64-v8a と x86_64、Desktop の OS・アーキテクチャの差を考慮する。
+- Rust は `cargo tree` で依存ツリーを表示でき、`cargo metadata --format-version 1 --filter-platform <target>` から解決済みグラフと各クレートのライセンス等を機械的に取得できる。`packages` 全体をそのまま使わず、対象 renderer の実行時依存を解決グラフからたどり、ビルド専用・テスト専用の依存を区別する。
+- ネイティブ依存は環境で異なる。Linux の既定ビルドは `pkg-config` とシステムライブラリを使い、Android・Windows のクロスビルドは主に vcpkg のインストール済みライブラリを使う。`vcpkg depend-info --format=tree` で依存ツリーを表示できる。Debian 系では `dpkg-query` でインストール済みパッケージの情報を取得できるが、パッケージ依存と実際にバイナリがリンクするライブラリは同一とは限らない。バイナリの依存は `ldd` 等でも確かめる。
+- 現在の Linux debug renderer を `ldd` で調べたところ、libpng・libjpeg・libwebp・FreeType・zlib、間接依存の libsharpyuv・libbz2・Brotli、glibc・libgcc 等に動的リンクしている。Desktop の配布処理は renderer CLI を同梱するが、これらの共有ライブラリを同梱する仕組みはない。release バイナリと配布先の互換性は未検証。Windows 向けクロスビルド設定は画像・フォントライブラリに静的リンクを指定しているが、Windows 実行ファイルの依存と実機動作は未確認。
+- **中断中の変更**：`scripts/generate-renderer-oss-info.py` と３種類の JSON を作成し、Android・Desktop の読込みコードも変更したが、ユーザーがポータビリティの確認を求めたため作業を中断した。スクリプト・生成結果・画面の結合は完成や検証済みと扱わない。特に Linux のネイティブ JSON は手元の debug renderer とホストの Debian パッケージに基づき、配布用 renderer に同梱される依存の確定一覧ではない。vcpkg の依存にもビルド時のみのものが混ざり得る。Android の実際の静的リンク内容、Windows の配布用バイナリ、Linux の配布形態と依存、ライセンス本文・表示条件を確認してから生成方法を確定する。
+- 続きの作業では、既存の未コミット変更を保持し、各ターゲットの実際のビルド成果物と選択したライブラリの情報が生成 JSON と一致すること、３種類の読み込み・表示・空／失敗時の挙動、Android・Desktop の UI、CLI リソースへの同梱を検証する。旧 SDK／旧ファイル名に関する履歴は当時の記録として扱う。
+
+## P5.5 追加UI
+- アプリ情報画面
+- プライバシーポリシーと利用統計の許諾を表示する画面を設ける。
+
+
+## P6 配布パッケージ作成
+- 依存関係のバージョン固定
+- Google Play 配布時は `dataSync` Foreground Service の用途・中断時の影響・操作動画を申告する。全画像アクセス権限は Photo Picker では不足するコア機能の必要性を確認し、必要な申告と審査に対応する。権限の申告が認められることは未確認。
+- Desktop: Rust CLIとJavaランタイムをまとめたインストーラの作成
+- Android AABパッケージのビルド
+
+## P7 各環境での自動試験
+
+## P8 作者によるUX試験
+
+## P9 ストア掲載情報準備
+
+## P10 製品サイト作成
+- 画像素材の準備
+- サイト利用統計
+
+## P11 リリース判定
+
+
+
+# 将来の課題
+以下は初回リリースの範囲に含めない。調査/実装は要望に応じて進める。
+
+- フォント指定の UX を決め、必要なフォント選択 UI を実装する。
+- 現在の検出範囲外にある HDR 拡張を調査し、必要な対応を検討する。MPF の参照先解析は行わない。現行の検出範囲と制限は [Rust レンダラー](docs/renderer.md) に記載する。
+- D2B 変換の未対応要素・形式を調査し、sRGB ICC の判定範囲の強化を検討する。現在の対応範囲と判定不能時の警告は [Rust レンダラー](docs/renderer.md) に記載する。
+- Undo / Redo 機能はない。
+- 削除済み入力の再選択機能はない。
+- Android 8–9 の共有保存先に強制終了後残った未完成ファイルは自動回収しない。
+- 色空間による RGB 値の変換は行わない。RGB値は全てsRGBと仮定する。未対応の色空間はサムネイル生成時に検出して警告を表に保持する。

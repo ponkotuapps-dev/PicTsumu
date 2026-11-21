@@ -1,0 +1,2428 @@
+[
+  {
+    "file": "sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "AdobeRGB1998.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "AdobeRGB1998.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "AdobeRGB1998.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "ProPhotoRGB.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "ProPhotoRGB.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "ProPhotoRGB.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "Rec709.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "Rec709.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "Rec709.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "SwappedRedAndGreen.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "SwappedRedAndGreen.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "SwappedRedAndGreen.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "malformed-sRGB.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "malformed-sRGB.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "malformed-sRGB.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "device-link-sRGB.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "device-link-sRGB.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "device-link-sRGB.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "unknown-version-sRGB.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "unknown-version-sRGB.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "unknown-version-sRGB.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-matrix-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-matrix-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-matrix-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-matrix-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-matrix-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-matrix-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-curve-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-curve-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-curve-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-curve-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-curve-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-curve-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-lab-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-lab-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-lab-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-lab-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-lab-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-lab-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-fallback-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-fallback-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-fallback-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-fallback-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-fallback-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-fallback-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-channel-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-channel-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-channel-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-channel-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-channel-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-channel-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-clut-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-clut-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-clut-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-clut-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-clut-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-four-clut-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sampled-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sampled-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sampled-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sampled-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sampled-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sampled-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-equal-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-mixed-sRGB.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-mixed-sRGB.jpg",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-mixed-sRGB.webp",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-mixed-altered.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-mixed-altered.jpg",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        28,
+        59
+      ],
+      [
+        15,
+        188,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        192,
+        190,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "d2b-mixed-altered.webp",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  },
+  {
+    "file": "gainmap-gmAP-before.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ],
+    "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
+  },
+  {
+    "file": "gainmap-gmAP-after.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ],
+    "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
+  },
+  {
+    "file": "gainmap-gdAT-before.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ],
+    "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
+  },
+  {
+    "file": "gainmap-gdAT-after.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ],
+    "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
+  },
+  {
+    "file": "gainmap-gMAP-before.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ],
+    "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
+  },
+  {
+    "file": "gainmap-gMAP-after.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ],
+    "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
+  },
+  {
+    "file": "gainmap-gDAT-before.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ],
+    "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
+  },
+  {
+    "file": "gainmap-gDAT-after.png",
+    "warning": true,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ],
+    "warningText": "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"
+  },
+  {
+    "file": "gainmap-base.png",
+    "warning": false,
+    "pixels": [
+      [
+        203,
+        27,
+        60
+      ],
+      [
+        15,
+        187,
+        83
+      ],
+      [
+        23,
+        51,
+        221
+      ],
+      [
+        193,
+        189,
+        11
+      ]
+    ]
+  }
+]

@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="432dp"
+    android:height="432dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:name="tile_left" android:translateX="-28">
+        <path android:fillColor="#F5F2E9" android:pathData="M33,32 H48 A5,5 0,0 1,53 37 V71 A5,5 0,0 1,48 76 H33 A5,5 0,0 1,28 71 V37 A5,5 0,0 1,33 32 Z" />
+        <path android:fillColor="#7FA796" android:pathData="M28,65 L35.5,55.5 L42,62 l3.5,-4 7.5,8 v5 a5,5 0,0 1,-5 5 H33 a5,5 0,0 1,-5 -5 Z" />
+        <path android:fillColor="#DA8468" android:pathData="M48.2,42 A3.2,3.2 0,1 1,41.8 42 A3.2,3.2 0,1 1,48.2 42 Z" />
+    </group>
+    <group android:name="tile_top" android:translateX="22" android:translateY="-22">
+        <path android:fillColor="#F5F2E9" android:pathData="M60,32 H76 A4,4 0,0 1,80 36 V48 A4,4 0,0 1,76 52 H60 A4,4 0,0 1,56 48 V36 A4,4 0,0 1,60 32 Z" />
+        <path android:fillColor="#DF9478" android:pathData="M56,46 l7,-7 5,5 3,-3 9,7 a4,4 0,0 1,-4 4 H60 a4,4 0,0 1,-4 -4 Z" />
+    </group>
+    <group android:name="tile_bottom" android:translateX="22" android:translateY="22">
+        <path android:fillColor="#F5F2E9" android:pathData="M60,55 H76 A4,4 0,0 1,80 59 V72 A4,4 0,0 1,76 76 H60 A4,4 0,0 1,56 72 V59 A4,4 0,0 1,60 55 Z" />
+        <path android:fillColor="#E7B65E" android:pathData="M75.3,61.5 A2.8,2.8 0,1 1,69.7 61.5 A2.8,2.8 0,1 1,75.3 61.5 Z" />
+        <path android:fillColor="#B0B983" android:pathData="M56,70 l6,-6 5,4 4,-4 9,8 a4,4 0,0 1,-4 4 H60 a4,4 0,0 1,-4 -4 Z" />
+    </group>
+</vector>

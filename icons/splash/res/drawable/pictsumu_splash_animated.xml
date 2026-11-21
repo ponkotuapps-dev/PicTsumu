@@ -1,0 +1,6 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/pictsumu_splash_vector">
+    <target android:name="tile_left" android:animation="@animator/pictsumu_splash_left" />
+    <target android:name="tile_top" android:animation="@animator/pictsumu_splash_top" />
+    <target android:name="tile_bottom" android:animation="@animator/pictsumu_splash_bottom" />
+</animated-vector>

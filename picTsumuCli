@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -e
+
+case "$(uname -s)" in
+    Linux*) platform=linux ;;
+    MINGW*|MSYS*|CYGWIN*) platform=windows ;;
+    *) printf 'Unsupported operating system: %s\n' "$(uname -s)" >&2; exit 1 ;;
+esac
+case "$(uname -m)" in
+    x86_64|amd64|AMD64) arch=x64 ;;
+    aarch64|arm64|ARM64) arch=arm64 ;;
+    *) printf 'Unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
+esac
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+jar="$script_dir/picTsumuCli-$platform-$arch.jar"
+if [[ ! -f "$jar" ]]; then
+    printf 'Fat JAR not found: %s\nBuild and deploy it with ./gradlew deploy.\n' "$jar" >&2
+    exit 1
+fi
+if [[ "$platform" == windows ]] && command -v cygpath >/dev/null 2>&1; then
+    jar=$(cygpath -w "$jar")
+fi
+exec java -jar "$jar" "$@"

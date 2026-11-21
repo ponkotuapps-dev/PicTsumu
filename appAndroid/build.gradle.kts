@@ -1,0 +1,128 @@
+import dev.ponkotuapps.picTsumu.common.AppVersion
+import java.util.Properties
+
+plugins {
+    id("dev.ponkotuapps.pictsumu.shared-build-config")
+    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.kotlinCompose)
+}
+
+val signingDirectory = layout.projectDirectory.dir("signing").asFile
+fun signingProperties(name: String): Properties? {
+    val config = signingDirectory.resolve("$name.properties")
+    if (!config.isFile) return null
+    return Properties().apply { config.reader(Charsets.UTF_8).use(::load) }.also { properties ->
+        listOf("storeFile", "storePassword", "keyAlias", "keyPassword").forEach { key ->
+            require(!properties.getProperty(key).isNullOrBlank()) { "Missing $key in $config" }
+        }
+    }
+}
+val debugSigning = signingProperties("debug")
+val releaseSigning = signingProperties("release")
+
+android {
+    namespace = "dev.ponkotuapps.picTsumu.appAndroid"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "dev.ponkotuapps.picTsumu.appAndroid"
+        versionCode = AppVersion.versionCode
+        versionName = AppVersion.versionName
+        minSdk = 26
+        //noinspection EditedTargetSdkVersion
+        targetSdk = 37
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt") }
+    }
+    packaging.resources.pickFirsts += setOf("META-INF/AL2.0", "META-INF/LGPL2.1")
+    sourceSets.getByName("androidTest").assets.directories.add(rootProject.file("tests/fixtures").absolutePath)
+    buildFeatures { compose = true }
+    testOptions.unitTests.all { it.useJUnit() }
+    signingConfigs {
+        if (debugSigning != null) {
+            getByName("debug") {
+                storeFile = signingDirectory.resolve(debugSigning.getProperty("storeFile"))
+                storePassword = debugSigning.getProperty("storePassword")
+                keyAlias = debugSigning.getProperty("keyAlias")
+                keyPassword = debugSigning.getProperty("keyPassword")
+            }
+        }
+        create("configuredRelease") {
+            if (releaseSigning != null) {
+                storeFile = signingDirectory.resolve(releaseSigning.getProperty("storeFile"))
+                storePassword = releaseSigning.getProperty("storePassword")
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releaseSigning.getProperty("keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") { signingConfig = signingConfigs.getByName("configuredRelease") }
+    }
+}
+
+tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+    doFirst {
+        check(releaseSigning != null) {
+            "Release signing requires appAndroid/signing/release.properties; see docs/AndroidSigning.md"
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":common"))
+    implementation(libs.composeFoundation)
+    implementation(libs.composeMaterial3)
+    implementation(libs.koinAndroid)
+    implementation(libs.kotlinxCoroutinesAndroid)
+    implementation(libs.kotlinxSerializationJson)
+    implementation(libs.androidxActivityCompose)
+    testImplementation(libs.kotestRunnerJunit4)
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotestAssertionsCore)
+    androidTestImplementation(libs.androidxTestRunner)
+    androidTestImplementation(libs.androidxTestJunit)
+    androidTestImplementation(libs.androidxComposeUiTestJunit4)
+    debugImplementation(libs.androidxComposeUiTestManifest)
+    androidTestImplementation(libs.kotestRunnerJunit4)
+    androidTestImplementation(libs.kotestAssertionsCore)
+}
+
+val ndkPath = androidComponents.sdkComponents.ndkDirectory
+val rustTargets = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
+val rustBuilds = listOf("debug", "release").associateWith { profile -> rustTargets.map { (abi, target) ->
+    tasks.register<Exec>("buildRust${profile.replaceFirstChar(Char::uppercase)}${if (abi == "arm64-v8a") "Arm64" else "X86_64"}") {
+        description = "Build the $profile Rust renderer for $abi"
+        workingDir(rootProject.projectDir)
+        val args = mutableListOf("cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p", "xtask", "--", "build", "android", abi)
+        if (profile == "release") args.add("--release")
+        commandLine(args)
+        val ndkDirectory = providers.environmentVariable("ANDROID_NDK_HOME")
+            .orElse(ndkPath.map { it.asFile.absolutePath })
+        doFirst { environment("ANDROID_NDK_HOME", ndkDirectory.get()) }
+        val prefixVariable = if (abi == "arm64-v8a") "PICTSUMU_ANDROID_ARM64_PREFIX" else "PICTSUMU_ANDROID_X86_64_PREFIX"
+        val triplet = if (abi == "arm64-v8a") "arm64-android" else "x64-android"
+        val defaultVcpkgRoot = rootProject.layout.projectDirectory.dir("vcpkg").asFile.absolutePath
+        val defaultPrefix = providers.environmentVariable("VCPKG_ROOT").orElse(defaultVcpkgRoot)
+            .map { root -> file("$root/installed/$triplet").absolutePath }
+        val nativePrefix = providers.environmentVariable(prefixVariable).orElse(defaultPrefix)
+        inputs.property("nativePrefix", nativePrefix)
+        inputs.files(nativePrefix.map { prefix -> listOf(
+            file("$prefix/include/ft2build.h"), file("$prefix/include/freetype/freetype.h"), file("$prefix/lib/libfreetype.a"),
+            file("$prefix/include/png.h"), file("$prefix/include/jpeglib.h"),
+            file("$prefix/include/webp/decode.h"), file("$prefix/include/webp/encode.h"),
+            file("$prefix/lib/libpng16.a"), file("$prefix/lib/libjpeg.a"), file("$prefix/lib/libwebp.a"),
+            file("$prefix/lib/libsharpyuv.a"),
+        ) })
+        inputs.property("ndkDirectory", ndkDirectory)
+        inputs.files(fileTree(rootProject.file("renderer")) { exclude("target/**") })
+        outputs.file(rootProject.file("renderer/target/$target/$profile/libpictsumu_renderer_android.a"))
+    }
+} }
+tasks.configureEach {
+    if (name.startsWith("configureCMake") || name.startsWith("buildCMake")) {
+        dependsOn(rustBuilds.getValue(if (name.contains("Debug")) "debug" else "release"))
+    }
+}

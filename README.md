@@ -1,0 +1,65 @@
+# PicTsumu（仮称）
+
+画像連結アプリ。
+
+**現在は開発の早期段階です。**
+
+仕様は [IDEA.md](IDEA.md)、実装計画は [PLAN.md](PLAN.md)、作業記録は [HISTORY.md](HISTORY.md) を参照。
+
+コマンドラインでの画像生成は [PicTsumu CLI](docs/PicTsumuCli.md) を参照。
+
+---
+## ビルド
+
+- [Ubuntu でのビルド](docs/BuildOnUbuntu.md)
+- [Windows でのビルド](docs/BuildOnWindows.md)（未記載）
+
+## 配布パッケージ
+
+### Desktop の配布ディレクトリ
+
+Linux x64 では、[Ubuntu のビルド要件](docs/BuildOnUbuntu.md) を準備したうえで次を実行する。Gradle が Cargo を実行して CLI の最適化版をビルドし、アプリと一緒に配置する。
+
+```sh
+./gradlew :appJvm:createDistributable
+appJvm/build/compose/binaries/main/app/appJvm/bin/appJvm
+```
+
+配布ディレクトリに CLI が含まれ、アプリはカレントディレクトリに依存せずこれを呼び出す。CLI は Linux のシステムライブラリに動的リンクするため、配布先にも対応する libpng・libjpeg・libwebp・FreeType・zlib などと互換性のある libc が必要。必要な共有ライブラリはビルドした CLI を `ldd` で確認できる。任意の Linux 環境での互換性は未検証。
+
+Windows x64 の配布ディレクトリも Windows 上で同じ Gradle タスクを実行して生成する。Windows 向けの Rust・C コンパイラと必要なライブラリを別途用意する必要がある。別のビルド済み CLI を同梱する場合は `-PpictsumuRenderer=<実行ファイルのパス>` を指定する。この場合は Cargo による自動ビルドを省略する。Windows 上でのビルド・同梱と実行は未検証。現時点で配布対象として設定したのは Windows／Linux x64 のみ。
+
+C ライブラリは事前に用意する。Cargo は必要な Rust クレートを取得する。`createReleaseDistributable` は Compose の ProGuard 依存が別途必要で、この環境のオフライン検証では未取得のため未実施。
+
+`core`・`cli`・`android` は Cargo Package、`codecs`・`render` は `core` 内の Rust module。render・thumbnail の要求処理と共通処理は `render/` に置く。`common`・`appAndroid`・`appJvm` は Gradle モジュール。Android の JNI 入口は `appAndroid/src/main/cpp` にあり、Gradle と NDK／CMake が Rust の静的ライブラリをリンクする。
+
+自動試験・静的検査の実行方法と実施状況は [自動試験計画](docs/自動試験計画.md#実行手順) を参照する。
+
+`./picTsumu --version` と `./picTsumuCli --version` はバージョンを表示して終了する。JVM のバージョンは `common` の `AppVersion.versionName` で定義し、Android の `versionName` と揃える。
+
+### ビルド設定の共有
+
+`build-logic` は composite build の Gradle プラグインを提供し、`common/src/buildConfig/java` のソースをビルド設定と `commonMain` で共有する。Android の `versionCode` と `versionName` は `AppVersion.kt` の同名プロパティを参照する。変更後は `./gradlew :appAndroid:tasks :common:compileKotlinDesktop checkKotlinDeclarationOrder` でプラグインの解決と共通コードのコンパイルを確認できる。
+
+### 計測の検証
+
+`./gradlew :common:desktopTest :appJvm:test :appAndroid:testDebugUnitTest checkKotlinDeclarationOrder` で共通・Desktop・Android ホスト単体テストと Kotlin 宣言順を確認できる。`PostHogTelemetryTest` は送信設定と例外形式を、`PostHogModuleTest` はローカル HTTP サーバーまでの送信を確認する。Android の画面と設定値の反映は端末接続後に `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.TelemetrySettingsUiTest` で確認できる。
+
+Android の前面状態と送信待機は `./gradlew :appAndroid:testDebugUnitTest --tests '*ForegroundComponentsTest'` で確認する。独自送信の Room キューとバッチ制限は `./gradlew :common:desktopTest --tests '*PostHogCaptureApiTest'` で検証する。Android の Room 再読込は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.TelemetryRoomQueueTest` で確認する。
+
+JVM・Android ホストの単体テストでは MockK を利用できる。
+
+CLI の DI と送信設定は `./gradlew :cliJvm:test --tests '*CliModuleTest'` で検証する。
+
+PostHog EU への合成イベント・例外の確認は明示的な指定時のみ行う。Desktop は `PICTSUMU_POSTHOG_PROBE=<識別子> ./gradlew :appJvm:test --tests '*DesktopTelemetryLiveTest'`、Android は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.TelemetryLiveProbeTest -Pandroid.testInstrumentationRunnerArguments.pictsumuPosthogProbe=<識別子>` を使う。実プロジェクトに試験データが記録される。
+
+
+アーカイブ設定の変更は `./gradlew :common:desktopTest :appJvm:test :cliJvm:test :appAndroid:compileDebugAndroidTestKotlin checkKotlinDeclarationOrder` で検証できる。Android 端末またはエミュレーター接続時は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.AndroidArchiveRestoreTest` で復元を確認できる。
+
+## OSS 情報の生成
+
+Python 3 で `python3 scripts/generate-oss-info.py` を実行すると、Gradle の依存レポートから Android 製品版・Desktop・CLI の runtime 依存を列挙し、Google Maven と Maven Central の POM を読み取ってAndroid の `res/raw/gradle_dependencies.json` と Desktop・CLI の `gradle-dependencies.json` を更新する。Android では `R.raw.gradle_dependencies` から参照できる。Gradle 依存の表示用 `title` は `group:artifact` とし、POM の名前は `name` に保持する。Gradle の依存解決だけをオフラインで行う場合は `--offline-gradle` を指定する。POM 取得結果は `cache/oss-poms/` に URL ごとに保存し、１時間以内は再利用する。生成テストは `python3 -m unittest discover -s scripts -p 'test_generate_oss_info.py'`。
+
+Desktop の runtime 依存は Gradle 実行ホストの OS に依存するため、各配布対象で生成してからビルドする。対象は Gradle の runtime 依存であり、Rust・C のネイティブ依存は含まれない。POM に記載されたライセンス名・URL はそのまま収録するため、ライセンス本文や個別の表示・同梱条件は別途確認する。
+
+Android の OSS 情報画面は、端末接続後 `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.OssInfoUiTest` で確認できる。

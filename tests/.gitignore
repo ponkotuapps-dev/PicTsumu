@@ -1,0 +1,7 @@
+# Python の実行・テスト時に生成されるキャッシュ
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/

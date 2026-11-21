@@ -1,0 +1,134 @@
+package dev.ponkotuapps.picTsumu.common.ui
+
+import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.assertions.throwables.shouldThrow
+
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+
+class PicTsumuUiStateTest : FreeSpec() {
+    init {
+        "cleanup warnings retain earlier paths and reasons" {
+            val state = PicTsumuUiState()
+            state.addCleanupWarning("/first" to "first error")
+            state.addCleanupWarning("/second" to "second error")
+            state.cleanupWarning shouldBe ("/first" to "first error")
+            state.dismissCleanupWarning()
+            state.cleanupWarning shouldBe ("/second" to "second error")
+            state.dismissCleanupWarning()
+            state.cleanupWarning shouldBe null
+            state.addCleanupWarning("/third" to "third error")
+            state.cleanupWarning shouldBe ("/third" to "third error")
+        }
+        "invalid folder draft does not overwrite committed output settings" {
+            val state = PicTsumuUiState()
+            state.updateOutputFolder("trip/2026")
+            state.table.output.androidRelativeFolder shouldBe "trip/2026"
+            state.updateOutputFolder("../invalid")
+            state.outputFolder shouldBe "../invalid"
+            state.table.output.androidRelativeFolder shouldBe "trip/2026"
+        }
+        "selecting any part of a merge toggles the representative" {
+            val table = ProjectTable(0, 3, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")), listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(1, 0))))
+            val state = PicTsumuUiState(table)
+            state.startSelection()
+            state.toggleSelection(2, 0)
+            state.selectedCells shouldBe setOf(ProjectTable.Point(1, 0))
+            state.toggleSelection(1, 0)
+            state.selectedCells shouldBe emptySet()
+            state.selecting shouldBe true
+        }
+        "selection stays active when its last cell is deselected" {
+            val state = PicTsumuUiState()
+            state.startSelection()
+            state.toggleSelection(0, 0)
+            state.toggleSelection(0, 0)
+            state.selecting shouldBe true
+            state.selectedCells shouldBe emptySet()
+            state.endSelection()
+            state.selecting shouldBe false
+            state.updateBusyReason(BusyReason.SAVING)
+            shouldThrow<IllegalStateException> { state.startSelection() }
+        }
+        "committedTableReplacesStateOnlyWhenIdle" {
+            val state = PicTsumuUiState()
+            val committed = state.table.copy(revision = 1, cells = listOf(ProjectTable.Cell(0, 0, "/image")))
+            state.updateBusyReason(BusyReason.SAVING)
+            shouldThrow<IllegalStateException> { state.replaceTable(committed) }
+            (state.table.cells.isEmpty()) shouldBe true
+            state.clearBusyReason(BusyReason.SAVING)
+            state.replaceTable(committed)
+            (state.table) shouldBe (committed)
+            (state.outputName) shouldBe (committed.output.nameTemplate)
+        }
+        "tabChangesAndProcessingPreserveTableAndSettings" {
+            val state = PicTsumuUiState()
+            state.select(Screen.Save)
+            state.updateOutputName("example")
+            state.select(Screen.Table)
+            state.select(Screen.Save)
+            (state.outputName) shouldBe ("example")
+            (state.table.output.nameTemplate) shouldBe ("example")
+            (state.table.columns) shouldBe (1)
+            state.updateBusyReason(BusyReason.SAVING)
+            shouldThrow<IllegalStateException> { state.updateOutputName("changed") }
+            (state.table.output.nameTemplate) shouldBe ("example")
+            state.clearBusyReason(BusyReason.SAVING)
+            state.updateOutputName("")
+            (state.outputName) shouldBe ("")
+            (state.table.output.nameTemplate) shouldBe ("example")
+        }
+        "busy reasons gate editing and stale completions cannot clear another operation" {
+            val state = PicTsumuUiState()
+            state.busyReason shouldBe BusyReason.IDLE
+            for (reason in BusyReason.entries.filter { it != BusyReason.IDLE }) {
+                state.updateBusyReason(reason)
+                state.isBusy shouldBe true
+                shouldThrow<IllegalStateException> { state.updateOutputName("not allowed") }
+                state.clearBusyReason(BusyReason.IDLE)
+                state.busyReason shouldBe reason
+                state.clearBusyReason(reason)
+                state.isBusy shouldBe false
+            }
+        }
+        "loading rejects every other busy reason without changing state" {
+            for (reason in BusyReason.entries.filter { it != BusyReason.IDLE && it != BusyReason.LOADING }) {
+                val state = PicTsumuUiState()
+                state.updateOutputName("preserve")
+                state.updateBusyReason(reason)
+                val before = state.snapshot.value
+                shouldThrow<IllegalStateException> { state.beginLoading() }
+                state.snapshot.value shouldBe before
+            }
+        }
+        "loading can start from idle or an existing loading reservation" {
+            val state = PicTsumuUiState()
+            state.beginLoading()
+            state.busyReason shouldBe BusyReason.LOADING
+            state.beginLoading()
+            state.busyReason shouldBe BusyReason.LOADING
+            state.loadStatus shouldBe LoadStatus.LOADING
+            state.completeLoading(ProjectTable(0, 1, 1, emptyList(), emptyList()))
+            state.busyReason shouldBe BusyReason.IDLE
+            state.isBusy shouldBe false
+        }
+        "loading and failed projects reject edits while retaining the save state" {
+            val state = PicTsumuUiState()
+            state.setSaveState(SaveState.Running)
+            state.beginSave()
+            state.reportSaveProgress(4, 10)
+            state.beginLoading()
+            state.loadStatus shouldBe LoadStatus.LOADING
+            shouldThrow<IllegalStateException> { state.updateOutputName("new") }
+            state.failLoading()
+            state.loadStatus shouldBe LoadStatus.FAILED
+            shouldThrow<IllegalStateException> { state.startSelection() }
+            val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/image")), emptyList())
+            state.completeLoading(table)
+            state.loadStatus shouldBe LoadStatus.READY
+            state.table shouldBe table
+            state.saveState.value shouldBe SaveState.Running
+            state.saveProgress.value.row shouldBe 4L
+        }
+    }
+}

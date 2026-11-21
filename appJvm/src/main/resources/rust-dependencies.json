@@ -1,0 +1,460 @@
+{
+  "schemaVersion": 1,
+  "dependencies": [
+    {
+      "title": "anstream",
+      "version": "1.0.0",
+      "name": "anstream",
+      "description": "IO stream adapters for writing colored text that will gracefully degrade according to your terminal's capabilities.",
+      "url": "https://github.com/rust-cli/anstyle.git",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "anstyle",
+      "version": "1.0.14",
+      "name": "anstyle",
+      "description": "ANSI text styling",
+      "url": "https://github.com/rust-cli/anstyle.git",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "anstyle-parse",
+      "version": "1.0.0",
+      "name": "anstyle-parse",
+      "description": "Parse ANSI Style Escapes",
+      "url": "https://github.com/rust-cli/anstyle.git",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "anstyle-query",
+      "version": "1.1.5",
+      "name": "anstyle-query",
+      "description": "Look up colored console capabilities",
+      "url": "https://github.com/rust-cli/anstyle.git",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "bitflags",
+      "version": "2.13.2",
+      "name": "bitflags",
+      "description": "A macro to generate structures which behave like bitflags.\n",
+      "url": "https://github.com/bitflags/bitflags",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "block-buffer",
+      "version": "0.12.1",
+      "name": "block-buffer",
+      "description": "Buffer types for block processing of data",
+      "url": "https://github.com/RustCrypto/utils",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "cfg-if",
+      "version": "1.0.5",
+      "name": "cfg-if",
+      "description": "A macro to ergonomically define an item depending on a large number of #[cfg]\nparameters. Structured like an if-else chain, the first matching branch is the\nitem that gets emitted.\n",
+      "url": "https://github.com/rust-lang/cfg-if",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "clap",
+      "version": "4.6.7",
+      "name": "clap",
+      "description": "A simple to use, efficient, and full-featured Command Line Argument Parser",
+      "url": "https://github.com/clap-rs/clap",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "clap_builder",
+      "version": "4.6.7",
+      "name": "clap_builder",
+      "description": "A simple to use, efficient, and full-featured Command Line Argument Parser",
+      "url": "https://github.com/clap-rs/clap",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "clap_lex",
+      "version": "1.1.1",
+      "name": "clap_lex",
+      "description": "Minimal, flexible command line parser",
+      "url": "https://github.com/clap-rs/clap",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "colorchoice",
+      "version": "1.0.5",
+      "name": "colorchoice",
+      "description": "Global override of color control",
+      "url": "https://github.com/rust-cli/anstyle.git",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "cpufeatures",
+      "version": "0.3.1",
+      "name": "cpufeatures",
+      "description": "Lightweight runtime CPU feature detection for aarch64, loongarch64, and x86/x86_64 targets,\nwith no_std support and support for mobile targets including Android and iOS\n",
+      "url": "https://github.com/RustCrypto/utils",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "crypto-common",
+      "version": "0.2.2",
+      "name": "crypto-common",
+      "description": "Common traits used by cryptographic algorithms",
+      "url": "https://github.com/RustCrypto/traits",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "ctrlc",
+      "version": "3.5.2",
+      "name": "ctrlc",
+      "description": "Easy Ctrl-C handler for Rust projects",
+      "url": "https://github.com/Detegr/rust-ctrlc",
+      "licenses": [
+        {
+          "name": "MIT/Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "digest",
+      "version": "0.11.3",
+      "name": "digest",
+      "description": "Traits for cryptographic hash functions and message authentication codes",
+      "url": "https://github.com/RustCrypto/traits",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "hybrid-array",
+      "version": "0.4.15",
+      "name": "hybrid-array",
+      "description": "Hybrid typenum-based and const generic array types designed to provide the\nflexibility of typenum-based expressions while also allowing interoperability\nand a transition path to const generics\n",
+      "url": "https://github.com/RustCrypto/hybrid-array",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "is_terminal_polyfill",
+      "version": "1.70.2",
+      "name": "is_terminal_polyfill",
+      "description": "Polyfill for `is_terminal` stdlib feature for use with older MSRVs",
+      "url": "https://github.com/polyfill-rs/is_terminal_polyfill",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "itoa",
+      "version": "1.0.19",
+      "name": "itoa",
+      "description": "Fast integer primitive to string conversion",
+      "url": "https://github.com/dtolnay/itoa",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "json5",
+      "version": "1.3.7",
+      "name": "json5",
+      "description": "A Rust JSON5 serializer and deserializer which speaks Serde.",
+      "url": "https://github.com/callum-oakley/json5-rs",
+      "licenses": [
+        {
+          "name": "MIT",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "libc",
+      "version": "0.2.191",
+      "name": "libc",
+      "description": "Raw FFI bindings to platform libraries like libc.",
+      "url": "https://github.com/rust-lang/libc",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "memchr",
+      "version": "2.8.3",
+      "name": "memchr",
+      "description": "Provides extremely fast (uses SIMD on x86_64, aarch64 and wasm32) routines for\n1, 2 or 3 byte search and single substring search.\n",
+      "url": "https://github.com/BurntSushi/memchr",
+      "licenses": [
+        {
+          "name": "Unlicense OR MIT",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "moxcms",
+      "version": "0.9.2",
+      "name": "moxcms",
+      "description": "Simple Color Management in Rust",
+      "url": "https://github.com/awxkee/moxcms",
+      "licenses": [
+        {
+          "name": "BSD-3-Clause OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "nix",
+      "version": "0.31.3",
+      "name": "nix",
+      "description": "Rust friendly bindings to *nix APIs",
+      "url": "https://github.com/nix-rust/nix",
+      "licenses": [
+        {
+          "name": "MIT",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "num-traits",
+      "version": "0.2.19",
+      "name": "num-traits",
+      "description": "Numeric traits for generic mathematics",
+      "url": "https://github.com/rust-num/num-traits",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "pxfm",
+      "version": "0.1.30",
+      "name": "pxfm",
+      "description": "Fast and accurate math",
+      "url": "https://github.com/awxkee/pxfm",
+      "licenses": [
+        {
+          "name": "BSD-3-Clause OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "serde",
+      "version": "1.0.229",
+      "name": "serde",
+      "description": "A generic serialization/deserialization framework",
+      "url": "https://serde.rs",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "serde_core",
+      "version": "1.0.229",
+      "name": "serde_core",
+      "description": "Serde traits only, with no support for derive -- use the `serde` crate instead",
+      "url": "https://serde.rs",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "serde_json",
+      "version": "1.0.154",
+      "name": "serde_json",
+      "description": "A JSON serialization file format",
+      "url": "https://github.com/serde-rs/json",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "sha2",
+      "version": "0.11.1",
+      "name": "sha2",
+      "description": "Pure Rust implementation of the SHA-2 hash function family\nincluding SHA-224, SHA-256, SHA-384, and SHA-512.\n",
+      "url": "https://github.com/RustCrypto/hashes",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "strsim",
+      "version": "0.11.1",
+      "name": "strsim",
+      "description": "Implementations of string similarity metrics. Includes Hamming, Levenshtein,\nOSA, Damerau-Levenshtein, Jaro, Jaro-Winkler, and Sørensen-Dice.\n",
+      "url": "https://github.com/rapidfuzz/strsim-rs",
+      "licenses": [
+        {
+          "name": "MIT",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "typenum",
+      "version": "1.20.1",
+      "name": "typenum",
+      "description": "Typenum is a Rust library for type-level numbers evaluated at\n    compile time. It currently supports bits, unsigned integers, and signed\n    integers. It also provides a type-level array of type-level numbers, but its\n    implementation is incomplete.",
+      "url": "https://github.com/paholg/typenum",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "ucd-trie",
+      "version": "0.1.7",
+      "name": "ucd-trie",
+      "description": "A trie for storing Unicode codepoint sets and maps.\n",
+      "url": "https://github.com/BurntSushi/ucd-generate",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "unicode-segmentation",
+      "version": "1.13.3",
+      "name": "unicode-segmentation",
+      "description": "This crate provides Grapheme Cluster, Word and Sentence boundaries\naccording to Unicode Standard Annex #29 rules.\n",
+      "url": "https://github.com/unicode-rs/unicode-segmentation",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "utf8parse",
+      "version": "0.2.2",
+      "name": "utf8parse",
+      "description": "Table-driven UTF-8 parser",
+      "url": "https://github.com/alacritty/vte",
+      "licenses": [
+        {
+          "name": "Apache-2.0 OR MIT",
+          "url": null
+        }
+      ]
+    },
+    {
+      "title": "zmij",
+      "version": "1.0.23",
+      "name": "zmij",
+      "description": "A double-to-string conversion algorithm based on Schubfach and xjb",
+      "url": "https://github.com/dtolnay/zmij",
+      "licenses": [
+        {
+          "name": "MIT",
+          "url": null
+        }
+      ]
+    }
+  ]
+}
