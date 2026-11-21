@@ -5,34 +5,110 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>PicTsumu</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <style>
-    :root { color: #222520; background: #f4f3ec; font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; }
+    :root { color: #000; background: #fff; font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100svh; }
-    .page { min-height: 100svh; padding: clamp(24px, 5vw, 72px); display: flex; flex-direction: column; }
-    header, footer { display: flex; justify-content: space-between; align-items: center; }
-    header { border-top: 1px solid currentColor; padding-top: 14px; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
-    .mark { width: 18px; height: 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; transform: rotate(-8deg); }
-    .mark i { background: #556a55; } .mark i:nth-child(2) { background: #c88769; } .mark i:nth-child(3) { background: #d4b66f; }
-    main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-block: 80px; }
-    h1 { font-size: clamp(64px, 15vw, 220px); letter-spacing: -.075em; line-height: .88; margin: 0 0 .35em -.06em; font-weight: 700; overflow-wrap: anywhere; }
-    .status { display: flex; gap: 12px; align-items: center; font-size: clamp(15px, 1.4vw, 19px); margin: 0; }
-    .status::before { content: ""; width: 9px; height: 9px; background: #c88769; border-radius: 50%; flex: none; }
-    footer { border-bottom: 1px solid currentColor; padding-bottom: 14px; font-size: 12px; }
-    @media (max-width: 380px) { h1 { font-size: clamp(48px, 16vw, 60px); } }
+    .page { min-height: 100svh; padding-inline: clamp(24px, 5.5vw, 88px); display: flex; flex-direction: column; }
+    header { min-height: 96px; display: flex; align-items: center; justify-content: flex-end; }
+    .languages:not([hidden]) { display: flex; align-items: center; font-size: .875rem; }
+    .languages button {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 6px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    .languages button[aria-pressed="true"] { font-weight: 700; }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding-block: clamp(40px, 12vh, 120px);
+    }
+    .icon { inline-size: min(100%, clamp(256px, 40vw, 480px)); block-size: auto; margin-bottom: clamp(24px, 4vw, 48px); }
+    h1 {
+      font-size: clamp(2.75rem, 15vw, 13.75rem);
+      letter-spacing: -.075em;
+      line-height: .95;
+      margin: 0 0 .3em;
+      overflow-wrap: anywhere;
+    }
+    .status { font-size: clamp(1rem, 1.4vw, 1.2rem); margin: 0; }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 24px 0 30px;
+      border-top: 1px solid #b9bbb0;
+      font-size: .8125rem;
+      line-height: 1.5;
+    }
+    footer p { margin: 0; }
+    footer time { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    footer a { color: inherit; text-underline-offset: .2em; overflow-wrap: anywhere; }
+    button:focus-visible, a:focus-visible { outline: 2px solid #dd542f; outline-offset: 4px; }
+    @media (max-width: 600px) {
+      header { min-height: 76px; }
+      footer { flex-direction: column; }
+    }
   </style>
-  <script>
-    if ((navigator.languages || [navigator.language]).some(language => language.toLowerCase().startsWith('ja'))) document.documentElement.lang = 'ja';
-    document.addEventListener('DOMContentLoaded', () => {
-      if (document.documentElement.lang === 'ja') document.querySelector('.status').textContent = '準備中';
-    });
-  </script>
 </head>
 <body>
   <div class="page">
-    <header><span>PicTsumu</span><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></header>
-    <main><h1>PicTsumu</h1><p class="status">Under construction</p></main>
-    <footer><span>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></span><time datetime="2026-11-18T22:00:41+09:00">2026-11-18T22:00:41+09:00</time></footer>
+    <header>
+      <nav class="languages" aria-label="Language" hidden>
+        <button type="button" lang="ja" data-lang="ja" aria-pressed="false">日本語</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" lang="en" data-lang="en" aria-pressed="true">EN</button>
+      </nav>
+    </header>
+    <main>
+      <img class="icon" src="./wordmark-icon-1024.png" width="1024" height="1024" alt="">
+      <h1>PicTsumu</h1>
+      <p class="status" data-ja="準備中">Under construction</p>
+    </main>
+    <footer>
+      <p><span data-ja="更新日時">Updated</span> <time datetime="2026-11-21T23:57:42+09:00">2026-11-21T23:57:42+09:00</time></p>
+      <p>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></p>
+      <p><span data-ja="連絡先">Contact</span> <a href="mailto:jinz@ponkotuapps.dev">jinz@ponkotuapps.dev</a></p>
+    </footer>
   </div>
+  <script>
+    const url = new URL(window.location.href);
+    const requestedLanguage = url.searchParams.get('la');
+    const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
+    const browserUsesJapanese = browserLanguages.some(language => /^ja(?:-|$)/i.test(language));
+    const language = requestedLanguage === 'ja' || requestedLanguage === 'en'
+      ? requestedLanguage
+      : browserUsesJapanese ? 'ja' : 'en';
+
+    const languageNav = document.querySelector('.languages');
+    if (language === 'ja') {
+      document.documentElement.lang = 'ja';
+      languageNav.setAttribute('aria-label', '表示言語');
+      for (const element of document.querySelectorAll('[data-ja]')) {
+        element.textContent = element.dataset.ja;
+      }
+    }
+
+    for (const button of languageNav.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.lang === language));
+      button.addEventListener('click', () => {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('la', button.dataset.lang);
+        window.location.assign(nextUrl.href);
+      });
+    }
+    languageNav.hidden = false;
+  </script>
 </body>
 </html>
