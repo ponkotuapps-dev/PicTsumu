@@ -64,7 +64,7 @@ cargo run --manifest-path renderer/Cargo.toml -p xtask -- build windows --releas
 Get-ChildItem .\appJvm\build\compose\binaries\main\app -Recurse -Filter '*.exe'
 ```
 
-起動ファイルは `appJvm/build/compose/binaries/main/app/appJvm/appJvm.exe`。画像を追加して PNG を保存し、配布ディレクトリからの動作を確認できる。配布先での依存関係は、同梱されたレンダラー EXE を対象に MinGW の `objdump -p <EXE のパス>` の `DLL Name` を確認し、開発ツールのない Windows でも起動と保存を確認する。`createDistributable` の成果物はアプリと実行環境を含むディレクトリ。MSI／EXE インストーラーの作成は [PLAN.md の P6](../PLAN.md#p6-配布パッケージ作成) を参照。
+起動ファイルは `appJvm/build/compose/binaries/main/app/PicTsumu/PicTsumu.exe`。画像を追加して PNG を保存し、配布ディレクトリからの動作を確認できる。配布先での依存関係は、同梱されたレンダラー EXE を対象に MinGW の `objdump -p <EXE のパス>` の `DLL Name` を確認し、開発ツールのない Windows でも起動と保存を確認する。`createDistributable` の成果物はアプリと実行環境を含むディレクトリ。MSI／EXE インストーラーの作成は [PLAN.md の P6](../PLAN.md#p6-配布パッケージ作成) を参照。
 
 ## Fat JAR と renderer のローカルデプロイ
 

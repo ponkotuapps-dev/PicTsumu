@@ -22,7 +22,7 @@ Linux x64 では、[Ubuntu のビルド要件](docs/BuildOnUbuntu.md) を準備�
 
 ```sh
 ./gradlew :appJvm:createDistributable
-appJvm/build/compose/binaries/main/app/appJvm/bin/appJvm
+appJvm/build/compose/binaries/main/app/PicTsumu/bin/PicTsumu
 ```
 
 配布ディレクトリに CLI が含まれ、アプリはカレントディレクトリに依存せずこれを呼び出す。CLI は Linux のシステムライブラリに動的リンクするため、配布先にも対応する libpng・libjpeg・libwebp・FreeType・zlib などと互換性のある libc が必要。必要な共有ライブラリはビルドした CLI を `ldd` で確認できる。任意の Linux 環境での互換性は未検証。
