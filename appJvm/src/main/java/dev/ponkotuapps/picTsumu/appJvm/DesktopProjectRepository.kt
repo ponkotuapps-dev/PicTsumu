@@ -184,7 +184,8 @@ internal class DesktopProjectRepository(private val root: Path, private val rend
     /** The source stream remains owned by the caller. */
     @Synchronized fun importAt(input: InputStream, x: Int, y: Int, maxBytes: Long = MAX_IMPORT_BYTES,
         onBytesCopied: (Long) -> Unit = {}, isCancelled: () -> Boolean = { false },
-        control: DesktopImportControl? = null, onCopyFinished: (Long) -> Unit = {}): ProjectTable {
+        control: DesktopImportControl? = null, onThumbnailProgress: (DesktopRender.Progress) -> Unit = {},
+        onCopyFinished: (Long) -> Unit = {}): ProjectTable {
         require(maxBytes > 0)
         fun checkCancelled() {
             if (Thread.currentThread().isInterrupted || isCancelled()) throw DesktopImportCancelledException()
@@ -237,7 +238,7 @@ internal class DesktopProjectRepository(private val root: Path, private val rend
                     put("maxWidth", 256); put("maxHeight", 256)
                 }
                 checkCancelled()
-                val job = renderer.startThumbnailJson(spec.toString())
+                val job = renderer.startThumbnailJson(spec.toString(), onThumbnailProgress)
                 control?.attachThumbnail(job::cancel)
                 val snapshot = try { job.await() } finally { control?.detachThumbnail() }
                 if (snapshot.protocolError != null) throw IOException("thumbnail generation failed: ${snapshot.protocolError}")

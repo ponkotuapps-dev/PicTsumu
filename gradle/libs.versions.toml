@@ -31,6 +31,7 @@ sqliteBundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqli
 composeFoundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "jetbrainsCompose" }
 composeMaterial3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
 composeResources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "jetbrainsCompose" }
+composeUiTest = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "jetbrainsCompose" }
 kotlinxCoroutinesSwing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
 kotlinxCoroutinesAndroid = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 koinAndroid = { module = "io.insert-koin:koin-android", version.ref = "koin" }

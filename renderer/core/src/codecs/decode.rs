@@ -89,6 +89,9 @@ pub(crate) fn decode_to_tiles(
     work_dir: &Path,
     cancel: Option<&cancel::CancelToken>,
 ) -> io::Result<()> {
+    // The native codecs create backing files with Win32 calls.
+    #[cfg(windows)]
+    let work_dir = &work_dir.canonicalize()?;
     let path = native_path(work_dir)?;
     let callback = cancel.map(|_| is_cancelled as extern "C" fn(*mut std::ffi::c_void) -> i32);
     let context = cancel.map_or(std::ptr::null_mut(), |token| {
@@ -213,6 +216,31 @@ mod tests {
         drop(png);
         assert_eq!(rows, [0, 0, 0, 255, 1, 0, 0, 255]);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn adam7_uses_a_long_windows_work_path() {
+        let parent =
+            std::env::temp_dir().join(format!("pictsumu-long-decode-{}", std::process::id()));
+        let work = parent
+            .join("画像".repeat(16))
+            .join("a".repeat(110))
+            .join("b".repeat(110));
+        fs::create_dir_all(&work).unwrap();
+        let path = parent.join("input.png");
+        fs::write(
+            &path,
+            include_bytes!("../../../../tests/fixtures/rgb8-adam7.png"),
+        )
+        .unwrap();
+        let input = File::open(path).unwrap();
+        let (tiles, _) =
+            crate::codecs::load_png::load_png(&input, &work, 1024 * 1024, 4096, None).unwrap();
+        drop(tiles);
+        drop(input);
+        assert_eq!(fs::read_dir(&work).unwrap().count(), 0);
+        fs::remove_dir_all(parent).unwrap();
     }
 
     #[test]

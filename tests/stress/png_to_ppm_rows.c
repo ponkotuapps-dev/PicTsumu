@@ -2,9 +2,16 @@
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
+#ifdef _WIN32
+    if (_setmode(_fileno(stdout), _O_BINARY) < 0) { perror("_setmode"); return 1; }
+#endif
     FILE *input = fopen(argv[1], "rb");
     if (!input) { perror("fopen"); return 1; }
     png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);

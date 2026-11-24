@@ -57,6 +57,17 @@ enum RecordStatus {
     Invalid,
 }
 
+// Windows enforces the byte-range lock on reads through other handles.
+#[cfg(test)]
+pub(super) fn read_locked_file(mut file: &File) -> io::Result<String> {
+    use std::io::{Seek, SeekFrom};
+
+    file.seek(SeekFrom::Start(0))?;
+    let mut contents = String::new();
+    file.read_to_string(&mut contents)?;
+    Ok(contents)
+}
+
 /// 管理領域の記録を１件ずつロックして渡し、各処理の完了後に解放する。
 /// 処理関数は回収した場合に true、対象外として残した場合に false を返す。
 /// 取得・処理の失敗は対象のパスとともに通知してから、残りの処理を続ける。
@@ -244,6 +255,11 @@ fn sync_directory(_path: &Path) -> io::Result<()> {
 }
 
 impl OutputJournal {
+    #[cfg(test)]
+    pub(super) fn read_locked_record(&self) -> io::Result<String> {
+        read_locked_file(&self.file)
+    }
+
     /// 呼出し側が一意に選んだ staging の絶対パスを、新規記録として同期する。
     /// `work_dir` はアプリが管理するディレクトリでなければならない。
     pub fn create(work_dir: &Path, staging: &Path) -> io::Result<Self> {
@@ -603,7 +619,7 @@ mod tests {
         assert!(second_handle.try_lock().is_err());
         assert!(OutputJournal::create(&root, &stage).is_err());
         let stored: serde_json::Value =
-            serde_json::from_slice(&fs::read(&record).unwrap()).unwrap();
+            serde_json::from_str(&first.read_locked_record().unwrap()).unwrap();
         assert_eq!(stored["version"], 1);
         assert_eq!(stored["staging"], stage.to_str().unwrap());
         drop(first);

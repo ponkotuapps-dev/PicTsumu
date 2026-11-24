@@ -317,6 +317,8 @@ fun main(args: Array<String>) {
                         saving = saveState is SaveState.Running,
                         onCancel = if (saveState is SaveState.Running) controller::cancel else null,
                         importCopiedBytes = controller.importCopiedBytes,
+                        importGeneratingThumbnail = controller.importGeneratingThumbnail,
+                        importThumbnailProgress = controller.importThumbnailProgress,
                         onCancelImport = if (controller.importCopiedBytes != null && !controller.importCancelling) controller::cancelImport else null,
                         progress = if (saveState is SaveState.Running) saveProgress.row to saveProgress.total else null,
                         processLog = saveProgress.log,

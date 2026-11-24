@@ -42,7 +42,8 @@ fun main(args: Array<String>) {
         val factory = KtPsiFactory(environment.project, false)
         val errors = mutableListOf<String>()
         for (filename in args) {
-            val source = Files.readString(Path.of(filename))
+            // PSI expects normalized line separators, including in Windows checkouts.
+            val source = Files.readString(Path.of(filename)).replace("\r\n", "\n").replace('\r', '\n')
             val file = factory.createFile(source)
             file.accept(object : KtTreeVisitorVoid() {
                 override fun visitClassOrObject(owner: KtClassOrObject) {

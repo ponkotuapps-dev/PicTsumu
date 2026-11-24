@@ -26,7 +26,11 @@ internal class DesktopPreviewWork private constructor(
             try {
                 channel = FileChannel.open(directory.resolve("owner.lock"), StandardOpenOption.CREATE_NEW,
                     StandardOpenOption.READ, StandardOpenOption.WRITE)
-                lock = channel.tryLock(0, Long.MAX_VALUE, true) ?: throw IOException("Preview work is locked")
+                // Windows also blocks writes by the holder of a shared lock.
+                // The renderer's whole-file lock still overlaps this range.
+                val lockStart = MAGIC.size.toLong()
+                lock = channel.tryLock(lockStart, Long.MAX_VALUE - lockStart, true)
+                    ?: throw IOException("Preview work is locked")
                 if (!lock.isShared) throw IOException("Shared preview locks are unavailable")
                 val bytes = ByteBuffer.wrap(MAGIC)
                 while (bytes.hasRemaining()) channel.write(bytes)

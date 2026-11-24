@@ -69,6 +69,8 @@
     <string name="processing">処理中</string>
     <string name="importing_image">画像を取り込み中</string>
     <string name="import_copied_bytes">%1$s バイトをコピーしました</string>
+    <string name="import_generating_thumbnail">サムネイルを生成しています…</string>
+    <string name="import_thumbnail_rows">サムネイルの行 %1$s / %2$s</string>
     <string name="import_cancelling">中止しています…</string>
     <string name="shared_image_select_cell">共有された画像を配置する空セルまたは追加ボタンを選んでください。</string>
     <string name="shared_image_place">画像を配置</string>

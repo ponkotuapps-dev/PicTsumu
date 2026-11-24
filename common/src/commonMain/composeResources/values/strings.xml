@@ -69,6 +69,8 @@
     <string name="processing">Processing</string>
     <string name="importing_image">Importing image</string>
     <string name="import_copied_bytes">Copied %1$s bytes</string>
+    <string name="import_generating_thumbnail">Generating thumbnail…</string>
+    <string name="import_thumbnail_rows">%1$s / %2$s thumbnail rows</string>
     <string name="import_cancelling">Cancelling…</string>
     <string name="shared_image_select_cell">Choose an empty cell or an add button for the shared image.</string>
     <string name="shared_image_place">Place image</string>

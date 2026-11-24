@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import kotlinx.coroutines.runBlocking
 import org.koin.dsl.koinApplication
 import java.nio.file.Files
@@ -41,7 +42,10 @@ class DesktopSaveCancelTest : FreeSpec({
             until { controller.editor != null || controller.loadFailed }
             ui { controller.save(output); controller.cancel() }
             until { !controller.saving }
-            ui { controller.saveFailed shouldBe false; controller.saveMessage shouldBe "Cancelled" }
+            ui {
+                controller.saveFailed shouldBe false
+                controller.uiState.saveState.value shouldBe SaveState.Cancelled
+            }
             Files.list(output).use { it.count() shouldBe 0 }
             runBlocking { db.failures().list() } shouldBe emptyList()
         } finally {

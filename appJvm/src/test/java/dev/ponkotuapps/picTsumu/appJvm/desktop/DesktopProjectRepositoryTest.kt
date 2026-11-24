@@ -259,7 +259,14 @@ class DesktopProjectRepositoryTest : FreeSpec({
             Files.write(source, bytes)
             DesktopRender(cli()).use { renderer ->
                 val repository = DesktopProjectRepository(root.resolve("project"), renderer)
-                val first = Files.newInputStream(source).use { repository.importAt(it, 0, 0) }
+                val events = mutableListOf<String>()
+                val first = Files.newInputStream(source).use {
+                    repository.importAt(it, 0, 0,
+                        onThumbnailProgress = { progress -> events.add("${progress.row}/${progress.total}") },
+                        onCopyFinished = { count -> events.add("copied $count") })
+                }
+                events.first() shouldBe "copied ${bytes.size}"
+                events.last() shouldBe "2/2"
                 val firstCell = first.cells.single()
                 firstCell.sourceSize shouldBe dev.ponkotuapps.picTsumu.common.model.ProjectTable.SourceSize(4, 2)
                 val managed = Paths.get(firstCell.imageFile)

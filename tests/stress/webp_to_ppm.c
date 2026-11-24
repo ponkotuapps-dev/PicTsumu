@@ -3,9 +3,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <webp/decode.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
+#ifdef _WIN32
+    if (_setmode(_fileno(stdout), _O_BINARY) < 0) { perror("_setmode"); return 1; }
+#endif
     FILE *file = fopen(argv[1], "rb");
     if (!file) return 1;
     WebPIDecoder *decoder = WebPINewRGB(MODE_RGB, NULL, 0, 0);

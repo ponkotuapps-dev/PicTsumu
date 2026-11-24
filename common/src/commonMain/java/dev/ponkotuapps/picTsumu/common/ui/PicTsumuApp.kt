@@ -109,6 +109,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import dev.ponkotuapps.picTsumu.common.resources.*
 import org.jetbrains.compose.resources.stringResource
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
@@ -147,14 +148,28 @@ fun ProjectLoadStatus(failed: Boolean) {
 }
 
 @Composable
-fun ImageImportDialog(bytes: Long, onCancel: (() -> Unit)?) {
+fun ImageImportDialog(bytes: Long, onCancel: (() -> Unit)?, generatingThumbnail: Boolean = false, thumbnailProgress: Pair<Long, Long>? = null) {
     AlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(Res.string.importing_image)) },
         text = { Column {
-            Text(stringResource(Res.string.import_copied_bytes, bytes.toString()))
+            if (generatingThumbnail) {
+                Text(stringResource(Res.string.import_generating_thumbnail))
+                if (thumbnailProgress != null) {
+                    Text(stringResource(Res.string.import_thumbnail_rows, thumbnailProgress.first.toString(), thumbnailProgress.second.toString()))
+                }
+            } else {
+                Text(stringResource(Res.string.import_copied_bytes, bytes.toString()))
+            }
             Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (generatingThumbnail && thumbnailProgress != null) {
+                LinearProgressIndicator(
+                    progress = { thumbnailProgress.first.toFloat() / thumbnailProgress.second.toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
             if (onCancel == null) {
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(Res.string.import_cancelling))
@@ -216,6 +231,8 @@ fun PicTsumuApp(
     onCancel: (() -> Unit)? = null,
     importCopiedBytes: Long? = null,
     onCancelImport: (() -> Unit)? = null,
+    importGeneratingThumbnail: Boolean = false,
+    importThumbnailProgress: Pair<Long, Long>? = null,
     saving: Boolean = false,
     permissionDenied: Boolean = false,
     onDismissPermission: () -> Unit = {},
@@ -348,7 +365,7 @@ fun PicTsumuApp(
             )
         }
         if (importCopiedBytes != null) {
-            ImageImportDialog(importCopiedBytes, onCancelImport)
+            ImageImportDialog(importCopiedBytes, onCancelImport, importGeneratingThumbnail, importThumbnailProgress)
         }
         if (errorMessage != null && !showingFailureHistory) {
             AlertDialog(
@@ -1316,7 +1333,8 @@ private fun SaveScreen(
                       canSaveWithPreview(onPreview != null, currentPreviewRequested, state.previewLoading, state.previewError, state.previewImage != null)) onSave?.invoke()
               }
           }
-      }, enabled = onSave != null && !editorSnapshot.isBusy && qualityValid && editorSnapshot.table.cells.isNotEmpty() &&
+      }, modifier = Modifier.testTag("save-output"),
+          enabled = onSave != null && !editorSnapshot.isBusy && qualityValid && editorSnapshot.table.cells.isNotEmpty() &&
           sourceCheck.value == true && canSaveWithWorkSpace(onWorkSpaceBytes != null, workSpaceState.value) &&
           (onChooseDesktopOutputDirectory == null || desktopOutputDirectory != null) &&
           (onDestinationSpaceBytes == null || (destinationDirectory != null && canSaveWithDestinationSpace(true, destinationSpaceState.value))) &&

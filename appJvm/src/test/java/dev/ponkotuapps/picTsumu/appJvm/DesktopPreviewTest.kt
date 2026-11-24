@@ -24,7 +24,7 @@ import javax.swing.SwingUtilities
 class DesktopPreviewTest : FreeSpec({
     "JPEG 選択時もプレビューでは透明を維持する" {
         val root = Files.createTempDirectory("pictsumu-preview-alpha-")
-        val cli = Paths.get(System.getProperty("pictsumu.test.root"), "renderer/target/debug/pictsumu-renderer-cli")
+        val cli = Paths.get(System.getProperty("pictsumu.test.renderer"))
         val source = root.resolve("source.png")
         val sourceImage = BufferedImage(11, 11, BufferedImage.TYPE_INT_ARGB)
         sourceImage.setRGB(5, 5, 0xff000000.toInt())
@@ -82,8 +82,7 @@ class DesktopPreviewTest : FreeSpec({
         val project = Paths.get(System.getProperty("pictsumu.test.root"))
         val parent = Files.createDirectories(project.resolve("test-reports"))
         val root = Files.createTempDirectory(parent, "preview-lock-test-")
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
-            ?: project.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = Paths.get(System.getProperty("pictsumu.test.renderer"))
         val directory = Files.createTempDirectory(root, ".preview-")
         val marker = directory.resolve("owner.lock")
         Files.writeString(marker, "PicTsumu Desktop preview v1\n")
@@ -125,8 +124,7 @@ class DesktopPreviewTest : FreeSpec({
 
     "CLI preview uses the bounded viewport and removes temporary files" {
         val root = Files.createTempDirectory("pictsumu-preview-")
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
-            ?: Paths.get(System.getProperty("pictsumu.test.root")).resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = Paths.get(System.getProperty("pictsumu.test.renderer"))
         val imageFile = root.resolve("source.png")
         ImageIO.write(BufferedImage(200, 100, BufferedImage.TYPE_INT_ARGB), "png", imageFile.toFile())
         val project = root.resolve("project")

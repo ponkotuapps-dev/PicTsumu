@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 static uint32_t noise(uint32_t x, uint32_t y) {
     uint32_t value = x * 0x9e3779b1u ^ y * 0x85ebca77u ^ 0x31415926u;
@@ -14,6 +18,9 @@ static uint32_t noise(uint32_t x, uint32_t y) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) < 0) { perror("_setmode"); return 1; }
+#endif
     int noisy = argc == 5 && !strcmp(argv[4], "--noise");
     if (argc != 4 && !noisy) return 2;
     uint32_t tile = (uint32_t)strtoul(argv[1], NULL, 10);

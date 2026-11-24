@@ -23,6 +23,14 @@ dependencies {
 
 kotlin.sourceSets.main { kotlin.srcDir("src/main/java") }
 kotlin.sourceSets.test { kotlin.srcDir("src/test/java") }
+val desktopOssMetadata = providers.gradleProperty("pictsumuDesktopOssMetadata").map { rootProject.file(it) }
+if (desktopOssMetadata.isPresent) {
+    sourceSets.main { resources.exclude("gradle-dependencies.json") }
+    tasks.processResources {
+        inputs.file(desktopOssMetadata).withPropertyName("desktopOssMetadata")
+        from(desktopOssMetadata) { rename { "gradle-dependencies.json" } }
+    }
+}
 val rendererResources = layout.buildDirectory.dir("desktopRendererResources")
 val hostIsWindows = System.getProperty("os.name").startsWith("Windows")
 val hostIsLinux = System.getProperty("os.name").startsWith("Linux")
@@ -63,7 +71,11 @@ val prepareDesktopRenderer = tasks.register<Sync>("prepareDesktopRenderer") {
 compose.desktop {
     application {
         mainClass = "dev.ponkotuapps.picTsumu.appJvm.MainKt"
-        nativeDistributions { appResourcesRootDir.set(rendererResources) }
+        buildTypes.release.proguard { configurationFiles.from(project.file("proguard-rules.pro")) }
+        nativeDistributions {
+            if (hostIsWindows) packageName = "PicTsumu"
+            appResourcesRootDir.set(rendererResources)
+        }
     }
 }
 tasks.matching { it.name == "prepareAppResources" }.configureEach {
@@ -94,6 +106,13 @@ tasks.test {
     useJUnitPlatform()
     systemProperty("pictsumu.test.root", rootProject.projectDir.absolutePath)
     doFirst { systemProperty("pictsumu.test.classpath", classpath.asPath) }
-    inputs.file(System.getenv("PICTSUMU_ENGINE_CLI")?.let { file(it) } ?: rootProject.file("renderer/target/debug/pictsumu-renderer-cli")).optional()
+    val defaultTestRenderer = if (hostIsWindows) {
+        "renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe"
+    } else {
+        "renderer/target/debug/pictsumu-renderer-cli"
+    }
+    val testRenderer = System.getenv("PICTSUMU_ENGINE_CLI")?.let { file(it) } ?: rootProject.file(defaultTestRenderer)
+    systemProperty("pictsumu.test.renderer", testRenderer.absolutePath)
+    inputs.file(testRenderer).optional()
     inputs.file(rootProject.file("tests/fixtures/rgb8-adam7.png"))
 }
