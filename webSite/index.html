@@ -5,34 +5,157 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>PicTsumu</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Asap:wght@700&amp;display=swap" rel="stylesheet">
   <style>
-    :root { color: #222520; background: #f4f3ec; font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; }
+    :root { color: #000; background: #fff; font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100svh; }
-    .page { min-height: 100svh; padding: clamp(24px, 5vw, 72px); display: flex; flex-direction: column; }
-    header, footer { display: flex; justify-content: space-between; align-items: center; }
-    header { border-top: 1px solid currentColor; padding-top: 14px; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
-    .mark { width: 18px; height: 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; transform: rotate(-8deg); }
-    .mark i { background: #556a55; } .mark i:nth-child(2) { background: #c88769; } .mark i:nth-child(3) { background: #d4b66f; }
-    main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-block: 80px; }
-    h1 { font-size: clamp(64px, 15vw, 220px); letter-spacing: -.075em; line-height: .88; margin: 0 0 .35em -.06em; font-weight: 700; overflow-wrap: anywhere; }
-    .status { display: flex; gap: 12px; align-items: center; font-size: clamp(15px, 1.4vw, 19px); margin: 0; }
-    .status::before { content: ""; width: 9px; height: 9px; background: #c88769; border-radius: 50%; flex: none; }
-    footer { border-bottom: 1px solid currentColor; padding-bottom: 14px; font-size: 12px; }
-    @media (max-width: 380px) { h1 { font-size: clamp(48px, 16vw, 60px); } }
+    .page { min-height: 100svh; padding-inline: clamp(24px, 5.5vw, 88px); display: flex; flex-direction: column; }
+    header { min-height: 96px; display: flex; align-items: center; justify-content: flex-end; }
+    .languages:not([hidden]) { display: flex; align-items: center; font-size: .875rem; }
+    .languages button {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 6px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    .languages button[aria-pressed="true"] { font-weight: 700; }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding-block: clamp(40px, 12vh, 120px);
+    }
+    .icon { inline-size: min(100%, clamp(256px, 40vw, 480px)); block-size: auto; margin-bottom: clamp(24px, 4vw, 48px); }
+    h1 {
+      font-size: clamp(2.75rem, 15vw, 13.75rem);
+      font-family: "Asap", sans-serif;
+      font-weight: 700;
+      color: #434a45;
+      letter-spacing: -.045em;
+      line-height: .95;
+      margin: 0 0 .3em;
+      overflow-wrap: anywhere;
+    }
+    .status { font-size: clamp(1.05rem, 1.5vw, 1.25rem); margin: 0; line-height: 1.7; }
+    .content { width: min(100%, 760px); text-align: left; margin-top: clamp(80px, 12vw, 150px); }
+    .content section { padding: 36px 0; border-top: 1px solid #d5d9d3; }
+    .content h2 { margin: 0 0 28px; font-size: clamp(1.5rem, 3vw, 2rem); color: #434a45; }
+    .content h3 { margin: 32px 0 10px; font-size: 1.15rem; }
+    .content p, .content li { line-height: 1.9; }
+    .content p { margin: 0 0 1em; }
+    .content ul { padding-left: 1.5em; }
+    .content a { color: inherit; text-underline-offset: .2em; }
+    .pending { color: #606962; }
+    .platforms { font-variant-numeric: tabular-nums; }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 24px 0 30px;
+      border-top: 1px solid #b9bbb0;
+      font-size: .8125rem;
+      line-height: 1.5;
+    }
+    footer p { margin: 0; }
+    footer time { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    footer a { color: inherit; text-underline-offset: .2em; overflow-wrap: anywhere; }
+    button:focus-visible, a:focus-visible { outline: 2px solid #dd542f; outline-offset: 4px; }
+    @media (max-width: 600px) {
+      header { min-height: 76px; }
+      footer { flex-direction: column; }
+    }
   </style>
-  <script>
-    if ((navigator.languages || [navigator.language]).some(language => language.toLowerCase().startsWith('ja'))) document.documentElement.lang = 'ja';
-    document.addEventListener('DOMContentLoaded', () => {
-      if (document.documentElement.lang === 'ja') document.querySelector('.status').textContent = '準備中';
-    });
-  </script>
 </head>
 <body>
   <div class="page">
-    <header><span>PicTsumu</span><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></header>
-    <main><h1>PicTsumu</h1><p class="status">Under construction</p></main>
-    <footer><span>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></span><time datetime="2026-11-18T22:00:41+09:00">2026-11-18T22:00:41+09:00</time></footer>
+    <header>
+      <nav class="languages" aria-label="Language" hidden>
+        <button type="button" lang="ja" data-lang="ja" aria-pressed="false">日本語</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" lang="en" data-lang="en" aria-pressed="true">EN</button>
+      </nav>
+    </header>
+    <main>
+      <img class="icon" src="./wordmark-icon-1024.png" width="1024" height="1024" alt="">
+      <h1>PicTsumu</h1>
+      <p class="status" data-ja="シンプルな画像連結アプリ">A simple image joining app</p>
+      <div class="content">
+        <section>
+          <h2 data-ja="概要">Overview</h2>
+          <p data-ja="PicTsumu はシンプルな画像連結アプリです。">PicTsumu is a simple app for joining images.</p>
+        </section>
+        <section>
+          <h2 data-ja="特徴">Features</h2>
+          <h3>Kotlin Multiplatform</h3>
+          <p data-ja="Kotlin Multiplatform により複数の環境で動作します。">Built with Kotlin Multiplatform to run on multiple platforms.</p>
+          <p class="platforms">Android ARM64 / Ubuntu x64 / Windows x64</p>
+          <h3 data-ja="Rust製レンダラー">Rust renderer</h3>
+          <p data-ja="レンダラーは Rust 実装で、JPEG/PNG画像を一度に全部読まず大きな画像でも扱えるようにしました。">The renderer is written in Rust and handles large JPEG and PNG images without reading each image entirely into memory at once.</p>
+          <p class="pending" data-ja="性能値は測定後に掲載予定です。">Performance figures will be published after testing.</p>
+          <h3 data-ja="CLIあり">CLI support</h3>
+          <p data-ja="GUI アプリでデータをエクスポート・インポートできます。エクスポートしたデータは、後から PicTsumuCli で再レンダリングできます。">Export and import data in the GUI app, and use PicTsumuCli to render exported data again later.</p>
+          <p data-ja="AI やスクリプトでデータを編集したり、画像を後から差し替えたりする場合に役立ちます。">This is useful for editing data with AI or scripts, or replacing images later.</p>
+        </section>
+        <section>
+          <h2 data-ja="ダウンロード">Download</h2>
+          <p class="pending" data-ja="準備中">Coming soon</p>
+          <p><a href="./releases.html" data-ja="リリースノートと他のバージョン">Release notes and other versions</a></p>
+        </section>
+        <section>
+          <h2 data-ja="使い方">How to use</h2>
+          <p class="pending" data-ja="準備中">Coming soon</p>
+        </section>
+        <section>
+          <h2 data-ja="最後に">Acknowledgment</h2>
+          <p data-ja="SE_3 氏の Joint Pics に敬意を表します。">We pay our respects to Joint Pics by SE_3.</p>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <p><span data-ja="更新日時">Updated</span> <time datetime="2026-11-22T00:52:04+09:00">2026-11-22T00:52:04+09:00</time></p>
+      <p>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></p>
+      <p><span data-ja="連絡先">Contact</span> <a href="mailto:jinz@ponkotuapps.dev">jinz@ponkotuapps.dev</a></p>
+    </footer>
   </div>
+  <script>
+    const url = new URL(window.location.href);
+    const requestedLanguage = url.searchParams.get('la');
+    const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
+    const browserUsesJapanese = browserLanguages.some(language => /^ja(?:-|$)/i.test(language));
+    const language = requestedLanguage === 'ja' || requestedLanguage === 'en'
+      ? requestedLanguage
+      : browserUsesJapanese ? 'ja' : 'en';
+
+    const languageNav = document.querySelector('.languages');
+    if (language === 'ja') {
+      document.documentElement.lang = 'ja';
+      languageNav.setAttribute('aria-label', '表示言語');
+      for (const element of document.querySelectorAll('[data-ja]')) {
+        element.textContent = element.dataset.ja;
+      }
+    }
+
+    for (const button of languageNav.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.lang === language));
+      button.addEventListener('click', () => {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('la', button.dataset.lang);
+        window.location.assign(nextUrl.href);
+      });
+    }
+    languageNav.hidden = false;
+  </script>
 </body>
 </html>

@@ -22,7 +22,7 @@ Linux x64 では、[Ubuntu のビルド要件](docs/BuildOnUbuntu.md) を準備�
 
 ```sh
 ./gradlew :appJvm:createDistributable
-appJvm/build/compose/binaries/main/app/appJvm/bin/appJvm
+appJvm/build/compose/binaries/main/app/PicTsumu/bin/PicTsumu
 ```
 
 配布ディレクトリに CLI が含まれ、アプリはカレントディレクトリに依存せずこれを呼び出す。CLI は Linux のシステムライブラリに動的リンクするため、配布先にも対応する libpng・libjpeg・libwebp・FreeType・zlib などと互換性のある libc が必要。必要な共有ライブラリはビルドした CLI を `ldd` で確認できる。任意の Linux 環境での互換性は未検証。
@@ -93,3 +93,7 @@ Windows のサムネイル結合試験は `.\runPython.bat tests/integration/thu
 Windows の管理画像回収試験は Windows 用 CLI をビルド後に `.\gradlew.bat --configure-on-demand :appJvm:test --tests '*DesktopInputLeaseTest*'` で実行できる。
 
 Windows の親 JVM 強制終了試験は Windows 用 CLI をビルド後に `.\gradlew.bat --configure-on-demand :appJvm:test --tests '*DesktopParentDeathTest*'` で実行できる。
+
+## 製品サイトのローカル確認
+
+`python3 -m http.server 8000 --bind 127.0.0.1 --directory webSite` を実行し、ブラウザーで `http://127.0.0.1:8000/` を開く。狭い画面と PC 幅でアイコン・製品名・著作権リンクを確認し、ブラウザーの優先言語を変えて「準備中」と「Under construction」を確認する。`/?la=en&example=1#sample` を開き、ヘッダーの「日本語」を押すと `la` が `ja` になり、`example=1#sample` が保持される。仕様と公開構成は [Web サイト](docs/WebSite.md) を参照。

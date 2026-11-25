@@ -73,7 +73,7 @@ compose.desktop {
         mainClass = "dev.ponkotuapps.picTsumu.appJvm.MainKt"
         buildTypes.release.proguard { configurationFiles.from(project.file("proguard-rules.pro")) }
         nativeDistributions {
-            if (hostIsWindows) packageName = "PicTsumu"
+            packageName = "PicTsumu"
             appResourcesRootDir.set(rendererResources)
         }
     }
