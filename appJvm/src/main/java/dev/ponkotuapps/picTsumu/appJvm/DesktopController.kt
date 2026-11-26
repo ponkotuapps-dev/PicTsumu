@@ -93,6 +93,10 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
     private var importControl: DesktopImportControl? = null
     var importCopiedBytes by mutableStateOf<Long?>(null)
         private set
+    var importGeneratingThumbnail by mutableStateOf(false)
+        private set
+    var importThumbnailProgress by mutableStateOf<Pair<Long, Long>?>(null)
+        private set
     var importCancelling by mutableStateOf(false)
         private set
     val saving: Boolean get() = uiState.saveState.value is SaveState.Running
@@ -319,18 +323,29 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
         val control = DesktopImportControl()
         importControl = control
         importCopiedBytes = 0L
+        importGeneratingThumbnail = false
+        importThumbnailProgress = null
         importCancelling = false
         val accepted = state.enqueueBusy(QueueItemType.IMPORT, BusyReason.IMPORTING_IMAGE, onDiscard = {
             importControl = null
             importCopiedBytes = null
+            importGeneratingThumbnail = false
+            importThumbnailProgress = null
             importCancelling = false
         }) {
             try {
                 val table = withContext(ioDispatcher) {
                     var lastUpdate = 0L
                     Files.newInputStream(path).use { input ->
-                        repository.importAt(input, x, y, control = control, onCopyFinished = { count ->
-                            post { if (importControl === control) importCopiedBytes = count }
+                        repository.importAt(input, x, y, control = control, onThumbnailProgress = { progress ->
+                            post { if (importControl === control) importThumbnailProgress = progress.row to progress.total }
+                        }, onCopyFinished = { count ->
+                            post {
+                                if (importControl === control) {
+                                    importCopiedBytes = count
+                                    importGeneratingThumbnail = true
+                                }
+                            }
                         }, onBytesCopied = { count ->
                             val now = System.nanoTime()
                             if (now - lastUpdate >= TimeUnit.MILLISECONDS.toNanos(100)) {
@@ -347,12 +362,16 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
             } finally {
                 importControl = null
                 importCopiedBytes = null
+                importGeneratingThumbnail = false
+                importThumbnailProgress = null
                 importCancelling = false
             }
         }
         if (!accepted) {
             importControl = null
             importCopiedBytes = null
+            importGeneratingThumbnail = false
+            importThumbnailProgress = null
             importCancelling = false
         }
     }

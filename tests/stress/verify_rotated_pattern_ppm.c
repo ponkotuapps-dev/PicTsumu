@@ -8,6 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 static int number(const char *s, uint32_t *out) {
     char *end = NULL;
@@ -27,6 +31,9 @@ static unsigned char noise(uint32_t x, uint32_t y) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), _O_BINARY) < 0) { perror("_setmode"); return 1; }
+#endif
     uint32_t width, height;
     int wide = argc == 4 && strcmp(argv[3], "--wide-coordinates") == 0;
     int gray = argc == 4 && strcmp(argv[3], "--block-gray") == 0;

@@ -24,7 +24,7 @@ env=os.environ.copy();env.update(DISPLAY=':'+os.read(r,32).decode().strip(),XDG_
 x=ctypes.CDLL('libX11.so.6');t=ctypes.CDLL('libXtst.so.6');x.XOpenDisplay.argtypes=[ctypes.c_char_p];x.XOpenDisplay.restype=ctypes.c_void_p;x.XFlush.argtypes=[ctypes.c_void_p];t.XTestFakeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_ulong];t.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong];d=x.XOpenDisplay(env['DISPLAY'].encode())
 def click(px,py):
  t.XTestFakeMotionEvent(d,-1,px,py,0);t.XTestFakeButtonEvent(d,1,1,0);t.XTestFakeButtonEvent(d,1,0,0);x.XFlush(d)
-app=subprocess.Popen([str(root/'appJvm/build/compose/binaries/main/app/appJvm/bin/appJvm')],env=env,cwd='/',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+app=subprocess.Popen([str(root/'appJvm/build/compose/binaries/main/app/PicTsumu/bin/PicTsumu')],env=env,cwd='/',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 success=False
 try:
  time.sleep(5);click(445,72);time.sleep(2);log('TABLE_OPENED')

@@ -29,11 +29,13 @@ appJvm/build/compose/binaries/main/app/PicTsumu/bin/PicTsumu
 
 Windows x64 では、先に Windows 用の Rust レンダラーをビルドし、`-PpictsumuRenderer=<実行ファイルのパス>` で Gradle の `:appJvm:createDistributable` に渡す。Windows 11 x64 実機で配布ディレクトリの作成と Fat JAR のローカル配置を確認済み。ツールの導入、コマンド、確認範囲は [Windows でのビルド](docs/BuildOnWindows.md) を参照。現時点で配布対象として設定したのは Windows／Linux x64 のみ。
 
-C ライブラリは事前に用意する。Cargo は必要な Rust クレートを取得する。`createReleaseDistributable` は Compose の ProGuard 依存が別途必要で、この環境のオフライン検証では未取得のため未実施。
+C ライブラリは事前に用意する。Cargo は必要な Rust クレートを取得する。`createReleaseDistributable` は Compose の ProGuard 依存が別途必要。Windows ではビルドと起動確認を実施した。 [Windows ビルド手順](docs/BuildOnWindows.md)
 
 `core`・`cli`・`android` は Cargo Package、`codecs`・`render` は `core` 内の Rust module。render・thumbnail の要求処理と共通処理は `render/` に置く。`common`・`appAndroid`・`appJvm` は Gradle モジュール。Android の JNI 入口は `appAndroid/src/main/cpp` にあり、Gradle と NDK／CMake が Rust の静的ライブラリをリンクする。
 
 自動試験・静的検査の実行方法と実施状況は [自動試験計画](docs/自動試験計画.md#実行手順) を参照する。
+
+Windows 実機での結果と、大きな画像を全画素照合する Windows 向け試験のコマンドは [Windows 実施記録](docs/自動試験計画.md#windows-11-実機での実施記録) と [Windows の巨大画像試験](docs/自動試験計画.md#windows-の巨大画像試験) を参照する。
 
 `./picTsumu --version` と `./picTsumuCli --version` はバージョンを表示して終了する。JVM のバージョンは `common` の `AppVersion.versionName` で定義し、Android の `versionName` と揃える。
 
@@ -60,6 +62,8 @@ PostHog EU への合成イベント・例外の確認は明示的な指定時の
 
 Python 3 で `python3 scripts/generate-oss-info.py` を実行すると、Gradle の依存レポートから Android 製品版・Desktop・CLI の runtime 依存を列挙し、Google Maven と Maven Central の POM を読み取ってAndroid の `res/raw/gradle_dependencies.json` と Desktop・CLI の `gradle-dependencies.json` を更新する。Android では `R.raw.gradle_dependencies` から参照できる。Gradle 依存の表示用 `title` は `group:artifact` とし、POM の名前は `name` に保持する。Gradle の依存解決だけをオフラインで行う場合は `--offline-gradle` を指定する。POM 取得結果は `cache/oss-poms/` に URL ごとに保存し、１時間以内は再利用する。生成テストは `python3 -m unittest discover -s scripts -p 'test_generate_oss_info.py'`。
 
+Desktop だけの OSS 情報は `--target appJvm --output <JSON のパス>` で別ファイルに生成できる。Gradle の `-PpictsumuDesktopOssMetadata=<JSON のパス>` に渡すと、Desktop 配布物と Fat JAR の `gradle-dependencies.json` に同梱される。
+
 Desktop の runtime 依存は Gradle 実行ホストの OS に依存するため、各配布対象で生成してからビルドする。対象は Gradle の runtime 依存であり、Rust・C のネイティブ依存は含まれない。POM に記載されたライセンス名・URL はそのまま収録するため、ライセンス本文や個別の表示・同梱条件は別途確認する。
 
 Android の OSS 情報画面は、端末接続後 `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.OssInfoUiTest` で確認できる。
@@ -83,6 +87,12 @@ python3 scripts/check_tracked_path_collisions.py
 ```
 
 Windows は [開発用 Python の導入手順](docs/BuildOnWindows.md#開発用-python-ハーネス) に従い `.venv` を用意する。`runPython.bat` は指定された引数を Python に渡し、現在の作業ディレクトリを変更しない。Linux の準備は [Ubuntu の手順](docs/BuildOnUbuntu.md#開発用-python-ハーネス) を参照する。
+
+Windows のサムネイル結合試験は `.\runPython.bat tests/integration/thumbnail.py --renderer renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe` で実行できる。
+
+Windows の管理画像回収試験は Windows 用 CLI をビルド後に `.\gradlew.bat --configure-on-demand :appJvm:test --tests '*DesktopInputLeaseTest*'` で実行できる。
+
+Windows の親 JVM 強制終了試験は Windows 用 CLI をビルド後に `.\gradlew.bat --configure-on-demand :appJvm:test --tests '*DesktopParentDeathTest*'` で実行できる。
 
 ## 製品サイトのローカル確認
 

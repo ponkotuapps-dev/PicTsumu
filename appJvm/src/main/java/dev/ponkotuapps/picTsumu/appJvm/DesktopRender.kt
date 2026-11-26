@@ -59,7 +59,11 @@ class DesktopRender internal constructor(private val executable: Path, private v
     )
 
     /** 起動中または終了済みの renderer プロセスを表す。 */
-    inner class Job internal constructor(internal val process: Process, private val command: String) {
+    inner class Job internal constructor(
+        internal val process: Process,
+        private val command: String,
+        private val onProgress: (Progress) -> Unit,
+    ) {
         /** 現在の行進捗。 */
         private var progress: Progress? = null
         /** 保持中の警告。件数の上限に達すると古い警告から捨てる。 */
@@ -155,7 +159,9 @@ class DesktopRender internal constructor(private val executable: Path, private v
             val row = if (stdout && parts.size == 3 && parts[0] == "PROGRESS") parts[1].toLongOrNull() else null
             val total = if (row != null) parts[2].toLongOrNull() else null
             if (row != null && total != null && row in 0..total && total > 0) {
-                progress = Progress(row, total)
+                val update = Progress(row, total)
+                progress = update
+                onProgress(update)
             } else if (stdout && command == "thumbnail" && line.startsWith("RESULT ")) {
                 if (thumbnail != null) protocolError = "duplicate thumbnail result"
                 else try {
@@ -215,10 +221,11 @@ class DesktopRender internal constructor(private val executable: Path, private v
     internal fun startJson(json: String, previewLock: Path? = null, trackOutput: Boolean = false): Job =
         startCommand("render", Path.of("-"), json.toByteArray(StandardCharsets.UTF_8), previewLock, trackOutput)
     /** JSON 要求を標準入力で渡してサムネイル生成を開始する。 */
-    internal fun startThumbnailJson(json: String): Job = startCommand("thumbnail", Path.of("-"), json.toByteArray(StandardCharsets.UTF_8))
+    internal fun startThumbnailJson(json: String, onProgress: (Progress) -> Unit = {}): Job =
+        startCommand("thumbnail", Path.of("-"), json.toByteArray(StandardCharsets.UTF_8), onProgress = onProgress)
 
     /** 単一の CLI 子プロセスを起動し、出力読取りと終了監視を開始する。 */
-    private fun startCommand(command: String, request: Path, payload: ByteArray? = null, previewLock: Path? = null, trackOutput: Boolean = false): Job = synchronized(lock) {
+    private fun startCommand(command: String, request: Path, payload: ByteArray? = null, previewLock: Path? = null, trackOutput: Boolean = false, onProgress: (Progress) -> Unit = {}): Job = synchronized(lock) {
         check(!closed) { "render client is closed" }
         check(active == null) { "a render is already running" }
         require(payload == null || payload.size <= 1024 * 1024) { "request exceeds size limit" }
@@ -233,7 +240,7 @@ class DesktopRender internal constructor(private val executable: Path, private v
             add(command); add(request.toString())
         }
         val process = ProcessBuilder(args).start()
-        val job = Job(process, command)
+        val job = Job(process, command, onProgress)
         active = job
         val out = thread(name = "render-stdout", isDaemon = true) { drain(process.inputStream) { job.line(it, true) } }
         val err = thread(name = "render-stderr", isDaemon = true) { drain(process.errorStream) { job.line(it, false) } }

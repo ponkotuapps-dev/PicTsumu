@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit
 object ParentDeathHarness {
     @JvmStatic fun main(args: Array<String>) {
         DesktopRender(Path.of(args[0])).use { renderer ->
-            val job = renderer.start(Path.of(args[1]))
+            val request = Path.of(args[1])
+            val job = if (args[2] == "thumbnail") renderer.startThumbnail(request) else renderer.start(request)
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
             while (job.snapshot().progress == null && job.snapshot().exitCode == null && System.nanoTime() < deadline) Thread.sleep(5)
             check(job.snapshot().progress != null) { "renderer did not start" }
@@ -30,8 +31,8 @@ object ParentDeathHarness {
 }
 
 class DesktopParentDeathTest : FreeSpec({
-    "強制終了した Desktop の子 renderer は未完成画像を公開せず終了する" {
-        if (!System.getProperty("os.name").startsWith("Windows")) {
+    for (command in listOf("render", "thumbnail")) {
+        "$command: 強制終了した Desktop の子 renderer は未完成画像を公開せず終了する" {
             val project = Path.of(System.getProperty("pictsumu.test.root"))
             val parent = Files.createDirectories(project.resolve("test-reports"))
             val root = Files.createTempDirectory(parent, "desktop-parent-death-")
@@ -44,14 +45,17 @@ class DesktopParentDeathTest : FreeSpec({
                     it.force(true)
                 }
             }
-            record("START work=$root; output bound=2048x8192")
+            record("START command=$command work=$root; output bound=2048x8192")
+            val windows = System.getProperty("os.name").startsWith("Windows")
             val renderer = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Path::of)
-                ?: project.resolve("renderer/target/debug/pictsumu-renderer-cli")
+                ?: project.resolve(if (windows) "renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe" else "renderer/target/debug/pictsumu-renderer-cli")
             val output = root.resolve("output.png")
+            val input = root.resolve("input.png")
+            val thumbnail = command == "thumbnail"
             val request = root.resolve("request.json")
             val spec = buildJsonObject {
                 put("version", 1)
-                put("output", buildJsonObject { put("filePath", output.toString()); put("format", "png") })
+                put("output", buildJsonObject { put("filePath", (if (thumbnail) input else output).toString()); put("format", "png") })
                 put("workDir", root.toString())
                 put("drawCommands", buildJsonArray { add(buildJsonObject {
                     put("type", "rectFill"); put("left", 0); put("top", 0)
@@ -59,13 +63,25 @@ class DesktopParentDeathTest : FreeSpec({
                 }) })
             }
             Files.writeString(request, spec.toString())
-            val java = Path.of(System.getProperty("java.home"), "bin", "java")
-            val harness = ProcessBuilder(java.toString(), "-cp", System.getProperty("pictsumu.test.classpath"),
-                ParentDeathHarness::class.java.name, renderer.toString(), request.toString())
+            if (thumbnail) {
+                DesktopRender(renderer).use { preparation ->
+                    preparation.start(request).await().exitCode shouldBe 0
+                }
+                Files.writeString(request, buildJsonObject {
+                    put("inFile", input.toString())
+                    put("outFile", output.toString())
+                    put("maxWidth", 2048)
+                    put("maxHeight", 8192)
+                }.toString())
+            }
+            val java = Path.of(System.getProperty("java.home"), "bin", if (windows) "java.exe" else "java")
+            val harness = ProcessBuilder(java.toString(), ParentDeathHarness::class.java.name, renderer.toString(), request.toString(), command)
+                .apply { environment()["CLASSPATH"] = System.getProperty("pictsumu.test.classpath") }
                 .redirectErrorStream(true).start()
             val reader = Executors.newSingleThreadExecutor()
             var worker: ProcessHandle? = null
             try {
+                record("HARNESS pid=${harness.pid()} start=${harness.info().startInstant()}")
                 val response = reader.submit<String> {
                     harness.inputStream.bufferedReader().useLines { lines ->
                         lines.firstOrNull { it.startsWith("CHILD ") } ?: error("harness exited before renderer progress")
@@ -84,7 +100,9 @@ class DesktopParentDeathTest : FreeSpec({
                 }
                 record("PASS renderer exited; no published output or temporary files")
             } finally {
+                val descendants = harness.descendants().toList()
                 if (harness.isAlive) harness.destroyForcibly()
+                descendants.forEach { if (it.isAlive) it.destroyForcibly() }
                 if (worker?.isAlive == true) worker.destroyForcibly()
                 harness.waitFor(10, TimeUnit.SECONDS)
                 reader.shutdownNow()

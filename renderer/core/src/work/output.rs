@@ -117,8 +117,13 @@ fn write_atomic_with_cancel(
     });
     drop(file);
     written?;
-    let temporary_path = native_path(&temporary.path)?;
-    let output_path = native_path(output)?;
+    #[cfg(windows)]
+    let (temporary_path, output_path) = (
+        native_publication_path(&temporary.path)?,
+        native_publication_path(output)?,
+    );
+    #[cfg(unix)]
+    let (temporary_path, output_path) = (native_path(&temporary.path)?, native_path(output)?);
     let commit = || {
         if unsafe { pictsumu_commit_file(temporary_path.as_ptr(), output_path.as_ptr()) } != 0 {
             Err(io::Error::last_os_error())
@@ -133,6 +138,20 @@ fn write_atomic_with_cancel(
     }
 }
 
+#[cfg(windows)]
+fn native_publication_path(path: &Path) -> io::Result<Vec<u16>> {
+    // MoveFileExW needs a verbatim path for destinations beyond MAX_PATH.
+    // Resolve the parent only, since the destination may not exist.
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let name = path
+        .file_name()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing output filename"))?;
+    native_path(&parent.canonicalize()?.join(name))
+}
+
 #[cfg(all(test, any(unix, windows)))]
 mod publication_tests {
     use super::*;
@@ -141,6 +160,37 @@ mod publication_tests {
         io::Write,
         sync::{Arc, Barrier},
     };
+
+    #[cfg(windows)]
+    #[test]
+    fn publishes_to_long_unicode_path_without_replacing_output() {
+        let parent =
+            std::env::temp_dir().join(format!("pictsumu-long-output-{}", std::process::id()));
+        let work = parent.join("work");
+        let directory = parent
+            .join("長い保存先".repeat(8))
+            .join("a".repeat(110))
+            .join("b".repeat(110));
+        fs::create_dir_all(&work).unwrap();
+        fs::create_dir_all(&directory).unwrap();
+        let output = directory.join("出力.png");
+        let token = cancel::CancelToken::new();
+        write_atomic_cancelable_tracked(&output, &work, &token, |mut file| {
+            file.write_all(b"first")
+        })
+        .unwrap();
+        let second_token = cancel::CancelToken::new();
+        assert!(
+            write_atomic_cancelable_tracked(&output, &work, &second_token, |mut file| {
+                file.write_all(b"second")
+            })
+            .is_err()
+        );
+        assert_eq!(fs::read(&output).unwrap(), b"first");
+        assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
+        assert_eq!(fs::read_dir(&work).unwrap().count(), 0);
+        fs::remove_dir_all(parent).unwrap();
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

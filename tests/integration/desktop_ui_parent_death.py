@@ -20,7 +20,7 @@ from PIL import ImageChops
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORTS = ROOT / "test-reports"
-APP = ROOT / "appJvm/build/compose/binaries/main/app/appJvm/bin/appJvm"
+APP = ROOT / "appJvm/build/compose/binaries/main/app/PicTsumu/bin/PicTsumu"
 FIXTURE = ROOT / "tests/fixtures/rgb8-adam7.png"
 
 

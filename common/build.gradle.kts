@@ -61,6 +61,7 @@ kotlin {
         }
         getByName("desktopTest") {
             dependencies {
+                implementation(libs.composeUiTest)
                 implementation(libs.mockk)
                 implementation(libs.kotestRunnerJunit5)
                 runtimeOnly(libs.junitPlatformLauncher)

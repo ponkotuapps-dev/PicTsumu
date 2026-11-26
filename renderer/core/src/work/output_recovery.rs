@@ -787,7 +787,11 @@ mod tests {
             .collect();
         assert_eq!(records.len(), 1);
         let json: serde_json::Value = serde_json::from_str(
-            fs::read_to_string(&records[0])
+            stage
+                .journal
+                .as_ref()
+                .unwrap()
+                .read_locked_record()
                 .unwrap()
                 .lines()
                 .last()
@@ -795,7 +799,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(json["staging"], stage.dir.to_str().unwrap());
-        let marker = fs::read_to_string(stage.dir.join(MARKER)).unwrap();
+        let marker =
+            super::super::output_journal::read_locked_file(stage.lock.as_ref().unwrap()).unwrap();
         assert!(marker.contains(json["token"].as_str().unwrap()));
         drop(file);
         drop(stage);
@@ -901,7 +906,7 @@ mod tests {
         child.0.wait().unwrap();
         record.try_lock().unwrap();
         let content: serde_json::Value = serde_json::from_str(
-            fs::read_to_string(&records[0])
+            super::super::output_journal::read_locked_file(&record)
                 .unwrap()
                 .lines()
                 .last()

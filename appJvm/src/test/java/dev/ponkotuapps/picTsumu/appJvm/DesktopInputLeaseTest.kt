@@ -48,38 +48,27 @@ class DesktopInputLeaseTest : FreeSpec({
     }
 
     "renderer が入力を保持する間は起動時回収を行わない" {
-        if (!System.getProperty("os.name").startsWith("Windows")) {
-            val root = Files.createTempDirectory("pictsumu-input-lock-")
-            val cli = Path.of(System.getProperty("pictsumu.test.root"), "renderer/target/debug/pictsumu-renderer-cli")
-            var child: Process? = null
-            try {
-                DesktopInputLease.acquire(root) { error("first marker creation must not recover") }.close()
-                val marker = root.resolve(DesktopInputLease.MARKER)
-                child = ProcessBuilder(cli.toString(), "--desktop-parent-pipe", "--desktop-request-stdin",
-                    "--desktop-input-lock", marker.toString(), "thumbnail", "-").start()
-                val process = child
-                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-                FileChannel.open(marker, StandardOpenOption.READ, StandardOpenOption.WRITE).use { probe ->
-                    while (true) {
-                        val lock = probe.tryLock()
-                        if (lock == null) break
-                        lock.release()
-                        check(process.isAlive && System.nanoTime() < deadline) { "renderer did not obtain input lock" }
-                        Thread.sleep(10)
-                    }
-                }
-                var recovered = false
-                DesktopInputLease.acquire(root) { recovered = true }.close()
-                recovered shouldBe false
-                process.outputStream.close()
-                check(process.waitFor(5, TimeUnit.SECONDS))
-                DesktopInputLease.acquire(root) { recovered = true }.close()
-                recovered shouldBe true
-            } finally {
-                child?.destroyForcibly()
-                child?.waitFor(5, TimeUnit.SECONDS)
-                root.toFile().deleteRecursively()
-            }
+        val root = Files.createTempDirectory("pictsumu-input-lock-")
+        val cli = inputLeaseTestRenderer()
+        var child: Process? = null
+        try {
+            DesktopInputLease.acquire(root) { error("first marker creation must not recover") }.close()
+            val marker = root.resolve(DesktopInputLease.MARKER)
+            child = ProcessBuilder(cli.toString(), "--desktop-parent-pipe", "--desktop-request-stdin",
+                "--desktop-input-lock", marker.toString(), "thumbnail", "-").start()
+            val process = child
+            awaitInputLock(marker, process)
+            var recovered = false
+            DesktopInputLease.acquire(root) { recovered = true }.close()
+            recovered shouldBe false
+            process.outputStream.close()
+            check(process.waitFor(5, TimeUnit.SECONDS))
+            DesktopInputLease.acquire(root) { recovered = true }.close()
+            recovered shouldBe true
+        } finally {
+            child?.destroyForcibly()
+            child?.waitFor(5, TimeUnit.SECONDS)
+            root.toFile().deleteRecursively()
         }
     }
     "起動時の復元成功後に回収し、破損した表では何も削除しない" {
@@ -116,62 +105,54 @@ class DesktopInputLeaseTest : FreeSpec({
         }
     }
     "別 renderer が使用中の画像は削除を延期し終了後に自動回収する" {
-        if (System.getProperty("os.name").startsWith("Linux")) {
-            val root = Files.createTempDirectory("pictsumu-deferred-cleanup-")
-            val cli = Path.of(System.getProperty("pictsumu.test.root"), "renderer/target/debug/pictsumu-renderer-cli")
-            val images = Files.createDirectory(root.resolve("images"))
-            val image = Files.writeString(images.resolve("20260101-000000-1"), "image")
-            val thumb = Files.writeString(images.resolve("${image.fileName}.thum"), "thumbnail")
-            DesktopRender(cli).use { renderer ->
-                DesktopProjectRepository(root, renderer).save(ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, image.toString())), emptyList()))
+        val root = Files.createTempDirectory("pictsumu-deferred-cleanup-")
+        val cli = inputLeaseTestRenderer()
+        val images = Files.createDirectory(root.resolve("images"))
+        val image = Files.writeString(images.resolve("20260101-000000-1"), "image")
+        val thumb = Files.writeString(images.resolve("${image.fileName}.thum"), "thumbnail")
+        DesktopRender(cli).use { renderer ->
+            DesktopProjectRepository(root, renderer).save(ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, image.toString())), emptyList()))
+        }
+        val controller = DesktopController(root, cli)
+        var child: Process? = null
+        val entered = CountDownLatch(1)
+        val release = CompletableDeferred<Unit>()
+        try {
+            fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
+            fun await(test: () -> Boolean) {
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+                while (!test()) { check(System.nanoTime() < deadline) { "timed out" }; Thread.sleep(20) }
             }
-            val controller = DesktopController(root, cli)
-            var child: Process? = null
-            val entered = CountDownLatch(1)
-            val release = CompletableDeferred<Unit>()
-            try {
-                fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
-                fun await(test: () -> Boolean) {
-                    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-                    while (!test()) { check(System.nanoTime() < deadline) { "timed out" }; Thread.sleep(20) }
-                }
-                ui { controller.load() }
-                await { var ready = false; ui { ready = controller.editor != null }; ready }
-                val marker = root.resolve(DesktopInputLease.MARKER)
-                child = ProcessBuilder(cli.toString(), "--desktop-parent-pipe", "--desktop-request-stdin",
-                    "--desktop-input-lock", marker.toString(), "thumbnail", "-").start()
-                val process = child
-                val inode = Files.getAttribute(marker, "unix:ino").toString()
-                await {
-                    check(process.isAlive) { "renderer exited before acquiring lock" }
-                    Files.readAllLines(Path.of("/proc/locks")).any { line ->
-                        val fields = line.trim().split(Regex("\\s+"))
-                        fields.size >= 6 && fields[1] == "POSIX" && fields[4] == process.pid().toString() && fields[5].substringAfterLast(':') == inode
-                    }
-                }
-                ui { controller.removeImage(0, 0) }
-                await { var removed = false; ui { removed = controller.editor?.table?.cells?.isEmpty() == true }; removed }
-                Files.exists(image) shouldBe true
-                Files.exists(thumb) shouldBe true
-                controller.uiState.enqueue(QueueItemType.OTHER) { entered.countDown(); release.await() }
-                check(entered.await(5, TimeUnit.SECONDS))
-                process.outputStream.close()
-                check(process.waitFor(5, TimeUnit.SECONDS))
-                Thread.sleep(1500)
-                Files.exists(image) shouldBe true
-                Files.exists(thumb) shouldBe true
-                release.complete(Unit)
-                await { !Files.exists(image) && !Files.exists(thumb) }
-            } finally {
-                release.complete(Unit)
-                child?.destroyForcibly()
-                child?.waitFor(5, TimeUnit.SECONDS)
-                val closed = CountDownLatch(1)
-                SwingUtilities.invokeAndWait { controller.close { closed.countDown() } }
-                check(closed.await(10, TimeUnit.SECONDS))
-                runBlocking { controller.uiState.closeQueue() }
-                root.toFile().deleteRecursively()
-            }
+            DesktopInputLease.acquire(root) { error("first marker creation must not recover") }.close()
+            val marker = root.resolve(DesktopInputLease.MARKER)
+            child = ProcessBuilder(cli.toString(), "--desktop-parent-pipe", "--desktop-request-stdin",
+                "--desktop-input-lock", marker.toString(), "thumbnail", "-").start()
+            val process = child
+            awaitInputLock(marker, process)
+            ui { controller.load() }
+            await { var ready = false; ui { ready = controller.editor != null }; ready }
+            ui { controller.removeImage(0, 0) }
+            await { var removed = false; ui { removed = controller.editor?.table?.cells?.isEmpty() == true }; removed }
+            Files.exists(image) shouldBe true
+            Files.exists(thumb) shouldBe true
+            controller.uiState.enqueue(QueueItemType.OTHER) { entered.countDown(); release.await() }
+            check(entered.await(5, TimeUnit.SECONDS))
+            process.outputStream.close()
+            check(process.waitFor(5, TimeUnit.SECONDS))
+            Thread.sleep(1500)
+            Files.exists(image) shouldBe true
+            Files.exists(thumb) shouldBe true
+            release.complete(Unit)
+            await { !Files.exists(image) && !Files.exists(thumb) }
+        } finally {
+            release.complete(Unit)
+            child?.destroyForcibly()
+            child?.waitFor(5, TimeUnit.SECONDS)
+            val closed = CountDownLatch(1)
+            SwingUtilities.invokeAndWait { controller.close { closed.countDown() } }
+            check(closed.await(10, TimeUnit.SECONDS))
+            runBlocking { controller.uiState.closeQueue() }
+            root.toFile().deleteRecursively()
         }
     }
     "延期中に再参照された画像は再試行時に保持する" {
@@ -194,3 +175,25 @@ class DesktopInputLeaseTest : FreeSpec({
         } finally { root.toFile().deleteRecursively() }
     }
 })
+
+private fun inputLeaseTestRenderer(): Path {
+    val defaultRenderer = if (System.getProperty("os.name").startsWith("Windows")) {
+        "renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe"
+    } else {
+        "renderer/target/debug/pictsumu-renderer-cli"
+    }
+    return System.getenv("PICTSUMU_ENGINE_CLI")?.let(Path::of)
+        ?: Path.of(System.getProperty("pictsumu.test.root"), defaultRenderer)
+}
+
+private fun awaitInputLock(marker: Path, process: Process) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+    FileChannel.open(marker, StandardOpenOption.READ, StandardOpenOption.WRITE).use { probe ->
+        while (true) {
+            val lock = probe.tryLock() ?: return
+            lock.release()
+            check(process.isAlive && System.nanoTime() < deadline) { "renderer did not obtain input lock" }
+            Thread.sleep(10)
+        }
+    }
+}

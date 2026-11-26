@@ -8,10 +8,18 @@
 #include <string.h>
 #include <time.h>
 
-static int number(const char *s, uint32_t *out) {
-    char *end = NULL;
+void pictsumu_codec_diagnostic(const char *message) {
+    fprintf(stderr, "%s\n", message);
+}
+
+static int number(const pictsumu_path_char *s, uint32_t *out) {
+    pictsumu_path_char *end = NULL;
     errno = 0;
+#ifdef _WIN32
+    unsigned long n = wcstoul(s, &end, 10);
+#else
     unsigned long n = strtoul(s, &end, 10);
+#endif
     if (errno || !*s || *end || n == 0 || n > 65000ul) return 0;
     *out = (uint32_t)n;
     return 1;
@@ -26,9 +34,14 @@ static unsigned char noise(uint32_t x, uint32_t y) {
     return (unsigned char)(value >> 24);
 }
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argv) {
+    int noisy = argc == 6 && !wcscmp(argv[5], L"--noise");
+#else
 int main(int argc, char **argv) {
-    uint32_t width, height;
     int noisy = argc == 6 && !strcmp(argv[5], "--noise");
+#endif
+    uint32_t width, height;
     if ((argc != 5 && !noisy) || !number(argv[2], &width) || !number(argv[3], &height)) {
         fprintf(stderr, "usage: generate_progressive_jpeg OUTPUT WIDTH HEIGHT WORK_DIR [--noise]\n");
         return 2;
@@ -36,7 +49,11 @@ int main(int argc, char **argv) {
     struct jpeg_context *ctx = calloc(1, sizeof(*ctx));
     struct jpeg_compress_struct *encoder = calloc(1, sizeof(*encoder));
     unsigned char *row = malloc(width);
+#ifdef _WIN32
+    FILE *output = _wfopen(argv[1], L"wb");
+#else
     FILE *output = fopen(argv[1], "wb");
+#endif
     if (!ctx || !encoder || !row || !output) {
         fprintf(stderr, "generator initialization failed\n");
         free(ctx); free(encoder); free(row); if (output) fclose(output);

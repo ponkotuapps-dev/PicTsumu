@@ -5,6 +5,217 @@
 実装順序と残作業の詳細は [PLAN.md](PLAN.md) を参照。
 過去の旧 API による測定は現行経路の合格結果と区別する。
 
+## Windows の未完了項目の照合
+
+- Windows 実機の Desktop パイプ結合試験ログを試験コードと照合し、強制終了後に記録付きの一時出力を回収して完成画像と無関係なファイルを保持したこと、不正な記録を保持したことを自動試験計画に反映した。今回の確認は既存の試験結果に基づく。
+
+- Windows 実機の既存 JVM CLI 試験 XML をコードと照合し、実 renderer を使う ZIP とディレクトリの出力一致などの成功を自動試験計画に反映した。ホスト物理 RAM 68,643,598,336 バイトを超える RGBA 換算 69,696,000,000 バイトの Adam7 回転試験を開始した。
+
+- Desktop アプリと同梱 renderer のワーキングセット、コミット、I/O を同時に採取するため、Job Object で試験プロセスを追跡する計測スクリプトをローカルの .tools/windows-desktop-profile/ に用意した。構文検査と現在プロセスのカウンター取得に加え、配布版ランチャーを `--version` で起動し、２つのランチャープロセスのカウンターと隔離ディレクトリの論理サイズを採取した。試験用ランチャーは両方終了した。製品経路の計測は巨大 Adam7 試験の終了後に実施する。
+
+- 巨大画像試験と並行して Desktop 計測の予行を実施した。Windows の配布版 UI から 8192×8192 PNG を取り込み、サムネイル行数とセルへの反映を確認し、保存タブのプレビュー生成中まで計測した。200 ms 標本で renderer 実行中の同時合計はワーキングセット最大 473,067,520 バイト、コミット最大 577,306,624 バイト。予行は PNG 保存前に通常終了したため、保存時の値と負荷を分離した性能値は未計測。起動したアプリ・子 renderer・試験ウィンドウの非残留を確認した。ログは .tools/windows-desktop-profile/warmup-29560/。
+
+- Windows 11 実機で、展開 RGBA がホスト物理 RAM を超える 132,000×132,000 の Adam7 PNG を90度回転し、全17,424,000,000画素で RGB が一致した。ピークコミットは約38.2 MiB、描画3,611.14秒。測定条件と負荷の重複を自動試験計画に記録した。試験用の一時領域、端末、プロセスの非残留を確認した。
+
+- Windows 配布版の画面で8192×8192 PNG の取り込み、プレビュー、PNG 保存を行い、全画素の RGBA が入力と一致した。PNG 保存の同時標本でアプリと renderer の合計はワーキングセット最大約455.9 MiB、コミット最大約558.3 MiB。既定の JPEG を一度保存してから PNG を選択した１回測定。アプリは通常終了し、レンダラーと試験ウィンドウの非残留を確認した。条件と詳細を自動試験計画に追記した。
+
+- Windows の権限が必要な残試験を再確認した。ホストの実行トークンは管理者ではなく、シンボリックリンク作成権限もない。修正版全ユーザー向け MSI はゲストの UAC 承認が必要。複製 VM は停止中で、元 VM のクリーンチェックポイントは保持され、試験用アプリ・レンダラー・端末・VM 接続画面は残っていない。
+
+- 2026-11-24、Windows ホストで UAC を経由して GNU のビルド済みテストを明示実行し、回収処理がマーカーと親フォルダーのシンボリックリンクをたどらないことを確認した（１件成功）。昇格 PowerShell と試験プロセスは終了し、作業ディレクトリ内に試験用リンクは残っていない。
+
+## Windows MSI 試作
+
+- 2026-11-24、Win11Home-Clean のエクスポートから作った別 VM で、全ユーザー版 1.0.6 を新規導入し、初回起動と Windows 標準のアンインストールを確認した。製品登録とインストール先は削除され、ドキュメントに置いた既存 PNG は残った。ゲストの試験画面を閉じ、VM 停止と接続画面および試験用端末の非残留を確認した。元のチェックポイントは保持した。
+
+- アンインストールは Windows Installer の標準処理を使う方針と、全ユーザー向け 1.0.6 の単独新規インストールおよびアンインストールが未試験であることを Windows ビルド手順に記録した。
+
+- Windows の Compose 配布名を PicTsumu に指定し、通常版と ProGuard 版の配布ディレクトリを再生成した。ProGuard 版の PicTsumu.exe --version は成功。全ユーザー向け MSI 1.0.6 の製品名、配置先、ランチャーと旧全ユーザー版と同じ UpgradeCode を WiX で確認した。成果物は .tools/windows-pictsumu-name-1.0.6/PicTsumu-1.0.6.msi。Windows 11 Home の複製 VM で旧全ユーザー版 1.0.4 からの実更新にも成功し、旧フォルダーと製品登録の除去、新ランチャーの起動、既存画像セルの復元を確認した。複製 VM は通常終了し、接続画面の残留なし。クリーンチェックポイントは保持した。
+
+- 2026-11-24、Windows 11 Home の試験用複製 VM で全ユーザー向け MSI 1.0.4 を実行し、ゲスト UAC 承認後に C:\Program Files\appJvm への配置と `appJvm.exe` からの起動、既存画像セルの復元を確認した。アプリを通常終了し、ゲストのシャットダウンとホストの VM 接続画面の終了を確認した。
+
+- Windows Update 完了後に複製 Home VM へユーザー単位 MSI 1.0.5 を転送し、1.0.4 から更新した。起動時に既存の画像セルを復元し、大画像の取り込みで「サムネイルを生成しています…」と行進捗 `2 / 256` を確認した。途中で中止すると追加セルは作られず既存セルが残った。1.0.4 MSI を起動すると製品登録は実際に 1.0.4 に戻った。1.0.5 へ再更新後は製品登録１件、アンインストール後は登録なしで、保存済み PNG は保持された。ゲストのアプリ・製品一覧・Explorer とホストの接続画面を閉じ、VM 停止と端末・renderer の非残留を確認した。
+
+- 取り込み進捗の修正を含む ProGuard 付き配布版を Windows でビルドし、ユーザー単位 MSI 1.0.5 を生成した。展開した renderer の SHA-256 はウィンドウ非表示修正を含むビルド結果と一致し、1.0.4 と同じ UpgradeCode を確認した。MSI とログは `.tools/windows-home-import-progress-1.0.5/`。試験用 VM の再起動時に Windows Update が適用中で、初回転送は `0x800710DF` で保留した。
+
+- Desktop の画像取り込みで、コピー完了後にサムネイル生成へ表示を切り替え、CLI が行進捗を返したら現在行と総行数を表示するようにした。元画像の読み込み中は行進捗が届かないため不定進捗を表示する。Windows 実機で appJvm の対象19件、共通 Desktop 149件、Kotlin 宣言順243ファイルを検証した。既存の取り込み試験でコピー完了通知の後にサムネイルの最終行 `2/2` が届くことを確認した。試験プロセスと端末の残留なし。新しい MSI の画面確認は未実施。
+
+- MSI 1.0.4 の試験後、複製 VM `PicTsumu-Home-MSI-1.0.4` が停止状態になり、ホストに VM 接続、Windows Terminal、OpenConsole、PicTsumu、renderer のプロセスが残っていないことを再確認した。
+
+- `Win11Home-Clean` の複製 VM に修正版 MSI 1.0.4 をユーザー単位でインストールした。管理者向けの MSI は UAC 承認待ちで導入できなかった。ユーザー単位 MSI の同梱 renderer はリリース版と SHA-256 が一致した。19×13 PNG を画面から取り込み、プレビューと `PicTsumu.png` の保存を確認した。ゲストのフォトで開き、19×13・107バイトと確認した。全画素の照合は未実施。大画像の取込みをキャンセルすると元のセルが維持された。外枠を使った 32019×32013 の PNG 保存では描画途中にキャンセルし、「中止しました」と表示され、出力先に `PicTsumu (2).png` は現れなかった。先行試行の JPEG と 16019×16013 PNG は保存済み。PicTsumu・フォト・Explorer を閉じ、ゲストのデスクトップに端末や試験ウィンドウがなく、ホストの VM 接続画面が消えたことを確認した。
+- 取り込みダイアログはファイルコピー時の累積バイトだけを表示し、コピー後に Desktop が待っているサムネイル生成の段階や行進捗を表示しなかった。CLI の行進捗は元画像の読み込み後の縮小出力ループで発行される。
+
+- ウィンドウなしのキャンセル用コンソールを使う修正版 renderer を含む MSI 1.0.4 を作成した。埋め込み EXE の SHA-256 はビルド結果と一致した。`Win11Home-Clean` から別 ID の試験 VM を複製し、MSI と PNG 試料を転送した。MSI の起動後、ゲストの UAC でインストールの承認待ちとなった。
+
+- Desktop 試験に伴い Windows Terminal が起動し、アプリと renderer の終了後にも端末が残った。試験開始時刻とコンソールホストを照合し、該当 Terminal に通常終了を要求してから停止した。試験時間帯の OpenConsole／conhost が終了したことを確認した。対応する Windows では renderer の `--desktop-control` がウィンドウなしで独立コンソールを確保するよう変更した。Windows 実機で最適化版を再ビルドし、親パイプと別プロセスによる Ctrl+C の両方で中止を確認した。いずれも端末・レンダラーは残らなかった。
+
+- Windows の依頼項目を照合した。uv・Python と `runPython.bat` の実機確認、Windows 用ビルド手順、クリーン Home VM の MSI インストール・起動・画像取込み・PNG 保存・更新・アンインストールの結果を記録済み。Hyper-V に初期設定前と完了直後のチェックポイントがあり、ホストにアプリ・renderer・接続コンソールの試験プロセスは残っていなかった。ダウングレードと権限が必要なリンク回収試験は未検証。
+
+- `PICTSUMU_ENGINE_CLI` を設定しない Windows の既定構成で `:appJvm:test :common:desktopTest` を通した。appJvm は107件を再実行して失敗なし。共通 Desktop は前回の149件の結果が最新と判定された。試験プロセスの残留なし。ログは `.tools/windows-default-full-20512/out.log`。
+
+- Desktop プレビュー試験の renderer 指定を Gradle の試験入力と共通化した。Windows 実機で `PICTSUMU_ENGINE_CLI` を外した状態で既定の Windows 用 EXE により３件が成功し、Kotlin 宣言順検査も合格した。ログは `.tools/windows-preview-default-7540/out.log`。
+
+- Windows 実機で ProGuard 付き配布版の同梱 renderer を `PICTSUMU_ENGINE_CLI` に指定し、`:appJvm:test :common:desktopTest` を実行した。XML 上は107件と149件で失敗・エラーなし。OS 条件で本体に入らない試験も件数に含む。アプリ・renderer・試験ランチャーの残留なし。ログは `.tools/windows-bundled-full-3352/out.log`。
+
+- Desktop の透明プレビュー試験も `PICTSUMU_ENGINE_CLI` で renderer を指定できるようにした。Windows 11 実機で ProGuard 付き配布版の同梱 renderer を使い `DesktopPreviewTest` の全３件が成功した。Kotlin 宣言順検査243ファイルが合格し、試験プロセスの残留なし。ログは `.tools/windows-all-bundled-preview-3544/out.log`。
+
+- Windows 実機で `DesktopPreviewTest` の３件が成功した。出力形式が JPEG のときの透明プレビューと指定背景、プレビュー領域のロック、ビューポート上限と一時ファイルの回収を確認した。後者２件に ProGuard 付き配布版の同梱 renderer を指定した。プロセスの残留なし。ログは `.tools/windows-bundled-preview-13800/out.log`。
+
+- Windows 実機で Desktop の取込み制御３件、取込み失敗時の競合２件、保存失敗時の競合２件、保存済みファイルのコピー１件を実行し、全８件が成功した。コピー試験はプロセス内の試験用クリップボードを使用した。試験プロセスの残留なし。ログは `.tools/windows-import-save-6564/out.log`。
+
+- Windows 実機で共通 Desktop の `ArchiveIOTest` ５件が成功した。画像とレイアウトの持ち運び、展開済み形式の読込み、不正パス、欠落や上限超過、重複エントリーと CRC 不一致の拒否を確認した。試験プロセスの残留なし。ログは `.tools/windows-archive-io-13796/out.log`。
+
+- Windows 実機で Desktop のアーカイブ操作・復元４件とプロジェクト永続化16件を GNU リリース版 renderer 指定で実行し、全20件が成功した。appJvm と renderer の試験プロセスは残らなかった。ログは `.tools/windows-desktop-archive-5928/out.log`。
+
+- Windows 実機で `DesktopSaveCancelTest` と `DesktopParentDeathTest` を GNU リリース版 renderer 指定で再実行した。保存直後の取消１件、親 JVM 終了による描画・サムネイルの回収２件がすべて成功した。試験プロセスの残留なし。ログは `.tools/windows-desktop-cancel-3152/out.log`。
+
+- 修正版 MSI ２版の全209ファイルと、ProGuard 付き配布ディレクトリとの共通208ファイルの比較結果を Windows ビルド手順に追記した。
+
+- MSI 1.0.3 の Directory・Component・File テーブルから配置先を復元し、ProGuard 付き配布ディレクトリと照合した。共通208件は相対パスと SHA-256 が一致した。MSI 固有は `app/.package`、配布ディレクトリ固有は `app/.jpackage.xml` の各１件。
+
+- Home VM で試験した MSI 1.0.3 の展開物とホストの ProGuard 付き配布ディレクトリを名前・SHA-256 で照合した。MSI 固有の `.package` を除く208件に同名・同ハッシュの対応があり、ランチャー、同梱 renderer、jvm.dll、JAR も一致した。同内容のライセンス等に複数候補があるため、この照合では配置パスは保証していない。
+
+- 試作 MSI 1.0.2 と 1.0.3 の埋め込み CAB を読み取り専用で抽出した。CAB 自体の SHA-256 は異なったが、展開した両版の209ファイルは名前と SHA-256 がすべて一致した。試験用展開先は `.tools/windows-msi-cab-12152/`。
+
+- 試作 MSI 1.0.2 と 1.0.3 を Windows Installer API で読み取り専用比較した。両版の `File` テーブル209行と `MsiFileHash` テーブル143行は一致した。ハッシュ行を持たないファイルのバイト比較は未実施。
+
+- Windows ホストで試験用ジャンクションを出力先の親に指定した。直接 CLI と Desktop の出力追跡経路の両方で、正規化された実ディレクトリに PNG が作成された。初回保存は親を正規化する実装であり、この試験は既存回収記録の親が差し替えられた場合の拒否を検証していない。試験リンクを削除し、プロセスの非残留を確認した。ログは `.tools/windows-junction-8100/`。
+
+- Windows ホストのリンク作成権限試験で残っていた試験専用ファイルと空ディレクトリを回収した。試験プロセスは終了済みで、エラー1314のログは保持した。
+
+- Windows 実機で WebP 描画中の試験ランチャーを強制終了した。PID と作成時刻で特定した子 renderer が Job Object のクローズで終了し、出力は公開されなかった。出力回収記録を指定していない直接 CLI 経路のため、空の一時出力と所有マーカーが残り、試験領域内の２ファイルとディレクトリを回収した。ログは `.tools/windows-job-interrupt-5020/`。
+
+- コミット上限による WebP の即時失敗で親子の標準エラーが混ざり、PID と作成時刻の行が壊れたため、子を再開する前に識別情報を記録するよう修正した。Windows 実機で終了コード1、識別行、出力・一時領域・関連プロセスの非残留を確認した。ログは `.tools/windows-job-failure-9776/retry.err`。
+
+- Windows のコミット上限試験用 Job Object ランチャーが、実際に起動した renderer の PID と作成時刻を描画ログに記録するようにした。128 MiB上限で2×2タイルの全画素検証が成功し、PID・作成時刻の記録とプロセスの非残留を確認した。ログは `.tools/windows-job-identity-24132/render.log`。
+
+- WebP 入力の128 MiBと512 MiBの上限試験を自動試験計画に反映した。失敗ログ、ピークコミット、上限なしの全画素照合結果と両 PNG のハッシュを照合した。
+
+- Windows 実機で8192×8192の可逆 WebP をレンダラーのコミット上限512 MiBで PNG に描画した。ピークコミット292.48 MiB。全画素を検証した上限なしの PNG と SHA-256 が一致した。ステージングとプロセスの残留なし。計測値は `.tools/windows-webp-decode-limit-12356/counters-512.json`。
+
+- 8192×8192 WebP の上限なし対照試験で保存した PNG を、独立した PNG デコーダーで１行ずつ読み、全67,108,864画素の RGB が期待値と一致することを確認した。検証プロセスの残留なし。ログは `.tools/windows-webp-decode-limit-12356/verify.log`。
+
+- Windows 実機で、8192×8192の可逆 WebP を PNG に描画した。レンダラーのコミット上限128 MiBではデコード失敗を報告して終了コード1を返し、出力とステージングを作らなかった。上限なしでは同じ入力を保存でき、出力寸法と右下の画素は期待値に一致した。試験プロセスの残留なし。ログは `.tools/windows-webp-decode-limit-12356/`。
+
+- WebP の最終行通知後に親パイプを閉じた実機ログを、自動試験計画の中止結果に反映した。
+
+- Windows 実機で8192×8192の WebP 描画の最終行進捗を待ち、150 ms後もレンダラーが稼働中であることを確認して親パイプを閉じた。終了コード4と中止報告を確認し、出力・ステージング・プロセスは残らなかった。libwebp 内部のコールバック到達点は計測していない。ログは `.tools/windows-webp-cancel-final-19328/renderer.log`。
+
+- Windows 実機で8192×8192の WebP 描画を開始し、最初の行進捗を受けて親の制御パイプを閉じた。レンダラーは中止を報告して終了コード4を返し、出力・ステージング・試験プロセスは残らなかった。ログは `.tools/windows-webp-cancel-4480/renderer.log`。描画中の中止を確認した。
+
+- 128 MiB 上限での WebP 成功・失敗のログを照合し、自動試験計画に画素一致、正常なエラー終了、後始末の実績を反映した。
+
+- Windows 実機でコミット上限128 MiBの WebP 対照試験を実施した。1024×1024 は保存に成功し、全1,048,576画素の RGB が期待値と一致した。ピークコミット15.04 MiB。8192×8192 の同条件ではエンコーダー作成に失敗する。両試験でステージングとプロセスの残留なし。対照試験の記録は `.tools/windows-webp-control-6528/`。
+
+- Windows 実機で 8192×8192 の単色 WebP 出力にレンダラーのコミット上限128 MiBを適用した。エンコーダー作成失敗を報告し終了コード１で終了した。WebP、ステージング領域、試験プロセスの残留なし。ログは `.tools/windows-webp-low-commit-10760/`。
+
+- Windows 実機で別ファイル32枚・描画命令128件から32768×4096の PNG をレンダラーのコミット上限128 MiBで生成し、全134,217,728画素が一致した。描画10.92秒、ピークコミット11.66 MiB、一時領域の論理ピーク130.21 MiB。レポートとログを保持し、試験プロセスと作業領域の残留はなかった。
+
+- Windows ビルド手順に、ProGuard 付き配布版を隔離環境から起動した結果と、ウィンドウを所有する子 `appJvm.exe` を含めた終了確認を追記した。
+
+- ProGuard 付き Windows 配布版を、システム PATH・隔離した LOCALAPPDATA・別作業ディレクトリで起動した。親ランチャーが作る子 `appJvm.exe` に `PicTsumu` ウィンドウが表示された。子に通常終了を要求すると親は終了コード0で終了し、ランチャーと renderer の残留はなかった。以前のウィンドウ検出は親だけを確認していた。
+
+- Windows ホストで ProGuard 付き配布ランチャーを、別作業ディレクトリ・隔離した LOCALAPPDATA・システム PATH で起動した。非表示と通常起動の両方で、シェルからは待機上限内にウィンドウハンドルを取得できなかった。通常起動の標準出力・標準エラーは空だった。両試験のプロセスを停止し、ランチャーと renderer が残っていないことを確認した。画面表示の成否は未確定。
+
+- ProGuard 付き Windows 配布ディレクトリに同梱された renderer を、Windows のシステムディレクトリだけを PATH に入れた状態で別ディレクトリから実行した。PNG のゲインマップ・XMP の描画とサムネイル46件で警告と画素が期待値に一致した。試験プロセスと一時ディレクトリの残留なし。ログは `.tools/windows-bundled-render-6680/result.log`。
+
+- Windows のシステムディレクトリ２件だけを PATH に指定し、隔離した作業ディレクトリからリリース版 CLI の Exif 描画・サムネイル192件を再実行した。全件で寸法と画素が期待条件を満たし、試験プロセスと一時ディレクトリの残留なし。ログは `.tools/windows-path-isolated-20652/result.log`。
+
+- Windows 実機の現行チェックアウトで `runPython.bat` を再確認した。Python 3.12.16 が起動し、追跡パスの大文字小文字衝突はなく、Python の終了コード37が PowerShell に伝播した。Home VM のインストール直後と初期設定完了直後のチェックポイントは両方現存する。
+
+- Windows 実機のリリース版 CLI で `icc_overlap_cli.py` の３件を再実行した。短いプロファイルと同一範囲への重複参照では警告がなく、異なる範囲の重複では警告が１件出た。３件ともサムネイルの RGB 画素が期待値に一致し、試験プロセスと一時ディレクトリの残留なし。ログは `.tools/windows-icc-overlap-10880/result.log`。
+
+- Windows 実機のリリース版 CLI で `png_gainmap_cli.py` を再実行した。計46件の描画・サムネイルで、ゲインマップ、正常・不正 XMP、ICC・HDR・XMP の複合警告と RGB 画素の期待値を確認した。試験プロセスと一時ディレクトリは残らなかった。ログは `.tools/windows-gainmap-current-15620/result.log`。
+
+- Windows 実機のリリース版 CLI で `orientation_cli.py` を実行し、通常・Adam7 PNG、Baseline・Progressive JPEG、可逆・非可逆 WebP の Exif ８方向と両バイト順を確認した。描画・サムネイルの全192件で寸法・画素が期待条件を満たした。試験プロセスと一時ディレクトリの残留なし。ログは `.tools/windows-exif-552/result.log`。
+
+- Windows 実機のリリース版 CLI で `arguments` の Windows 対象２件が成功した。ヘルプ・バージョン、未知のコマンド、引数の不足・余分を検証した。試験プロセスと一時ディレクトリの残留なし。ログは `.tools/windows-arguments-13452/out.log`。
+
+- ダウングレード再試験に使う MSI の ProductCode を確認した。1.0.2 は `{A1E23E25-C841-3F6A-80C3-B5C247BAD256}`、1.0.3 は `{5D4964D2-AFC9-3180-BB88-12531EC54DEF}`。ホスト側の両 MSI ログは空で、既存のゲスト PowerShell セッションもなかった。実際のダウングレードは未実施。
+
+- Windows Installer API で試作 MSI 1.0.2 と 1.0.3 のデータベースを読み取り専用で確認した。両方の `Upgrade` テーブルは同じ UpgradeCode を持ち、それぞれの製品版を境界に `JP_UPGRADABLE_FOUND` と `JP_DOWNGRADABLE_FOUND` を設定する。実行シーケンスに `FindRelatedProducts` と `JpFindRelatedProducts` がある。1.0.3 が入った状態で 1.0.2 を起動する試験は未実施。
+
+- Windows 実機のリリース版 CLI で `recover_work` 結合試験が成功した。所有マーカーの形式が既知でロックされていない作業ディレクトリだけを回収し、ロック中と未知マーカーのディレクトリを保持した。試験プロセスと一時ディレクトリの残留なし。ログは `.tools/windows-render-recovery-24488/out.log`。
+
+- Windows ホストの通常権限でシンボリックリンクを使う出力回収試験を明示実行した。試験用ファイルリンクの作成が Windows エラー1314で拒否され、回収処理の検査には未到達。試験プロセスは終了した。ログと隔離試験データは `.tools/windows-link-permission-11100/` にある。
+
+- Windows 11 実機のリリース版 CLI で、ICC の D2B1 と A2B1 の優先順位を確認した。対照、A2B1 の CLUT をゼロ化した試料、同じ A2B1 を残したまま sRGB 相当の D2B1 を追加した試料を描画・サムネイルで実行した。変更した A2B1 を使う場合だけ警告し、全６件で出力の全 RGB 画素が期待値に一致した。プロセスと一時領域の残留なし。ログは `.tools/windows-icc-priority-7360/result.log`。
+
+- Windows 実機の ICC core 試験ログをアサーションと照合し、16次元 CLUT の原点での分岐訪問上限と、使用する A2B1 を変更した場合の sRGB 判定を自動試験計画に反映した。今回の確認は既存の単体試験結果に基づく。
+
+- Windows 実機の ICC ログ186件を試料生成コードと照合し、中間チャンネル、同一分岐点の標本・数式区間、混合曲線、フォールバック、Lab PCS の６項目に試料名と CLI 確認結果を追記した。今回は既存ログの照合を行った。
+
+- Windows 11 x64 実機のリリース版 CLI で、ICC D2B の１〜16次元を含む合成 PNG 30画像を描画とサムネイルの両経路で検証した。60件すべてで警告の有無と2×2の全 RGB 画素が期待値に一致した。試験プロセスと一時ディレクトリの残留なし。ログは `.tools/windows-d2b-11632/result.log`。
+
+- Windows 11 x64 実機で既存の GNU core テストバイナリから ICC MPE の15件を実行し、全件成功した。Little CMS の参照値との照合、５〜15次元の独立した多項式との比較、16入力の CLUT 補間途中の中止を確認した。ログは `.tools/windows-icc-core-15664/out.log`。１〜16次元を含む合成 PNG の Windows 実機 CLI 試験は別途必要。
+
+- Windows 実機で既存の GNU 統合テスト `text_bounds` と `text_cli` をリリース版 CLI で実行し、計４件が成功した。文字計測と描画の一致、折り返し、配置、描画範囲の切り詰め、不正フォントの拒否を確認した。隔離した一時領域に試験ディレクトリは残らず、関連プロセスも終了した。ログは `.tools/windows-text-14236/`。
+
+- Windows 実機で現行の `:common:desktopTest` を再ビルドして実行し、`SavePreviewRaceUiTest` １件と `OssInfoDesktopUiTest` ２件が成功した。初回は Android SDK の場所が未設定で Gradle の構成時に停止し、既存 SDK を `ANDROID_HOME` で指定すると実行できた。ログは `.tools/windows-current-ui-12740/out.log`。
+
+- Hyper-V の試験 VM に `Win11Home-Installed-BeforeAccountSetup` と `Win11Home-Clean` が現存することを確認した。Windows ビルド手順の確認状況を、Home VM で実施済みの MSI からの PNG 保存とクリーン状態の保存記録に合わせた。
+
+- Windows 11 x64 実機の最適化版 CLI で、透明・半透明・不透明を含む64×16 PNG の JPEG 背景合成を確認した。既定の白と指定した青系の背景で、それぞれ Pillow の独立合成・品質100／4:2:0符号化の復号結果に全1024画素が一致した。一時ファイルと試験プロセスの残留なし。ログは `.tools/windows-jpeg-matte-20212/result.log`。
+
+- 前回の16×16色勾配の JPEG 出力は4:2:0だった。元の入力を Pillow で品質100・4:2:0に再符号化して比較すると、元画像との差は両方とも各チャンネル最大７で、両 JPEG の復号画素は完全一致した。比較ログは `.tools/windows-output-formats-24364/jpeg-comparison.log`。
+
+- Windows 11 x64 実機の最適化版 CLI で16×16の出力３形式を検証した。PNG と品質100の可逆 WebP は半透明 RGBA が全画素一致し、WebP の VP8L を確認した。品質100の JPEG はグレースケール勾配で全画素一致した。色勾配の初回 JPEG 試験は最大差７で仮の許容差３を超えた。ログは `.tools/windows-output-formats-20928/result.log` と `.tools/windows-output-formats-24364/result.log`。試験プロセスの残留なし。
+
+- Windows 11 x64 実機の最適化版 CLI で、日本語・空白・補助平面の絵文字を含む入力、要求、作業領域、出力のパスを検証した。4×3 の PNG／JPEG／可逆 WebP を対象とした描画・サムネイル計６件で、Pillow のデコード結果と全画素が完全一致した。一時ファイル・プロセスの残留なし。ログは `.tools/windows-unicode-16936/result.log`。
+
+- Windows 11 x64 実機の最適化版 CLI で同名出力の保護を確認した。既存ファイルがある場合は Windows エラー183で失敗し、既存バイト列を保持した。異なる単色の1024×1024画像を同じ出力先に並行描画すると１プロセスだけが成功し、全画素が成功した側の色と一致した。一時領域・試験プロセスの残留なし。ログは `.tools/windows-output-collision-11840/result.log`。
+
+- Windows 11 x64 実機の最適化版 GNU CLI で、独自の2×2 JPEG の走査ヘッダーに未定義の Huffman 表を指定した試料を検証した。描画とサムネイルの両方が診断を標準出力、失敗概要を標準エラーに出し、終了コード１を返した。出力・一時ファイル・試験プロセスの残留なし。ログは `.tools/windows-jpeg-error-22672/result.log`。
+
+- Windows 11 x64 実機で GNU CLI の `preview_recovery` ２件が成功した。既知の所有マーカー付き領域だけを回収し、未知ファイル・旧形式・保持中の所有マーカーは保護し、ロック解放後は回収した。試験プロセスの残留なし。ログは `.tools/windows-preview-recovery-18140/out.log`。
+
+- Windows 11 x64 実機で GNU の `work::windows_directory::tests` を再実行した。親・staging の名前変更拒否と空 staging のハンドル経由削除の２件が成功し、シンボリックリンク権限が必要な１件はスキップされた。試験プロセスは残らなかった。ログは `.tools/windows-directory-guard-11488/out.log`。
+
+- Windows 11 x64 実機の最適化版 GNU CLI で破損 PNG を描画・サムネイルに渡した。両方で IDAT 診断を標準出力、失敗の要約を標準エラーに出して終了コード１を返した。出力・一時ファイル・renderer の残留なし。ログは `.tools/windows-codec-error-19300/result.log`。
+
+- Windows 11 x64、Zulu JDK 21.0.5、Gradle 9.9.1、GNU 最適化版 CLI で `:appJvm:test :common:desktopTest` を再実行した。XML は appJvm 107件、Common Desktop 149件で失敗・エラーなし。OS 条件で本体に入らない項目はこの件数に含まれる。レンダラーとアプリの残留なし。
+
+- Windows 11 x64 の DesktopParentDeathTest にサムネイル経路を追加した。描画で生成した2048×8192 PNG を入力にし、進捗を確認して試験用親 JVM を強制終了すると、renderer が終了し未完成画像も試験領域の一時ファイルも残らなかった。描画・サムネイルの２試験と Kotlin 宣言順検査が成功した。サムネイルの段階ログは `test-reports/desktop-parent-death-12854995334761446686.log`。
+
+- DesktopParentDeathTest を Windows に対応させた。Windows 11 x64、Zulu JDK 21、GNU 最適化版 renderer で、2048×8192 の描画中に試験用 JVM を強制終了し、renderer の終了と出力・一時ファイルの非残留を確認した。段階ログは `test-reports/desktop-parent-death-4524755103132178708.log`。Kotlin 宣言順は243ファイルで合格した。
+
+- DesktopInputLeaseTest の削除延期・再回収試験を Windows に対応させた。子 renderer を先に起動し、排他ロックの競合を確認してから Controller を起動することで、Linux の /proc/locks 参照を取り除いた。Windows 11 x64 と GNU 最適化版 CLI で５件すべて成功し、Kotlin 宣言順は243ファイルが合格した。
+
+- Windows 実機で GNU CLI の `desktop_input_lock` が成功した。JVM の `DesktopInputLeaseTest` の起動時回収試験を Windows でも実行し、子の共有ロック中は回収されず、終了後に回収されることを確認した。Windows の既定の試験用 CLI に GNU 最適化版を指定した。Linux 専用の UI 削除延期を除き４件の試験本体が成功し、Kotlin 宣言順は243ファイルが合格した。
+
+- Windows 11 x64 実機で既存の GNU CLI 結合テスト `desktop_parent_pipe` ２件と `desktop_request_pipe` ６件を実行し全件成功した。親パイプ切断時の中止と未完成出力の非公開、描画・サムネイルのフレーム要求、不正な長さの拒否、出力の回収記録を確認した。ログは `.tools/windows-pipes-9232/` に保存し、関連プロセスの残留がないことを確認した。
+
+- Windows 11 x64 の最適化版 GNU CLI でサムネイル試験を実行した。試験の旧最近傍参照を仕様 R-40 の Lanczos 3 に合わせ、Pillow との JPEG 比較は丸め差を各チャンネル２まで許容した。観測差は最大１。透過 PNG は完全一致し、不正な寸法と旧要求フィールドでは出力が公開されないことを確認した。
+
+- Windows 11 x64 実機の最適化版 GNU CLI（SHA-256 B3160881C818202334B997815D47D833DCDFF27CFFC6D4CF977F09A9921F260A）で既存 ICC／ゲインマップの93画像を描画とサムネイルで検証し、全186ケースで既存マニフェストの警告の有無・寸法・画素条件を満たした。renderer プロセスの残留はなかった。
+
+- Windows 11 x64 実機で既存の GNU renderer core テストバイナリの出力回収試験を再実行した。別プロセス保持中の保護と終了後の再回収など７件が成功し、特定のファイルシステムを要する１件はスキップされた。試験プロセスの残留はなかった。
+
+- 自動試験計画に Windows 11 Home VM の MSI・OSS 画面の実績を反映した。マーカーと親のシンボリックリンク拒否試験を同 VM の通常権限で実行し、試験用リンクの作成時に Windows エラー1314で失敗した。コンソールを閉じ、権限を付けての再試験は未実施。
+
+- Windows 11 Home x64 の Hyper-V VM で、修正版 MSI 1.0.2 のインストール・起動・画像取り込み・プレビュー・PNG 保存を確認した。出力は19×13で、独立した画素式との照合で全247画素が一致した。同一アプリ本体の 1.0.3 へ更新すると製品登録は１件に置き換わり、起動後に画像セルと保存先を復元した。実データの OSS 情報を開き、属性・リンク表示とスクロール・閉じる操作を確認した。アンインストール後に製品登録とランチャーが消え、PNG は保持され、アプリとレンダラーのプロセスは残っていなかった。
+
+- Okio の最適化を抑止した配布イメージのビルドが成功した。Windows ホストで配布 JAR と同じクラスパスを Zulu JDK 21 から実行し、PicTsumu のメインウィンドウが表示され、標準エラー出力が空で、終了したことを確認した。新しい試験用 MSI 1.0.2／1.0.3 と画素検証用スクリプトを Home VM に転送した。
+
+- SQLite JNI 保持設定を加えた最適化配布版のビルドは成功した。ホストで同じ配布イメージを再起動すると、SQLite の名前不一致の代わりに Okio の戻り値型で JVM VerifyError が出た。Okio を ProGuard の最適化対象から外し、再ビルドに着手した。画像取込みと PNG 保存は未検証。
+
+- クリーンな Windows 11 Home VM で MSI 1.0.0 をインストールし、製品登録とインストール先を確認した。1.0.1 への更新後は登録が１件でバージョンが 1.0.1 となり、アンインストール後は一覧から消えた。1.0.0 のランチャーは終了コード１で終了し、ホストで同じ配布イメージの標準エラーを採取すると SQLite JNI の nativeThreadSafeMode の名前またはシグネチャが一致しなかった。ProGuard で同梱 SQLite が登録するネイティブメソッドの名前・クラス・シグネチャを保持する設定を追加した。
+
+- Windows 11 Home（26300.9457）の初期設定を試験用ローカルアカウントで完了した。初回デスクトップを確認し、アプリや開発ツールを追加する前に Hyper-V の標準チェックポイント Win11Home-Clean を作成して一覧で確認した。
+
+- 試験 VM への Windows 11 Home のインストールが完了し、初期設定のサインイン画面まで進んだ。２つの「詳細情報」は説明画面を開き、ローカルアカウント作成には進まなかった。アカウント設定前の状態を Hyper-V チェックポイント Win11Home-Installed-BeforeAccountSetup として保存し、一覧で確認した。
+
+- 再ログイン後に Hyper-V 管理権限を確認し、Windows 11 Home 試験用の第２世代 VM を作成した。仮想 CPU ４基、RAM ６ GiB、仮想ディスク 80 GiB、Secure Boot と仮想 TPM を設定した。Microsoft 公式の日本語 x64 ISO の SHA-256 を公開値と照合して接続した。初回の仮想マシン接続画面の取得がタイムアウトしたため、コンソールを閉じ、VM が停止中であることを確認した。
+
+- 修正後の `:appJvm:createReleaseDistributable` が成功し、両 Room データベースの型と生成実装の４ファイルを配布 JAR で確認した。同一配布イメージからインストール／更新試験用 MSI 1.0.0／1.0.1 を作成した。MSI の Property テーブルでバージョンと ProductCode が異なり、UpgradeCode が一致することを確認した。Windows 11 Home ゲストでの実行は Hyper-V 管理権限が反映されるまで未着手。
+
+- Windows 11 Home のクリーン VM を試験対象に選定した。ホストの Hyper-V は稼働しているが、現セッションの `Get-VM` は権限不足で拒否された。前回の最適化版起動ログにあった Room の実装クラス未検出に対し、Desktop の ProGuard 設定に両データベースの反射生成に必要な名前とコンストラクターの保持を追加した。
+
+- WiX `dark.exe -x` で MSI を展開し、共通する208件の相対パスと SHA-256 の一致、およびパッケージメタデータの差分１件ずつを確認した。制限付き環境の `msiexec /a` はサービス接続時のアクセス拒否で終了した。試験のプロセスは残っていない。
+
+- Windows 11 x64 で ProGuard 付き配布イメージから JDK 21 と WiX 3.11.2 で MSI を生成した。File テーブル209件にランチャー、レンダラー、JVM があることを確認した。ICE61 警告と実インストールの残項目を Windows ビルド手順に記録した。
+
+- Windows のリリース版レンダラーで WebP の寸法境界を確認した。16383×2 と 2×16383 は保存でき、各32766画素が期待値と一致した。16384×2 と 2×16384 は終了コード1で拒否され、出力を作成しなかった。全４件で試験プロセスと一時出力が残っていないことを確認した。
+
 ## OS 別 Python 開発環境
 
 - ビルド文書の Python 手順を、Linux は OS の Python 3.9 以降と必要に応じた Ubuntu の Pillow、Windows は uv で用意した `.venv` と `runPython.bat` を使う方針に整理した。Windows の構築・実行は未検証。
@@ -2021,6 +2232,30 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 - 同日、Windows 11 x64 実機で MSYS2 MinGW GCC 16.2.0、Rust 1.100.0 GNU、vcpkg `24f4f7fb`、Zulu JDK 21.0.5 を使用した。MSYS2 のアーカイバー名に合わせて Windows ホストの `xtask` を修正し、最適化版 renderer、Gradle `:deploy` と `:appJvm:createDistributable` をビルドした。Gradle の構成時に既存の Android SDK に NDK 28.2.13676358 が追加された。
 - 同梱 renderer の SHA-256 一致、Desktop 配布版と両バッチの `--version`、JVM CLI の隣接 renderer による PNG 保存を確認した。最適化版 renderer の PNG・JPEG・WebP とサムネイルの寸法・画素を照合した。`xtask` ４件と `draw_cli` 18 件、`xtask` の rustfmt 検査が成功した。別途実行した Kotlin 宣言順検査は変更対象外の既存 Kotlin ソースの違反で失敗。Desktop の画面操作による保存と別端末での配布物検証は未実施。
 
+## Windows 実機の検証
+
+- 2026-11-21、Windows 11 x64 で Rust core・CLI・xtask の通常試験191件、Ctrl+C／Ctrl+Break、Exif ８方向、D2B １〜16次元、PNG のゲインマップ・XMP、重複 ICC、JVM 経由の出力回収、2 GiB 超の疎タイル、4 GB の横長タイルを検証した。
+- Windows の共有ロックと書込みが衝突していた Desktop プレビューを修正。Rust の回収テストがロック中の記録を別ハンドルで読んでいた問題と、中止テストの英語固定の比較も修正した。Desktop JVM 106件と JVM CLI ６件が成功した。Common Desktop の保存前チェック画面試験１件は失敗し、巨大画像の製品経路・資源計測と残る画面・配布検証は未了。
+- シンボリックリンク拒否試験は Windows のリンク作成権限が不足し、エラー1314で停止した。未知ファイル追加後の再回収試験は成功した。
+- 実画像・プロファイルを最適化版 Windows CLI で確認した。colord 由来の５プロファイルは PNG・JPEG・WebP の描画とサムネイル計30ケースが成功。公開 HDR 試料の SHA-256 は Ultra HDR `1b34b3a474593907314321e23b9b009736ede3b89df75604b47f6a04ea0e4ba0`、Apple `d45452f7d8749a3d2e237fbd931ee2d9b671ac64c6d0c641c7df5cec19dfc57e`、Skia `0dc28d306df210780e9ce9358ace5587243c8bb67b4527919ad530c2850daf4b`。Ultra HDR・Skia の警告、Apple の現行走査範囲での警告なし、基底画像を照合した。
+- 修正版の Desktop 配布物とローカル成果物を再ビルドした。隔離データで配布版を起動しウィンドウを確認した。操作ツールの画面取得が再試行でもタイムアウトしたため、画面操作による取込みと保存は未実施。
+
+- Windows の最適化版 CLI で Adam7 PNG ３寸法と固定座標ノイズの Progressive JPEG を90度回転し、行単位で全画素を照合した。最大出力は100,000×10,000、描画152.03秒、ピークワーキングセット34.4 MiB。一時作業ファイルの論理ピークは約7.47 GiB、Windows プロセス I/O の読み／書きは約26.65／29.84 GiB。Progressive JPEG の最大成分差は２。補助 C プログラムを Windows に対応させ、再実行手順と全４ケースの測定値を自動試験計画に記録した。
+- Windows CLI で別ファイル16点を128命令で配置して16,384×8,192の PNG を生成し、全画素が一致した。描画10.63秒、ピークワーキングセット12.5 MiB。Windows GNU で core の全ターゲット・全機能の Clippy が警告なしで成功。保存前チェックの画面試験を Compose UI Test v2 のセマンティクス操作に変更し、Common Desktop 147件が全件成功した。
+- Windows の CRLF を PSI が誤解釈していた Kotlin 宣言順検査を改行正規化で修正した。製品コードの宣言や初期化順の並べ替えは発生せず、全242ファイルの検査が成功した。
+- Windows の runtime 依存から OSS 用 POM を取得し、Desktop 124件・CLI 132件の JSON を生成した。CLI Fat JAR の依存名・版は一致。Desktop Fat JAR は Compose Desktop と Skiko 各１件に Linux 用の名前が残っていた。Python の OSS 生成テスト２件は成功した。再ビルドした配布版はシステムディレクトリだけを PATH に指定し、別作業ディレクトリからアプリと同梱 renderer の `--version` が成功した。
+- 8192×8192 の固定座標ノイズで Windows の可逆 WebP 入出力を実行し、全画素が一致した。WebP→WebP は290.08秒、ピークワーキングセット2.38 GiB、ピークコミット2.51 GiB。PNG→WebP は13.23秒で、ピークワーキングセットは同じく約2.38 GiB。WebP→WebP 中に別のビルド・検査が動いており、時間は負荷隔離条件での再測定が必要。
+- Windows の OSS 一覧を製品単位で別ファイルに生成し、Gradle に渡して Desktop 配布物と Fat JAR を作成した。両方に Windows の runtime 依存124件を含む JSON が１件だけ存在し、生成結果とバイト一致した。
+- Windows Job Object でレンダラーのコミットを128 MiBに制限し、8192×12280の Adam7 と Progressive JPEG を90度回転した。どちらも全画素照合に成功した。ホスト物理 RAM 超の条件は未実施。
+- 日本語を含む382文字のパスで発生した最終出力の確定失敗と Adam7 の中間ファイル作成失敗を修正した。JVM CLI の通常 PNG・Adam7 の両経路で保存・全画素照合・一時出力の回収を確認した。Windows では拡張長パスを C 側に渡す。Rust の通常試験193件、Clippy、配布物の再ビルドが成功した。
+- Windows 最適化版 EXE で PNG・JPEG・WebP・SharpYuv・FreeType・zlib の定義シンボルを確認した。Windows 向け Cargo の runtime 依存36件を現在の Rust 一覧と照合し、Windows 用４件の欠落と Linux 用３件の残存を確認した。ネイティブ一覧にも Ubuntu パッケージが残っている。
+- 128 MiBのコミット上限で、Adam7 10000×100000を90度回転して10億画素すべてが一致した。描画191.80秒、ピークコミット29.39 MiB、一時領域の論理ピーク7.47 GiB。再ビルド後の Fat JAR・同梱 renderer で Windows JVM 出力回収試験を再実行し成功した。
+- Progressive JPEG も日本語を含む382文字のパスから JVM CLI で PNG 化し、全画素の成分差３以内と後片付けを確認した。Windows の ProGuard 付き配布ディレクトリも生成し、付属 JRE でのランチャーの `--version`、同梱 renderer の実行・ハッシュ一致、Windows Gradle OSS JSON のバイト一致を確認した。ProGuard では任意の TLS プロバイダーと GraalVM 参照の警告を対象を絞って扱った。最適化したアプリの画面操作は未検証。
+- `:appJvm:tasks --all` に MSI／EXE インストーラータスクが登録されていないことを確認した。インストール・アンインストール試験には P6 の配布設定が必要。
+- Windows 最適化版のリンクマップを静的アーカイブと照合し、libpng・libjpeg-turbo・libwebp／SharpYuv・FreeType・MinGW の zlib と、GCC／MinGW ランタイムのオブジェクトを確認した。Windows 用 Rust 一覧36件は `cargo tree`、画像・フォント関連のネイティブ一覧５件はリンク元と照合した。両 JSON とライセンスファイル80件が、Desktop／CLI Fat JAR と通常／ProGuard 付きの Desktop 配布物で生成元とバイト一致した。隔離した通常版のウィンドウは起動したが、アクセシビリティ取得はツールの継続期限切れで未了。
+- OSS 情報の実画面確認で残っていた試験用 PicTsumu ウィンドウを閉じ、ウィンドウ一覧から消えたことを確認した。失敗・タイムアウト・中断時の試験プロセスの回収手順を AGENTS.md に追記した。
+- Windows 11 実機で `OssInfoDesktopUiTest` の２件を実行し、合成した JVM・Rust・ネイティブ一覧の表示と閉じる操作、空の一覧と不正 JSON のメッセージを確認した。Gradle は `--no-daemon` で動かし、試験後に新規試験プロセスが残っていないことを確認した。
+
 ## 製品サイトの公開トップ更新
 
 - 2026-11-21、準備中の公開トップに承認済みアイコンとファビコンを組み込み、狭い画面での文字組みと著作権リンクのキーボードフォーカスを調整した。更新日時は既存試作に残した。
@@ -2054,3 +2289,8 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 ## Desktop 配布名の修正
 
 - Compose Desktop の配布名を `PicTsumu` に設定し、Linux・Windows の配布ディレクトリと起動ファイルの案内を更新した。Linux x64 で `:appJvm:createDistributable` が成功し、生成された `PicTsumu --version` が `0.1.0` を返した。Windows での再ビルドと起動は未検証。
+
+## PR #3 の競合解消
+
+- 2026-11-25、Windows ビルド・MSI のブランチへ main を統合した。両方の作業記録と Windows の配布・試験手順、製品サイトの変更を保持し、Desktop 配布名を全対象 OS で `PicTsumu` に統一した。ProGuard の設定を保持し、配布物を参照する試験２件と Windows JVM 回収試験のパスを更新した。
+- Linux x64 で `./gradlew --no-daemon --configure-on-demand :appJvm:createDistributable checkKotlinDeclarationOrder` が成功し、Kotlin 243 ファイルを検査した。配布版の `--version` は `0.1.0`、同梱レンダラーは release バイナリとバイト一致した。Python 試験スクリプト２件の構文検査とパス衝突検査の単体試験２件も成功した。Windows MSI の再ビルド、ProGuard 配布版の再ビルド、実 UI 試験は未実施。

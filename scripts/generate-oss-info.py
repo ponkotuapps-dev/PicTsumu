@@ -177,9 +177,14 @@ def atomic_write(path: Path, content: str):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline-gradle", action="store_true", help="Resolve Gradle reports using its existing cache")
+    parser.add_argument("--target", choices=TARGETS, help="Generate metadata for one product only")
+    parser.add_argument("--output", type=Path, help="Write the selected product's JSON to this path")
     args = parser.parse_args()
+    if args.output is not None and args.target is None:
+        parser.error("--output requires --target")
+    targets = {args.target: TARGETS[args.target]} if args.target else TARGETS
     resolved = {}
-    for target, (configuration, _) in TARGETS.items():
+    for target, (configuration, _) in targets.items():
         command = [str(ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")), "--console=plain", "--quiet"]
         if args.offline_gradle:
             command.append("--offline")
@@ -192,15 +197,16 @@ def main():
     reader = PomReader()
     with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
         models = dict(zip(all_coords, pool.map(reader.model, all_coords)))
-    for target, (configuration, destination) in TARGETS.items():
+    for target, (configuration, destination) in targets.items():
         entries = [
             {"title": f"{c[0]}:{c[1]}", **{k: v for k, v in models[c].items() if not k.startswith('_')}}
             for c in sorted(resolved[target])
         ]
         missing = sum(not e['licenses'] for e in entries)
         output = {"schemaVersion": 1, "configuration": configuration, "dependencies": entries}
-        atomic_write(ROOT / destination, json.dumps(output, ensure_ascii=False, indent=2) + "\n")
-        print(f"{destination}: {len(entries)} dependencies, {missing} without POM license metadata")
+        path = args.output if args.output is not None else ROOT / destination
+        atomic_write(path, json.dumps(output, ensure_ascii=False, indent=2) + "\n")
+        print(f"{path}: {len(entries)} dependencies, {missing} without POM license metadata")
 
 
 if __name__ == "__main__":

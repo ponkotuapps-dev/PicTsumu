@@ -11,12 +11,20 @@ struct FileTime {
     low: u32,
     high: u32,
 }
+#[repr(C)]
+struct AllocConsoleOptions {
+    mode: i32,
+    use_show_window: i32,
+    show_window: u16,
+}
 #[link(name = "kernel32")]
 extern "system" {
     fn GetStdHandle(kind: u32) -> Handle;
     fn SetStdHandle(kind: u32, handle: Handle) -> i32;
     fn FreeConsole() -> i32;
     fn AllocConsole() -> i32;
+    fn GetModuleHandleA(name: *const std::ffi::c_char) -> Handle;
+    fn GetProcAddress(module: Handle, name: *const std::ffi::c_char) -> *const std::ffi::c_void;
     fn AttachConsole(pid: u32) -> i32;
     fn GetConsoleWindow() -> Handle;
     fn SetConsoleCtrlHandler(
@@ -43,11 +51,36 @@ extern "system" {
 static ENABLED: AtomicBool = AtomicBool::new(false);
 const STD_HANDLES: [u32; 3] = [(-10i32) as u32, (-11i32) as u32, (-12i32) as u32];
 
-pub fn prepare() -> io::Result<()> {
+fn allocate_private_console() -> io::Result<()> {
+    const ALLOC_CONSOLE_MODE_NO_WINDOW: i32 = 2;
+    const ALLOC_CONSOLE_RESULT_NEW_CONSOLE: i32 = 1;
     unsafe {
-        let handles = STD_HANDLES.map(|kind| GetStdHandle(kind));
-        // A GUI launch normally has no console; detaching also isolates a CLI launch.
-        FreeConsole();
+        let module = GetModuleHandleA(c"kernel32.dll".as_ptr());
+        if !module.is_null() {
+            let address = GetProcAddress(module, c"AllocConsoleWithOptions".as_ptr());
+            if !address.is_null() {
+                let allocate: unsafe extern "system" fn(
+                    *const AllocConsoleOptions,
+                    *mut i32,
+                ) -> i32 = std::mem::transmute(address);
+                let options = AllocConsoleOptions {
+                    mode: ALLOC_CONSOLE_MODE_NO_WINDOW,
+                    use_show_window: 0,
+                    show_window: 0,
+                };
+                let mut result = 0;
+                let status = allocate(&options, &mut result);
+                if status < 0 {
+                    return Err(io::Error::other(format!(
+                        "AllocConsoleWithOptions failed: {status:#010x}"
+                    )));
+                }
+                if result != ALLOC_CONSOLE_RESULT_NEW_CONSOLE {
+                    return Err(io::Error::other("private console was not allocated"));
+                }
+                return Ok(());
+            }
+        }
         if AllocConsole() == 0 {
             return Err(io::Error::last_os_error());
         }
@@ -55,6 +88,16 @@ pub fn prepare() -> io::Result<()> {
         if !window.is_null() {
             ShowWindow(window, 0);
         }
+    }
+    Ok(())
+}
+
+pub fn prepare() -> io::Result<()> {
+    unsafe {
+        let handles = STD_HANDLES.map(|kind| GetStdHandle(kind));
+        // A GUI launch normally has no console; detaching also isolates a CLI launch.
+        FreeConsole();
+        allocate_private_console()?;
         for (kind, handle) in STD_HANDLES.into_iter().zip(handles) {
             if SetStdHandle(kind, handle) == 0 {
                 return Err(io::Error::last_os_error());
