@@ -1,7 +1,6 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.net.Uri
-import android.os.Build
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -25,7 +24,7 @@ class ArchiveUiTest : PlatformFreeSpec() {
     val compose = createEmptyComposeRule()
 
     init {
-        "ダウンロード ZIP の確認取消と表の復元".config(enabledIf = { Build.VERSION.SDK_INT >= 29 }) {
+        "ダウンロード ZIP の確認取消と表の復元" {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val context = instrumentation.targetContext
             val root = File(context.cacheDir, "archive-ui-${System.nanoTime()}").apply { check(mkdir()) }

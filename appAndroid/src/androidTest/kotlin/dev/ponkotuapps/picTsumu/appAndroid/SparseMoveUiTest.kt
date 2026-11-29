@@ -13,6 +13,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
+import dev.ponkotuapps.picTsumu.common.util.koin
 import org.junit.Rule
 import java.io.File
 
@@ -42,6 +44,12 @@ class SparseMoveUiTest : PlatformFreeSpec() {
                 fun cell(x: Int, y: Int, file: File) = ProjectTable.Cell(x, y, file.absolutePath, sourceSize = size)
                 val original = ProjectTable(1, 3, 2, listOf(cell(0, 0, red), cell(2, 0, blue), cell(0, 1, green), cell(1, 1, magenta), cell(2, 1, yellow)), emptyList())
                 AndroidProjectStore(File(directory, "project.json")).save(original)
+                // This suite switches between isolated test projects within one
+                // process. Wait for the previous project's queued work to release
+                // its reservation before MainActivity attempts the next load.
+                val shared = koin.get<PicTsumuUiState>()
+                try { compose.waitUntil(15_000) { !shared.isBusy } }
+                catch (failure: Exception) { throw IllegalStateException("Previous test project is still busy: ${shared.busyReason}", failure) }
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                     fun click(en: String, ja: String) {
                         compose.onNode((hasText(en) or hasText(ja) or hasContentDescription(en) or hasContentDescription(ja)) and hasClickAction()).performClick()
@@ -50,13 +58,15 @@ class SparseMoveUiTest : PlatformFreeSpec() {
                         compose.onNode((hasText(en) or hasText(ja)) and hasAnyAncestor(isDialog()) and hasClickAction()).performClick()
                     }
                     fun tapCell(row: Int, column: Int) {
-                        compose.onNode((hasContentDescription("Row $row, column $column", substring = true) or
-                            hasContentDescription("$row 行目、$column 列目", substring = true)) and hasClickAction()).performClick()
+                        compose.onNode(hasCellPosition(row, column) and hasClickAction()).performClick()
                     }
                     fun awaitState(predicate: (MainActivity) -> Boolean) {
                         compose.waitUntil(15_000) { var ready = false; scenario.onActivity { ready = predicate(it) }; ready }
                     }
-                    awaitState { it.loadedUiState?.let { state -> !state.isBusy && state.table == original } == true }
+                    try { awaitState { it.loadedUiState?.let { state -> !state.isBusy && state.table == original } == true } }
+                    catch (failure: Exception) {
+                        throw IllegalStateException("Initial project not loaded: status=${shared.loadStatus}, busy=${shared.busyReason}, table=${shared.table}, expected=$original", failure)
+                    }
                     click("Select cells", "セルを選択")
                     tapCell(1, 1); tapCell(1, 3)
                     awaitState { it.loadedUiState?.selectedCells == setOf(ProjectTable.Point(0, 0), ProjectTable.Point(2, 0)) }

@@ -21,6 +21,7 @@ import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.util.koin
+import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.ui.SavedOutput
@@ -113,8 +114,7 @@ internal object AndroidSaveJob {
         AndroidSaveDestination.validateFolder(folder)
         pending = SaveJobRequest(table.detached(), options, folder)
         cancelled.set(false)
-        uiState.beginSave()
-        uiState.setSaveState(SaveState.Running)
+        complete(SaveState.Running)
         return try {
             ContextCompat.startForegroundService(context, Intent(context, AndroidSaveService::class.java))
             true
@@ -146,8 +146,17 @@ internal object AndroidSaveJob {
         if (state.value is SaveState.Running) uiState.appendSaveLog(line)
     }
     @Synchronized fun complete(value: SaveState) {
-        if (value is SaveState.Running) uiState.beginSave() else uiState.finishSave()
+        // The process owns the save, so the UI may be absent when it finishes.
+        if (value is SaveState.Running) {
+            if (uiState.isLoaded && uiState.busyReason in setOf(BusyReason.IDLE, BusyReason.SAVE_PERMISSION, BusyReason.SAVING)) {
+                uiState.updateBusyReason(BusyReason.SAVING)
+            }
+            uiState.beginSave()
+        } else {
+            uiState.finishSave()
+        }
         uiState.setSaveState(value)
+        if (value !is SaveState.Running) uiState.clearBusyReason(BusyReason.SAVING)
     }
     @Synchronized fun dismiss() { if (state.value !is SaveState.Running) uiState.setSaveState(SaveState.Idle) }
 }

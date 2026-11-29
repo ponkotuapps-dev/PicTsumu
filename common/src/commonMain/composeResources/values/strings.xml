@@ -1,5 +1,4 @@
 <resources>
-    <string name="archive_permission_required">Storage permission is required to export to Downloads.</string>
     <string name="archive_failed">Archive operation failed</string>
     <string name="archive_exported">Table exported: %1$s</string>
     <string name="developer">Developer</string>

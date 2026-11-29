@@ -197,11 +197,8 @@ internal class MainViewModel(
     }
 
     /** Downloads に表データをエクスポートする。 */
-    fun exportArchive(fromPermission: Boolean = false) {
-        if (uiState.isNotLoaded) {
-            if (fromPermission) uiState.clearBusyReason(BusyReason.PICKING_DESTINATION)
-            return
-        }
+    fun exportArchive() {
+        if (uiState.isNotLoaded) return
         val task: suspend () -> Unit = {
             try {
                 val table = uiState.table.detached()
@@ -215,9 +212,7 @@ internal class MainViewModel(
                 uiState.archive.update { it.copy(error = ex.message ?: ex.toString()) }
             }
         }
-        val accepted = if (fromPermission) uiState.enqueueBusyFrom(QueueItemType.OTHER, BusyReason.PICKING_DESTINATION, BusyReason.EDITING_TABLE, block = task)
-            else uiState.enqueueBusy(QueueItemType.OTHER, BusyReason.EDITING_TABLE, block = task)
-        if (fromPermission && !accepted) uiState.clearBusyReason(BusyReason.PICKING_DESTINATION)
+        uiState.enqueueBusy(QueueItemType.OTHER, BusyReason.EDITING_TABLE, block = task)
     }
 
     /** ピッカーの ZIP を一時領域へコピー・検証してから確認画面を表示する。 */

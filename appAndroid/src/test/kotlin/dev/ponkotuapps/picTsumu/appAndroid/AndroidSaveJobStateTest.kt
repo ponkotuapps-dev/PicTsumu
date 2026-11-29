@@ -1,6 +1,7 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 
@@ -49,6 +50,21 @@ class AndroidSaveJobStateTest : FreeSpec({
                 state.log.endsWith("message-$index\n") shouldBe true
             }
         } finally {
+            AndroidSaveJob.complete(SaveState.Idle)
+        }
+    }
+    "Activity がなくても保存完了時に編集禁止を解除する" {
+        try {
+            ui.updateBusyReason(BusyReason.SAVE_PERMISSION)
+            AndroidSaveJob.complete(SaveState.Running)
+            ui.busyReason shouldBe BusyReason.SAVING
+            AndroidSaveJob.complete(SaveState.Cancelled)
+            ui.busyReason shouldBe BusyReason.IDLE
+            ui.updateBusyReason(BusyReason.EDITING_TABLE)
+            AndroidSaveJob.complete(SaveState.Idle)
+            ui.busyReason shouldBe BusyReason.EDITING_TABLE
+        } finally {
+            ui.clearBusyReason(BusyReason.EDITING_TABLE)
             AndroidSaveJob.complete(SaveState.Idle)
         }
     }

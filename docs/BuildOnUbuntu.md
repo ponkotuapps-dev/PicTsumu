@@ -181,7 +181,7 @@ Rust renderer のAndroid向けビルドに使う依存関係を vcpkg で取得�
 
 #### vcpkg での準備例
 
-[公式の Android 向け triplet](https://learn.microsoft.com/en-us/vcpkg/users/platforms/android) は `arm64-android` が `arm64-v8a`、`x64-android` が `x86_64` に対応する。ただし、この環境の既定 triplet は API 28 を指定しており、本アプリの最低 API 26 より高い。以下では API 26 を指定した overlay triplet を明示的に作る。vcpkg のインストールとライブラリのダウンロードは、ビルドスクリプトとは別に開発者が実行する。
+[公式の Android 向け triplet](https://learn.microsoft.com/en-us/vcpkg/users/platforms/android) は `arm64-android` が `arm64-v8a`、`x64-android` が `x86_64` に対応する。ただし、この環境の既定 triplet は API 28 を指定している。以下では本アプリの最低 API 29 を指定した overlay triplet を明示的に作る。vcpkg のインストールとライブラリのダウンロードは、ビルドスクリプトとは別に開発者が実行する。
 
 プロジェクトルートにいて、上記の「vcpkg の準備」に従い `vcpkg/` を準備済みの場合：
 
@@ -194,7 +194,7 @@ set(VCPKG_TARGET_ARCHITECTURE arm64)
 set(VCPKG_CRT_LINKAGE dynamic)
 set(VCPKG_LIBRARY_LINKAGE static)
 set(VCPKG_CMAKE_SYSTEM_NAME Android)
-set(VCPKG_CMAKE_SYSTEM_VERSION 26)
+set(VCPKG_CMAKE_SYSTEM_VERSION 29)
 set(VCPKG_MAKE_BUILD_TRIPLET "--host=aarch64-linux-android")
 set(VCPKG_CMAKE_CONFIGURE_OPTIONS -DANDROID_ABI=arm64-v8a)
 EOF
@@ -203,7 +203,7 @@ set(VCPKG_TARGET_ARCHITECTURE x64)
 set(VCPKG_CRT_LINKAGE dynamic)
 set(VCPKG_LIBRARY_LINKAGE static)
 set(VCPKG_CMAKE_SYSTEM_NAME Android)
-set(VCPKG_CMAKE_SYSTEM_VERSION 26)
+set(VCPKG_CMAKE_SYSTEM_VERSION 29)
 set(VCPKG_MAKE_BUILD_TRIPLET "--host=x86_64-linux-android")
 set(VCPKG_CMAKE_CONFIGURE_OPTIONS -DANDROID_ABI=x86_64)
 EOF

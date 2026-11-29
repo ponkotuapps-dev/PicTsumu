@@ -2,13 +2,15 @@
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
 #endif
 
 int main(int argc, char **argv) {
-    if (argc != 2) return 2;
+    int opaque = argc == 3 && !strcmp(argv[2], "--opaque");
+    if (argc != 2 && !opaque) return 2;
 #ifdef _WIN32
     if (_setmode(_fileno(stdout), _O_BINARY) < 0) { perror("_setmode"); return 1; }
 #endif
@@ -28,16 +30,25 @@ int main(int argc, char **argv) {
         (color != PNG_COLOR_TYPE_RGB && color != PNG_COLOR_TYPE_RGBA)) {
         fprintf(stderr, "unsupported PNG format for stress-test verification\n"); goto done;
     }
-    if (color == PNG_COLOR_TYPE_RGBA) png_set_strip_alpha(png);
+    int check_alpha = opaque && color == PNG_COLOR_TYPE_RGBA;
+    if (color == PNG_COLOR_TYPE_RGBA && !check_alpha) png_set_strip_alpha(png);
     png_read_update_info(png, info);
     size_t row_bytes = png_get_rowbytes(png, info);
-    if (row_bytes != (size_t)width * 3) goto done;
+    if (row_bytes != (size_t)width * (check_alpha ? 4 : 3)) goto done;
     row = malloc(row_bytes);
     if (!row) goto done;
     if (printf("P6\n%u %u\n255\n", width, height) < 0) goto done;
     for (png_uint_32 y = 0; y < height; ++y) {
         png_read_row(png, row, NULL);
-        if (fwrite(row, 1, row_bytes, stdout) != row_bytes) goto done;
+        if (check_alpha) {
+            for (png_uint_32 x = 0; x < width; ++x) {
+                size_t src = (size_t)x * 4, dst = (size_t)x * 3;
+                if (row[src + 3] != 255) { fprintf(stderr, "non-opaque pixel at %u,%u\n", x, y); goto done; }
+                memmove(row + dst, row + src, 3);
+            }
+        }
+        size_t rgb_bytes = (size_t)width * 3;
+        if (fwrite(row, 1, rgb_bytes, stdout) != rgb_bytes) goto done;
     }
     png_read_end(png, info);
     if (fflush(stdout)) goto done;

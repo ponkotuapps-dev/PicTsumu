@@ -31,7 +31,7 @@ Windows x64 では、先に Windows 用の Rust レンダラーをビルドし�
 
 C ライブラリは事前に用意する。Cargo は必要な Rust クレートを取得する。`createReleaseDistributable` は Compose の ProGuard 依存が別途必要。Windows ではビルドと起動確認を実施した。 [Windows ビルド手順](docs/BuildOnWindows.md)
 
-`core`・`cli`・`android` は Cargo Package、`codecs`・`render` は `core` 内の Rust module。render・thumbnail の要求処理と共通処理は `render/` に置く。`common`・`appAndroid`・`appJvm` は Gradle モジュール。Android の JNI 入口は `appAndroid/src/main/cpp` にあり、Gradle と NDK／CMake が Rust の静的ライブラリをリンクする。
+`core`・`cli`・`android` は Cargo Package、`codecs`・`render` は `core` 内の Rust module。render・thumbnail の要求処理と共通処理は `render/` に置く。`common`・`appAndroid`・`appJvm` は Gradle モジュール。Android の最低対応は Android 10（API 29）。Android の JNI 入口は `appAndroid/src/main/cpp` にあり、Gradle と NDK／CMake が Rust の静的ライブラリをリンクする。
 
 自動試験・静的検査の実行方法と実施状況は [自動試験計画](docs/自動試験計画.md#実行手順) を参照する。
 
@@ -97,3 +97,13 @@ Windows の親 JVM 強制終了試験は Windows 用 CLI をビルド後に `.\g
 ## 製品サイトのローカル確認
 
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory webSite` を実行し、ブラウザーで `http://127.0.0.1:8000/` を開く。狭い画面と PC 幅でアイコン・製品名・著作権リンクを確認し、ブラウザーの優先言語を変えて「準備中」と「Under construction」を確認する。`/?la=en&example=1#sample` を開き、ヘッダーの「日本語」を押すと `la` が `ja` になり、`example=1#sample` が保持される。仕様と公開構成は [Web サイト](docs/WebSite.md) を参照。
+
+Android の APK と計測試験 APK は `./gradlew :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest` で生成する。最低対応 API 29 の端末またはエミュレーターで `./gradlew :appAndroid:connectedDebugAndroidTest` を実行し、JNI と MediaStore 保存・アーカイブを確認する。
+
+Android 実機の JNI 資源測定では、`./gradlew -PpictsumuOptimizedDebugRenderer=true :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest` で release プロファイルの Rust をリンクしたデバッグ APK を生成し、両 APK を対象端末へ導入してから `python3 tests/stress/android_native_stress.py --serial <端末ID> --report test-reports/android-stress --tile 1024 --columns 4 --rows 10 --memory-mb 512` を実行する。メモリ制限は Android 17 以降用。試験用アプリが停止済みであることを前提とし、専用キャッシュ領域を使用して、ホストで PNG を行単位デコードして全画素照合する。
+Android 17 実機のメモリ制限は、実機では `adb shell am memory-limiter manual <PID> 512MB` のように単位付きで指定する。整数だけの `512` が `0MB` と解釈されたため、実際の制限イベントを記録する。単位付き指定の値を cgroup から直接取得できない端末では、OS のログと終了理由で確認し、PSS を cgroup の総消費量と同一視しない。
+
+実保存中のプロセス強制停止と再起動回収は、上記の APK 一式を導入してアプリを停止した状態で `python3 tests/stress/android_process_recovery.py --serial <端末ID> --report test-reports/android-process-recovery` を実行する。試験専用の表・入力・出力を用い、試験が起動したプロセスのみ停止する。既存のアプリデータを消去しない。
+
+同ハーネスの追加モード：`--width W --height H --columns 1 --rows 1 --rotate` は Exif 6 の単画像、`--adam7` は Adam7 PNG、`--progressive --rotate` は固定グレーの Progressive JPEG、`--webp --columns 1 --rows 1` はホストの release CLI で作った可逆 WebP の再エンコード、`--noise` は座標ノイズ、`--distinct-inputs` は各描画命令に別ファイルを使用する。`--foreground` は未回転 PNG の表を KMP でレイアウトし、Activity と Foreground Service・MediaStore を含む保存経路を計測する。`--report` は新規ディレクトリを指定する。通常の PNG 検証は RGB と不透明度を行単位で照合する。WebP の独立検証は libwebp の全画像デコードを許容する。
+実保存中の回収ハーネスのオプション `--background-seconds 6 --screen-off-seconds 6` は Home と消灯操作で実機状態を切り替え、進捗の増加を確認後に画面を点灯する。

@@ -187,7 +187,7 @@ fn native_build(kind: &str, abi: Option<&str>, release: bool) -> Result<(), Stri
             };
             let ndk = android_ndk(root)?;
             let bin = ndk.join("toolchains/llvm/prebuilt/linux-x86_64/bin");
-            let compiler = bin.join(format!("{target}26-clang"));
+            let compiler = bin.join(format!("{target}29-clang"));
             let archiver = bin.join("llvm-ar");
             required_file(&compiler)?;
             required_file(&archiver)?;

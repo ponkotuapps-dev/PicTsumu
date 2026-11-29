@@ -50,8 +50,7 @@ class MergedMoveUiTest : PlatformFreeSpec() {
                         compose.onNode((hasText(en) or hasText(ja)) and hasAnyAncestor(isDialog()) and hasClickAction()).performClick()
                     }
                     fun tapCell(row: Int, column: Int) {
-                        compose.onNode((hasContentDescription("Row $row, column $column", substring = true) or
-                            hasContentDescription("$row 行目、$column 列目", substring = true)) and hasClickAction()).performClick()
+                        compose.onNode(hasCellPosition(row, column) and hasClickAction()).performClick()
                     }
                     fun awaitState(predicate: (MainActivity) -> Boolean) {
                         compose.waitUntil(15_000) { var ready = false; scenario.onActivity { ready = predicate(it) }; ready }

@@ -2,13 +2,10 @@ package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.content.ContentValues
 import android.content.Context
-import android.media.MediaScannerConnection
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
-import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
@@ -76,7 +73,6 @@ internal class AndroidSaveDestination(
             name.isNotBlank() &&
                 name.none { it == '/' || it == '\\' || it.code < 32 },
         )
-        if (Build.VERSION.SDK_INT < 29) return publishLegacy(input, name, mime, folder, cancelled)
         val relative = when {
             folder.isEmpty() -> "${Environment.DIRECTORY_PICTURES}/"
             else -> "${Environment.DIRECTORY_PICTURES}/$folder/"
@@ -120,20 +116,5 @@ internal class AndroidSaveDestination(
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun publishLegacy(
-        input: InputStream,
-        name: String,
-        mime: String,
-        folder: String,
-        cancelled: () -> Boolean,
-    ): PublishedImage {
-        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES).canonicalFile
-        val directory = if (folder.isEmpty()) pictures else File(pictures, folder).canonicalFile
-        require(directory == pictures || directory.path.startsWith(pictures.path + File.separator))
-        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create output folder")
-        val file = writeLegacyImage(directory, name, input, cancelled)
-        MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf(mime), null)
-        return PublishedImage(Uri.fromFile(file), file.name, directory.absolutePath)
-    }
+
 }

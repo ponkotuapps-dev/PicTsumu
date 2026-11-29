@@ -4,7 +4,6 @@ import android.content.ContentValues
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
@@ -61,7 +60,7 @@ class AndroidSharedImageTest : FreeSpec({
         }
     }
 
-    "共有画像を再生成後に指定セルへコピーする".config(enabledIf = { Build.VERSION.SDK_INT >= 29 }) {
+    "共有画像を再生成後に指定セルへコピーする" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val root = File(context.cacheDir, "shared-image-${System.nanoTime()}").apply { check(mkdir()) }

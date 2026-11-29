@@ -2294,3 +2294,46 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 
 - 2026-11-25、Windows ビルド・MSI のブランチへ main を統合した。両方の作業記録と Windows の配布・試験手順、製品サイトの変更を保持し、Desktop 配布名を全対象 OS で `PicTsumu` に統一した。ProGuard の設定を保持し、配布物を参照する試験２件と Windows JVM 回収試験のパスを更新した。
 - Linux x64 で `./gradlew --no-daemon --configure-on-demand :appJvm:createDistributable checkKotlinDeclarationOrder` が成功し、Kotlin 243 ファイルを検査した。配布版の `--version` は `0.1.0`、同梱レンダラーは release バイナリとバイト一致した。Python 試験スクリプト２件の構文検査とパス衝突検査の単体試験２件も成功した。Windows MSI の再ビルド、ProGuard 配布版の再ビルド、実 UI 試験は未実施。
+
+## 2026-11-26 Android 実機試験の候補整理
+
+- 現行の minSdk 26、targetSdk 37、arm64-v8a／x86_64 対応と自動試験計画を確認した。実機試験は arm64 の現行世代の標準的な端末を第一候補とし、低 RAM・旧 OS（特に API 26–28）、メーカー独自のバックグラウンド制御、可能なら外部ストレージを持つ端末を補完候補とする。端末の確保・試験・性能測定は未実施。
+
+## 2026-11-26 Android 最低対応を API 29 に変更
+
+- ユーザーの指示により Android 8–9 の対応を廃止し、appAndroid・common の minSdk と Rust の NDK コンパイラ指定を 29 に変更した。画像と Downloads ZIP の保存を MediaStore に統一し、旧公開ディレクトリ書込み、WRITE_EXTERNAL_STORAGE の要求、旧保存画像用 FileProvider と関連テスト・文言を削除した。API 29 以降に必要な画像読取り・通知権限は維持した。
+- IDEA、PLAN、README、アプリ仕様、Ubuntu ビルド手順、自動試験計画、製品サイトの対応環境を更新した。API 26 の過去の試験記録は保持し、API 29 の試験を未実施として登録した。サイトの本番反映は未実施。
+- Linux で共通 Desktop 単体試験149件、Android ホスト単体試験35件が成功し、計測試験コードのコンパイルと Kotlin 宣言順検査（241ファイル）が成功した。NDK 28.2 の API 29 コンパイラで Rust を arm64-v8a／x86_64 両方に再ビルドし、既存の vcpkg 静的ライブラリでデバッグ APK と計測試験 APK を生成した。aapt で両 APK の minSdk 29・targetSdk 37、製品 APK の両 ABI と旧書込み権限の非掲載を確認した。vcpkg 依存の API 29 での再構築、API 29 エミュレーターおよび arm64 実機での動作・性能試験は未実施。
+
+## 2026-11-30 Android 17 arm64 実機試験開始
+
+- Pixel 7a、API 37、arm64-v8a、MemTotal 7,645,440 KiB、試験開始時の /data 空き約103 GiB。未導入状態からデバッグ APK・試験 APK を導入した。NativeRenderTest・NativeIdentityTest・CodecDiagnosticTest の計34件が成功（`test-reports/pixel7a-api37-native.log`）。
+- 全計測試験の初回では旧 Espresso 3.5.0 が Android 17 の InputManager.getInstance を反射で取得できず、多数の UI 試験に失敗が波及した。Espresso 3.7.0 を androidTest の明示依存として追加（公式リリースノートで該当修正を確認）、計測 APK を再ビルドした。保存済み画像の外部受信操作にもタイムアウトがあり、切り分け中。
+- 実機の JNI 描画を行単位生成・全画素照合しながらプロセス PSS・RSS・ネイティブヒープ・作業領域・I/O を測る opt-in の NativeStressTest と Python ハーネスを追加した。デバッグ版で 4096×1024 のタイル出力を memory-limiter manual の整数指定で成功、RGB 全画素一致（512MB のつもりだったが下記訂正のとおり無効な指定）。約6.35秒、測定 PSS 最大93,722 KiB、作業領域最大16,843,814 bytes。制限の実際の cgroup 値は初回未取得。最適化済み Rust レンダラーをリンクするデバッグ APK の明示オプションを追加し、両 ABI の APK ビルド・宣言順検査242ファイルが成功した。大画像・各形式・強制終了復旧と制限値の確認は継続中。
+- Espresso 更新後の一括試験は168件中156件成功・4件失敗・8件スキップ（`pixel7a-api37-full-espresso37.log`）。保存先 chooser の確認ボタンと結合範囲に含まれる他セル座標を誤認するテストを修正し、保存・連結・セル移動の再試験5件が成功した。通知権限の拒否、画像権限拒否、通知権限待ち中の再生成も別条件で成功した。
+- **メモリ制限指定の訂正**：初回は ADB の文書の整数 MB 指定に従ったが、この Android 17 実機は `manual PID 512` を `limit=0MB` と解釈することが MemoryLimiter の logcat で判明した。約60秒で `SYSTEM MEMORY LIMIT EXCEEDED`（AnonSwap）になった37.25GiB出力試験と、キャッシュ抑制試作後の3.7GiB出力試験は、有効な512MB試験ではない。以前の小規模試験の512MB表記も無効。ページキャッシュは当初の仮説であり、原因と確定できないため core の試作変更を取り除いた。以後は `manual PID 512MB` を使い終了原因・イベントを記録する。
+- 単位付きの制限で再実行：256MB 指定、4096×1024 と4096×10240 は不透明度を含む全画素一致。PSS 最大93,691/94,323 KiB（基準93,444/93,716 KiB）、ホスト計測1.28/5.40秒。512MB 指定、10,000×100,000（RGBA 4,000,000,000 bytes）は99.66秒で全画素一致、PSS 最大99,622 KiB、native PSS 最大10,092 KiB、作業ファイル最大422,992,023 bytes、I/O write_bytes 最大4,041,678,848 bytes。`pixel7a-valid256-*`、`pixel7a-valid512-3g7`。512MB 条件では以前の60秒終了を越えて正常完了した。cgroup の直接値はアクセス不能、制限値は単位付き ADB 指定と OS ログで確認。PSS はアプリの総メモリ制限使用量とは異なる。
+- Adam7 PNG 12,000×8,000 の Exif 6 回転（出力8,000×12,000）も512MB 指定で全画素・不透明度一致、約22秒、PSS 最大101,243 KiB、write_bytes 最大2,691,637,248 bytes。初回の作業ファイル計測は unlink 済み Adam7 退避を捕捉できなかった可能性があり、測定コードにデータディレクトリの別名と unlink 専用列を追加。
+- 実保存中のプロセス強制停止ハーネスで、Foreground Service が isForeground=true (ID 1001) で動作し request.json が存在する時点に試験所有 PID を force-stop。別プロセスの起動で同じ表・入力を保持し、一時領域が消え、pending 含む未完成画像なし、1,024ピクセルに指定して再保存成功（`pixel7a-process-recovery-v3`）。通知シェードの表示有無には依存しない。
+- 実 Photo Picker は Android 17 のアカウント案内・日時ラベル・選択後の「完了」操作に対応させ、生成画像を実選択して元画像とコピーのバイト一致・サムネイルを確認（`pixel7a-api37-real-picker-v5.log`）。画像権限許可、全権限時 chooser の２経路も成功し全写真権限を解除した。最終一括試験は実行中。Rust core の試作は戻した後、Linux の既定テスト中に xtask prerequisite 3件が旧 checkout のバイナリ絶対パスを参照して失敗したが、独立 target-dir で再ビルドした３件は成功。
+- Progressive JPEG 24,000×16,000、Exif 6 回転を512MB指定で完了し、出力16,000×24,000 の全画素と alpha の照合に成功。82.88秒、PSS最大98,227 KiB、native PSS最大11,261 KiB、unlink済み係数退避768,000,000 bytes（割当768,757,760 bytes）、全作業ファイル論理最大2,311,044,996 bytes、I/O read/write最大5,984,190,464/6,127,226,880 bytes。固定グレーブロックの独立期待値と一致した（`pixel7a-progressive-rotated`）。端末の物理RAM全体ではなく512MBの指定値より大きい係数配列を検証した。
+- 最適化版の一括再試験は170件中158件成功・2件失敗・10件スキップ（`pixel7a-api37-full-final.log`）。日本語 chooser の「1 回のみ」と、別試験のキュー予約解放を待つセル移動テストを修正して再試験中。共通149件・Androidホスト35件成功、Kotlin 宣言順244ファイル合格。
+- 保存ログ UI と飛び地移動を続けて実行すると、前の Activity が終了した後も `SAVING` ビジー理由が残るため初期ロードできないことを再現。保存の開始・完了に伴うビジー理由の設定・解除を AndroidSaveJob のプロセス共通処理に移し、画面の LaunchedEffect からの遅延更新を廃止した。権限待ちの予約・結果は従来どおり。Activity なしの完了と別のビジー理由の保持をホスト単体試験で検証。関連18件の実機試験が成功（`pixel7a-api37-save-state-fix.log`）。最終全計測試験170件中160件成功・10件スキップ・失敗0（`pixel7a-api37-full-save-state-fix.log`）。スキップは権限条件7件と opt-in 3件で、関連条件は別実行済み。変更後の通知権限拒否・手動再保存1件と通知権限待ち再生成2件も成功。ホスト36件・宣言順244ファイルが成功した。
+- 保存中にホームへ移動してランチャーのフォーカスを確認、6秒で描画行42→528。その後 `KEYCODE_SLEEP` で電源状態 Dozing を確認し6秒で542→1,035、`KEYCODE_WAKEUP` で再点灯。Foreground Service を実 force-stop し、別プロセスで作業領域回収・入力保持・再保存まで成功（`pixel7a-background-screen-recovery`）。完全なディープスリープや長時間制限の試験ではない。
+- Adam7 の再計測（512MB指定、12,000×8,000→8,000×12,000、全画素一致）では独立に unlink 済み退避384,000,000 bytes、割当384,380,928 bytesを捕捉。全作業ファイル最大770,364,172 bytes、PSS最大100,121 KiB、20.90秒（`pixel7a-adam7-rotated-fd`）。
+- 可逆 WebP→可逆 WebP の座標模様を4096²（512MB指定）と8192²（1024MB指定）で全画素・alpha 検証。7.48/23.14秒、最大サンプル PSS 324,842/620,282 KiB、native PSS 234,859/530,787 KiB、VmHWM 605,564/1,030,596 KiB、native heap allocated 264,638,864/1,033,294,080 bytes。WebP は全画素バッファが重なるため PNG/JPEG とは別に評価する。1秒サンプルの PSS が真の瞬間最大値とは限らない。`pixel7a-webp4096`、`pixel7a-webp8192`。
+- 512MB指定の10,000×1,000,000 PNG タイル連結（画素量40,000,000,000 bytes、37.25GiB）を最適化 JNI で完了し、独立した行単位検証で100億画素の RGB・alpha 全一致。995.39秒、972サンプル、PSS最大99,727 KiB（基準93,231）、native PSS最大10,056 KiB、VmHWM 250,376 KiB、作業ファイル最大584,775,185 bytes、割当583,450,624 bytes、write_bytes最大40,416,837,632 bytes、出力PNG 179,560,366 bytes。バッテリー温度は途中最大観測33.0℃。`pixel7a-valid512-37g-tall`。同一入力のタイル連結であり単一巨大入力ではない。全画素照合後に試験出力を消去した。
+- 実アプリの Activity・KMP レイアウト・Foreground Service・MediaStore 保存を含む測定（4096² PNG 4個→8192²、512MB指定）は全画素・alpha 一致、PSS基準113,505 KiB→最大145,822 KiB（増分32,317 KiB、約31.6MiB）、native PSS最大11,846 KiB、8.18秒、作業ファイル最大135,341,856 bytes。`pixel7a-foreground256-v2`。MediaStore の試験結果はコピー後に削除した。初回のエラーは試験側の二重削除であり修正済み。
+- 1000個の別ファイル（同一座標模様256² PNG）を256MB指定で10×100連結して全画素・alpha 一致。出力2,560×25,600、15.22秒、PSS基準88,095→最大97,224 KiB、FD基準109→最大132、作業ファイル最大5,311,239 bytes（入力ファイル含む）。`pixel7a-1000-inputs`。
+- 512MB指定の横長1,000,000×10,000（RGBA 40,000,000,000 bytes、37.25GiB）を100タイル連結し、全100億画素 RGB・alpha 一致。1078.71秒、1037サンプル、PSS基準88,059→最大359,596 KiB、native PSS最大274,697 KiB、VmHWM 505,108 KiB、作業ファイル最大40,561,642,716 bytes（割当40,409,468,928 bytes）、FD最大314、I/O read/write最大40,246,054,912/40,452,698,112 bytes、出力PNG175,431,506 bytes。`pixel7a-valid512-37g-wide`。縦長と比べ作業ディスクおよびメモリが増加した。端末の空き容量は処理後103GiBまで回復。
+- 物理RAMを上回る単一PNG 50,000×50,000（RGBA 10,000,000,000 bytes）を512MB指定で Exif 6 回転し、全25億画素 RGB・alpha 一致、最大成分誤差0。412.00秒、404サンプル、PSS基準93,921→最大103,296 KiB、native PSS最大17,017 KiB、VmHWM 254,684 KiB、作業ファイル最大10,096,295,516 bytes（割当10,096,652,288 bytes）、I/O read/write最大10,152,034,304/10,073,669,632 bytes。`pixel7a-single-50k-rotated`。
+- JNI・コーデック診断の最終35件成功（`pixel7a-api37-native-width-final.log`）。出力幅を1,048,576画素の上限より1大きくした要求は `invalid output dimensions` で公開前に拒否される。初回の64MiB行制限の試験は、その前段の幅制限に達するためエラー文字列の期待が誤っていた。幅上限に合わせて試験を修正し、製品の上限は変更していない。Kotlin 宣言順245ファイル合格。
+- 固定seedノイズPNG 4096²を4タイル→8192²、512MB指定で全画素・alpha 一致。12.63秒、PSS基準93,674→最大97,096 KiB、作業ファイル最大303,021,412 bytes、出力118,376,286 bytes。可逆WebP 4096²→可逆WebP（同ノイズ、1024MB指定）も全画素・alpha 一致、54.02秒、PSS最大550,575 KiB、native PSS最大471,250 KiB、VmHWM 856,452 KiB、native heap最大512,265,712 bytes、出力50,331,728 bytes。`pixel7a-noise8192`、`pixel7a-noise-webp4096`。WebPは座標模様より大きいピークを観測。
+- 公開実HDR画像3点（Ultra HDRグレーチャート600²、Apple JPEG 525×361、Skia PNG 128²）の描画・サムネイルをAPI37 arm64で検証し、標準画像部分の独立RGB参照との差2以下および警告の有無が期待どおり。NativeRenderTestのopt-in 2件を含む35件成功（`pixel7a-api37-real-hdr.log`）。SHA-256は順に `1b34b3a474593907314321e23b9b009736ede3b89df75604b47f6a04ea0e4ba0`、`d45452f7d8749a3d2e237fbd931ee2d9b671ac64c6d0c641c7df5cec19dfc57e`、`0dc28d306df210780e9ce9358ace5587243c8bb67b4527919ad530c2850daf4b`。外部試料はリポジトリに同梱せず、端末の試験キャッシュを回収した。HDRの再現やApple画像一般の検出を保証するものではない。
+- 数値目標との比較：縦長の PSS 増分6,496 KiB、実アプリ8192²の増分32,317 KiB は小さい。一方、横長では JNI 試験の PSS 増分271,537 KiB（約265 MiB）、native PSS 最大274,697 KiB（約268 MiB）となり、参考目標192/128 MiBを超える。512MB指定下での正常完了とメモリ目標の達成は別であり、横長の資源削減・実UI込み再測定を性能改善課題として残す。WebPの例外は別評価。
+- 物理RAM 7,645,440 KiB（7,828,930,560 bytes）を超える係数退避の確認：Progressive JPEG 65,000×62,000、Exif 6、512MB指定で出力62,000×65,000（RGBA 16,120,000,000 bytes）を完了。893.19秒、869サンプル、全40.3億画素 RGB・alpha 一致、最大成分誤差0。unlink済み係数退避8,060,000,000 bytes（割当8,067,928,064 bytes）、PSS基準93,687→最大104,913 KiB、native PSS最大20,418 KiB、VmHWM 246,360 KiB、作業ファイル最大24,264,056,465 bytes（割当24,239,607,808 bytes）、I/O read/write最大64,675,028,992/64,621,441,024 bytes。`pixel7a-progressive-over-physical-ram`。
+
+## 2026-11-30 Android 実機検証の成果整理
+
+- ユーザー判断により、横長37.25 GiB出力の PSS 増分約265 MiBは許容範囲・合格とする。初期参考値との差だけで不合格とせず、処理時間・ディスクI/O等の性能改善を別の作業として残す。
+- 最新試験 APK 一括再試験は172件登録中157件成功・4件失敗・11件スキップ。通知シェード前面による UI 操作の失敗を観測し、シェードを閉じた後の再試験は未実施。成果、測定条件、性能改善候補と未検証事項を `docs/Android実機検証.md` に整理した。今回は文書更新のみ。

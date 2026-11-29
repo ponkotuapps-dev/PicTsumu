@@ -12,7 +12,6 @@ internal data class MainActivityState(
     /** Activity が開始した操作の失敗詳細。 */
     val activityError: String? = null,
     /** 旧 Android で Downloads 書込み権限が拒否された。 */
-    val archivePermissionDenied: Boolean = false,
     // 失敗履歴を開く要求があるなら真
     val openFailureHistory: Boolean = false,
     // 配置先の選択を待つ共有画像

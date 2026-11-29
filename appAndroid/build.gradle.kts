@@ -19,6 +19,7 @@ fun signingProperties(name: String): Properties? {
 }
 val debugSigning = signingProperties("debug")
 val releaseSigning = signingProperties("release")
+val optimizedDebugRenderer = providers.gradleProperty("pictsumuOptimizedDebugRenderer").map(String::toBoolean).orElse(false)
 
 android {
     namespace = "dev.ponkotuapps.picTsumu.appAndroid"
@@ -27,7 +28,7 @@ android {
         applicationId = "dev.ponkotuapps.picTsumu.appAndroid"
         versionCode = AppVersion.versionCode
         versionName = AppVersion.versionName
-        minSdk = 26
+        minSdk = 29
         //noinspection EditedTargetSdkVersion
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -59,6 +60,9 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            externalNativeBuild.cmake.arguments += "-DPICTSUMU_OPTIMIZED_DEBUG_RENDERER=${if (optimizedDebugRenderer.get()) "ON" else "OFF"}"
+        }
         getByName("release") { signingConfig = signingConfigs.getByName("configuredRelease") }
     }
 }
@@ -83,6 +87,8 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.kotestAssertionsCore)
     androidTestImplementation(libs.androidxTestRunner)
+    // Espresso 3.5 uses a hidden InputManager method removed on Android 17.
+    androidTestImplementation(libs.androidxEspressoCore)
     androidTestImplementation(libs.androidxTestJunit)
     androidTestImplementation(libs.androidxComposeUiTestJunit4)
     debugImplementation(libs.androidxComposeUiTestManifest)
@@ -123,6 +129,6 @@ val rustBuilds = listOf("debug", "release").associateWith { profile -> rustTarge
 } }
 tasks.configureEach {
     if (name.startsWith("configureCMake") || name.startsWith("buildCMake")) {
-        dependsOn(rustBuilds.getValue(if (name.contains("Debug")) "debug" else "release"))
+        dependsOn(rustBuilds.getValue(if (name.contains("Debug") && !optimizedDebugRenderer.get()) "debug" else "release"))
     }
 }

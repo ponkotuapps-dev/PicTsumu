@@ -1,5 +1,4 @@
 <resources>
-    <string name="archive_permission_required">ダウンロードフォルダーへの保存にはストレージ権限が必要です。</string>
     <string name="archive_failed">アーカイブ処理に失敗しました</string>
     <string name="archive_exported">表をエクスポートしました: %1$s</string>
     <string name="developer">開発者</string>

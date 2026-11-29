@@ -22,13 +22,15 @@ int main(int argc, char **argv) {
     if (_setmode(_fileno(stdin), _O_BINARY) < 0) { perror("_setmode"); return 1; }
 #endif
     int noisy = argc == 5 && !strcmp(argv[4], "--noise");
-    if (argc != 4 && !noisy) return 2;
+    int rectangular = argc == 6 && !strcmp(argv[4], "--tile-height");
+    if (argc != 4 && !noisy && !rectangular) return 2;
     uint32_t tile = (uint32_t)strtoul(argv[1], NULL, 10);
+    uint32_t tile_height = rectangular ? (uint32_t)strtoul(argv[5], NULL, 10) : tile;
     uint32_t columns = (uint32_t)strtoul(argv[2], NULL, 10);
     uint32_t rows = (uint32_t)strtoul(argv[3], NULL, 10);
-    if (!tile || !columns || !rows || (uint64_t)tile * columns > UINT32_MAX ||
-        (uint64_t)tile * rows > UINT32_MAX) return 2;
-    uint32_t width = tile * columns, height = tile * rows, w, h, max;
+    if (!tile || !tile_height || !columns || !rows || (uint64_t)tile * columns > UINT32_MAX ||
+        (uint64_t)tile_height * rows > UINT32_MAX) return 2;
+    uint32_t width = tile * columns, height = tile_height * rows, w, h, max;
     char magic[3];
     if (scanf("%2s %" SCNu32 " %" SCNu32 " %" SCNu32, magic, &w, &h, &max) != 4 ||
         magic[0] != 'P' || magic[1] != '6' || w != width || h != height || max != 255 || getchar() != '\n') return 1;
@@ -41,7 +43,7 @@ int main(int argc, char **argv) {
     fflush(stderr);
     for (uint32_t y = 0; y < height; ++y) {
         if (fread(row, 1, bytes, stdin) != bytes) { free(row); return 1; }
-        uint32_t sy = y % tile;
+        uint32_t sy = y % tile_height;
         for (uint32_t x = 0; x < width; ++x) {
             uint32_t sx = x % tile;
             unsigned char b = (unsigned char)((sx >> 8) ^ (sy >> 8) ^ ((sx >> 16) * 17u) ^ ((sy >> 16) * 31u));

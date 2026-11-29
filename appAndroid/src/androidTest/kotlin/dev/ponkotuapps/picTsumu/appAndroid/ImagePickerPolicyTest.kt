@@ -18,7 +18,7 @@ import java.io.File
 
 class ImagePickerPolicyTest : FreeSpec({
     "API 別の権限と限定アクセスを判定する" {
-        check(imageReadPermissions(26).contentEquals(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)))
+        check(imageReadPermissions(29).contentEquals(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)))
         check(imageReadPermissions(33).contentEquals(arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES)))
         check(imageReadPermissions(34).contentEquals(arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)))
         check(hasFullImageAccess(33, true, false))

@@ -7,6 +7,7 @@
 - docs/renderer.md Rust レンダラーの構成・動作と CLI／JNI 契約への案内
 - docs/デザインガイド.md Compose Multiplatform UI の設計・実装・確認方針
 - docs/自動試験計画.md 対象環境とリリース前に実施する試験
+- docs/Android実機検証.md Pixel 7a の実機検証成果・性能改善候補
 - 試験の対象環境と内容は [自動試験計画](docs/自動試験計画.md)、過去の作業結果は [HISTORY.md](HISTORY.md) を参照/記録すること。
 
 # Kotlin/Gradle と Rust/Cargo の用語の差異
@@ -56,7 +57,7 @@
 
 上記の４ Gradle モジュールと `renderer/` workspace を使用する。`codecs` と `render` は core 内の Rust module。旧 worker と回転・クロップ・grid・stack 等の試作用 CLI は削除済み。Desktop UI から単発 CLI への接続は試作済み。Android JNI の C 入口は `appAndroid/src/main/cpp` にあり、CMake から Rust staticlib にリンクする。
 
-共通単体テストを Kotest FreeSpec に統一し、Android の JNI 描画・配置試験を `androidTest` に移行した。Android の Foreground Service は保存 UI・JNI に接続済みで、対象環境ごとの検証と旧 Android の保存方式には未了の事項がある。試験計画は [自動試験計画](docs/自動試験計画.md)、実施結果と未実施の項目は [HISTORY.md](HISTORY.md) を参照する。
+共通単体テストを Kotest FreeSpec に統一し、Android の JNI 描画・配置試験を `androidTest` に移行した。Android の Foreground Service は保存 UI・JNI に接続済みで、対象環境ごとの検証には未了の事項がある。試験計画は [自動試験計画](docs/自動試験計画.md)、実施結果と未実施の項目は [HISTORY.md](HISTORY.md) を参照する。
 
 # 実装順序と完了条件
 
@@ -69,6 +70,8 @@
 - docs/自動試験計画.md 複数環境での自動試験
 
 自動試験は他フェーズ実装後に行う。
+
+- Pixel 7a（Android 17、arm64）で巨大画像・JNI・実保存経路の検証を実施した。結果と次の性能改善候補は [Android実機検証](docs/Android実機検証.md) を参照。横長37.25 GiB出力のメモリ消費は合格とし、処理時間・ディスク I/O・コーデックの処理段階別計測を次の改善対象とする。
 
 ## P1: KMP Common での画像レイアウト処理
 
@@ -164,5 +167,5 @@
 - D2B 変換の未対応要素・形式を調査し、sRGB ICC の判定範囲の強化を検討する。現在の対応範囲と判定不能時の警告は [Rust レンダラー](docs/renderer.md) に記載する。
 - Undo / Redo 機能はない。
 - 削除済み入力の再選択機能はない。
-- Android 8–9 の共有保存先に強制終了後残った未完成ファイルは自動回収しない。
+- Android の最低対応は Android 10（API 29）とし、画像・ZIP の共有保存は MediaStore に統一する。
 - 色空間による RGB 値の変換は行わない。RGB値は全てsRGBと仮定する。未対応の色空間はサムネイル生成時に検出して警告を表に保持する。

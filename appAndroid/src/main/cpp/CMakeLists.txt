@@ -9,7 +9,7 @@ else()
     message(FATAL_ERROR "Unsupported Android ABI: ${ANDROID_ABI}")
 endif()
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT PICTSUMU_OPTIMIZED_DEBUG_RENDERER)
     set(RUST_PROFILE debug)
 else()
     set(RUST_PROFILE release)

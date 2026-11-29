@@ -49,8 +49,7 @@ class GridEditingUiTest : PlatformFreeSpec() {
                     fun awaitState(predicate: (MainActivity) -> Boolean) {
                         compose.waitUntil(15_000) { var ready = false; scenario.onActivity { ready = predicate(it) }; ready }
                     }
-                    fun cell(row: Int, column: Int) = compose.onNode((hasContentDescription("Row $row, column $column", substring = true) or
-                        hasContentDescription("$row 行目、$column 列目", substring = true)) and hasClickAction())
+                    fun cell(row: Int, column: Int) = compose.onNode(hasCellPosition(row, column) and hasClickAction())
                     fun menu(en: String, ja: String) = compose.onNode((hasText(en) or hasText(ja)) and hasAnyAncestor(isDialog()) and hasClickAction())
                     fun expect(rows: Int, columns: Int, blueX: Int, blueY: Int) {
                         awaitState { it.loadedUiState?.table?.let { table -> table.rows == rows && table.columns == columns && table.cells.any { c -> c.imageFile == blue && c.x == blueX && c.y == blueY } } == true }

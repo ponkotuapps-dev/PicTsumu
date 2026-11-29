@@ -32,7 +32,6 @@ import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
 import dev.ponkotuapps.picTsumu.common.pref.appPref
-import dev.ponkotuapps.picTsumu.common.resources.archive_permission_required
 import dev.ponkotuapps.picTsumu.common.resources.archive_failed
 import dev.ponkotuapps.picTsumu.common.resources.archive_exported
 import dev.ponkotuapps.picTsumu.common.resources.Res
@@ -130,15 +129,6 @@ class MainActivity : ComponentActivity() {
         else uiState.clearBusyReason(BusyReason.PICKING_IMAGE)
     }
 
-    /** Android 8–9 の Downloads 書込み権限を受け取る。 */
-    private val archivePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) viewModel.exportArchive(fromPermission = true)
-        else {
-            uiState.clearBusyReason(BusyReason.PICKING_DESTINATION)
-            viewModel.activityState.update { it.copy(archivePermissionDenied = true) }
-        }
-    }
-
     /** OS の写真ピッカーで選択した画像を受け取る。 */
     private val picker = registerForActivityResult(ActivityResultContracts.PickVisualMedia(), ::pickedImage)
     /** 画像アプリから選択された画像を受け取る。 */
@@ -197,23 +187,6 @@ class MainActivity : ComponentActivity() {
             }
             val openFailed = stringResource(Res.string.open_saved_image_failed, "")
             val shareFailed = stringResource(Res.string.share_saved_image_failed, "")
-            LaunchedEffect(
-                editorState,
-                saving,
-                permissionRequest,
-                imageImport,
-            ) {
-                editorState?.let { state ->
-                    when {
-                        saving -> state.updateBusyReason(BusyReason.SAVING)
-                        permissionRequest != null -> state.updateBusyReason(BusyReason.SAVE_PERMISSION)
-                        else -> {
-                            state.clearBusyReason(BusyReason.SAVING)
-                            state.clearBusyReason(BusyReason.SAVE_PERMISSION)
-                        }
-                    }
-                }
-            }
             // A picker result can arrive while the process-wide project is loading.
             LaunchedEffect(editorState, editorSnapshot.busyReason, activityState.pendingSharedImage, activityState.pendingPickedImage, imageImport != null) {
                 if (editorState != null) {
@@ -290,18 +263,7 @@ class MainActivity : ComponentActivity() {
                             isAppearanceLightNavigationBars = !dark
                         }
                     },
-                    onExportArchive = {
-                        if (Build.VERSION.SDK_INT <= 28 && ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                            if (uiState.tryBeginBusy(BusyReason.PICKING_DESTINATION)) {
-                                try { archivePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) }
-                                catch (failure: Exception) {
-                                    recordFailure(failure)
-                                    uiState.clearBusyReason(BusyReason.PICKING_DESTINATION)
-                                    viewModel.activityState.update { it.copy(activityError = failure.message ?: failure.toString()) }
-                                }
-                            }
-                        } else viewModel.exportArchive()
-                    },
+                    onExportArchive = { viewModel.exportArchive() },
                     onChooseArchive = {
                         if (uiState.tryBeginBusy(BusyReason.PICKING_IMAGE)) {
                             try { archivePicker.launch(arrayOf("application/zip", "application/x-zip-compressed")) }
@@ -513,7 +475,6 @@ class MainActivity : ComponentActivity() {
                         ?: uiState.temporaryWorkError?.let {
                             stringResource(Res.string.temporary_work_failed, it)
                         }
-                        ?: (if (activityState.archivePermissionDenied) stringResource(Res.string.archive_permission_required) else null)
                         ?: archiveState.error?.let { stringResource(Res.string.message_with_detail, stringResource(Res.string.archive_failed), it) }
                         ?: activityState.activityError ?: when (val current = saveState) {
                             is SaveState.Failed -> stringResource(
@@ -542,8 +503,6 @@ class MainActivity : ComponentActivity() {
                         when {
                             uiState.cleanupWarning != null -> uiState.dismissCleanupWarning()
                             uiState.temporaryWorkError != null -> uiState.temporaryWorkError = null
-                            viewModel.activityState.value.archivePermissionDenied ->
-                                viewModel.activityState.update { it.copy(archivePermissionDenied = false) }
                             uiState.archive.value.error != null -> uiState.archive.update { it.copy(error = null) }
                             viewModel.activityState.value.activityError != null ->
                                 viewModel.activityState.update { it.copy(activityError = null) }
@@ -584,7 +543,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun launchPublishedImage(image: PublishedImage, share: Boolean, failurePrefix: String) {
         try {
-            val intent = publishedImageIntent(this, image, share)
+            val intent = publishedImageIntent(image, share)
             startActivity(
                 when {
                     share -> Intent.createChooser(intent, null)
@@ -652,14 +611,9 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
         ) add(Manifest.permission.POST_NOTIFICATIONS)
-        if (Build.VERSION.SDK_INT <= 28 && ContextCompat.checkSelfPermission(
-                this@MainActivity,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
     }
 
-    /** 保存要求を Foreground Service へ渡し、開始できたら busy 状態にする。 */
+    /** 保存要求を Foreground Service へ渡す。処理状態は AndroidSaveJob が管理する。 */
     private fun startSave(request: SaveJobRequest): Boolean {
         return try {
             val started =
@@ -669,10 +623,7 @@ class MainActivity : ComponentActivity() {
                     options = request.options,
                     folder = request.folder,
                 )
-            if (started || AndroidSaveJob.state.value is SaveState.Running) {
-                uiState.updateBusyReason(BusyReason.SAVING)
-                true
-            } else false
+            started || AndroidSaveJob.state.value is SaveState.Running
         } catch (failure: Exception) {
             recordFailure(failure)
             viewModel.activityState.update {

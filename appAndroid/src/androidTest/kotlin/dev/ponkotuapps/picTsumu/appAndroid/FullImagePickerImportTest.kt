@@ -5,7 +5,6 @@ import android.app.Instrumentation
 import android.content.ContentValues
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
@@ -16,7 +15,7 @@ import java.io.File
 
 class FullImagePickerImportTest : FreeSpec({
     "システム chooser の結果を管理領域にコピーする".config(
-        enabled = Build.VERSION.SDK_INT >= 29 && InstrumentationRegistry.getInstrumentation().targetContext.hasFullImageAccess()
+        enabled = InstrumentationRegistry.getInstrumentation().targetContext.hasFullImageAccess()
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

@@ -134,9 +134,18 @@ class AndroidSaveUiTest : FreeSpec({
                     check(receiverUid != context.applicationInfo.uid)
                     check(context.checkUriPermission(result.output.uri, -1, receiverUid, Intent.FLAG_GRANT_READ_URI_PERMISSION) != PackageManager.PERMISSION_GRANTED)
                     fun clickLabel(vararg labels: String): Boolean {
-                        var node = nodes(instrumentation.uiAutomation.rootInActiveWindow).firstOrNull { it.text?.toString() in labels }
+                        var node = nodes(instrumentation.uiAutomation.rootInActiveWindow).firstOrNull { node ->
+                            labels.any { label -> node.text?.toString()?.equals(label, ignoreCase = true) == true || node.contentDescription?.toString()?.equals(label, ignoreCase = true) == true }
+                        }
                         while (node != null && !node.isClickable) node = node.parent
                         return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                    }
+                    fun clickOnce(): Boolean {
+                        val once = nodes(instrumentation.uiAutomation.rootInActiveWindow).firstOrNull {
+                            it.viewIdResourceName?.substringAfterLast('/') == "button_once" && it.isEnabled
+                        }
+                        return once?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true ||
+                            clickLabel("Just once", "今回のみ", "一度だけ", "Only once", "1 回のみ", "1回のみ")
                     }
                     fun logcat(): String = ParcelFileDescriptor.AutoCloseInputStream(
                         instrumentation.uiAutomation.executeShellCommand("logcat -d -s PicTsumuTestReceiver:I *:S")
@@ -145,16 +154,23 @@ class AndroidSaveUiTest : FreeSpec({
                         await { clickLabel(*label.toTypedArray()) }
                         try { await {
                             val texts = nodes(instrumentation.uiAutomation.rootInActiveWindow).mapNotNull { it.text?.toString() }
-                            (texts.any { it.contains("Open with ${instrumentation.context.packageName}") } && clickLabel("Just once", "今回のみ")) ||
+                            (texts.any { it.contains(instrumentation.context.packageName) &&
+                                (it.contains("Open with", ignoreCase = true) || it.contains("で開く")) } && clickOnce()) ||
                                 clickLabel("PicTsumu test receiver", instrumentation.context.packageName)
                         } }
                         catch (e: IllegalStateException) {
                             error("Receiver not found: " + nodes(instrumentation.uiAutomation.rootInActiveWindow).mapNotNull { it.text?.toString() })
                         }
                         // Some Android versions show an extra confirmation after selecting a handler.
-                        await {
-                            clickLabel("Just once", "今回のみ")
-                            logcat().contains("READ_OK action=$action uri=${result.output.uri} uid=$receiverUid")
+                        try {
+                            await {
+                                clickOnce()
+                                logcat().contains("READ_OK action=$action uri=${result.output.uri} uid=$receiverUid")
+                            }
+                        } catch (e: IllegalStateException) {
+                            error("Receiver did not read $action: " + nodes(instrumentation.uiAutomation.rootInActiveWindow).map {
+                                listOf(it.text, it.contentDescription, it.viewIdResourceName, it.isEnabled)
+                            } + " receiverLog=" + logcat())
                         }
                     }
                     dispatch(setOf("Open", "開く"), Intent.ACTION_VIEW)

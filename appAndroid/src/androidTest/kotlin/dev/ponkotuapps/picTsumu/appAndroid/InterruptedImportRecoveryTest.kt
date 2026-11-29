@@ -156,7 +156,9 @@ class InterruptedImportRecoveryTest : FreeSpec({
         File(saveWork, "in-use").writeText("in use")
         AndroidProjectStore(File(root, "project.json")).save(ProjectTable(0, 1, 1, emptyList(), emptyList()))
         MainActivity.projectDirectoryOverride = root
-        AndroidSaveJob.complete(SaveState.Running)
+        // This fixture deliberately switches projects while simulating an active
+        // save; only set the save state so the new test project's load can run.
+        dev.ponkotuapps.picTsumu.common.util.koin.get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>().setSaveState(SaveState.Running)
         try {
             fun loadActivity() {
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->

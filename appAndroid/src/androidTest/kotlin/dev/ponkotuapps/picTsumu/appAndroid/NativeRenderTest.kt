@@ -1405,6 +1405,20 @@ class NativeRenderTest : FreeSpec() {
         } finally { NativeBridge.releaseCancelHandle(handle) shouldBe 0 }
     }
 
+    private fun oversizedOutputWidthIsRejected() {
+        val width = 1_048_576L + 1
+        val commands = JSONArray().put(JSONObject().put("type", "rectFill").put("left", 0).put("top", 0)
+            .put("right", width).put("bottom", 1).put("color", "#FF00FF00"))
+        val output = File(work, "oversized-row.png")
+        val handle = NativeBridge.createCancelHandle()
+        val events = Events()
+        try {
+            NativeBridge.render(request(output, commands).absolutePath, handle, events) shouldBe 1
+            events.errors.single().contains("invalid output dimensions") shouldBe true
+            output.exists() shouldBe false
+        } finally { NativeBridge.releaseCancelHandle(handle) shouldBe 0 }
+    }
+
     private fun cancelAfterNativeFailure() {
         val commands = JSONArray().put(JSONObject().put("type", "rectFill").put("left", 0).put("top", 0)
             .put("right", 3).put("bottom", 2).put("color", "bad"))
@@ -1476,6 +1490,7 @@ class NativeRenderTest : FreeSpec() {
         "Adam7 PNG の退避中に描画とサムネイルを中止できる" { cancelDuringIntermediateDecode("adam7-cancel.png") }
         "WebP デコード中に描画とサムネイルを中止できる" { cancelDuringWebpDecode() }
         "無効な入力の失敗理由を受け取る" { invalidRequestReportsError() }
+        "出力幅上限を超える要求を公開前に拒否する" { oversizedOutputWidthIsRejected() }
         "JNI の失敗通知中に中止しても失敗として扱う" { cancelAfterNativeFailure() }
         "非ASCII文字を含む失敗理由を受け取る" { unicodeErrorIsPreserved() }
         "JPEG と WebP の形式と品質を JNI 経由で指定する" { outputFormats() }

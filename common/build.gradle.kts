@@ -23,7 +23,7 @@ kotlin {
     android {
         namespace = "dev.ponkotuapps.picTsumu.common"
         compileSdk = 37
-        minSdk = 26
+        minSdk = 29
         androidResources.enable = true
         withHostTest {}
     }

@@ -1,22 +1,15 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.content.ClipData
-import android.content.Context
 import android.content.Intent
-import androidx.core.content.FileProvider
-import java.io.File
 
 /** Grant the recipient read access only to the selected published image. */
 internal fun publishedImageIntent(
-    context: Context,
     image: PublishedImage,
     share: Boolean,
 ): Intent {
-    val uri = when (image.uri.scheme) {
-        "content" -> image.uri
-        "file" -> FileProvider.getUriForFile(context, "${context.packageName}.saved-images", File(requireNotNull(image.uri.path)))
-        else -> throw IllegalArgumentException("Unsupported output URI")
-    }
+    require(image.uri.scheme == "content") { "Unsupported output URI" }
+    val uri = image.uri
     val mime = when (image.displayName.substringAfterLast('.', "").lowercase()) {
         "png" -> "image/png"
         "jpg", "jpeg" -> "image/jpeg"
