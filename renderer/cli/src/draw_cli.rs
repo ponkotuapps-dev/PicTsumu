@@ -1,6 +1,7 @@
 //! Single-shot command renderer; intentionally independent of worker state.
 use std::{path::Path, process::ExitCode};
 
+/// 要求ファイルまたは受信済みフレームを描画し、進捗と終了コードを CLI に返す。
 pub fn main(request: &Path, bytes: Option<&[u8]>, track_output: bool) -> ExitCode {
     let cancel = match crate::signal_cancel::SignalCancel::new() {
         Ok(cancel) => cancel,

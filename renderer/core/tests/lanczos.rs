@@ -1,6 +1,9 @@
+//! Lanczos リサイズの独立参照との比較、透過と中止を確認する。
+
 use pictsumu_renderer_core::image::{resized, Builder, Rect};
 use std::fs;
 
+/// Test case: Downscale matches independent lanczos reference.
 #[test]
 fn downscale_matches_independent_lanczos_reference() {
     // Pillow 10.2.0, RGBA LANCZOS: 5x3 -> 3x2, tolerance permits rounding differences.
@@ -40,6 +43,7 @@ fn downscale_matches_independent_lanczos_reference() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Filtering uses premultiplied alpha and identity preserves pixels.
 #[test]
 fn filtering_uses_premultiplied_alpha_and_identity_preserves_pixels() {
     let dir = std::env::temp_dir().join(format!("pictsumu-lanczos-alpha-{}", std::process::id()));
@@ -84,6 +88,7 @@ fn filtering_uses_premultiplied_alpha_and_identity_preserves_pixels() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Flat color stays constant across tile boundaries.
 #[test]
 fn flat_color_stays_constant_across_tile_boundaries() {
     let dir = std::env::temp_dir().join(format!("pictsumu-lanczos-tiles-{}", std::process::id()));
@@ -116,6 +121,7 @@ fn flat_color_stays_constant_across_tile_boundaries() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Cancellation during filtering removes incomplete output.
 #[test]
 fn cancellation_during_filtering_removes_incomplete_output() {
     use pictsumu_renderer_core::{image::ImageLike, CancelToken};
@@ -124,9 +130,11 @@ fn cancellation_during_filtering_removes_incomplete_output() {
         calls: usize,
     }
     impl ImageLike for Source<'_> {
+        /// 現在の画像座標系での幅と高さを返す。
         fn dimensions(&self) -> (u64, u64) {
             (2048, 1)
         }
+        /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
         fn get_range(&mut self, _: Rect, output: &mut [u8]) -> std::io::Result<()> {
             self.calls += 1;
             if self.calls == 3 {
@@ -153,6 +161,7 @@ fn cancellation_during_filtering_removes_incomplete_output() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Render and thumbnail use lanczos reference.
 #[test]
 fn render_and_thumbnail_use_lanczos_reference() {
     use pictsumu_renderer_core::{
@@ -263,6 +272,7 @@ fn render_and_thumbnail_use_lanczos_reference() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Render and thumbnail filter transparent RGB without color leaks.
 #[test]
 fn render_and_thumbnail_filter_transparent_rgb_without_color_leaks() {
     use pictsumu_renderer_core::{

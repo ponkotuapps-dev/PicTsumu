@@ -11,6 +11,7 @@ use std::{
     process::{Command, ExitCode},
 };
 
+/// 外部コマンドを実行し、異常終了をエラーとして返す。
 fn run(command: &mut Command) -> Result<(), String> {
     eprintln!("+ {command:?}");
     let status = command
@@ -23,6 +24,7 @@ fn run(command: &mut Command) -> Result<(), String> {
     }
 }
 
+/// 事前準備が必要なファイルが存在することを検査する。
 fn required_file(path: &Path) -> Result<(), String> {
     if path.is_file() {
         Ok(())
@@ -34,6 +36,7 @@ fn required_file(path: &Path) -> Result<(), String> {
     }
 }
 
+/// ターゲットの準備済みネイティブライブラリprefixを特定する。
 fn native_prefix(root: &Path, variable: &str, triplet: &str) -> Result<PathBuf, String> {
     let vcpkg_root = env::var_os("VCPKG_ROOT")
         .map(PathBuf::from)
@@ -64,6 +67,7 @@ fn native_prefix(root: &Path, variable: &str, triplet: &str) -> Result<PathBuf, 
     Ok(prefix)
 }
 
+/// local.properties に指定された Android SDK のパスを取得する。
 fn sdk_from_local_properties(root: &Path) -> Option<PathBuf> {
     let contents = std::fs::read_to_string(root.join("local.properties")).ok()?;
     for line in contents.lines() {
@@ -87,6 +91,7 @@ fn sdk_from_local_properties(root: &Path) -> Option<PathBuf> {
     None
 }
 
+/// SDK 配下にある利用可能な NDK から最も新しい版を選択する。
 fn highest_ndk(sdk: &Path) -> Option<PathBuf> {
     let mut versions: Vec<(Vec<u64>, PathBuf)> = std::fs::read_dir(sdk.join("ndk"))
         .ok()?
@@ -112,6 +117,7 @@ fn highest_ndk(sdk: &Path) -> Option<PathBuf> {
     versions.pop().map(|(_, path)| path)
 }
 
+/// 環境設定と SDK の配置から NDK のパスを決定する。
 fn android_ndk(root: &Path) -> Result<PathBuf, String> {
     if let Some(path) = env::var_os("ANDROID_NDK_HOME") {
         return Ok(PathBuf::from(path));
@@ -127,6 +133,7 @@ fn android_ndk(root: &Path) -> Result<PathBuf, String> {
     ))
 }
 
+/// Windows 向けの準備済み zlib ライブラリ配置を取得する。
 fn windows_zlib_dir() -> Result<PathBuf, String> {
     let output = Command::new("x86_64-w64-mingw32-gcc")
         .arg("-print-file-name=libz.a")
@@ -144,6 +151,7 @@ fn windows_zlib_dir() -> Result<PathBuf, String> {
     Ok(library.parent().expect("library directory").to_path_buf())
 }
 
+/// 対象 OS・ABI の依存を検査し、指定プロファイルで Cargo ビルドを実行する。
 fn native_build(kind: &str, abi: Option<&str>, release: bool) -> Result<(), String> {
     let renderer = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -257,6 +265,7 @@ fn native_build(kind: &str, abi: Option<&str>, release: bool) -> Result<(), Stri
     run(&mut cargo)
 }
 
+/// xtask の引数を解析して対象ビルドを開始し、結果の終了コードを返す。
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.as_slice() {
@@ -282,9 +291,11 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
+    //! Android SDK の解決と NDK の版選択を検証する。
     use super::{highest_ndk, sdk_from_local_properties};
     use std::{fs, path::Path};
 
+    /// Test case: SDK configuration and latest available NDK are detected.
     #[test]
     fn sdk_configuration_and_latest_available_ndk_are_detected() {
         let root = std::env::temp_dir().join(format!("pictsumu-sdk-{}", std::process::id()));

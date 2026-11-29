@@ -15,6 +15,7 @@ struct Registry {
     next: u64,
     entries: BTreeMap<u64, Entry>,
 }
+/// プロセス内の中止ハンドル登録表を取得する。
 fn registry() -> &'static Mutex<Registry> {
     static REGISTRY: OnceLock<Mutex<Registry>> = OnceLock::new();
     REGISTRY.get_or_init(|| {
@@ -24,6 +25,7 @@ fn registry() -> &'static Mutex<Registry> {
         })
     })
 }
+/// 未使用の単発中止ハンドルを登録し、登録不能なら0を返す。
 pub fn create() -> u64 {
     let mut state = registry().lock().unwrap_or_else(|e| e.into_inner());
     if state.entries.len() >= MAX_HANDLES || state.next > i64::MAX as u64 {
@@ -72,6 +74,7 @@ pub struct Running {
     id: u64,
     pub token: CancelToken,
 }
+/// 未開始のハンドルを実行中に変更し、処理用トークンを取得する。
 pub fn begin(id: u64) -> Option<Running> {
     let mut state = registry().lock().unwrap_or_else(|e| e.into_inner());
     let entry = state.entries.get_mut(&id)?;
@@ -86,6 +89,7 @@ pub fn begin(id: u64) -> Option<Running> {
     })
 }
 impl Drop for Running {
+    /// 実行中ハンドルを終了状態へ変更する。
     fn drop(&mut self) {
         let mut state = registry().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(entry) = state.entries.get_mut(&self.id) {
@@ -96,11 +100,14 @@ impl Drop for Running {
 
 #[cfg(test)]
 mod tests {
+    //! 単発ハンドルの状態遷移・容量と同時中止を検証する。
     use super::*;
+    /// 登録表を使うテストが互いに干渉しないよう直列化する。
     fn serial() -> std::sync::MutexGuard<'static, ()> {
         static LOCK: Mutex<()> = Mutex::new(());
         LOCK.lock().unwrap_or_else(|e| e.into_inner())
     }
+    /// Test case: Handles are single use and cannot be released while running.
     #[test]
     fn handles_are_single_use_and_cannot_be_released_while_running() {
         let _serial = serial();
@@ -118,6 +125,7 @@ mod tests {
         assert!(begin(id).is_none());
         assert_eq!(release(id), 1);
     }
+    /// Test case: Pre cancel and never reused ids.
     #[test]
     fn pre_cancel_and_never_reused_ids() {
         let _serial = serial();
@@ -131,6 +139,7 @@ mod tests {
         assert!(next > first);
         assert_eq!(release(next), 0);
     }
+    /// Test case: Registry capacity and concurrent cancel are bounded.
     #[test]
     fn registry_capacity_and_concurrent_cancel_are_bounded() {
         let _serial = serial();

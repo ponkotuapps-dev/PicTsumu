@@ -1,3 +1,5 @@
+//! 長さ付き要求フレームと追跡付き出力の CLI 結合試験。
+
 mod support;
 
 use serde_json::json;
@@ -8,6 +10,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// 長さ付き要求を CLI に送り、出力追跡を指定して実行する。
 fn execute_tracked(command: &str, payload: &[u8], track_output: bool) -> Output {
     let mut command_line = Command::new(support::cli_path());
     command_line.args(["--desktop-parent-pipe", "--desktop-request-stdin"]);
@@ -34,10 +37,12 @@ fn execute_tracked(command: &str, payload: &[u8], track_output: bool) -> Output 
     result
 }
 
+/// 追跡なしの長さ付き要求を CLI に送る。
 fn execute(command: &str, payload: &[u8]) -> Output {
     execute_tracked(command, payload, false)
 }
 
+/// Test case: Invalid output record is reported and preserved.
 #[test]
 fn invalid_output_record_is_reported_and_preserved() {
     let root = std::env::temp_dir().join(format!("pictsumu-invalid-record-{}", std::process::id()));
@@ -55,6 +60,7 @@ fn invalid_output_record_is_reported_and_preserved() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Test case: Output inspection reports record without removal.
 #[cfg(target_os = "linux")]
 #[test]
 fn output_inspection_reports_record_without_removal() {
@@ -85,6 +91,7 @@ fn output_inspection_reports_record_without_removal() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Test case: Windows recovery command reports invalid record without deleting it.
 #[cfg(windows)]
 #[test]
 fn windows_recovery_command_reports_invalid_record_without_deleting_it() {
@@ -108,6 +115,7 @@ fn windows_recovery_command_reports_invalid_record_without_deleting_it() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Test case: Tracked render publishes image and clears record.
 #[test]
 fn tracked_render_publishes_image_and_clears_record() {
     let root = std::env::temp_dir().join(format!(
@@ -134,6 +142,7 @@ fn tracked_render_publishes_image_and_clears_record() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Test case: Render and thumbnail accept the same framed requests.
 #[test]
 fn render_and_thumbnail_accept_the_same_framed_requests() {
     let root = std::env::temp_dir().join(format!(
@@ -177,6 +186,7 @@ fn render_and_thumbnail_accept_the_same_framed_requests() {
     }
 }
 
+/// Test case: Truncated and oversized frames fail.
 #[test]
 fn truncated_and_oversized_frames_fail() {
     for (length, bytes) in [(5u32, b"{}".as_slice()), (1024 * 1024 + 1, b"".as_slice())] {
@@ -205,6 +215,7 @@ fn truncated_and_oversized_frames_fail() {
     assert!(String::from_utf8_lossy(&invalid_utf8.stderr).contains("Render failed"));
 }
 
+/// Test case: Tracked render preserves or discards staging after process is killed.
 #[test]
 fn tracked_render_preserves_or_discards_staging_after_process_is_killed() {
     use std::io::{BufRead, BufReader};
@@ -230,6 +241,7 @@ fn tracked_render_preserves_or_discards_staging_after_process_is_killed() {
     command.arg("--desktop-control");
     struct ChildGuard(std::process::Child);
     impl Drop for ChildGuard {
+        /// 試験が所有する子プロセスを停止し、終了を回収する。
         fn drop(&mut self) {
             let _ = self.0.kill();
             let _ = self.0.wait();

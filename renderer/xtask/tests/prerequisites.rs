@@ -1,5 +1,8 @@
+//! クロスビルド前のネイティブ依存検証と自動取得しない契約を確認する。
+
 use std::{fs, process::Command};
 
+/// Test case: Missing cross dependencies fail without downloading.
 #[test]
 fn missing_cross_dependencies_fail_without_downloading() {
     let dir = std::env::temp_dir().join(format!("pictsumu-xtask-prereq-{}", std::process::id()));
@@ -20,6 +23,7 @@ fn missing_cross_dependencies_fail_without_downloading() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Missing header is reported before any build.
 #[test]
 fn missing_header_is_reported_before_any_build() {
     let dir = std::env::temp_dir().join(format!("pictsumu-xtask-empty-{}", std::process::id()));
@@ -36,6 +40,7 @@ fn missing_header_is_reported_before_any_build() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: WebP is required before cross compilation.
 #[test]
 fn webp_is_required_before_cross_compilation() {
     let dir = std::env::temp_dir().join(format!("pictsumu-xtask-webp-{}", std::process::id()));

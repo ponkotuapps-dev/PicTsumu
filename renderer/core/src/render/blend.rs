@@ -1,14 +1,5 @@
-//! ARGB 色変換と非乗算アルファの合成。
-use crate::image::Argb;
-
-pub(crate) fn argb(c: Argb) -> [u8; 4] {
-    [
-        (c.0 >> 16) as u8,
-        (c.0 >> 8) as u8,
-        c.0 as u8,
-        (c.0 >> 24) as u8,
-    ]
-}
+//! 非乗算アルファの RGBA8 合成。
+/// 非乗算アルファの RGBA8 画素を source-over で合成する。
 pub(crate) fn over(dst: &mut [u8], src: [u8; 4]) {
     let sa = u32::from(src[3]);
     if sa == 0 {

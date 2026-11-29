@@ -8,10 +8,12 @@ const APPEARANCE: &[u8] = include_bytes!("../../profiles/sRGB_ICC_v4_Appearance.
 // Allow rounding and LUT quantization, but reject material deviations.
 const TOLERANCE: f32 = 2.0 / 255.0;
 
+/// ICC の32ビット big-endian 値を境界検査して usize に変換する。
 fn read_u32(data: &[u8], at: usize) -> Option<usize> {
     Some(u32::from_be_bytes(data.get(at..at.checked_add(4)?)?.try_into().ok()?) as usize)
 }
 
+/// グレー軸と各色軸を含む64個の比較用 RGB 標本を生成する。
 fn samples() -> [f32; 64 * 3] {
     let mut input = [0.0; 64 * 3];
     for level in 0..16 {
@@ -34,6 +36,7 @@ fn samples() -> [f32; 64 * 3] {
 
 // moxcms does not support all ICC tag types. Do not let an unknown or
 // conflicting forward transform be silently ignored by the comparison.
+/// ICC LUT 比較の対象となるプロファイル構造か検査する。
 fn eligible(data: &[u8], cancel: Option<&CancelToken>) -> bool {
     if data.len() < 132
         || data.get(36..40) != Some(b"acsp")
@@ -86,10 +89,12 @@ fn eligible(data: &[u8], cancel: Option<&CancelToken>) -> bool {
     found
 }
 
+/// 対象 ICC LUT の色変換を基準 sRGB と標本比較する。
 pub(super) fn matches_srgb(data: &[u8], cancel: Option<&CancelToken>) -> io::Result<bool> {
     matches_srgb_observed(data, cancel, [true; 3], || {})
 }
 
+/// 指定された描画意図ごとの LUT 変換を基準値と比較する。
 pub(super) fn matches_srgb_intents(
     data: &[u8],
     cancel: Option<&CancelToken>,
@@ -98,6 +103,7 @@ pub(super) fn matches_srgb_intents(
     matches_srgb_observed(data, cancel, intents, || {})
 }
 
+/// 観測フック付きで LUT の標本比較と中止を処理する。
 fn matches_srgb_observed(
     data: &[u8],
     cancel: Option<&CancelToken>,
@@ -184,8 +190,10 @@ fn matches_srgb_observed(
 
 #[cfg(test)]
 mod tests {
+    //! LUT の sRGB 比較用標本、色の局所変化と中止を検証する。
     use super::*;
 
+    /// Test case: Samples cover four axes in sixteen levels.
     #[test]
     fn samples_cover_four_axes_in_sixteen_levels() {
         let points = samples();
@@ -201,6 +209,7 @@ mod tests {
         }
     }
 
+    /// 指定格子点の色を変更したテスト用 ICC を生成する。
     fn changed_profile_at(change: u8, red: usize, green: usize, blue: usize) -> Vec<u8> {
         let mut profile = PREFERENCE.to_vec();
         let count = read_u32(&profile, 128).unwrap();
@@ -217,10 +226,12 @@ mod tests {
         profile
     }
 
+    /// 標準的な変更条件でテスト用 ICC を生成する。
     fn changed_profile(change: u8) -> Vec<u8> {
         changed_profile_at(change, 8, 8, 8)
     }
 
+    /// Test case: Compares samples and rejects color change on gray axis.
     #[test]
     fn compares_samples_and_rejects_color_change_on_gray_axis() {
         let equivalent = changed_profile(1);
@@ -229,11 +240,13 @@ mod tests {
         assert!(!matches_srgb(&different, None).unwrap());
     }
 
+    /// Test case: Cannot detect a change away from the sampled axes.
     #[test]
     fn cannot_detect_a_change_away_from_the_sampled_axes() {
         assert!(matches_srgb(&changed_profile_at(0x40, 8, 0, 8), None).unwrap());
     }
 
+    /// Test case: Interrupted before analysis.
     #[test]
     fn interrupted_before_analysis() {
         let token = CancelToken::new();
@@ -244,12 +257,14 @@ mod tests {
         );
     }
 
+    /// Test case: Recognizes independently generated sRGB LUT.
     #[test]
     fn recognizes_independently_generated_srgb_lut() {
         let profile = include_bytes!("../../../../tests/fixtures/icc/generated-srgb-lut.icc");
         assert!(matches_srgb(profile, None).unwrap());
     }
 
+    /// Test case: Interrupted during sample comparison.
     #[test]
     fn interrupted_during_sample_comparison() {
         let token = CancelToken::new();

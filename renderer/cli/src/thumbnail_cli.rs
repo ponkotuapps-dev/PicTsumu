@@ -1,5 +1,8 @@
+//! サムネイル生成の CLI 入口、イベントと画像寸法の出力。
+
 use std::{path::Path, process::ExitCode};
 
+/// 要求ファイルまたはフレームからサムネイルを生成し、寸法・進捗・終了コードを返す。
 pub fn main(request: &Path, bytes: Option<&[u8]>) -> ExitCode {
     let cancel = match crate::signal_cancel::SignalCancel::new() {
         Ok(cancel) => cancel,

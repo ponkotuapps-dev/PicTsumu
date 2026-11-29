@@ -12,6 +12,7 @@ pub fn generate(
     crate::codecs::diagnostics::capture(&mut event, |event| generate_inner(request, cancel, event))
 }
 
+/// 入力を検査し、向き補正・縮小と WebP 出力を共通処理で実行する。
 fn generate_inner(
     request: &ThumbnailRequest,
     cancel: &CancelToken,

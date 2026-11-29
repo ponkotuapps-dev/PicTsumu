@@ -1,3 +1,6 @@
+//! PNG の透過・色宣言などのメタデータとデコード結果を確認する。
+
+/// テストPNGをデコードして画素の検証に使用する。
 fn decode_test_png(
     input: &std::fs::File,
     mut output: &std::fs::File,
@@ -21,6 +24,7 @@ fn decode_test_png(
     output.write_all(&pixels)
 }
 
+/// Test case: RGB PNG transparency is decoded instead of discarded.
 #[test]
 fn rgb_png_transparency_is_decoded_instead_of_discarded() {
     // Independently assembled PNG: red is transparent; green, blue and yellow opaque.
@@ -45,10 +49,12 @@ fn rgb_png_transparency_is_decoded_instead_of_discarded() {
     std::fs::remove_file(raw_path).unwrap();
 }
 
+/// Test case: PNG color declarations are checked.
 #[test]
 fn png_color_declarations_are_checked() {
     use pictsumu_renderer_core::codecs::inspect::{inspect_png_color, PngColorHint};
     use std::io::Cursor;
+    /// CRCを含むテスト用PNGチャンクを組み立てる。
     fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
         let mut crc = !0_u32;
         for b in kind.iter().chain(data) {
@@ -63,6 +69,7 @@ fn png_color_declarations_are_checked() {
         out.extend_from_slice(&(!crc).to_be_bytes());
         out
     }
+    /// テスト用PNGに追加チャンクを挿入する。
     fn insert(png: &[u8], extra: &[u8]) -> Vec<u8> {
         [&png[..33], extra, &png[33..]].concat()
     }

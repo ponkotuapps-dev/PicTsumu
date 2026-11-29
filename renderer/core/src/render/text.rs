@@ -5,11 +5,22 @@ use std::{io, path::Path};
 const MAX_GLYPH_BYTES: usize = 32 * 1024 * 1024;
 const MAX_TEXT_CHARS: usize = 10_000;
 
+/// 文字の実描画範囲と配置矩形の揃え方。
 #[derive(Clone, Copy, Debug)]
 pub enum Alignment {
     Start,
     Center,
     End,
+}
+impl Alignment {
+    /// 左右の境界から文字揃えの基準位置を選択する。
+    fn anchor(self, left: f64, right: f64) -> f64 {
+        match self {
+            Self::Start => left,
+            Self::Center => (left + right) / 2.0,
+            Self::End => right,
+        }
+    }
 }
 struct Glyph {
     left: i64,
@@ -34,10 +45,12 @@ pub struct TextRaster {
     pub bounds: TextBounds,
     clip: Option<TextBounds>,
 }
+/// 不正な入力を示すエラーを生成する。
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
 impl TextRaster {
+    /// 文字列・フォント・位置・揃えからグリフラスタを構築する。
     pub fn new(
         text: &str,
         path: &Path,
@@ -65,6 +78,7 @@ impl TextRaster {
         let font = crate::font::Font::open(path, size)?;
         Self::with_font(text, &font, x, y, alignment, cancel)
     }
+    /// 開いたフォントを使い、文字ラスタの配置と保持量を計算する。
     fn with_font(
         text: &str,
         font: &crate::font::Font,
@@ -111,11 +125,7 @@ impl TextRaster {
             .map(|g| g.left + g.width as i64)
             .max()
             .unwrap_or(0);
-        let anchor = match alignment {
-            Alignment::Start => ink_left as f64,
-            Alignment::Center => (ink_left as f64 + ink_right as f64) / 2.0,
-            Alignment::End => ink_right as f64,
-        };
+        let anchor = alignment.anchor(ink_left as f64, ink_right as f64);
         let origin_x = (x - anchor).round() as i64;
         let baseline = y.round() as i64;
         let mut right = 0i64;
@@ -213,11 +223,7 @@ impl TextRaster {
             right: area.right.round() as i64,
             bottom: area.bottom.round() as i64,
         };
-        let x = match alignment {
-            Alignment::Start => area.left,
-            Alignment::Center => (area.left + area.right) / 2.0,
-            Alignment::End => area.right,
-        };
+        let x = alignment.anchor(area.left, area.right);
         let baseline = area.top - metrics.bounds.top as f64;
         let mut glyphs = Vec::new();
         let mut bytes = 0usize;
@@ -272,6 +278,7 @@ impl TextRaster {
             clip: Some(clip),
         })
     }
+    /// 対象行に重なる文字画素を指定色で合成する。
     pub fn blend_row(
         &self,
         y: u32,

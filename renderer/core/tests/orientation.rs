@@ -1,5 +1,8 @@
+//! EXIF 8方向の矩形変換と境界条件を独立した格子で確認する。
+
 use pictsumu_renderer_core::image::{GeometryError, Orientation as E, Rect, Size, Transform};
 
+/// 指定EXIF方向に対する独立した期待画素の格子を返す。
 fn fixture(exif: u8) -> Vec<Vec<u8>> {
     // Independent visual reference for the non-square source: abc / def.
     let rows: &[&str] = match exif {
@@ -15,10 +18,12 @@ fn fixture(exif: u8) -> Vec<Vec<u8>> {
     };
     rows.iter().map(|row| row.as_bytes().to_vec()).collect()
 }
+/// 符号なし座標からテスト用の半開矩形を構築する。
 fn rect(x0: u64, y0: u64, x1: u64, y1: u64) -> Rect {
     Rect::from_u64(x0, y0, x1, y1).unwrap()
 }
 
+/// Test case: Every EXIF orientation and rectangle matches independent grid.
 #[test]
 fn every_exif_orientation_and_rectangle_matches_independent_grid() {
     for orientation in 1..=8 {
@@ -66,6 +71,7 @@ fn every_exif_orientation_and_rectangle_matches_independent_grid() {
     }
 }
 
+/// Test case: Rejects invalid values and handles extreme boundaries.
 #[test]
 fn rejects_invalid_values_and_handles_extreme_boundaries() {
     assert_eq!(Size::new(0, 1), Err(GeometryError::EmptySize));

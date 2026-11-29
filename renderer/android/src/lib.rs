@@ -8,6 +8,33 @@ use std::{
     path::Path,
 };
 
+/// 共通の描画イベントを同期 C コールバックへ変換する。
+/// UTF-16 の文字列はコールバックの呼出し中だけ有効。
+#[cfg(unix)]
+fn emit_event(
+    item: pictsumu_renderer_core::render::execute::RenderEvent<'_>,
+    event: Option<extern "C" fn(u32, u32, u32, *const u16, usize, *mut std::ffi::c_void)>,
+    context: *mut std::ffi::c_void,
+) {
+    use pictsumu_renderer_core::render::execute::RenderEvent;
+    if let Some(callback) = event {
+        match item {
+            RenderEvent::Progress { row, total } => {
+                callback(0, row, total, std::ptr::null(), 0, context)
+            }
+            RenderEvent::Warning(text) | RenderEvent::Log(text) | RenderEvent::Error(text) => {
+                let kind = match item {
+                    RenderEvent::Warning(_) => 1,
+                    RenderEvent::Log(_) => 2,
+                    _ => 3,
+                };
+                let utf16: Vec<u16> = text.encode_utf16().collect();
+                callback(kind, 0, 0, utf16.as_ptr(), utf16.len(), context);
+            }
+        }
+    }
+}
+
 /// Recover abandoned renderer stores in a directory; active and unrecognized stores are preserved.
 ///
 /// # Safety
@@ -76,27 +103,7 @@ pub unsafe extern "C" fn pictsumu_android_render(
         match pictsumu_renderer_core::render::execute::render_request(
             Path::new(path),
             &running.token,
-            |item| {
-                use pictsumu_renderer_core::render::execute::RenderEvent;
-                if let Some(callback) = event {
-                    match item {
-                        RenderEvent::Progress { row, total } => {
-                            callback(0, row, total, std::ptr::null(), 0, context)
-                        }
-                        RenderEvent::Warning(text)
-                        | RenderEvent::Log(text)
-                        | RenderEvent::Error(text) => {
-                            let kind = match item {
-                                RenderEvent::Warning(_) => 1,
-                                RenderEvent::Log(_) => 2,
-                                _ => 3,
-                            };
-                            let utf16: Vec<u16> = text.encode_utf16().collect();
-                            callback(kind, 0, 0, utf16.as_ptr(), utf16.len(), context);
-                        }
-                    }
-                }
-            },
+            |item| emit_event(item, event, context),
         ) {
             Ok(()) => 0,
             Err(error)
@@ -138,27 +145,7 @@ pub unsafe extern "C" fn pictsumu_android_thumbnail(
         match pictsumu_renderer_core::render::thumbnail::generate_request(
             Path::new(path),
             &running.token,
-            |item| {
-                use pictsumu_renderer_core::render::execute::RenderEvent;
-                if let Some(callback) = event {
-                    match item {
-                        RenderEvent::Progress { row, total } => {
-                            callback(0, row, total, std::ptr::null(), 0, context)
-                        }
-                        RenderEvent::Warning(message)
-                        | RenderEvent::Log(message)
-                        | RenderEvent::Error(message) => {
-                            let kind = match item {
-                                RenderEvent::Warning(_) => 1,
-                                RenderEvent::Log(_) => 2,
-                                _ => 3,
-                            };
-                            let text: Vec<u16> = message.encode_utf16().collect();
-                            callback(kind, 0, 0, text.as_ptr(), text.len(), context);
-                        }
-                    }
-                }
-            },
+            |item| emit_event(item, event, context),
         ) {
             Ok(info) => {
                 result.unwrap()(
@@ -260,4 +247,54 @@ pub unsafe extern "C" fn pictsumu_android_text_bounds(
         }
     })
     .unwrap_or(3)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    //! Rust C ABI と JNI の境界へ送るイベントの形式を検証する。
+    use super::*;
+    use pictsumu_renderer_core::render::execute::RenderEvent;
+
+    /// 進捗・警告・ログ・エラーの種別番号とUTF-16文字列を確認する。
+    #[test]
+    fn event_adapter_preserves_kinds_and_utf16() {
+        type Entry = (u32, u32, u32, Vec<u16>);
+        /// 同期コールバック中だけ有効な文字列を所有するテスト用バッファにコピーする。
+        extern "C" fn record(
+            kind: u32,
+            row: u32,
+            total: u32,
+            text: *const u16,
+            len: usize,
+            context: *mut std::ffi::c_void,
+        ) {
+            let entries = unsafe { &mut *(context as *mut Vec<Entry>) };
+            let text = if len == 0 {
+                Vec::new()
+            } else {
+                unsafe { std::slice::from_raw_parts(text, len) }.to_vec()
+            };
+            entries.push((kind, row, total, text));
+        }
+        let mut entries: Vec<Entry> = Vec::new();
+        let context = (&mut entries as *mut Vec<Entry>).cast();
+        emit_event(
+            RenderEvent::Progress { row: 2, total: 10 },
+            Some(record),
+            context,
+        );
+        emit_event(RenderEvent::Warning("警告😀"), Some(record), context);
+        emit_event(RenderEvent::Log("ログ"), Some(record), context);
+        emit_event(RenderEvent::Error("失敗"), Some(record), context);
+        emit_event(RenderEvent::Log("ignored"), None, context);
+        assert_eq!(
+            entries,
+            vec![
+                (0, 2, 10, vec![]),
+                (1, 0, 0, "警告😀".encode_utf16().collect()),
+                (2, 0, 0, "ログ".encode_utf16().collect()),
+                (3, 0, 0, "失敗".encode_utf16().collect())
+            ]
+        );
+    }
 }

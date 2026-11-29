@@ -19,6 +19,7 @@ pub struct ThumbnailResult {
     pub thumbnail_width: u32,
     pub thumbnail_height: u32,
 }
+/// サムネイル要求を制限付きで読み込み、入力検証と生成を行う。
 pub fn generate_request(
     path: &Path,
     cancel: &CancelToken,

@@ -7,6 +7,7 @@ use std::{
 };
 
 pub(crate) static WEBP: Mutex<()> = Mutex::new(());
+/// WebP の全画像バッファを同時利用しないよう共有ロックを中止可能な形で取得する。
 pub(crate) fn lock(cancel: Option<&CancelToken>) -> io::Result<MutexGuard<'static, ()>> {
     loop {
         if cancel.is_some_and(CancelToken::is_cancelled) {

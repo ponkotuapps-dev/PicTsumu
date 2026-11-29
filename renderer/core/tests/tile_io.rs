@@ -1,8 +1,11 @@
+//! タイルバンドのバッチ書込み回数を計測する。
+
 #![cfg(target_os = "linux")]
 
 use pictsumu_renderer_core::image::{Builder, Rect};
 use std::{fs, io};
 
+/// 現在プロセスの書込みシステムコール数を取得する。
 fn write_calls() -> io::Result<u64> {
     let data = fs::read_to_string("/proc/self/io")?;
     data.lines()
@@ -13,6 +16,7 @@ fn write_calls() -> io::Result<u64> {
         .ok_or_else(|| io::Error::other("syscw is not available"))
 }
 
+/// Test case: One tile band uses one write per tile.
 #[test]
 fn one_tile_band_uses_one_write_per_tile() {
     let parent = std::env::temp_dir().join(format!("pictsumu-write-io-{}", std::process::id()));

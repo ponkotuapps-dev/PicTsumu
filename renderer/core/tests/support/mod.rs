@@ -21,6 +21,7 @@ pub enum MockCommand {
 }
 
 // Simple polygons use pixel-center coverage, including points on an edge.
+/// 指定画素位置がテスト用多角形の内部にあるか判定する。
 fn in_polygon(vertices: &[(i32, i32)], x: i32, y: i32) -> bool {
     let (px, py) = (i64::from(x) * 2 + 1, i64::from(y) * 2 + 1);
     let mut inside = false;
@@ -50,6 +51,7 @@ fn in_polygon(vertices: &[(i32, i32)], x: i32, y: i32) -> bool {
     inside
 }
 
+/// 描画命令を用いて独立した試験画像を生成する。
 pub fn mock_image(
     parent: &Path,
     width: u32,

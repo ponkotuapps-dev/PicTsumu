@@ -32,6 +32,7 @@ pub struct ImageInfo {
     pub exif_color: Result<Option<u16>, ()>,
     pub warnings: Vec<Warning>,
 }
+/// 画像メタデータの検査失敗。中止は I/O エラーとして保持する。
 #[derive(Debug)]
 pub enum InspectError {
     Io(io::Error),
@@ -40,11 +41,13 @@ pub enum InspectError {
     TooManyChunks,
 }
 impl From<io::Error> for InspectError {
+    /// I/O エラーを検査エラーに変換する。
     fn from(e: io::Error) -> Self {
         Self::Io(e)
     }
 }
 impl std::fmt::Display for InspectError {
+    /// 検査エラーの種別と詳細を表示する。
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Io(e) => write!(f, "I/O: {e}"),
@@ -56,21 +59,34 @@ impl std::fmt::Display for InspectError {
 }
 impl std::error::Error for InspectError {}
 
+impl InspectError {
+    /// 中止エラーを保持し、それ以外の検査失敗を InvalidData に変換する。
+    pub(crate) fn into_io_error(self) -> io::Error {
+        match self {
+            InspectError::Io(error) if error.kind() == io::ErrorKind::Interrupted => error,
+            other => io::Error::new(io::ErrorKind::InvalidData, other),
+        }
+    }
+}
+
 struct Reader<'a, R> {
     inner: R,
     length: u64,
     cancel: Option<&'a crate::CancelToken>,
 }
 impl<R: Read + Seek> Reader<'_, R> {
+    /// 中止済みのトークンに対して Interrupted エラーを返す。
     fn check_cancel(&self) -> Result<(), InspectError> {
         check_cancel(self.cancel).map_err(InspectError::Io)
     }
+    /// 固定長のバイト列を中止確認後に読み取る。
     fn bytes<const N: usize>(&mut self) -> Result<[u8; N], InspectError> {
         self.check_cancel()?;
         let mut bytes = [0; N];
         self.inner.read_exact(&mut bytes)?;
         Ok(bytes)
     }
+    /// 入力の長さを超えない範囲だけをシークで読み飛ばす。
     fn skip(&mut self, count: u64) -> Result<(), InspectError> {
         self.check_cancel()?;
         let pos = self.inner.stream_position()?;
@@ -91,6 +107,7 @@ struct Metadata {
     exif_color: Option<Result<Option<u16>, ()>>,
 }
 impl Metadata {
+    /// EXIF の重複・CRC・容量・内容を検査してメタデータと警告を更新する。
     fn exif(&mut self, data: Option<&[u8]>, crc_ok: bool) {
         if self.seen {
             self.orientation = None;
@@ -116,6 +133,7 @@ impl Metadata {
         }
         self.exif_color = Some(parse_exif_color(data));
     }
+    /// メタデータを確定し、曖昧な向きは正立として画像情報を返す。
     fn finish(self, size: Size, format: Format) -> ImageInfo {
         ImageInfo {
             size,
@@ -138,6 +156,7 @@ pub fn inspect<R: Read + Seek>(input: R) -> Result<ImageInfo, InspectError> {
     inspect_cancelable(input, None)
 }
 
+/// 中止済みのトークンに対して Interrupted エラーを返す。
 pub(crate) fn check_cancel(cancel: Option<&crate::CancelToken>) -> io::Result<()> {
     if cancel.is_some_and(crate::CancelToken::is_cancelled) {
         Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"))
@@ -146,13 +165,7 @@ pub(crate) fn check_cancel(cancel: Option<&crate::CancelToken>) -> io::Result<()
     }
 }
 
-pub(crate) fn into_io_error(error: InspectError) -> io::Error {
-    match error {
-        InspectError::Io(error) if error.kind() == io::ErrorKind::Interrupted => error,
-        other => io::Error::new(io::ErrorKind::InvalidData, other),
-    }
-}
-
+/// PNG または JPEG のヘッダーを中止可能な形で検査する。
 pub(crate) fn inspect_cancelable<R: Read + Seek>(
     mut input: R,
     cancel: Option<&crate::CancelToken>,
@@ -180,6 +193,7 @@ pub(crate) fn inspect_cancelable<R: Read + Seek>(
         Err(InspectError::Unsupported("expected PNG or JPEG"))
     }
 }
+/// PNG チャンク種別と内容の CRC32 を中止確認付きで計算する。
 fn crc32(
     kind: &[u8],
     data: &[u8],
@@ -211,6 +225,7 @@ pub(crate) use tiff::{parse_exif_color, parse_tiff};
 
 #[cfg(test)]
 mod cancellation_tests {
+    //! 画像チャンク走査中の中止がエラー種別を保持して伝わることを検証する。
     use super::*;
     use std::io::Cursor;
 
@@ -220,6 +235,7 @@ mod cancellation_tests {
         reads: usize,
     }
     impl Read for CancellingReader {
+        /// テスト用入力を読み取り、指定回数の読み取り時に中止を要求する。
         fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
             self.reads += 1;
             if self.reads == 8 {
@@ -229,11 +245,13 @@ mod cancellation_tests {
         }
     }
     impl Seek for CancellingReader {
+        /// テスト用入力の位置を変更する。
         fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
             self.input.seek(position)
         }
     }
 
+    /// Test case: Cancellation interrupts metadata chunk scan.
     #[test]
     fn cancellation_interrupts_metadata_chunk_scan() {
         let token = crate::CancelToken::new();
@@ -250,6 +268,6 @@ mod cancellation_tests {
         };
         let error = png::inspect_png_color_cancelable(reader, Some(&token)).unwrap_err();
         assert!(token.is_cancelled());
-        assert_eq!(into_io_error(error).kind(), io::ErrorKind::Interrupted);
+        assert_eq!(error.into_io_error().kind(), io::ErrorKind::Interrupted);
     }
 }

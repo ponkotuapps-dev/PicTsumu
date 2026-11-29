@@ -30,7 +30,7 @@ pub(crate) fn color_warnings(
     let mut warnings = Vec::new();
     let color = if count >= 8 && magic[..8] == *b"\x89PNG\r\n\x1a\n" {
         let details = super::inspect::inspect_png_color_details(file.try_clone()?, cancel)
-            .map_err(super::inspect::into_io_error)?;
+            .map_err(super::inspect::InspectError::into_io_error)?;
         if details.color_unsupported {
             warnings.push("PNG has an unsupported color profile; RGB values are unchanged");
         }
@@ -44,7 +44,7 @@ pub(crate) fn color_warnings(
         }
         Some(
             super::inspect::inspect_cancelable(file.try_clone()?, cancel)
-                .map_err(super::inspect::into_io_error)?
+                .map_err(super::inspect::InspectError::into_io_error)?
                 .exif_color,
         )
     } else if count >= 2 && magic[..2] == [0xff, 0xd8] {
@@ -60,7 +60,7 @@ pub(crate) fn color_warnings(
         }
         Some(
             super::inspect::inspect_cancelable(file.try_clone()?, cancel)
-                .map_err(super::inspect::into_io_error)?
+                .map_err(super::inspect::InspectError::into_io_error)?
                 .exif_color,
         )
     } else if count >= 12 && &magic[..4] == b"RIFF" && &magic[8..12] == b"WEBP" {
@@ -89,6 +89,7 @@ pub(crate) fn color_warnings(
 
 // Locate the next marker without decompressing entropy-coded data. FF00 is
 // a stuffed data byte and FFD0..FFD7 are restart markers, not scan boundaries.
+/// JPEG エントロピー符号化データを走査し、パディングと再開始マーカーを除いて次のマーカーを探す。
 fn next_scan_marker<R: BufRead>(
     reader: &mut R,
     cancel: Option<&crate::CancelToken>,
@@ -127,6 +128,7 @@ fn next_scan_marker<R: BufRead>(
     }
 }
 
+/// JPEG の ICC 断片・XMP・EXIF を走査し、後続スキャンのメタデータも解析する。
 fn jpeg_metadata(
     file: &mut File,
     cancel: Option<&crate::CancelToken>,
@@ -224,6 +226,7 @@ fn jpeg_metadata(
     ))
 }
 
+/// WebP の ICC チャンクを上限と中止条件を確認しながら読み取る。
 fn read_webp_profile(
     reader: &mut impl Read,
     size: usize,
@@ -238,6 +241,7 @@ fn read_webp_profile(
     Ok(data)
 }
 
+/// RIFF チャンクから WebP の ICC と HDR XMP の情報を調べる。
 fn webp_metadata(
     file: &mut File,
     cancel: Option<&crate::CancelToken>,
@@ -304,6 +308,7 @@ fn webp_metadata(
 
 // Scan XMP incrementally, including a namespace split across read boundaries.
 // The byte search is deliberately conservative; it does not validate XML.
+/// WebP XMP を逐次読み込み、バッファ境界をまたぐ gain map の識別子も検出する。
 fn webp_xmp_has_gain_map(
     file: &mut impl Read,
     mut remaining: u64,
@@ -327,9 +332,11 @@ fn webp_xmp_has_gain_map(
 
 #[cfg(test)]
 mod jpeg_scan_tests {
+    //! JPEG のエントロピーデータ走査と後続メタデータ検出・中止を検証する。
     use super::*;
     use std::io::{Cursor, Write};
 
+    /// Test case: Scans stuffed bytes restart markers and later metadata.
     #[test]
     fn scans_stuffed_bytes_restart_markers_and_later_metadata() {
         let path =
@@ -349,6 +356,7 @@ mod jpeg_scan_tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    /// Test case: Detects Apple gain map in primary XMP.
     #[test]
     fn detects_apple_gain_map_in_primary_xmp() {
         let path = std::env::temp_dir().join(format!("pictsumu-apple-xmp-{}", std::process::id()));
@@ -364,6 +372,7 @@ mod jpeg_scan_tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    /// Test case: Marker split at buffer boundary is detected.
     #[test]
     fn marker_split_at_buffer_boundary_is_detected() {
         let path =
@@ -380,6 +389,7 @@ mod jpeg_scan_tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    /// Test case: Cancellation interrupts entropy scan after reading a buffer.
     #[test]
     fn cancellation_interrupts_entropy_scan_after_reading_a_buffer() {
         struct CancelAfterRead<'a> {
@@ -388,6 +398,7 @@ mod jpeg_scan_tests {
             reads: usize,
         }
         impl Read for CancelAfterRead<'_> {
+            /// テスト用の読み取りを委譲し、所定のタイミングで中止を通知する。
             fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
                 let n = self.input.read(buf)?;
                 self.reads += 1;
@@ -414,6 +425,7 @@ mod jpeg_scan_tests {
     #[test]
     #[ignore = "profiles a caller-supplied JPEG and may read a very large file"]
     fn profile_jpeg_metadata_scan() {
+        /// テスト用の観測カウンターを取得する。
         fn counters() -> std::collections::BTreeMap<String, u64> {
             std::fs::read_to_string("/proc/self/io")
                 .unwrap()
@@ -457,9 +469,11 @@ mod jpeg_scan_tests {
 
 #[cfg(test)]
 mod webp_xmp_tests {
+    //! WebP の ICC と XMP 読込み、境界をまたぐ識別子・中止・サイズ上限を検証する。
     use super::*;
     use std::io::Cursor;
 
+    /// Test case: Cancels during WebP profile read.
     #[test]
     fn cancels_during_webp_profile_read() {
         struct CancelReader<'a> {
@@ -467,6 +481,7 @@ mod webp_xmp_tests {
             token: &'a crate::CancelToken,
         }
         impl Read for CancelReader<'_> {
+            /// テスト用の読み取りを委譲し、所定のタイミングで中止を通知する。
             fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
                 let n = self.remaining.min(buf.len());
                 buf[..n].fill(1);
@@ -489,6 +504,7 @@ mod webp_xmp_tests {
         assert_eq!(reader.remaining, 16384);
     }
 
+    /// Test case: Rejects oversized input before scanning metadata.
     #[test]
     fn rejects_oversized_input_before_scanning_metadata() {
         let path =
@@ -504,6 +520,7 @@ mod webp_xmp_tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    /// Test case: Detects namespace across buffer boundary and cancels.
     #[test]
     fn detects_namespace_across_buffer_boundary_and_cancels() {
         const NEEDLE: &[u8] = b"http://ns.adobe.com/hdr-gain-map/1.0/";
@@ -526,6 +543,7 @@ mod webp_xmp_tests {
             token: &'a crate::CancelToken,
         }
         impl Read for CancelReader<'_> {
+            /// テスト用の読み取りを委譲し、所定のタイミングで中止を通知する。
             fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
                 let n = self.inner.read(buf)?;
                 self.token.cancel();

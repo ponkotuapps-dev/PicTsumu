@@ -1,11 +1,15 @@
+//! タイル格納・任意矩形読出し・向き補正・画像形式と回収を確認する。
+
 use pictsumu_renderer_core::image::{Orientation, Orientation as E, OrientedImage};
 use pictsumu_renderer_core::{image::Builder, image::Rect};
 use std::fs;
 
+/// 座標からテスト用の期待RGBA画素を生成する。
 fn pixel(x: u64, y: u64) -> [u8; 4] {
     [x as u8, y as u8, (x ^ y) as u8, 255]
 }
 
+/// Test case: Adam7 uses bounded disk and decodes every pixel.
 #[test]
 fn adam7_uses_bounded_disk_and_decodes_every_pixel() {
     use pictsumu_renderer_core::image::load_any_image;
@@ -40,6 +44,7 @@ fn adam7_uses_bounded_disk_and_decodes_every_pixel() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Adam7 preserves RGBA with partial transparency.
 #[test]
 fn adam7_preserves_rgba_with_partial_transparency() {
     use pictsumu_renderer_core::image::load_any_image;
@@ -75,6 +80,7 @@ fn adam7_preserves_rgba_with_partial_transparency() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Adam7 normalizes palette grayscale and sixteen bit.
 #[test]
 fn adam7_normalizes_palette_grayscale_and_sixteen_bit() {
     use pictsumu_renderer_core::image::load_any_image;
@@ -146,6 +152,7 @@ fn adam7_normalizes_palette_grayscale_and_sixteen_bit() {
     }
     fs::remove_dir(dir).unwrap();
 }
+/// Test case: Streamed rows and arbitrary regions cross tile edges.
 #[test]
 fn streamed_rows_and_arbitrary_regions_cross_tile_edges() {
     let dir = std::env::temp_dir().join(format!("pictsumu-tile-test-{}", std::process::id()));
@@ -291,6 +298,7 @@ fn streamed_rows_and_arbitrary_regions_cross_tile_edges() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Rotate resize and cancel with bounded intermediates.
 #[test]
 fn rotate_resize_and_cancel_with_bounded_intermediates() {
     use pictsumu_renderer_core::{image::resized, CancelToken};
@@ -372,6 +380,7 @@ fn rotate_resize_and_cancel_with_bounded_intermediates() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: PNG decodes into tiled store and cleans up on failure.
 #[test]
 fn png_decodes_into_tiled_store_and_cleans_up_on_failure() {
     use pictsumu_renderer_core::{image::load_png, CancelToken};
@@ -449,6 +458,7 @@ fn png_decodes_into_tiled_store_and_cleans_up_on_failure() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Oriented view applies all EXIF orientations.
 #[test]
 fn oriented_view_applies_all_exif_orientations() {
     use pictsumu_renderer_core::image::OrientedImage;
@@ -533,6 +543,7 @@ fn oriented_view_applies_all_exif_orientations() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: PNG EXIF is applied by oriented loader.
 #[test]
 fn png_exif_is_applied_by_oriented_loader() {
     use pictsumu_renderer_core::image::load_any_image;
@@ -611,6 +622,7 @@ fn png_exif_is_applied_by_oriented_loader() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: JPEG baseline and progressive decode to oriented tile store.
 #[test]
 fn jpeg_baseline_and_progressive_decode_to_oriented_tile_store() {
     use pictsumu_renderer_core::{image::load_jpeg_oriented, CancelToken};
@@ -737,6 +749,7 @@ fn jpeg_baseline_and_progressive_decode_to_oriented_tile_store() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Image loader rejects unsupported and cancelled inputs.
 #[test]
 fn image_loader_rejects_unsupported_and_cancelled_inputs() {
     use pictsumu_renderer_core::{image::load_any_image, CancelToken};
@@ -774,6 +787,7 @@ fn image_loader_rejects_unsupported_and_cancelled_inputs() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Cache keeps recent tiles and evicts the least recently used.
 #[test]
 fn cache_keeps_recent_tiles_and_evicts_the_least_recently_used() {
     let dir = std::env::temp_dir().join(format!("pictsumu-lru-test-{}", std::process::id()));
@@ -822,6 +836,7 @@ fn cache_keeps_recent_tiles_and_evicts_the_least_recently_used() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Bounded batches preserve rows across partial tiles and band boundaries.
 #[test]
 fn bounded_batches_preserve_rows_across_partial_tiles_and_band_boundaries() {
     let dir = std::env::temp_dir().join(format!("pictsumu-batch-test-{}", std::process::id()));
@@ -875,6 +890,7 @@ fn bounded_batches_preserve_rows_across_partial_tiles_and_band_boundaries() {
 
 mod support;
 
+/// Test case: Mock image supports shapes and command order.
 #[test]
 fn mock_image_supports_shapes_and_command_order() {
     use support::{mock_image, MockCommand};
@@ -926,6 +942,7 @@ fn mock_image_supports_shapes_and_command_order() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Normalizes noninterlaced palette and grayscale to RGBA.
 #[test]
 fn normalizes_noninterlaced_palette_and_grayscale_to_rgba() {
     use pictsumu_renderer_core::image::load_png;
@@ -990,14 +1007,17 @@ fn normalizes_noninterlaced_palette_and_grayscale_to_rgba() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Orientation accepts and composes with any image like.
 #[test]
 fn orientation_accepts_and_composes_with_any_image_like() {
     use pictsumu_renderer_core::image::ImageLike;
     struct MemoryImage;
     impl ImageLike for MemoryImage {
+        /// 現在の画像座標系での幅と高さを返す。
         fn dimensions(&self) -> (u64, u64) {
             (3, 2)
         }
+        /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
         fn get_range(&mut self, range: Rect, output: &mut [u8]) -> std::io::Result<()> {
             if range.width() != 1
                 || range.height() != 1

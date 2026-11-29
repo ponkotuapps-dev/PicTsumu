@@ -1,6 +1,10 @@
-use clap::{Parser, Subcommand};
+//! コマンドライン引数の解析、Desktop との接続条件の検証、単発処理の起動。
+
+use clap::Parser;
+use command::Command;
 use std::{io::Read, path::PathBuf, process::ExitCode};
 
+mod command;
 mod draw_cli;
 mod input_lock;
 mod preview_lock;
@@ -43,76 +47,25 @@ struct Cli {
     command: Command,
 }
 
-#[derive(Subcommand)]
-enum Command {
-    /// Recover inactive renderer work directories in an app-owned directory.
-    #[command(name = "__recover-work", hide = true)]
-    RecoverWork { directory: PathBuf },
-    /// Recover known contents of a Desktop preview while the caller owns its lock.
-    #[command(name = "__recover-preview", hide = true)]
-    RecoverPreview { directory: PathBuf },
-    /// Report inactive Desktop output records without removing them.
-    #[command(name = "__inspect-output-records", hide = true)]
-    InspectOutputRecords { directory: PathBuf },
-    /// Recover tracked Desktop output records in an app-owned work directory.
-    #[cfg(windows)]
-    #[command(name = "__recover-output-records", hide = true)]
-    RecoverOutputRecords { directory: PathBuf },
-    #[cfg(windows)]
-    #[command(name = "__desktop-cancel", hide = true)]
-    DesktopCancel { pid: u32, started_ms: u64 },
-    /// Render positioned commands from a JSON or JSON5 request.
-    Render {
-        /// Path to the render request.
-        #[arg(value_name = "REQUEST")]
-        request: PathBuf,
-    },
-    /// Measure text bounds from a JSON or JSON5 request.
-    #[command(name = "textBounds", visible_alias = "text-bounds")]
-    TextBounds {
-        /// Path to the text bounds request.
-        #[arg(value_name = "REQUEST")]
-        request: PathBuf,
-    },
-    /// Generate a thumbnail and report the source dimensions.
-    Thumbnail {
-        /// Path to the thumbnail request.
-        #[arg(value_name = "REQUEST")]
-        request: PathBuf,
-    },
-}
-
+/// CLI 引数を検証し、必要なロック・親パイプ監視を設定してサブコマンドを実行する。
 fn main() -> ExitCode {
     let cli = Cli::parse();
     if cli.desktop_parent_pipe {
         signal_cancel::enable_parent_pipe();
     }
-    if cli.desktop_request_stdin {
-        match &cli.command {
-            Command::Render { request } | Command::Thumbnail { request }
-                if request == std::path::Path::new("-") => {}
-            _ => {
-                eprintln!(
-                    "Desktop pipe requests require render or thumbnail with '-' as the request"
-                );
-                return ExitCode::FAILURE;
-            }
-        }
+    if cli.desktop_request_stdin && !cli.command.has_pipe_request() {
+        eprintln!("Desktop pipe requests require render or thumbnail with '-' as the request");
+        return ExitCode::FAILURE;
     }
-    if cli.desktop_preview_lock.is_some() && !matches!(cli.command, Command::Render { .. }) {
+    if cli.desktop_preview_lock.is_some() && !cli.command.is_render() {
         eprintln!("preview lock requires a render request");
         return ExitCode::FAILURE;
     }
-    if cli.desktop_output_tracking && !matches!(cli.command, Command::Render { .. }) {
+    if cli.desktop_output_tracking && !cli.command.is_render() {
         eprintln!("output tracking requires a render request");
         return ExitCode::FAILURE;
     }
-    if cli.desktop_input_lock.is_some()
-        && !matches!(
-            cli.command,
-            Command::Render { .. } | Command::Thumbnail { .. }
-        )
-    {
+    if cli.desktop_input_lock.is_some() && !cli.command.uses_images() {
         eprintln!("input lock requires a render or thumbnail request");
         return ExitCode::FAILURE;
     }
@@ -173,128 +126,6 @@ fn main() -> ExitCode {
     } else {
         None
     };
-    match cli.command {
-        #[cfg(windows)]
-        Command::RecoverOutputRecords { directory } => {
-            match pictsumu_renderer_core::work::output_recovery::recover_tracked(
-                &directory,
-                |path, error| eprintln!("Cannot recover output record {}: {error}", path.display()),
-                |path| eprintln!("Invalid output record: {}", path.display()),
-            ) {
-                Ok(report) => {
-                    println!(
-                        "OUTPUT_RECOVERY {} {} {} {}",
-                        report.processed, report.skipped, report.errors, report.invalid
-                    );
-                    if report.errors == 0 && report.invalid == 0 {
-                        ExitCode::SUCCESS
-                    } else {
-                        ExitCode::FAILURE
-                    }
-                }
-                Err(error) => {
-                    eprintln!(
-                        "Cannot scan output records in {}: {error}",
-                        directory.display()
-                    );
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        Command::InspectOutputRecords { directory } => {
-            let mut pending = 0u64;
-            let result = pictsumu_renderer_core::work::output_journal::visit_records(
-                &directory,
-                |record| {
-                    pending += 1;
-                    eprintln!("Unrecovered temporary output: {}", record.staging.display());
-                    Ok(false)
-                },
-                |path, error| eprintln!("Cannot inspect output record {}: {error}", path.display()),
-                |path| eprintln!("Invalid output record: {}", path.display()),
-            );
-            match result {
-                Ok(report) if pending == 0 && report.errors == 0 && report.invalid == 0 => {
-                    ExitCode::SUCCESS
-                }
-                Ok(_) => ExitCode::FAILURE,
-                Err(error) => {
-                    eprintln!(
-                        "Cannot inspect output records in {}: {error}",
-                        directory.display()
-                    );
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        Command::RecoverPreview { directory } => {
-            let _cancel = match signal_cancel::SignalCancel::new() {
-                Ok(cancel) => cancel,
-                Err(error) => {
-                    eprintln!("cannot prepare preview recovery: {error}");
-                    return ExitCode::FAILURE;
-                }
-            };
-            match preview_recovery::recover(&directory) {
-                Ok(clean) => {
-                    println!(
-                        "{}",
-                        if clean {
-                            "PREVIEW CLEAN"
-                        } else {
-                            "PREVIEW SKIP"
-                        }
-                    );
-                    ExitCode::SUCCESS
-                }
-                Err(error) => {
-                    eprintln!("cannot recover preview: {error}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        Command::RecoverWork { directory } => {
-            let _cancel = match signal_cancel::SignalCancel::new() {
-                Ok(cancel) => cancel,
-                Err(error) => {
-                    eprintln!("cannot prepare work recovery: {error}");
-                    return ExitCode::FAILURE;
-                }
-            };
-            match pictsumu_renderer_core::work::render_recovery::recover_render_stores(&directory) {
-                Ok(report) => {
-                    println!(
-                        "RECOVERY {} {} {}",
-                        report.recovered, report.skipped, report.errors
-                    );
-                    if report.errors == 0 {
-                        ExitCode::SUCCESS
-                    } else {
-                        ExitCode::FAILURE
-                    }
-                }
-                Err(error) => {
-                    eprintln!("cannot recover render work: {error}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        #[cfg(windows)]
-        Command::DesktopCancel { pid, started_ms } => {
-            match windows_desktop::cancel(pid, started_ms) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(error) => {
-                    eprintln!("cannot send cancellation: {error}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        Command::Render { request } => draw_cli::main(
-            &request,
-            request_bytes.as_deref(),
-            cli.desktop_output_tracking,
-        ),
-        Command::TextBounds { request } => text_bounds_cli::main(&request),
-        Command::Thumbnail { request } => thumbnail_cli::main(&request, request_bytes.as_deref()),
-    }
+    cli.command
+        .execute(request_bytes.as_deref(), cli.desktop_output_tracking)
 }

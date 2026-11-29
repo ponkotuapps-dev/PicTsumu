@@ -1,11 +1,15 @@
+//! CLI のサブコマンド、引数検証、ヘルプと非 Unicode パスの結合試験。
+
 mod support;
 
 use std::process::Command;
 
+/// 試験対象の CLI バイナリを起動する Command を作成する。
 fn cli() -> Command {
     Command::new(support::cli_path())
 }
 
+/// Test case: Help and version describe the existing subcommands.
 #[test]
 fn help_and_version_describe_the_existing_subcommands() {
     let help = cli().arg("--help").output().unwrap();
@@ -27,6 +31,7 @@ fn help_and_version_describe_the_existing_subcommands() {
         .contains(env!("CARGO_PKG_VERSION")));
 }
 
+/// Test case: Invalid commands and missing or extra arguments fail before running.
 #[test]
 fn invalid_commands_and_missing_or_extra_arguments_fail_before_running() {
     for arguments in [
@@ -44,6 +49,7 @@ fn invalid_commands_and_missing_or_extra_arguments_fail_before_running() {
     }
 }
 
+/// Test case: Request path need not be Unicode.
 #[cfg(unix)]
 #[test]
 fn request_path_need_not_be_unicode() {

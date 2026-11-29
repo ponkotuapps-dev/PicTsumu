@@ -1,9 +1,12 @@
 //! Exact orthogonal image orientation and half-open crop coordinates.
 //! Pixel decoding, EXIF parsing, filtering and output sampling are separate.
 
-use super::{invalid, GeometryError, ImageLike, Rect, Size, TileCachedImage, Transform};
+use super::{
+    affine::Affine, invalid, GeometryError, ImageLike, Rect, Size, TileCachedImage, Transform,
+};
 use std::io;
 
+/// EXIF Orientation 1〜8に対応する直交変換。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u8)]
 pub enum Orientation {
@@ -16,8 +19,106 @@ pub enum Orientation {
     Transverse,
     Rotate270,
 }
+impl Orientation {
+    /// 元画像の半開座標を正立座標へ写す行列と、正立後の寸法を返す。
+    pub(super) fn affine(self, source: Size) -> Result<(Affine, Size), GeometryError> {
+        let (w, h) = (i128::from(source.width()), i128::from(source.height()));
+        let (matrix, size) = match self {
+            Self::Normal => (
+                Affine {
+                    a: 1,
+                    b: 0,
+                    c: 0,
+                    d: 1,
+                    tx: 0,
+                    ty: 0,
+                },
+                source,
+            ),
+            Self::MirrorX => (
+                Affine {
+                    a: -1,
+                    b: 0,
+                    c: 0,
+                    d: 1,
+                    tx: w,
+                    ty: 0,
+                },
+                source,
+            ),
+            Self::Rotate180 => (
+                Affine {
+                    a: -1,
+                    b: 0,
+                    c: 0,
+                    d: -1,
+                    tx: w,
+                    ty: h,
+                },
+                source,
+            ),
+            Self::MirrorY => (
+                Affine {
+                    a: 1,
+                    b: 0,
+                    c: 0,
+                    d: -1,
+                    tx: 0,
+                    ty: h,
+                },
+                source,
+            ),
+            Self::Transpose => (
+                Affine {
+                    a: 0,
+                    b: 1,
+                    c: 1,
+                    d: 0,
+                    tx: 0,
+                    ty: 0,
+                },
+                Size::new(source.height(), source.width())?,
+            ),
+            Self::Rotate90 => (
+                Affine {
+                    a: 0,
+                    b: -1,
+                    c: 1,
+                    d: 0,
+                    tx: h,
+                    ty: 0,
+                },
+                Size::new(source.height(), source.width())?,
+            ),
+            Self::Transverse => (
+                Affine {
+                    a: 0,
+                    b: -1,
+                    c: -1,
+                    d: 0,
+                    tx: h,
+                    ty: w,
+                },
+                Size::new(source.height(), source.width())?,
+            ),
+            Self::Rotate270 => (
+                Affine {
+                    a: 0,
+                    b: 1,
+                    c: -1,
+                    d: 0,
+                    tx: 0,
+                    ty: w,
+                },
+                Size::new(source.height(), source.width())?,
+            ),
+        };
+        Ok((matrix, size))
+    }
+}
 impl TryFrom<u8> for Orientation {
     type Error = GeometryError;
+    /// EXIF Orientation の整数値1〜8を列挙値に変換し、それ以外を拒否する。
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         match value {
             1 => Ok(Self::Normal),
@@ -100,9 +201,11 @@ impl<S: ImageLike> OrientedImage<S> {
 }
 
 impl<S: ImageLike> ImageLike for OrientedImage<S> {
+    /// 現在の画像座標系での幅と高さを返す。
     fn dimensions(&self) -> (u64, u64) {
         OrientedImage::dimensions(self)
     }
+    /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
     fn get_range(&mut self, range: Rect, output: &mut [u8]) -> io::Result<()> {
         OrientedImage::get_range(self, range, output)
     }

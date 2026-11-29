@@ -13,10 +13,12 @@ const MARKER: &str = "owner.lock";
 const MAGIC: &[u8] = b"PicTsumu render stores v1\n";
 
 // Android std reports file locking unsupported; Bionic supplies Linux flock.
+/// 使用中の作業領域を除外するために非ブロッキング排他ロックを取得する。
 #[cfg(target_os = "android")]
 fn try_lock(file: &File) -> io::Result<()> {
     use std::os::fd::AsRawFd;
     extern "C" {
+        /// ファイル記述子に対する Unix のアドバイザリロック操作。
         fn flock(fd: i32, operation: i32) -> i32;
     }
     const LOCK_EX: i32 = 2;
@@ -28,6 +30,7 @@ fn try_lock(file: &File) -> io::Result<()> {
     }
 }
 
+/// 使用中の作業領域を除外するために非ブロッキング排他ロックを取得する。
 #[cfg(not(target_os = "android"))]
 fn try_lock(file: &File) -> io::Result<()> {
     file.try_lock().map_err(|error| match error {
@@ -44,6 +47,7 @@ pub(crate) struct RenderWorkDirectory {
     cleanup_files: Vec<PathBuf>,
 }
 impl RenderWorkDirectory {
+    /// レンダラー用の一意な作業ディレクトリを作成し、ロックを保持する。
     pub(crate) fn create(parent: &Path) -> io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         for _ in 0..100 {
@@ -125,6 +129,7 @@ impl RenderWorkDirectory {
     }
 }
 impl Drop for RenderWorkDirectory {
+    /// ロックを保持したまま所有する既知の作業ファイルを回収する。
     fn drop(&mut self) {
         if self.lock.is_some() {
             let _ = remove_owned(&self.path, &mut self.lock, Some(&self.cleanup_files));
@@ -183,6 +188,7 @@ pub fn recover_render_stores(parent: &Path) -> io::Result<RenderRecoveryReport> 
     }
     Ok(result)
 }
+/// 停止済みの既知レンダラー作業領域を検査して回収する。
 fn recover_one(dir: &Path) -> io::Result<bool> {
     let marker = dir.join(MARKER);
     if !matches!(fs::symlink_metadata(&marker), Ok(m) if m.is_file() && !m.file_type().is_symlink())
@@ -202,6 +208,7 @@ fn recover_one(dir: &Path) -> io::Result<bool> {
     }
     remove_owned(dir, &mut Some(file), None)
 }
+/// 所有を確認した作業領域に含まれる既知ファイルだけを回収する。
 fn remove_owned(
     dir: &Path,
     lock: &mut Option<File>,

@@ -37,14 +37,16 @@ pub fn load_png(
     cancel: Option<&crate::CancelToken>,
 ) -> io::Result<(TileCachedImage, crate::codecs::inspect::ImageInfo)> {
     use crate::codecs::inspect::{
-        inspect_cancelable, into_io_error, validate_png_color_structure, Format,
+        inspect_cancelable, validate_png_color_structure, Format, InspectError,
     };
     let cancelled = || cancel.is_some_and(crate::CancelToken::is_cancelled);
     if cancelled() {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
     }
-    let info = inspect_cancelable(input.try_clone()?, cancel).map_err(into_io_error)?;
-    validate_png_color_structure(input.try_clone()?, cancel).map_err(into_io_error)?;
+    let info =
+        inspect_cancelable(input.try_clone()?, cancel).map_err(InspectError::into_io_error)?;
+    validate_png_color_structure(input.try_clone()?, cancel)
+        .map_err(InspectError::into_io_error)?;
     if !info.warnings.is_empty() || !matches!(info.format, Format::Png { .. }) {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,

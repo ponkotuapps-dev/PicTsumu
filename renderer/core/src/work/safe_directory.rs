@@ -11,12 +11,16 @@ use std::{
 };
 
 extern "C" {
+    /// 検証済み staging ディレクトリを開くネイティブ API。
     fn pictsumu_open_staging_directory(path: *const std::ffi::c_char) -> std::ffi::c_int;
+    /// シンボリックリンクをたどらずディレクトリを開くネイティブ API。
     fn pictsumu_open_directory_no_symlinks(path: *const std::ffi::c_char) -> std::ffi::c_int;
+    /// 親ハンドル相対で子ディレクトリを開くネイティブ API。
     fn pictsumu_open_child_directory(
         parent_fd: std::ffi::c_int,
         name: *const std::ffi::c_char,
     ) -> std::ffi::c_int;
+    /// 親ハンドル相対で子ファイルを開くネイティブ API。
     fn pictsumu_open_child_file(
         parent_fd: std::ffi::c_int,
         name: *const std::ffi::c_char,
@@ -35,6 +39,7 @@ pub(crate) fn open_created_directory(path: &Path) -> io::Result<File> {
     Ok(unsafe { File::from_raw_fd(fd) })
 }
 
+/// 単一の子要素名を検証し、ネイティブ文字列に変換する。
 fn child_name(name: &Path) -> io::Result<CString> {
     let mut components = name.components();
     if !matches!(components.next(), Some(Component::Normal(_))) || components.next().is_some() {
@@ -47,6 +52,7 @@ fn child_name(name: &Path) -> io::Result<CString> {
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "child name contains NUL"))
 }
 
+/// 開いた親ディレクトリを起点に子ディレクトリを安全に開く。
 pub fn open_child_directory(parent: &File, name: &Path) -> io::Result<File> {
     let name = child_name(name)?;
     let fd = unsafe { pictsumu_open_child_directory(parent.as_raw_fd(), name.as_ptr()) };
@@ -93,12 +99,14 @@ pub fn open_directory_no_symlinks(path: &Path) -> io::Result<File> {
 
 #[cfg(test)]
 mod tests {
+    //! ディレクトリを安全に開き、途中のシンボリックリンクを拒否することを検証する。
     use super::*;
     use std::{
         fs,
         os::unix::fs::{symlink, MetadataExt},
     };
 
+    /// Test case: Opens directory and rejects links in any component.
     #[test]
     fn opens_directory_and_rejects_links_in_any_component() {
         let root =

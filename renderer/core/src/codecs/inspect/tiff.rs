@@ -1,3 +1,5 @@
+//! EXIF TIFF のバイト順・IFD・Orientation と ColorSpace の読み取り。
+
 use super::*;
 
 /// Parses only TIFF IFD0 Orientation. No pointer is followed outside the bounded buffer.
@@ -137,8 +139,10 @@ pub(crate) fn parse_exif_color(data: &[u8]) -> Result<Option<u16>, ()> {
 
 #[cfg(test)]
 mod color_tests {
+    //! EXIF IFD の型・範囲・バイト順と色空間を検証する。
     use super::parse_exif_color;
 
+    /// Test case: EXIF ifd bounds types and endianness.
     #[test]
     fn exif_ifd_bounds_types_and_endianness() {
         for little in [true, false] {

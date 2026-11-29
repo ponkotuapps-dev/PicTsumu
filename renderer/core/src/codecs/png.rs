@@ -13,6 +13,7 @@ pub struct PngEncoder<'a> {
 }
 #[cfg(any(unix, windows))]
 impl<'a> PngEncoder<'a> {
+    /// 標準設定で PNG 行エンコーダーを開始する。
     pub fn new(output: &'a File, width: u32, height: u32) -> io::Result<Self> {
         let writer = unsafe { pictsumu_png_encoder_start(raw_handle(output), width, height) };
         Self::from_raw(writer, width)
@@ -45,6 +46,7 @@ impl<'a> PngEncoder<'a> {
         };
         Self::from_raw(writer, width)
     }
+    /// ネイティブエンコーダーの非NULLポインタを所有するラッパーへ変換する。
     fn from_raw(writer: *mut std::ffi::c_void, width: u32) -> io::Result<Self> {
         Ok(Self {
             writer: Some(
@@ -74,6 +76,7 @@ impl<'a> PngEncoder<'a> {
             Err(io::Error::other("cannot write PNG output row"))
         }
     }
+    /// PNG エンコードを確定し、ネイティブハンドルを消費する。
     pub fn finish(mut self) -> io::Result<()> {
         let writer = self.writer.take().expect("encoder already finished");
         if unsafe { pictsumu_png_encoder_finish(writer.as_ptr()) } == 0 {
@@ -85,6 +88,7 @@ impl<'a> PngEncoder<'a> {
 }
 #[cfg(any(unix, windows))]
 impl Drop for PngEncoder<'_> {
+    /// 未確定の PNG エンコーダーを中止して解放する。
     fn drop(&mut self) {
         if let Some(writer) = self.writer.take() {
             unsafe { pictsumu_png_encoder_abort(writer.as_ptr()) }

@@ -7,6 +7,7 @@ use std::{
 
 const MAGIC: &[u8] = b"PicTsumu Desktop inputs v1\n";
 
+/// 管理入力ディレクトリの共有ロックを取得し、返す File で処理終了まで保持する。
 pub fn acquire(path: &Path) -> io::Result<File> {
     if path.file_name().and_then(|s| s.to_str()) != Some(".input-owners.lock")
         || !matches!(fs::symlink_metadata(path), Ok(m) if m.is_file() && !m.file_type().is_symlink())

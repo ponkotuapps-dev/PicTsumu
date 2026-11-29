@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+/// Cargo がビルドした試験対象 CLI のパスを返す。
 pub fn cli_path() -> PathBuf {
     let built = PathBuf::from(env!("CARGO_BIN_EXE_pictsumu-renderer-cli"));
     if built.is_file() {
@@ -22,6 +23,7 @@ pub fn cli_path() -> PathBuf {
         .expect("cannot locate CLI in test executable's parent directories")
 }
 
+/// CLI パッケージの Cargo.toml があるディレクトリを返す。
 pub fn manifest_dir() -> PathBuf {
     let built = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     if built.join("Cargo.toml").is_file() {

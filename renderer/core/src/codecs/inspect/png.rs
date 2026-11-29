@@ -1,3 +1,5 @@
+//! PNG のチャンク構造・寸法・EXIF・色と HDR のメタデータ検査。
+
 use super::*;
 
 /// A conservative PNG color classification; unsupported declarations are
@@ -22,6 +24,7 @@ pub fn inspect_png_color<R: Read + Seek>(input: R) -> Result<PngColorHint, Inspe
     inspect_png_color_cancelable(input, None)
 }
 
+/// PNG の色・HDR 宣言を中止可能な形で分類する。
 pub(crate) fn inspect_png_color_cancelable<R: Read + Seek>(
     input: R,
     cancel: Option<&crate::CancelToken>,
@@ -37,6 +40,7 @@ pub(crate) struct PngColorDetails {
 }
 
 impl PngColorDetails {
+    /// 複数の色・HDR 検査結果を公開の分類値へまとめる。
     fn hint(&self) -> PngColorHint {
         if self.hdr {
             PngColorHint::HdrMetadata
@@ -54,6 +58,7 @@ impl PngColorDetails {
     }
 }
 
+/// 色・HDR の個別判定結果を保持したまま PNG を検査する。
 pub(crate) fn inspect_png_color_details<R: Read + Seek>(
     input: R,
     cancel: Option<&crate::CancelToken>,
@@ -70,6 +75,7 @@ pub(crate) fn validate_png_color_structure<R: Read + Seek>(
     inspect_png_color_impl(input, cancel, false).map(|_| ())
 }
 
+/// PNG チャンクを走査し、構造のみの検査または色の詳細判定を行う。
 fn inspect_png_color_impl<R: Read + Seek>(
     mut input: R,
     cancel: Option<&crate::CancelToken>,
@@ -259,6 +265,7 @@ fn inspect_png_color_impl<R: Read + Seek>(
     }
     Err(InspectError::TooManyChunks)
 }
+/// PNG の寸法・形式・EXIF をチャンク構造の検証とともに取得する。
 pub(super) fn png<R: Read + Seek>(r: &mut Reader<R>) -> Result<ImageInfo, InspectError> {
     let _signature = r.bytes::<8>()?;
     let mut metadata = Metadata::default();
@@ -346,9 +353,11 @@ pub(super) fn png<R: Read + Seek>(r: &mut Reader<R>) -> Result<ImageInfo, Inspec
 
 #[cfg(test)]
 mod tests {
+    //! PNG の XMP 圧縮展開上限・gain map 警告と色宣言構造を検証する。
     use super::*;
     use std::io::Cursor;
 
+    /// テスト用 PNG の IDAT 前後に iTXt を挿入する。
     fn insert_itxt(png: &mut Vec<u8>, payload: &[u8], after_idat: bool, bad_crc: bool) {
         let name = if after_idat { b"IEND" } else { b"IDAT" };
         let at = png.windows(4).position(|v| v == name).unwrap() - 4;
@@ -360,16 +369,19 @@ mod tests {
         png.splice(at..at, chunk);
     }
 
+    /// 指定した iTXt を持つテスト用 PNG を構築する。
     fn png_with_itxt(payload: &[u8], after_idat: bool, bad_crc: bool) -> Vec<u8> {
         let mut png = include_bytes!("../../../../../tests/fixtures/icc-absent.png").to_vec();
         insert_itxt(&mut png, payload, after_idat, bad_crc);
         png
     }
 
+    /// Test case: Compressed XMP respects expanded and cumulative limits.
     #[test]
     fn compressed_xmp_respects_expanded_and_cumulative_limits() {
         use std::ffi::{c_int, c_ulong};
         extern "C" {
+            /// テスト用 XMP の圧縮に使用する zlib API。
             fn compress2(
                 dest: *mut u8,
                 dest_len: *mut c_ulong,
@@ -378,6 +390,7 @@ mod tests {
                 level: c_int,
             ) -> c_int;
         }
+        /// 指定展開サイズの圧縮 XMP テストデータを生成する。
         fn compressed_xmp(size: usize) -> Vec<u8> {
             let input = vec![b'x'; size];
             let mut output = vec![0; size + 100];
@@ -414,6 +427,7 @@ mod tests {
         );
     }
 
+    /// Test case: PNG XMP gain map and unverified metadata.
     #[test]
     fn png_xmp_gain_map_and_unverified_metadata() {
         let mut plain = b"XML:com.adobe.xmp\0\0\0\0\0".to_vec();
@@ -469,6 +483,7 @@ mod tests {
         );
     }
 
+    /// Test case: Structure validation skips ICC classification but rejects invalid sRGB.
     #[test]
     fn structure_validation_skips_icc_classification_but_rejects_invalid_srgb() {
         let png = include_bytes!("../../../../../tests/fixtures/icc-generated-lut.png");

@@ -12,6 +12,7 @@ struct RowSink<'a> {
     cancel: Option<&'a cancel::CancelToken>,
 }
 
+/// C デコーダーへ借用中の中止トークンの状態を整数で通知する。
 extern "C" fn is_cancelled(context: *mut std::ffi::c_void) -> i32 {
     let token = unsafe { &*(context as *const cancel::CancelToken) };
     i32::from(token.is_cancelled())
@@ -57,6 +58,7 @@ pub(crate) fn decode_webp_to_tiles(
     }
 }
 
+/// C デコーダーから受け取った RGBA 行をタイルビルダーへ渡し、失敗を C 側へ通知する。
 extern "C" fn write_tile_row(context: *mut std::ffi::c_void, row: *const u8, len: usize) -> i32 {
     let sink = unsafe { &mut *(context as *mut RowSink<'_>) };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -76,6 +78,7 @@ extern "C" fn write_tile_row(context: *mut std::ffi::c_void, row: *const u8, len
     }
 }
 
+/// ネイティブ行デコーダーを実行し、行・ディスク予算内のタイル画像を生成する。
 #[cfg(any(unix, windows))]
 #[allow(clippy::too_many_arguments)] // Decoder parameters mirror the native interface and resource limits.
 pub(crate) fn decode_to_tiles(
@@ -166,12 +169,15 @@ pub(crate) fn decode_to_tiles(
 
 #[cfg(all(test, any(unix, windows)))]
 mod tests {
+    //! PNG・Adam7・Progressive JPEG・WebP のデコード中止と作業ファイル回収を検証する。
     use super::super::PngEncoder;
     use super::*;
     use std::fs;
+    /// Test case: PNG raw decoder checks cancellation between rows.
     #[test]
     fn png_raw_decoder_checks_cancellation_between_rows() {
         use std::sync::atomic::{AtomicUsize, Ordering};
+        /// 2行を受け取った時点で中止を要求するテスト用コールバック。
         extern "C" fn stop_after_two_rows(context: *mut std::ffi::c_void) -> i32 {
             let calls = unsafe { &*(context as *const AtomicUsize) };
             i32::from(calls.fetch_add(1, Ordering::SeqCst) >= 2)
@@ -187,6 +193,7 @@ mod tests {
         encoder.finish().unwrap();
         drop(png);
         let png = File::open(&png_path).unwrap();
+        /// テストでデコードされた行を回収するコールバック。
         extern "C" fn collect_row(
             context: *mut std::ffi::c_void,
             row: *const u8,
@@ -218,6 +225,7 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Test case: Adam7 uses a long Windows work path.
     #[cfg(windows)]
     #[test]
     fn adam7_uses_a_long_windows_work_path() {
@@ -243,13 +251,16 @@ mod tests {
         fs::remove_dir_all(parent).unwrap();
     }
 
+    /// Test case: Adam7 cancellation during pass cleans up work file.
     #[test]
     fn adam7_cancellation_during_pass_cleans_up_work_file() {
         use std::sync::atomic::{AtomicUsize, Ordering};
+        /// テスト用の中止条件を C デコーダーへ返す。
         extern "C" fn stop(context: *mut std::ffi::c_void) -> i32 {
             let calls = unsafe { &*(context as *const AtomicUsize) };
             i32::from(calls.fetch_add(1, Ordering::SeqCst) >= 15)
         }
+        /// デコード行を保存せず成功を返すテスト用コールバック。
         extern "C" fn ignore(_: *mut std::ffi::c_void, _: *const u8, _: usize) -> i32 {
             0
         }
@@ -283,13 +294,16 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Test case: Progressive JPEG cancelled during coefficient access cleans up.
     #[test]
     fn progressive_jpeg_cancelled_during_coefficient_access_cleans_up() {
         use std::sync::atomic::{AtomicUsize, Ordering};
+        /// テスト用の中止条件を C デコーダーへ返す。
         extern "C" fn stop(context: *mut std::ffi::c_void) -> i32 {
             let calls = unsafe { &*(context as *const AtomicUsize) };
             i32::from(calls.fetch_add(1, Ordering::SeqCst) >= 1)
         }
+        /// デコード行の受領数を更新するテスト用コールバック。
         extern "C" fn count(context: *mut std::ffi::c_void, _: *const u8, _: usize) -> i32 {
             let rows = unsafe { &*(context as *const AtomicUsize) };
             rows.fetch_add(1, Ordering::SeqCst);
@@ -330,13 +344,16 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Test case: JPEG and WebP stop after a delivered row.
     #[test]
     fn jpeg_and_webp_stop_after_a_delivered_row() {
         use std::sync::atomic::{AtomicUsize, Ordering};
+        /// テスト用の中止条件を C デコーダーへ返す。
         extern "C" fn stop(context: *mut std::ffi::c_void) -> i32 {
             let rows = unsafe { &*(context as *const AtomicUsize) };
             i32::from(rows.load(Ordering::SeqCst) != 0)
         }
+        /// デコード行の受領数を更新するテスト用コールバック。
         extern "C" fn count(context: *mut std::ffi::c_void, _: *const u8, _: usize) -> i32 {
             let rows = unsafe { &*(context as *const AtomicUsize) };
             rows.fetch_add(1, Ordering::SeqCst);
@@ -412,13 +429,16 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Test case: WebP stops between input chunks before image data.
     #[test]
     fn webp_stops_between_input_chunks_before_image_data() {
         use std::sync::atomic::{AtomicUsize, Ordering};
+        /// テスト用の中止条件を C デコーダーへ返す。
         extern "C" fn stop(context: *mut std::ffi::c_void) -> i32 {
             let calls = unsafe { &*(context as *const AtomicUsize) };
             i32::from(calls.fetch_add(1, Ordering::SeqCst) >= 1)
         }
+        /// デコード行の受領数を更新するテスト用コールバック。
         extern "C" fn count(context: *mut std::ffi::c_void, _: *const u8, _: usize) -> i32 {
             let rows = unsafe { &*(context as *const AtomicUsize) };
             rows.fetch_add(1, Ordering::SeqCst);
@@ -473,14 +493,17 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Test case: WebP stops after first compressed block.
     #[test]
     fn webp_stops_after_first_compressed_block() {
         use super::super::{ImageEncoder, OutputFormat};
         use std::sync::atomic::{AtomicUsize, Ordering};
+        /// テスト用の中止条件を C デコーダーへ返す。
         extern "C" fn stop(context: *mut std::ffi::c_void) -> i32 {
             let calls = unsafe { &*(context as *const AtomicUsize) };
             i32::from(calls.fetch_add(1, Ordering::SeqCst) >= 1)
         }
+        /// デコード行の受領数を更新するテスト用コールバック。
         extern "C" fn count(context: *mut std::ffi::c_void, _: *const u8, _: usize) -> i32 {
             let rows = unsafe { &*(context as *const AtomicUsize) };
             rows.fetch_add(1, Ordering::SeqCst);

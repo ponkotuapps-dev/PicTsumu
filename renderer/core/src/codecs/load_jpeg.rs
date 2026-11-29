@@ -21,11 +21,12 @@ pub fn load_jpeg_oriented(
     row_budget: u64,
     cancel: Option<&crate::CancelToken>,
 ) -> io::Result<LoadedImage> {
-    use crate::codecs::inspect::{inspect_cancelable, into_io_error, Format};
+    use crate::codecs::inspect::{inspect_cancelable, Format, InspectError};
     if cancel.is_some_and(crate::CancelToken::is_cancelled) {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
     }
-    let info = inspect_cancelable(input.try_clone()?, cancel).map_err(into_io_error)?;
+    let info =
+        inspect_cancelable(input.try_clone()?, cancel).map_err(InspectError::into_io_error)?;
     if !info.warnings.is_empty() || !matches!(info.format, Format::Jpeg { .. }) {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,

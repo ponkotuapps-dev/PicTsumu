@@ -1,7 +1,10 @@
+//! EXIF・画像ヘッダーのバイト順、境界、破損と制限を検証する。
+
 use pictsumu_renderer_core::codecs::inspect::{inspect, Format, InspectError, Warning};
 use pictsumu_renderer_core::image::{Orientation as E, Size};
 use std::io::Cursor;
 
+/// 指定した向きとバイト順のEXIF TIFFを生成する。
 fn tiff(value: u16, little: bool) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(if little { b"II" } else { b"MM" });
@@ -30,6 +33,7 @@ fn tiff(value: u16, little: bool) -> Vec<u8> {
     out.extend_from_slice(&long(0));
     out
 }
+/// テストチャンク用のCRC32を独立に計算する。
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xffff_ffffu32;
     for &v in bytes {
@@ -44,6 +48,7 @@ fn crc32(bytes: &[u8]) -> u32 {
     }
     !crc
 }
+/// 指定内容のPNGチャンクをCRC付きで構築する。
 fn chunk(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
     let mut out = (payload.len() as u32).to_be_bytes().to_vec();
     out.extend_from_slice(kind);
@@ -51,6 +56,7 @@ fn chunk(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&crc32(&out[4..]).to_be_bytes());
     out
 }
+/// 指定EXIFを含むテスト用PNGを構築する。
 fn png(exifs: &[Vec<u8>]) -> Vec<u8> {
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     let mut hdr = Vec::new();
@@ -65,6 +71,7 @@ fn png(exifs: &[Vec<u8>]) -> Vec<u8> {
     out.extend(chunk(b"IEND", b""));
     out
 }
+/// 指定EXIFと走査条件を含むテスト用JPEGヘッダーを構築する。
 fn jpeg(exifs: &[Vec<u8>], progressive: bool, scan_components: u8) -> Vec<u8> {
     let mut out = vec![0xff, 0xd8];
     for exif in exifs {
@@ -104,6 +111,7 @@ fn jpeg(exifs: &[Vec<u8>], progressive: bool, scan_components: u8) -> Vec<u8> {
     out.extend([0, 63, 0]);
     out
 }
+/// Test case: All orientations in both byte orders and formats.
 #[test]
 fn all_orientations_in_both_byte_orders_and_formats() {
     for value in 1..=8 {
@@ -135,6 +143,7 @@ fn all_orientations_in_both_byte_orders_and_formats() {
         }
     }
 }
+/// Test case: Missing corrupt duplicate and oversize EXIF warn safely.
 #[test]
 fn missing_corrupt_duplicate_and_oversize_exif_warn_safely() {
     let p = inspect(Cursor::new(png(&[]))).unwrap();
@@ -165,6 +174,7 @@ fn missing_corrupt_duplicate_and_oversize_exif_warn_safely() {
     assert_eq!(p.orientation, E::Normal);
     assert_eq!(p.warnings, vec![Warning::InvalidExif]);
 }
+/// Test case: JPEG scan modes and existing fixtures.
 #[test]
 fn jpeg_scan_modes_and_existing_fixtures() {
     assert!(matches!(
@@ -201,6 +211,7 @@ fn jpeg_scan_modes_and_existing_fixtures() {
         }
     ));
 }
+/// Test case: Truncation unsupported and bounded segment checks.
 #[test]
 fn truncation_unsupported_and_bounded_segment_checks() {
     assert!(matches!(
@@ -230,6 +241,7 @@ fn truncation_unsupported_and_bounded_segment_checks() {
     assert!(inspect(Cursor::new(invalid_jpeg)).is_err());
 }
 
+/// Test case: PNG EXIF after idat and large raster is skipped.
 #[test]
 fn png_exif_after_idat_and_large_raster_is_skipped() {
     use std::{
@@ -242,6 +254,7 @@ fn png_exif_after_idat_and_large_raster_is_skipped() {
         read: Rc<Cell<usize>>,
     }
     impl Read for Counting {
+        /// 読み取り量を記録しながらテスト入力を読み取る。
         fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
             let n = self.cursor.read(buf)?;
             self.read.set(self.read.get() + n);
@@ -249,6 +262,7 @@ fn png_exif_after_idat_and_large_raster_is_skipped() {
         }
     }
     impl Seek for Counting {
+        /// テスト入力をシークする。
         fn seek(&mut self, from: SeekFrom) -> std::io::Result<u64> {
             self.cursor.seek(from)
         }
@@ -269,6 +283,7 @@ fn png_exif_after_idat_and_large_raster_is_skipped() {
     assert!(counter.get() < 1024, "read {} bytes", counter.get());
 }
 
+/// Test case: Metadata cannot panic on truncated and arbitrary ifds.
 #[test]
 fn metadata_cannot_panic_on_truncated_and_arbitrary_ifds() {
     let original = tiff(6, true);

@@ -42,9 +42,11 @@ impl LoadedImage {
 }
 
 impl ImageLike for LoadedImage {
+    /// 現在の画像座標系での幅と高さを返す。
     fn dimensions(&self) -> (u64, u64) {
         LoadedImage::dimensions(self)
     }
+    /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
     fn get_range(&mut self, range: Rect, output: &mut [u8]) -> io::Result<()> {
         LoadedImage::get_range(self, range, output)
     }
@@ -102,11 +104,13 @@ pub fn load_any_image(
 
 #[cfg(test)]
 mod tests {
+    //! EXIF 正立時の元画像と座標変換ビューの使い分けを検証する。
     use super::LoadedImage;
     use crate::image::Orientation as E;
     use crate::image::{Builder, Rect};
     use std::fs;
 
+    /// Test case: Normal uses source and other orientations use views.
     #[test]
     fn normal_uses_source_and_other_orientations_use_views() {
         let parent = std::env::temp_dir().join(format!("pictsumu-loaded-{}", std::process::id()));

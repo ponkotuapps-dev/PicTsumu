@@ -1,3 +1,5 @@
+//! Windows コンソール制御イベントと Desktop 制御による中止・回収の試験。
+
 #![cfg(windows)]
 
 mod support;
@@ -15,18 +17,28 @@ use std::{
 
 #[link(name = "kernel32")]
 extern "system" {
+    /// 現在のコンソールの入力コードページを取得する。
     fn GetConsoleCP() -> u32;
+    /// 指定された種別の Windows 標準ハンドルを返す。
     fn GetStdHandle(kind: u32) -> *mut std::ffi::c_void;
+    /// 指定コンソールハンドルのモードを取得する。
     fn GetConsoleMode(handle: *mut std::ffi::c_void, mode: *mut u32) -> i32;
+    /// 指定した Windows 標準ハンドルを設定する。
     fn SetStdHandle(kind: u32, handle: *mut std::ffi::c_void) -> i32;
+    /// 現在のプロセスに Windows コンソールを割り当てる。
     fn AllocConsole() -> i32;
+    /// 現在のプロセスを Windows コンソールから切り離す。
     fn FreeConsole() -> i32;
+    /// 指定プロセスの Windows コンソールへ接続する。
     fn AttachConsole(process_id: u32) -> i32;
+    /// コンソール制御イベントのハンドラーを登録または解除する。
     fn SetConsoleCtrlHandler(
         handler: Option<unsafe extern "system" fn(u32) -> i32>,
         add: i32,
     ) -> i32;
+    /// 指定グループへ Windows コンソール制御イベントを送る。
     fn GenerateConsoleCtrlEvent(event: u32, process_group_id: u32) -> i32;
+    /// Windows プロセスの作成時刻と実行時間を取得する。
     fn GetProcessTimes(
         process: *mut std::ffi::c_void,
         created: *mut u64,
@@ -48,6 +60,7 @@ const STD_HANDLES: [u32; 3] = [(-10i32) as u32, (-11i32) as u32, (-12i32) as u32
 struct TestDirectory(std::path::PathBuf);
 
 impl Drop for TestDirectory {
+    /// 試験専用の作業ディレクトリを回収する。
     fn drop(&mut self) {
         if self.0.exists() {
             match fs::remove_dir_all(&self.0) {
@@ -63,6 +76,7 @@ struct ChildConsole {
 }
 
 impl ChildConsole {
+    /// 現在の標準ハンドルを取得して終了時に復元できるよう保存する。
     unsafe fn capture() -> Self {
         let handles = STD_HANDLES.map(|kind| {
             let handle = GetStdHandle(kind);
@@ -76,6 +90,7 @@ impl ChildConsole {
 }
 
 impl Drop for ChildConsole {
+    /// 試験で変更したコンソールと標準ハンドルを可能な範囲で復元する。
     fn drop(&mut self) {
         unsafe {
             SetConsoleCtrlHandler(None, 0);
@@ -94,6 +109,7 @@ impl Drop for ChildConsole {
 }
 
 // Optional persistent trace survives console detachment and test failure.
+/// 試験の到達段階をログに記録する。
 fn trace(message: &str) {
     if let Some(path) = std::env::var_os("PICTSUMU_CANCEL_TRACE") {
         if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
@@ -103,6 +119,7 @@ fn trace(message: &str) {
     }
 }
 
+/// 指定の制御イベントを使う試験を到達ログ付きで実行する。
 fn traced_control_event(event: u32) {
     trace(&format!("start event={event}"));
     let result = std::panic::catch_unwind(|| control_event_cancels(event));
@@ -120,16 +137,19 @@ fn traced_control_event(event: u32) {
     }
 }
 
+/// Test case: Control break cancels render and thumbnail without publishing.
 #[test]
 fn control_break_cancels_render_and_thumbnail_without_publishing() {
     traced_control_event(CTRL_BREAK_EVENT);
 }
 
+/// Test case: Control c cancels render and thumbnail without publishing.
 #[test]
 fn control_c_cancels_render_and_thumbnail_without_publishing() {
     traced_control_event(CTRL_C_EVENT);
 }
 
+/// Test case: Desktop control cancels render without publishing.
 #[test]
 fn desktop_control_cancels_render_without_publishing() {
     let dir = std::env::temp_dir().join(format!("pictsumu-desktop-control-{}", std::process::id()));
@@ -234,6 +254,7 @@ fn desktop_control_cancels_render_without_publishing() {
     );
 }
 
+/// 子プロセスの進捗通知を時間上限付きで待機する。
 fn wait_for_progress(
     child: &mut std::process::Child,
     timeout: Duration,
@@ -264,12 +285,14 @@ fn wait_for_progress(
     Ok(drainer)
 }
 
+/// Test case: Silent child for timeout test.
 #[test]
 #[ignore = "child process used only by progress timeout test"]
 fn silent_child_for_timeout_test() {
     std::thread::sleep(Duration::from_secs(60));
 }
 
+/// Test case: Temporary directory is removed after panic.
 #[test]
 fn temporary_directory_is_removed_after_panic() {
     let path = std::env::temp_dir().join(format!("pictsumu-test-cleanup-{}", std::process::id()));
@@ -283,6 +306,7 @@ fn temporary_directory_is_removed_after_panic() {
     assert!(!path.exists());
 }
 
+/// Test case: Silent child is stopped when progress times out.
 #[test]
 fn silent_child_is_stopped_when_progress_times_out() {
     let mut child = Command::new(std::env::current_exe().unwrap())
@@ -303,6 +327,7 @@ fn silent_child_is_stopped_when_progress_times_out() {
     assert!(child.try_wait().unwrap().is_some());
 }
 
+/// 指定された Windows 制御イベントで描画とサムネイルを中止する試験を実行する。
 fn control_event_cancels(event: u32) {
     // Console attachment and the CTRL+C ignore setting are process-wide.
     static CONSOLE_LOCK: Mutex<()> = Mutex::new(());

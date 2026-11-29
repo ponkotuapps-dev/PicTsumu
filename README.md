@@ -39,6 +39,19 @@ Windows 実機での結果と、大きな画像を全画素照合する Windows 
 
 `./picTsumu --version` と `./picTsumuCli --version` はバージョンを表示して終了する。JVM のバージョンは `common` の `AppVersion.versionName` で定義し、Android の `versionName` と揃える。
 
+### Rust レンダラーの検証とドキュメント
+
+ネイティブ依存を準備したホストで、プロジェクトルートから次を実行する。
+
+```sh
+cargo fmt --manifest-path renderer/Cargo.toml --all -- --check
+cargo clippy --manifest-path renderer/Cargo.toml --workspace --all-targets --locked -- -D warnings
+cargo test --manifest-path renderer/Cargo.toml --workspace --locked
+cargo doc --manifest-path renderer/Cargo.toml --workspace --no-deps --document-private-items --locked
+```
+
+最後のコマンドは内部実装の関数も含む Rustdoc を `renderer/target/doc/` に生成する。モジュール・関数のコメントと型ごとの責務の配置は [Rust レンダラー仕様](docs/renderer.md#23-コードの構成とコメント) を参照。
+
 ### ビルド設定の共有
 
 `build-logic` は composite build の Gradle プラグインを提供し、`common/src/buildConfig/java` のソースをビルド設定と `commonMain` で共有する。Android の `versionCode` と `versionName` は `AppVersion.kt` の同名プロパティを参照する。変更後は `./gradlew :appAndroid:tasks :common:compileKotlinDesktop checkKotlinDeclarationOrder` でプラグインの解決と共通コードのコンパイルを確認できる。

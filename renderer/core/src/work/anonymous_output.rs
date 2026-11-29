@@ -11,13 +11,16 @@ use std::{
 };
 
 extern "C" {
+    /// 公開前に名前のない一時出力ファイルを開く C API。
     fn pictsumu_open_anonymous_output(directory: *const std::ffi::c_char) -> std::ffi::c_int;
+    /// 一時出力を既存ファイルを置換せず公開する C API。
     fn pictsumu_publish_anonymous_output(
         fd: std::ffi::c_int,
         target: *const std::ffi::c_char,
     ) -> std::ffi::c_int;
 }
 
+/// Unix パスを NUL 終端の C 文字列に変換する。
 fn native(path: &Path) -> io::Result<CString> {
     CString::new(path.as_os_str().as_bytes())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains NUL"))
@@ -60,9 +63,11 @@ impl AnonymousOutput {
 
 #[cfg(test)]
 mod tests {
+    //! 匿名一時ファイルの未公開性と既存ファイルを置換しない公開を検証する。
     use super::*;
     use std::{fs, io::Write};
 
+    /// Test case: Unpublished file is invisible and release preserves existing target.
     #[test]
     fn unpublished_file_is_invisible_and_release_preserves_existing_target() {
         let root = std::env::temp_dir().join(format!("pictsumu-anonymous-{}", std::process::id()));
@@ -78,6 +83,7 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Publishes without replacing an existing image.
     #[test]
     #[ignore = "requires a filesystem and execution environment supporting O_TMPFILE publication"]
     fn publishes_without_replacing_an_existing_image() {

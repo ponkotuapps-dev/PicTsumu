@@ -1,9 +1,12 @@
+//! パスの変化に影響されず既に開いた入力ハンドルを使用することを確認する。
+
 use pictsumu_renderer_core::image::{load_any_image, Rect};
 use std::{
     fs::{self, File},
     sync::atomic::{AtomicU64, Ordering},
 };
 
+/// Test case: Decoding uses already open input when path changes.
 #[test]
 fn decoding_uses_already_open_input_when_path_changes() {
     static NEXT: AtomicU64 = AtomicU64::new(0);

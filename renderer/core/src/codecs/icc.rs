@@ -9,6 +9,7 @@ use std::{
 pub(super) const MAX_PROFILE_BYTES: usize = 4 * 1024 * 1024;
 
 extern "C" {
+    /// zlib の圧縮データを呼出し側の容量制限内で展開する C API。
     fn uncompress(
         dest: *mut u8,
         dest_len: *mut c_ulong,
@@ -53,22 +54,26 @@ pub(super) fn decompress_bounded(
     }
 }
 
+/// 指定オフセットからビッグエンディアンの16ビット整数を境界検査付きで取得する。
 fn u16be(data: &[u8], pos: usize) -> Option<u16> {
     Some(u16::from_be_bytes(
         data.get(pos..pos.checked_add(2)?)?.try_into().ok()?,
     ))
 }
+/// 指定オフセットからビッグエンディアンの32ビット整数を境界検査付きで取得する。
 fn u32be(data: &[u8], pos: usize) -> Option<u32> {
     Some(u32::from_be_bytes(
         data.get(pos..pos.checked_add(4)?)?.try_into().ok()?,
     ))
 }
+/// ICC の符号付き s15Fixed16 値を実数に変換する。
 fn fixed(data: &[u8], pos: usize) -> Option<f64> {
     Some(i32::from_be_bytes(data.get(pos..pos.checked_add(4)?)?.try_into().ok()?) as f64 / 65536.0)
 }
 
 // Even tags unrelated to color must have a valid range and a unique signature.
 // ICC permits different signatures to share exactly the same tag data.
+/// タグ表の件数・範囲・重複とタグの構造を検査する。
 pub(super) fn valid_tag_table(data: &[u8], cancel: Option<&CancelToken>) -> bool {
     let Some(length) = u32be(data, 0).map(|n| n as usize) else {
         return false;
@@ -104,10 +109,12 @@ pub(super) fn valid_tag_table(data: &[u8], cancel: Option<&CancelToken>) -> bool
     }
     true
 }
+/// 多言語文字列タグのレコードと UTF-16 の妥当性・処理量を検査する。
 fn valid_mluc(data: &[u8], cancel: Option<&CancelToken>) -> bool {
     valid_mluc_observed(data, cancel, || {})
 }
 
+/// 観測フック付きで mluc の範囲再利用、総処理量と中止条件を検証する。
 fn valid_mluc_observed(
     data: &[u8],
     cancel: Option<&CancelToken>,
@@ -177,6 +184,7 @@ fn valid_mluc_observed(
     }
     true
 }
+/// ICC タグ表から指定シグネチャのデータ範囲を得る。
 fn tag<'a>(data: &'a [u8], name: &[u8; 4], count: usize) -> Option<&'a [u8]> {
     let mut found = None;
     for entry in data
@@ -196,6 +204,7 @@ fn tag<'a>(data: &'a [u8], name: &[u8; 4], count: usize) -> Option<&'a [u8]> {
     }
     found
 }
+/// ICC のトーンカーブを指定入力値で評価する。
 fn curve(data: &[u8], x: f64) -> Option<f64> {
     match data.get(..4)? {
         b"curv" => {
@@ -261,6 +270,7 @@ fn curve(data: &[u8], x: f64) -> Option<f64> {
 // ICC's sRGB v4 preference and appearance profiles use LUTs and a Lab PCS.
 // Match the entire file by SHA-256, never an untrusted profile
 // name or embedded profile-ID. This is profile recognition, not file identity.
+/// 既知の sRGB LUT をプロファイルの識別子だけに頼らず検証する。
 fn known_srgb_lut(data: &[u8], cancel: Option<&CancelToken>) -> bool {
     const V4: [u8; 32] = [
         0x83, 0x17, 0x47, 0x17, 0x33, 0x23, 0x26, 0xdd, 0xc1, 0x98, 0xd9, 0xdf, 0x18, 0x8a, 0x4d,
@@ -347,6 +357,7 @@ pub(super) fn is_srgb_cancelable(data: &[u8], cancel: Option<&CancelToken>) -> i
     is_srgb_cancelable_observed(data, cancel, || {})
 }
 
+/// 観測フックで ICC 判定の中間処理を確認し、中止エラーを伝播する。
 fn is_srgb_cancelable_observed(
     data: &[u8],
     cancel: Option<&CancelToken>,
@@ -362,16 +373,19 @@ fn is_srgb_cancelable_observed(
     }
 }
 
+/// ICC プロファイルが対応する sRGB 判定条件に合うか調べる。
 #[cfg(test)]
 fn is_srgb(data: &[u8]) -> bool {
     is_srgb_inner(data, None)
 }
 
+/// ICC 判定の内部処理を実行する。
 #[cfg(test)]
 fn is_srgb_inner(data: &[u8], cancel: Option<&CancelToken>) -> bool {
     is_srgb_inner_observed(data, cancel, || {})
 }
 
+/// 観測フック付きで ICC のタグ構造・意図・色変換を評価する。
 fn is_srgb_inner_observed(
     data: &[u8],
     cancel: Option<&CancelToken>,
@@ -520,6 +534,7 @@ pub(super) struct JpegProfile {
     bytes: usize,
 }
 impl JpegProfile {
+    /// JPEG の ICC APP2 断片を取り込み、順序・重複・総容量を検証する。
     pub(super) fn push(&mut self, data: &[u8]) {
         self.seen = true;
         if data.len() < 14 {
@@ -556,6 +571,7 @@ impl JpegProfile {
         self.is_srgb_observed(cancel, || {})
     }
 
+    /// 収集した JPEG ICC 断片を順に再構成し、観測フック付きで sRGB 判定する。
     fn is_srgb_observed(
         &self,
         cancel: Option<&CancelToken>,
@@ -580,16 +596,20 @@ impl JpegProfile {
 
 #[cfg(test)]
 mod tests {
+    //! ICC タグ・行列・トーンカーブ・JPEG 断片の sRGB 判定と中止を検証する。
     use super::*;
+    /// テスト用の基準 sRGB ICC プロファイルを読み込む。
     fn profile() -> Vec<u8> {
         let webp = include_bytes!("../../../../tests/fixtures/tile-icc.webp");
         let pos = webp.windows(4).position(|p| p == b"ICCP").unwrap();
         let len = u32::from_le_bytes(webp[pos + 4..pos + 8].try_into().unwrap()) as usize;
         webp[pos + 8..pos + 8 + len].to_vec()
     }
+    /// 指定番号と総数を持つテスト用 JPEG ICC 断片を生成する。
     fn fragment(index: u8, total: u8, bytes: &[u8]) -> Vec<u8> {
         [b"ICC_PROFILE\0".as_slice(), &[index, total], bytes].concat()
     }
+    /// Test case: Recognizes official v4 luts without trusting profile id.
     #[test]
     fn recognizes_official_v4_luts_without_trusting_profile_id() {
         for profile in [
@@ -623,6 +643,7 @@ mod tests {
         }
     }
 
+    /// Test case: Recognizes sRGB matrix and rejects other profiles.
     #[test]
     fn recognizes_srgb_matrix_and_rejects_other_profiles() {
         let original = profile();
@@ -645,6 +666,7 @@ mod tests {
         assert!(!is_srgb(&lut));
     }
 
+    /// Test case: Malformed unrelated tag table entries are not sRGB.
     #[test]
     fn malformed_unrelated_tag_table_entries_are_not_srgb() {
         let original = profile();
@@ -670,6 +692,7 @@ mod tests {
         assert!(is_srgb_cancelable(&original, None).unwrap());
     }
 
+    /// Test case: Matrix requires supported profile version and device class.
     #[test]
     fn matrix_requires_supported_profile_version_and_device_class() {
         let original = profile();
@@ -692,12 +715,14 @@ mod tests {
         assert!(is_srgb_cancelable(&original, None).unwrap());
     }
 
+    /// Test case: SRGB with simple D2B is recognized.
     #[test]
     fn srgb_with_simple_d2b_is_recognized() {
         // The fixture's D2B transform is generated and checked by Little CMS.
         let profile = include_bytes!("../../../../tests/fixtures/icc/generated-srgb-d2b.icc");
         assert!(is_srgb_cancelable(profile, None).unwrap());
     }
+    /// Test case: Recognizes sampled sRGB curves and rejects local deviation.
     #[test]
     fn recognizes_sampled_srgb_curves_and_rejects_local_deviation() {
         let mut data = profile();
@@ -732,6 +757,7 @@ mod tests {
         assert!(!is_srgb(&data));
     }
 
+    /// Test case: Cicp must agree with sRGB matrix and trc.
     #[test]
     fn cicp_must_agree_with_srgb_matrix_and_trc() {
         let original = profile();
@@ -762,6 +788,7 @@ mod tests {
         assert!(!is_srgb(&data));
     }
 
+    /// Test case: Reconstructs JPEG segments and rejects ambiguity.
     #[test]
     fn reconstructs_jpeg_segments_and_rejects_ambiguity() {
         let profile = profile();
@@ -778,6 +805,7 @@ mod tests {
         assert_eq!(missing.is_srgb(None).unwrap(), Some(false));
     }
 
+    /// Test case: Cancelled profile processing propagates interruption.
     #[test]
     fn cancelled_profile_processing_propagates_interruption() {
         let token = CancelToken::new();
@@ -801,6 +829,7 @@ mod tests {
         );
     }
 
+    /// Test case: Cancellation interrupts long mluc validation.
     #[test]
     fn cancellation_interrupts_long_mluc_validation() {
         let mut mluc = b"mluc\0\0\0\0".to_vec();
@@ -825,8 +854,10 @@ mod tests {
         assert!(token.is_cancelled());
     }
 
+    /// Test case: Mluc reuses identical ranges and limits overlapping work.
     #[test]
     fn mluc_reuses_identical_ranges_and_limits_overlapping_work() {
+        /// 指定件数と範囲の重複条件を持つテスト用 mluc タグを組み立てる。
         fn table(records: usize, vary_start: bool) -> Vec<u8> {
             let start = 16 + records * 12;
             let mut data = b"mluc\0\0\0\0".to_vec();
@@ -854,6 +885,7 @@ mod tests {
         assert!(!valid_mluc(&table(128, true), None));
     }
 
+    /// Test case: Cancellation interrupts JPEG profile assembly between fragments.
     #[test]
     fn cancellation_interrupts_jpeg_profile_assembly_between_fragments() {
         let bytes = profile();
@@ -871,6 +903,7 @@ mod tests {
         assert_eq!(copied, 1);
     }
 
+    /// Test case: Cancellation interrupts sampled tone curve evaluation.
     #[test]
     fn cancellation_interrupts_sampled_tone_curve_evaluation() {
         let mut data = profile();

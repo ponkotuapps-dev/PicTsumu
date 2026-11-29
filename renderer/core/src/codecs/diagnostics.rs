@@ -42,6 +42,7 @@ extern "C" fn pictsumu_codec_diagnostic(message: *const c_char) {
 
 struct Capture;
 impl Drop for Capture {
+    /// 入れ子の診断捕捉を終了して直前の捕捉領域に戻す。
     fn drop(&mut self) {
         CAPTURES.with(|captures| {
             captures.borrow_mut().pop();
@@ -72,6 +73,7 @@ pub(crate) fn capture<T, E: FnMut(crate::render::execute::RenderEvent<'_>)>(
 
 #[cfg(all(test, any(unix, windows)))]
 mod tests {
+    //! コーデック診断の捕捉・容量制限・スレッド分離を検証する。
     use super::*;
     use crate::codecs::{
         ffi::{jpeg::pictsumu_jpeg_to_rows, png::pictsumu_png_to_rows},
@@ -80,10 +82,12 @@ mod tests {
     use crate::render::execute::RenderEvent;
     use std::{fs::File, io::Write, ptr};
 
+    /// テスト用のデコード行を破棄するコールバック。
     extern "C" fn discard(_: *mut std::ffi::c_void, _: *const u8, _: usize) -> i32 {
         0
     }
 
+    /// Test case: Native decoders report errors to current capture.
     #[test]
     fn native_decoders_report_errors_to_current_capture() {
         let dir =
@@ -140,6 +144,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// Test case: Excessive diagnostics report truncation.
     #[test]
     fn excessive_diagnostics_report_truncation() {
         let mut messages = Vec::new();
@@ -161,8 +166,10 @@ mod tests {
         assert_eq!(messages.last().unwrap(), "Codec diagnostics truncated");
     }
 
+    /// Test case: Captures are thread local and nested.
     #[test]
     fn captures_are_thread_local_and_nested() {
+        /// テスト用の診断文字列を C ABI の入口に送る。
         fn emit(text: &str) {
             let message = std::ffi::CString::new(text).unwrap();
             pictsumu_codec_diagnostic(message.as_ptr());

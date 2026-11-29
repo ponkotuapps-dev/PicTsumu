@@ -7,14 +7,17 @@ use std::{
 
 const MAGIC: &[u8] = b"PicTsumu Desktop preview v1\n";
 
+/// プレビュー処理用の共有ロックを取得する。
 pub fn acquire(path: &Path) -> io::Result<File> {
     acquire_with(path, false)
 }
 
+/// 回収処理用の排他ロックを取得する。
 pub fn acquire_exclusive(path: &Path) -> io::Result<File> {
     acquire_with(path, true)
 }
 
+/// 指定した共有／排他モードで管理プレビュー領域をロックする。
 fn acquire_with(path: &Path, exclusive: bool) -> io::Result<File> {
     if path.file_name().and_then(|s| s.to_str()) != Some("owner.lock")
         || !matches!(fs::symlink_metadata(path), Ok(m) if m.is_file() && !m.file_type().is_symlink())
@@ -39,6 +42,7 @@ fn acquire_with(path: &Path, exclusive: bool) -> io::Result<File> {
     Ok(file)
 }
 
+/// 開いたファイルに指定モードのOSロックを設定する。
 #[cfg(unix)]
 pub(crate) fn lock(file: &File, exclusive: bool) -> io::Result<()> {
     use std::os::fd::AsRawFd;
@@ -65,6 +69,7 @@ pub(crate) fn lock(file: &File, exclusive: bool) -> io::Result<()> {
     }
 }
 
+/// 開いたファイルに指定モードのOSロックを設定する。
 #[cfg(windows)]
 pub(crate) fn lock(file: &File, exclusive: bool) -> io::Result<()> {
     let result = if exclusive {

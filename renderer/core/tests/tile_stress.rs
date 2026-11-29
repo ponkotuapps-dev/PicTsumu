@@ -1,7 +1,10 @@
+//! 横長画像のバッチ書込みとランダム領域読出しのストレス試験。
+
 use pictsumu_renderer_core::image::{Builder, Rect};
 use std::fs;
 
 // The decoded file is 4 GB; the input row and checks stay bounded.
+/// Test case: Wide image batched write and random reads.
 #[test]
 #[ignore = "writes a 4 GB tile file and measures a wide image"]
 fn wide_image_batched_write_and_random_reads() {

@@ -1,6 +1,9 @@
+//! 既知の未使用レンダラー作業領域だけを回収する試験。
+
 use pictsumu_renderer_core::work::render_recovery::recover_render_stores;
 use std::fs::{self, OpenOptions};
 
+/// 指定名とマーカー内容のテスト用作業領域を作成する。
 fn fixture(parent: &std::path::Path, name: &str, marker: &[u8]) -> std::path::PathBuf {
     let dir = parent.join(name);
     fs::create_dir(&dir).unwrap();
@@ -8,6 +11,7 @@ fn fixture(parent: &std::path::Path, name: &str, marker: &[u8]) -> std::path::Pa
     fs::write(dir.join("0.rgba"), b"partial pixels").unwrap();
     dir
 }
+/// Test case: Only known unlocked stores are recovered.
 #[test]
 fn only_known_unlocked_stores_are_recovered() {
     let parent =
@@ -37,6 +41,7 @@ fn only_known_unlocked_stores_are_recovered() {
     assert!(!active.exists());
     fs::remove_dir_all(parent).unwrap();
 }
+/// Test case: Symbolic linked store is not followed or removed.
 #[cfg(unix)]
 #[test]
 fn symbolic_linked_store_is_not_followed_or_removed() {

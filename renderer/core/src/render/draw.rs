@@ -2,7 +2,7 @@
 use crate::{
     image::Argb,
     image::{load_any_image, LoadedImage},
-    render::{argb, over},
+    render::over,
     CancelToken,
 };
 use std::{
@@ -46,6 +46,7 @@ pub enum Command {
     },
 }
 impl Command {
+    /// 文字以外の命令の矩形を返す。文字は実ラスタから描画範囲を求める。
     fn bounds(&self) -> Option<Bounds> {
         match self {
             Self::Fill { bounds, .. }
@@ -56,9 +57,11 @@ impl Command {
     }
 }
 
+/// 不正な入力を示すエラーを生成する。
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
+/// 中止済みなら Interrupted エラーを返す。
 fn cancelled(token: &CancelToken) -> io::Result<()> {
     if token.is_cancelled() {
         Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"))
@@ -73,6 +76,7 @@ pub fn output_size(commands: &[Command]) -> io::Result<(u32, u32)> {
     output_size_with_text(commands, &prepared, &CancelToken::new())
 }
 
+/// 文字命令をラスタ化し、全グリフの保持量と中止条件を検査する。
 fn prepare_text(
     commands: &[Command],
     cancel: &CancelToken,
@@ -109,6 +113,7 @@ fn prepare_text(
         .collect()
 }
 
+/// 矩形と文字の実描画範囲から出力寸法を計算し、実装上限を検証する。
 fn output_size_with_text(
     commands: &[Command],
     text: &[Option<crate::render::text::TextRaster>],
@@ -163,6 +168,7 @@ fn output_size_with_text(
     Ok((width as u32, height as u32))
 }
 
+/// 小数の半開区間を画素中心で整数化し、出力範囲内にクリップする。
 fn interval(start: f64, end: f64, limit: u32) -> (u32, u32) {
     let clip = |v: f64| (v - 0.5).ceil().clamp(0.0, f64::from(limit)) as u32;
     (clip(start), clip(end))
@@ -300,7 +306,7 @@ pub fn render_events_with_tracking(
                     text[i].as_ref().expect("prepared text").blend_row(
                         y,
                         &mut row,
-                        argb(*color),
+                        color.rgba(),
                         cancel,
                     )?;
                     continue;
@@ -317,7 +323,7 @@ pub fn render_events_with_tracking(
                         if color.0 >> 24 == 0 {
                             continue;
                         }
-                        let color = argb(*color);
+                        let color = color.rgba();
                         for x in left..right {
                             if x.is_multiple_of(4096) {
                                 cancelled(cancel)?;
@@ -336,7 +342,7 @@ pub fn render_events_with_tracking(
                         if color.0 >> 24 == 0 {
                             continue;
                         }
-                        let color = argb(*color);
+                        let color = color.rgba();
                         let cy = f64::from(y) + 0.5;
                         let horizontal = cy < b.top + top || cy >= b.bottom - bottom;
                         for x in left..right {

@@ -3,6 +3,7 @@ use super::platform::{native_path, NativeChar};
 use super::{cancel, output_recovery};
 #[cfg(any(unix, windows))]
 extern "C" {
+    /// 一時ファイルを既存出力を置換せず確定するネイティブ API。
     fn pictsumu_commit_file(temporary: *const NativeChar, target: *const NativeChar) -> i32;
 }
 use std::{fs::File, io, path::Path};
@@ -54,6 +55,7 @@ pub fn write_atomic_cancelable_tracked(
     write_atomic_with_cancel(output, Some(cancel), Some(work_dir), write)
 }
 
+/// 匿名ファイルの公開失敗が名前付き一時ファイルへの代替を許す種類か判定する。
 #[cfg(target_os = "linux")]
 fn anonymous_publish_can_fallback(error: &io::Error) -> bool {
     // EPERM, ENOENT, EACCES, EXDEV, EINVAL, ENOSYS, EOPNOTSUPP.
@@ -77,6 +79,7 @@ pub fn write_atomic_from_anonymous(
     })
 }
 
+/// バッファ単位で中止確認しながら一時出力をコピーする。
 #[cfg(target_os = "linux")]
 fn copy_cancelable(
     input: &mut impl std::io::Read,
@@ -94,6 +97,7 @@ fn copy_cancelable(
     }
 }
 
+/// 中止・失敗時に未完成出力を回収し、完了時に既存出力を置換せず公開する。
 #[cfg(any(unix, windows))]
 fn write_atomic_with_cancel(
     output: &Path,
@@ -138,6 +142,7 @@ fn write_atomic_with_cancel(
     }
 }
 
+/// Windows の公開操作に使用できるネイティブパスを組み立てる。
 #[cfg(windows)]
 fn native_publication_path(path: &Path) -> io::Result<Vec<u16>> {
     // MoveFileExW needs a verbatim path for destinations beyond MAX_PATH.
@@ -154,6 +159,7 @@ fn native_publication_path(path: &Path) -> io::Result<Vec<u16>> {
 
 #[cfg(all(test, any(unix, windows)))]
 mod publication_tests {
+    //! 出力のアトミック公開・中止・代替経路・異常終了からの回収を検証する。
     use super::*;
     use std::{
         fs,
@@ -161,6 +167,7 @@ mod publication_tests {
         sync::{Arc, Barrier},
     };
 
+    /// Test case: Publishes to long Unicode path without replacing output.
     #[cfg(windows)]
     #[test]
     fn publishes_to_long_unicode_path_without_replacing_output() {
@@ -192,6 +199,7 @@ mod publication_tests {
         fs::remove_dir_all(parent).unwrap();
     }
 
+    /// Test case: Unsupported anonymous publication falls back but collision does not.
     #[cfg(target_os = "linux")]
     #[test]
     fn unsupported_anonymous_publication_falls_back_but_collision_does_not() {
@@ -209,6 +217,7 @@ mod publication_tests {
         ));
     }
 
+    /// Test case: Forced exit during fallback copy leaves inspectable record.
     #[cfg(target_os = "linux")]
     #[test]
     fn forced_exit_during_fallback_copy_leaves_inspectable_record() {
@@ -224,6 +233,7 @@ mod publication_tests {
                 first: bool,
             }
             impl std::io::Read for BlockingReader {
+                /// テスト用コピー処理に指定条件の読み取り結果を返す。
                 fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
                     if self.first {
                         self.first = false;
@@ -252,6 +262,7 @@ mod publication_tests {
         }
         struct ChildGuard(std::process::Child);
         impl Drop for ChildGuard {
+            /// 試験が所有する子プロセスを停止し、終了を回収する。
             fn drop(&mut self) {
                 let _ = self.0.kill();
                 let _ = self.0.wait();
@@ -293,11 +304,13 @@ mod publication_tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Failed fallback read preserves existing output and cleans staging.
     #[cfg(target_os = "linux")]
     #[test]
     fn failed_fallback_read_preserves_existing_output_and_cleans_staging() {
         struct FailingReader(bool);
         impl std::io::Read for FailingReader {
+            /// テスト用コピー処理に指定条件の読み取り結果を返す。
             fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
                 if self.0 {
                     return Err(io::Error::other("injected read failure"));
@@ -326,11 +339,13 @@ mod publication_tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Cancellation during fallback copy does not publish.
     #[cfg(target_os = "linux")]
     #[test]
     fn cancellation_during_fallback_copy_does_not_publish() {
         struct CancelAfterFirstRead(cancel::CancelToken);
         impl std::io::Read for CancelAfterFirstRead {
+            /// テスト用コピー処理に指定条件の読み取り結果を返す。
             fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
                 buffer[..4].copy_from_slice(b"data");
                 assert!(self.0.cancel());
@@ -356,6 +371,7 @@ mod publication_tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Anonymous fallback copies without overwriting or leaving work.
     #[cfg(target_os = "linux")]
     #[test]
     fn anonymous_fallback_copies_without_overwriting_or_leaving_work() {
@@ -394,6 +410,7 @@ mod publication_tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Cancellation before publication removes temporary file.
     #[test]
     fn cancellation_before_publication_removes_temporary_file() {
         let path =
@@ -433,6 +450,7 @@ mod publication_tests {
         fs::remove_dir(path).unwrap();
     }
 
+    /// Test case: Tracked output cleans record on success failure and cancel.
     #[test]
     fn tracked_output_cleans_record_on_success_failure_and_cancel() {
         let root =

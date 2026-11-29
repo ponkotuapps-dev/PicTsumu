@@ -1,5 +1,8 @@
+//! 対象プラットフォームのネイティブ依存と C コーデックのビルド・リンク設定。
+
 use std::{env, path::PathBuf};
 
+/// ターゲットに応じてネイティブライブラリと C ソースをコンパイル・リンクする。
 fn main() {
     let sources = [
         "src/codecs/png.c",

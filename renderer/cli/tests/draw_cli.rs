@@ -1,8 +1,11 @@
+//! CLI 描画・サムネイルの画素、警告、形式、中止と終了コードを検証する。
+
 mod support;
 
 use serde_json::json;
 use std::{fs, process::Command};
 
+/// Test case: Render and thumbnail accept JSON5 and reject invalid requests.
 #[test]
 fn render_and_thumbnail_accept_json5_and_reject_invalid_requests() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-json5-{}", std::process::id()));
@@ -113,6 +116,7 @@ fn render_and_thumbnail_accept_json5_and_reject_invalid_requests() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Thumbnail command reports dimensions and writes WebP.
 #[test]
 fn thumbnail_command_reports_dimensions_and_writes_webp() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-thumbnail-{}", std::process::id()));
@@ -154,6 +158,7 @@ fn thumbnail_command_reports_dimensions_and_writes_webp() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Output formats and quality reach the shared renderer.
 #[test]
 fn output_formats_and_quality_reach_the_shared_renderer() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-formats-{}", std::process::id()));
@@ -222,6 +227,7 @@ fn output_formats_and_quality_reach_the_shared_renderer() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Single shot render emits rows and rejects bad requests.
 #[test]
 fn single_shot_render_emits_rows_and_rejects_bad_requests() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-draw-{}", std::process::id()));
@@ -328,6 +334,7 @@ fn single_shot_render_emits_rows_and_rejects_bad_requests() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: PNG without color profile does not warn.
 #[test]
 fn png_without_color_profile_does_not_warn() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-warning-{}", std::process::id()));
@@ -358,6 +365,7 @@ fn png_without_color_profile_does_not_warn() {
     fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Unsupported PNG color declaration warns for render and thumbnail.
 #[test]
 fn unsupported_png_color_declaration_warns_for_render_and_thumbnail() {
     let dir =
@@ -394,6 +402,7 @@ fn unsupported_png_color_declaration_warns_for_render_and_thumbnail() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Embedded sRGB ICC is silent and preserves decoded pixels.
 #[test]
 fn embedded_srgb_icc_is_silent_and_preserves_decoded_pixels() {
     use pictsumu_renderer_core::image::{load_any_image, Rect};
@@ -458,6 +467,7 @@ fn embedded_srgb_icc_is_silent_and_preserves_decoded_pixels() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: EXIF color warning is preserved with ICC and orientation.
 #[test]
 fn exif_color_warning_is_preserved_with_icc_and_orientation() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-exif-color-{}", std::process::id()));
@@ -549,6 +559,7 @@ fn exif_color_warning_is_preserved_with_icc_and_orientation() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: JPEG gain map warning does not hide ICC and EXIF warnings.
 #[test]
 fn jpeg_gain_map_warning_does_not_hide_icc_and_exif_warnings() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-gainmap-{}", std::process::id()));
@@ -605,6 +616,7 @@ fn jpeg_gain_map_warning_does_not_hide_icc_and_exif_warnings() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: JPEG missing referenced extended XMP warns in both commands.
 #[test]
 fn jpeg_missing_referenced_extended_xmp_warns_in_both_commands() {
     let dir = std::env::temp_dir().join(format!("pictsumu-missing-xmp-{}", std::process::id()));
@@ -654,6 +666,7 @@ fn jpeg_missing_referenced_extended_xmp_warns_in_both_commands() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: JPEG gain map after scan is reported.
 #[test]
 fn jpeg_gain_map_after_scan_is_reported() {
     let dir = std::env::temp_dir().join(format!("pictsumu-jpeg-post-scan-{}", std::process::id()));
@@ -692,6 +705,7 @@ fn jpeg_gain_map_after_scan_is_reported() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: JPEG extended XMP warning and incomplete packet warning reach CLI.
 #[test]
 fn jpeg_extended_xmp_warning_and_incomplete_packet_warning_reach_cli() {
     let dir = std::env::temp_dir().join(format!("pictsumu-extended-xmp-{}", std::process::id()));
@@ -748,6 +762,7 @@ fn jpeg_extended_xmp_warning_and_incomplete_packet_warning_reach_cli() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Signals cancel render without publishing output.
 #[cfg(unix)]
 #[test]
 fn signals_cancel_render_without_publishing_output() {
@@ -824,6 +839,7 @@ fn signals_cancel_render_without_publishing_output() {
     }
 }
 
+/// Test case: Signal interrupts WebP decode without publishing output.
 #[cfg(target_os = "linux")]
 #[test]
 fn signal_interrupts_webp_decode_without_publishing_output() {
@@ -964,6 +980,7 @@ fn signal_interrupts_webp_decode_without_publishing_output() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Signal interrupts JPEG metadata scan without publishing output.
 #[cfg(target_os = "linux")]
 #[test]
 fn signal_interrupts_jpeg_metadata_scan_without_publishing_output() {
@@ -1056,6 +1073,7 @@ fn signal_interrupts_jpeg_metadata_scan_without_publishing_output() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Signals cancel thumbnail without publishing output.
 #[cfg(unix)]
 #[test]
 fn signals_cancel_thumbnail_without_publishing_output() {
@@ -1145,6 +1163,7 @@ fn signals_cancel_thumbnail_without_publishing_output() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: WebP HDR XMP warns without sRGB ICC warning.
 #[test]
 fn webp_hdr_xmp_warns_without_srgb_icc_warning() {
     use pictsumu_renderer_core::image::{load_any_image, Rect};
@@ -1212,6 +1231,7 @@ fn webp_hdr_xmp_warns_without_srgb_icc_warning() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: ICC color profile policy is consistent in three formats.
 #[test]
 fn icc_color_profile_policy_is_consistent_in_three_formats() {
     use pictsumu_renderer_core::image::{load_any_image, Rect};
@@ -1309,6 +1329,7 @@ fn icc_color_profile_policy_is_consistent_in_three_formats() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Fragmented JPEG sRGB ICC is silent and duplicates warn.
 #[test]
 fn fragmented_jpeg_srgb_icc_is_silent_and_duplicates_warn() {
     let dir = std::env::temp_dir().join(format!("pictsumu-icc-fragments-{}", std::process::id()));
@@ -1375,6 +1396,7 @@ fn fragmented_jpeg_srgb_icc_is_silent_and_duplicates_warn() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Quantized sRGB LUT is silent on thumbnail.
 #[test]
 fn quantized_srgb_lut_is_silent_on_thumbnail() {
     let dir = std::env::temp_dir().join(format!("pictsumu-icc-lut-cli-{}", std::process::id()));
@@ -1425,6 +1447,7 @@ fn quantized_srgb_lut_is_silent_on_thumbnail() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Identity thumbnail preserves invisible RGB at rounding boundary.
 #[test]
 fn identity_thumbnail_preserves_invisible_rgb_at_rounding_boundary() {
     use pictsumu_renderer_core::image::{load_any_image, Rect};
@@ -1463,6 +1486,7 @@ fn identity_thumbnail_preserves_invisible_rgb_at_rounding_boundary() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Codec diagnostic is a log before thumbnail failure.
 #[test]
 fn codec_diagnostic_is_a_log_before_thumbnail_failure() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-codec-log-{}", std::process::id()));

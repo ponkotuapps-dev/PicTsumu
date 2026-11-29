@@ -137,6 +137,7 @@ pub(crate) fn open_guarded_path(path: &Path) -> io::Result<(Vec<File>, StageIden
     ))
 }
 
+/// Windows ディレクトリを再解析ポイントの検査付きで開く。
 fn open_directory(
     path: &Path,
     guard_name: bool,
@@ -165,10 +166,12 @@ fn open_directory(
     Ok((file, identity_from_info(&info)))
 }
 
+/// 開いたファイルのボリュームとファイル識別子を取得する。
 pub(crate) fn file_identity(file: &File) -> io::Result<StageIdentity> {
     Ok(identity_from_info(&file_information(file)?))
 }
 
+/// Windows ファイルハンドルの属性と識別情報を取得する。
 fn file_information(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     if unsafe { GetFileInformationByHandle(file.as_raw_handle().cast(), &mut info) } == 0 {
@@ -177,6 +180,7 @@ fn file_information(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
     Ok(info)
 }
 
+/// 取得済みファイル情報から作業領域の識別子を組み立てる。
 fn identity_from_info(info: &BY_HANDLE_FILE_INFORMATION) -> StageIdentity {
     StageIdentity {
         device: u64::from(info.dwVolumeSerialNumber),
@@ -186,9 +190,11 @@ fn identity_from_info(info: &BY_HANDLE_FILE_INFORMATION) -> StageIdentity {
 
 #[cfg(test)]
 mod tests {
+    //! Windows ディレクトリハンドルの名前変更防止・識別と再解析ポイントを検証する。
     use super::*;
     use std::fs;
 
+    /// Test case: Guarded directories cannot be renamed until handles close.
     #[test]
     fn guarded_directories_cannot_be_renamed_until_handles_close() {
         let root =
@@ -211,6 +217,7 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Guarded empty stage can be deleted by its handle.
     #[test]
     fn guarded_empty_stage_can_be_deleted_by_its_handle() {
         let root = std::env::temp_dir().join(format!(
@@ -231,6 +238,7 @@ mod tests {
         fs::remove_dir(root).unwrap();
     }
 
+    /// Test case: Marker and parent reparse points are not followed.
     #[test]
     #[ignore = "requires Windows symlink creation permission; run explicitly"]
     fn marker_and_parent_reparse_points_are_not_followed() {

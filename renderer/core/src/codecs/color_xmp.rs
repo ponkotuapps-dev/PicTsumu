@@ -7,6 +7,7 @@ pub(super) const APPLE_GAIN_MAP: &[u8] = b"urn:com:apple:photo:2020:aux:hdrgainm
 pub(super) const APPLE_XMP: &[u8] = b"http://ns.apple.com/HDRGainMap/1.0/";
 pub(super) const MAX_GAIN_MAP_LEN: usize = APPLE_GAIN_MAP.len();
 
+/// XMP データに対応する HDR gain map 識別子が含まれるか調べる。
 pub(super) fn contains_gain_map(data: &[u8]) -> bool {
     [ADOBE_GAIN_MAP, APPLE_GAIN_MAP, APPLE_XMP]
         .iter()
@@ -76,6 +77,7 @@ impl ExtendedXmp {
         }
     }
 
+    /// 拡張 XMP の断片を検査し、GUID・範囲・総量の制限に従って保持する。
     pub fn push(&mut self, data: &[u8]) {
         let Some(data) = data.strip_prefix(SIGNATURE) else {
             return;
@@ -148,8 +150,10 @@ impl ExtendedXmp {
 
 #[cfg(test)]
 mod tests {
+    //! 拡張 XMP の断片再構成・識別子検出・容量・中止を検証する。
     use super::*;
     const GAIN_MAP: &[u8] = ADOBE_GAIN_MAP;
+    /// 指定範囲の拡張 XMP 断片を表すテスト用バイト列を作る。
     fn chunk(offset: u32, total: u32, bytes: &[u8]) -> Vec<u8> {
         let mut data = SIGNATURE.to_vec();
         data.extend_from_slice(b"0123456789ABCDEF0123456789ABCDEF");
@@ -158,6 +162,7 @@ mod tests {
         data.extend_from_slice(bytes);
         data
     }
+    /// Test case: Fragment limit and conflicting ranges are uncertain.
     #[test]
     fn fragment_limit_and_conflicting_ranges_are_uncertain() {
         let mut limited = ExtendedXmp::default();
@@ -175,6 +180,7 @@ mod tests {
         assert_eq!(differing_total.finish(None).unwrap(), (false, true));
     }
 
+    /// Test case: Detects Apple identifier across unordered fragments.
     #[test]
     fn detects_apple_identifier_across_unordered_fragments() {
         let mut xmp = ExtendedXmp::default();
@@ -192,6 +198,7 @@ mod tests {
         assert_eq!(xmp.finish(None).unwrap(), (true, false));
     }
 
+    /// Test case: Cancelled reassembly returns interrupted.
     #[test]
     fn cancelled_reassembly_returns_interrupted() {
         let mut xmp = ExtendedXmp::default();
@@ -204,6 +211,7 @@ mod tests {
         );
     }
 
+    /// Test case: Missing or malformed extended XMP reference is uncertain.
     #[test]
     fn missing_or_malformed_extended_xmp_reference_is_uncertain() {
         let mut missing = ExtendedXmp::default();
@@ -234,6 +242,7 @@ mod tests {
         assert_eq!(malformed.finish(None).unwrap(), (false, true));
     }
 
+    /// Test case: Unordered fragments reassemble namespace and gaps warn.
     #[test]
     fn unordered_fragments_reassemble_namespace_and_gaps_warn() {
         let mut xmp = ExtendedXmp::default();

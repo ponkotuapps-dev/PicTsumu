@@ -32,6 +32,7 @@ pub(crate) struct WebPHeader {
     pub exif_color: Result<Option<u16>, ()>,
 }
 
+/// WebP ファイルの RIFF 構造と寸法・向きを中止可能な形で検査する。
 pub(crate) fn header(input: &File, cancel: Option<&crate::CancelToken>) -> io::Result<WebPHeader> {
     super::check_cancel(cancel)?;
     let mut file = input.try_clone()?;

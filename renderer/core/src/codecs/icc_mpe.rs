@@ -3,18 +3,21 @@
 use crate::CancelToken;
 use std::io;
 
+/// 指定オフセットからビッグエンディアンの16ビット整数を境界検査付きで取得する。
 pub(super) fn u16be(data: &[u8], offset: usize) -> Option<u16> {
     Some(u16::from_be_bytes(
         data.get(offset..offset.checked_add(2)?)?.try_into().ok()?,
     ))
 }
 
+/// 指定オフセットからビッグエンディアンの32ビット整数を境界検査付きで取得する。
 pub(super) fn u32be(data: &[u8], offset: usize) -> Option<u32> {
     Some(u32::from_be_bytes(
         data.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
     ))
 }
 
+/// 指定オフセットから有限値のビッグエンディアン浮動小数点数を取得する。
 pub(super) fn f32be(data: &[u8], offset: usize) -> Option<f32> {
     let value = f32::from_bits(u32be(data, offset)?);
     value.is_finite().then_some(value)
@@ -28,6 +31,7 @@ struct Clut<'a> {
     values: &'a [u8],
 }
 
+/// D2B パイプライン内の個別の色変換要素。
 enum Element<'a> {
     Clut(Clut<'a>),
     Matrix {
@@ -38,11 +42,81 @@ enum Element<'a> {
     Curve(super::icc_mpe_curve::CurveSet<'a>),
 }
 
+impl<'a> Element<'a> {
+    /// 宣言済みの入出力チャンネル数に従い、対応する処理要素を解析する。
+    fn parse(
+        element: &'a [u8],
+        inputs: usize,
+        outputs: usize,
+        cancel: Option<&CancelToken>,
+    ) -> io::Result<Option<Self>> {
+        if element.get(..8) == Some(b"clut\0\0\0\0") {
+            let Some(clut) = Clut::parse_element(element, cancel)? else {
+                return Ok(None);
+            };
+            Ok(Some(Self::Clut(clut)))
+        } else if element.get(..8) == Some(b"cvst\0\0\0\0") {
+            let Some(curves) = super::icc_mpe_curve::CurveSet::parse(element, cancel)? else {
+                return Ok(None);
+            };
+            Ok(Some(Self::Curve(curves)))
+        } else if element.get(..8) == Some(b"matf\0\0\0\0") {
+            let count = outputs * (inputs + 1);
+            if element.len() != 12 + count * 4 {
+                return Ok(None);
+            }
+            let mut values = Vec::new();
+            if values.try_reserve_exact(count).is_err() {
+                return Ok(None);
+            }
+            for i in 0..count {
+                let Some(number) = f32be(element, 12 + 4 * i) else {
+                    return Ok(None);
+                };
+                values.push(number);
+            }
+            Ok(Some(Self::Matrix {
+                inputs,
+                outputs,
+                values,
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// 形式固有の変換を1段適用し、最大16チャンネルの値を更新する。
+    fn apply(&self, value: &mut [f32; 16], cancel: Option<&CancelToken>) -> Option<()> {
+        match self {
+            Self::Clut(clut) => {
+                *value = clut.sample_channels(value, cancel)?;
+            }
+            Self::Curve(curves) => curves.apply(value)?,
+            Self::Matrix {
+                inputs,
+                outputs,
+                values,
+            } => {
+                let mut out = [0.0; 16];
+                for row in 0..*outputs {
+                    out[row] = values[inputs * outputs + row];
+                    for col in 0..*inputs {
+                        out[row] += values[row * inputs + col] * value[col];
+                    }
+                }
+                *value = out;
+            }
+        }
+        Some(())
+    }
+}
+
 struct Pipeline<'a> {
     elements: Vec<Element<'a>>,
 }
 
 impl<'a> Pipeline<'a> {
+    /// D2B の処理要素表と各要素の接続・チャンネル数・総量を検証する。
     fn parse(data: &'a [u8], cancel: Option<&CancelToken>) -> io::Result<Option<Self>> {
         super::inspect::check_cancel(cancel)?;
         let header = (|| {
@@ -94,39 +168,10 @@ impl<'a> Pipeline<'a> {
                 return Ok(None);
             }
             channels = outputs;
-            if element.get(..8) == Some(b"clut\0\0\0\0") {
-                let Some(clut) = Clut::parse_element(element, cancel)? else {
-                    return Ok(None);
-                };
-                elements.push(Element::Clut(clut));
-            } else if element.get(..8) == Some(b"cvst\0\0\0\0") {
-                let Some(curves) = super::icc_mpe_curve::CurveSet::parse(element, cancel)? else {
-                    return Ok(None);
-                };
-                elements.push(Element::Curve(curves));
-            } else if element.get(..8) == Some(b"matf\0\0\0\0") {
-                let count = outputs * (inputs + 1);
-                if element.len() != 12 + count * 4 {
-                    return Ok(None);
-                }
-                let mut values = Vec::new();
-                if values.try_reserve_exact(count).is_err() {
-                    return Ok(None);
-                }
-                for i in 0..count {
-                    let Some(number) = f32be(element, 12 + 4 * i) else {
-                        return Ok(None);
-                    };
-                    values.push(number);
-                }
-                elements.push(Element::Matrix {
-                    inputs,
-                    outputs,
-                    values,
-                });
-            } else {
+            let Some(parsed) = Element::parse(element, inputs, outputs, cancel)? else {
                 return Ok(None);
-            }
+            };
+            elements.push(parsed);
         }
         super::inspect::check_cancel(cancel)?;
         if channels != 3 {
@@ -135,30 +180,12 @@ impl<'a> Pipeline<'a> {
         Ok(Some(Self { elements }))
     }
 
+    /// 処理パイプラインを RGB 入力で評価し、3チャンネルの結果を返す。
     fn sample(&self, input: [f32; 3], cancel: Option<&CancelToken>) -> Option<[f32; 3]> {
         let mut value = [0.0; 16];
         value[..3].copy_from_slice(&input);
         for element in &self.elements {
-            match element {
-                Element::Clut(clut) => {
-                    value = clut.sample_channels(&value, cancel)?;
-                }
-                Element::Curve(curves) => curves.apply(&mut value)?,
-                Element::Matrix {
-                    inputs,
-                    outputs,
-                    values,
-                } => {
-                    let mut out = [0.0; 16];
-                    for row in 0..*outputs {
-                        out[row] = values[inputs * outputs + row];
-                        for col in 0..*inputs {
-                            out[row] += values[row * inputs + col] * value[col];
-                        }
-                    }
-                    value = out;
-                }
-            }
+            element.apply(&mut value, cancel)?;
             if value.iter().any(|v| !v.is_finite()) {
                 return None;
             }
@@ -314,6 +341,7 @@ pub(super) fn matches_srgb(data: &[u8], cancel: Option<&CancelToken>) -> io::Res
 }
 
 impl<'a> Clut<'a> {
+    /// 浮動小数点 CLUT の次元・格子・値データ範囲を検査して構築する。
     fn parse_element(element: &'a [u8], cancel: Option<&CancelToken>) -> io::Result<Option<Self>> {
         super::inspect::check_cancel(cancel)?;
         let parsed = (|| {
@@ -361,6 +389,7 @@ impl<'a> Clut<'a> {
         Ok(parsed)
     }
 
+    /// CLUT で最大16チャンネルの入力を補間する。
     fn sample_channels(
         &self,
         input: &[f32; 16],
@@ -369,6 +398,7 @@ impl<'a> Clut<'a> {
         self.sample_channels_observed(input, cancel, || {})
     }
 
+    /// 観測フック付きで CLUT を補間し、訪問数と中止を検査する。
     fn sample_channels_observed(
         &self,
         input: &[f32; 16],
@@ -395,6 +425,7 @@ impl<'a> Clut<'a> {
             .then_some(out)
     }
 
+    /// 指定格子点から CLUT の出力値を境界検査付きで読み取る。
     fn node(&self, point: &[usize; 16]) -> Option<[f32; 16]> {
         let mut index = 0usize;
         for (position, dimension) in point[..self.inputs].iter().zip(&self.dimensions) {
@@ -410,6 +441,7 @@ impl<'a> Clut<'a> {
 
     // Little CMS interpolates the last three dimensions tetrahedrally, then
     // linearly combines pairs for each remaining dimension.
+    /// 各次元の補間位置を用いて格子値を再帰的に評価する。
     fn interpolate(
         &self,
         axis: usize,
@@ -468,8 +500,10 @@ impl<'a> Clut<'a> {
 
 #[cfg(test)]
 mod tests {
+    //! D2B の CLUT 補間・行列・曲線・描画意図の比較と中止を検証する。
     use super::*;
 
+    /// 相対測色意図のテスト用 D2B タグを取得する。
     fn relative_tag() -> &'static [u8] {
         let profile = include_bytes!("../../../../tests/fixtures/icc/generated-srgb-d2b.icc");
         let count = u32be(profile, 128).unwrap() as usize;
@@ -482,6 +516,7 @@ mod tests {
         &profile[start..start + size]
     }
 
+    /// Test case: Multi dimensional CLUT matches Little CMS oracle.
     #[test]
     fn multi_dimensional_clut_matches_little_cms_oracle() {
         let oracle: serde_json::Value = serde_json::from_str(include_str!(
@@ -517,6 +552,7 @@ mod tests {
         }
     }
 
+    /// Test case: Five to fifteen dimensions match independent polynomials.
     #[test]
     fn five_to_fifteen_dimensions_match_independent_polynomials() {
         for dimensions in 5..=15 {
@@ -549,6 +585,7 @@ mod tests {
         }
     }
 
+    /// Test case: High dimensional CLUT can be interrupted during interpolation.
     #[test]
     fn high_dimensional_clut_can_be_interrupted_during_interpolation() {
         let mut data = b"clut\0\0\0\0".to_vec();
@@ -598,6 +635,7 @@ mod tests {
         assert!(token.is_cancelled());
     }
 
+    /// Test case: One and two dimensional CLUT interpolation.
     #[test]
     fn one_and_two_dimensional_clut_interpolation() {
         for (channels, nodes, expected) in [
@@ -619,6 +657,7 @@ mod tests {
         }
     }
 
+    /// Test case: Four dimensional CLUT uses linear and tetrahedral interpolation.
     #[test]
     fn four_dimensional_clut_uses_linear_and_tetrahedral_interpolation() {
         let profile =
@@ -648,6 +687,7 @@ mod tests {
         assert!(!super::super::icc::is_srgb_cancelable(&changed, None).unwrap());
     }
 
+    /// Test case: Four channel intermediate stages and invalid connections.
     #[test]
     fn four_channel_intermediate_stages_and_invalid_connections() {
         let profile =
@@ -672,6 +712,7 @@ mod tests {
         assert!(!super::super::icc::is_srgb_cancelable(&too_many, None).unwrap());
     }
 
+    /// Test case: D2B equal sampled breakpoints are recognized.
     #[test]
     fn d2b_equal_sampled_breakpoints_are_recognized() {
         let profile =
@@ -679,12 +720,14 @@ mod tests {
         assert!(super::super::icc::is_srgb_cancelable(profile, None).unwrap());
     }
 
+    /// Test case: D2B equal formula breakpoints are recognized.
     #[test]
     fn d2b_equal_formula_breakpoints_are_recognized() {
         let profile = include_bytes!("../../../../tests/fixtures/icc/generated-srgb-d2b-equal.icc");
         assert!(super::super::icc::is_srgb_cancelable(profile, None).unwrap());
     }
 
+    /// Test case: Fallback checks only used intent.
     #[test]
     fn fallback_checks_only_used_intent() {
         let profile = include_bytes!("../../../../tests/fixtures/icc/generated-srgb-d2b-mixed.icc");
@@ -703,6 +746,7 @@ mod tests {
         assert!(!super::super::icc::is_srgb_cancelable(&wrong, None).unwrap());
     }
 
+    /// Test case: Floating Lab PCS is recognized and changed profile is rejected.
     #[test]
     fn floating_lab_pcs_is_recognized_and_changed_profile_is_rejected() {
         let profile = include_bytes!("../../../../tests/fixtures/icc/generated-srgb-d2b-lab.icc");
@@ -728,6 +772,7 @@ mod tests {
         );
     }
 
+    /// Test case: Segmented curve and CLUT profile is recognized.
     #[test]
     fn segmented_curve_and_clut_profile_is_recognized() {
         let profile = include_bytes!("../../../../tests/fixtures/icc/generated-srgb-d2b-curve.icc");
@@ -746,6 +791,7 @@ mod tests {
         assert!(!super::super::icc::is_srgb_cancelable(&changed, None).unwrap());
     }
 
+    /// Test case: Samples independent sRGB CLUT in XYZ.
     #[test]
     fn samples_independent_srgb_clut_in_xyz() {
         let clut = Pipeline::parse(relative_tag(), None).unwrap().unwrap();
@@ -782,6 +828,7 @@ mod tests {
         }
     }
 
+    /// Test case: Rejects bad shape bounds nonfinite and cancellation.
     #[test]
     fn rejects_bad_shape_bounds_nonfinite_and_cancellation() {
         let original = relative_tag();
@@ -809,6 +856,7 @@ mod tests {
         );
     }
 
+    /// Test case: All intents must match and take precedence over matrix.
     #[test]
     fn all_intents_must_match_and_take_precedence_over_matrix() {
         let original = include_bytes!("../../../../tests/fixtures/icc/generated-srgb-d2b.icc");
@@ -839,6 +887,7 @@ mod tests {
         assert!(!super::super::icc::is_srgb_cancelable(&unsupported, None).unwrap());
     }
 
+    /// Test case: CLUT followed by matrix is compared and validated.
     #[test]
     fn clut_followed_by_matrix_is_compared_and_validated() {
         let original =

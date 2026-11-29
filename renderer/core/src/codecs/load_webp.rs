@@ -39,9 +39,11 @@ pub(crate) fn load(
 
 #[cfg(test)]
 mod tests {
+    //! WebP デコードの直列化ロック待機中の中止と後始末を検証する。
     use super::*;
     use std::{sync::mpsc, time::Duration};
 
+    /// Test case: Cancellation while waiting for WebP decoder cleans up.
     #[test]
     fn cancellation_while_waiting_for_webp_decoder_cleans_up() {
         let parent =

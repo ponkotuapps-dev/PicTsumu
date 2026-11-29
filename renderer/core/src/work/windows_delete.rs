@@ -45,6 +45,7 @@ impl DeletionHandle {
         &self.0
     }
 
+    /// 指定アクセス権で削除対象を開き、ファイル種別を検証する。
     fn open_access(path: &Path, directory: bool, access: u32) -> io::Result<Self> {
         let file = OpenOptions::new()
             .access_mode(access)
@@ -89,8 +90,10 @@ impl DeletionHandle {
 
 #[cfg(test)]
 mod tests {
+    //! Windows の検査済みハンドルによる削除とロック保持を検証する。
     use super::*;
     use std::fs;
+    /// Test case: Deletes only opened file and rejects nonempty directory.
     #[test]
     fn deletes_only_opened_file_and_rejects_nonempty_directory() {
         let root =
@@ -109,6 +112,7 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Marker lock and delete share one handle.
     #[test]
     fn marker_lock_and_delete_share_one_handle() {
         let root = std::env::temp_dir().join(format!(

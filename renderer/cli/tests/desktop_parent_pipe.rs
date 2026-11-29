@@ -1,3 +1,5 @@
+//! Desktop の親パイプ切断による中止・未完成出力の回収を検証する。
+
 mod support;
 
 use serde_json::json;
@@ -12,28 +14,33 @@ use std::{
 
 struct Cleanup(PathBuf);
 impl Drop for Cleanup {
+    /// 試験が所有する子プロセスを停止し、終了を回収する。
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
 struct ChildGuard(Child);
 impl Drop for ChildGuard {
+    /// 保持している資源を解放し、所有する未完成データを必要に応じて回収する。
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
 }
 
+/// Test case: Parent pipe closure cancels render and removes partial output.
 #[test]
 fn parent_pipe_closure_cancels_render_and_removes_partial_output() {
     run(false);
 }
 
+/// Test case: Parent pipe closure cancels framed render without request file.
 #[test]
 fn parent_pipe_closure_cancels_framed_render_without_request_file() {
     run(true);
 }
 
+/// フレーム要求の有無を切り替えて親パイプ切断時の中止を確認する。
 fn run(framed: bool) {
     let parent = support::manifest_dir().join("../../test-reports");
     fs::create_dir_all(&parent).unwrap();

@@ -1,6 +1,7 @@
 //! Recover known files only while holding exclusive preview ownership.
 use std::{fs, io, path::Path};
 
+/// 排他ロック下で既知のプレビュー作業ファイルを回収し、回収できたか返す。
 pub fn recover(directory: &Path) -> io::Result<bool> {
     if !matches!(fs::symlink_metadata(directory), Ok(m) if m.is_dir() && !m.file_type().is_symlink())
     {

@@ -1,3 +1,5 @@
+//! 座標付き描画命令の寸法・画素・重ね順・出力追跡を検証する。
+
 use pictsumu_renderer_core::{
     image::load_png_oriented,
     image::Argb,
@@ -6,6 +8,7 @@ use pictsumu_renderer_core::{
     CancelToken,
 };
 
+/// 位置と幅・高さから描画命令用の矩形を構築する。
 fn rect(left: f64, top: f64, width: f64, height: f64) -> Bounds {
     Bounds {
         left,
@@ -15,6 +18,7 @@ fn rect(left: f64, top: f64, width: f64, height: f64) -> Bounds {
     }
 }
 
+/// Test case: Rounded dimensions and validation.
 #[test]
 fn rounded_dimensions_and_validation() {
     let fill = |width, height| Command::Fill {
@@ -51,6 +55,7 @@ fn rounded_dimensions_and_validation() {
     assert!(draw::output_size(&[]).is_err());
 }
 
+/// Test case: Positioned commands render images in order and cleanup.
 #[test]
 fn positioned_commands_render_images_in_order_and_cleanup() {
     let dir = std::env::temp_dir().join(format!("pictsumu-draw-{}", std::process::id()));
@@ -145,6 +150,7 @@ fn positioned_commands_render_images_in_order_and_cleanup() {
     std::fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Asymmetric stroke composites corners only once.
 #[test]
 fn asymmetric_stroke_composites_corners_only_once() {
     let dir = std::env::temp_dir().join(format!("pictsumu-stroke-{}", std::process::id()));
@@ -206,6 +212,7 @@ fn asymmetric_stroke_composites_corners_only_once() {
     std::fs::remove_dir(dir).unwrap();
 }
 
+/// Test case: Tracked render creates record during draw and cleans it after completion.
 #[test]
 fn tracked_render_creates_record_during_draw_and_cleans_it_after_completion() {
     use pictsumu_renderer_core::render::execute::RenderEvent;

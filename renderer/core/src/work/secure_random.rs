@@ -1,6 +1,7 @@
 //! OS の乱数源から出力記録の照合用トークンを取得する。
 use std::io;
 
+/// OS の乱数源から所有マーカー用の32バイトのトークンを取得する。
 #[cfg(unix)]
 pub(super) fn token() -> io::Result<[u8; 32]> {
     use std::{fs::File, io::Read};
@@ -9,10 +10,12 @@ pub(super) fn token() -> io::Result<[u8; 32]> {
     Ok(bytes)
 }
 
+/// OS の乱数源から所有マーカー用の32バイトのトークンを取得する。
 #[cfg(windows)]
 pub(super) fn token() -> io::Result<[u8; 32]> {
     #[link(name = "bcrypt")]
     extern "system" {
+        /// Windows のシステム乱数生成 API。
         fn BCryptGenRandom(
             algorithm: *mut std::ffi::c_void,
             buffer: *mut u8,

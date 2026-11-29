@@ -7,6 +7,7 @@ use std::{
     ptr::NonNull,
 };
 const MAX_FONT_BYTES: u64 = 32 * 1024 * 1024;
+/// 不正な入力を示すエラーを生成する。
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
@@ -24,9 +25,13 @@ struct RawGlyph {
     index: u32,
 }
 extern "C" {
+    /// 借用中のフォントバイト列と文字サイズからネイティブフォントを開く。
     fn pictsumu_font_open(bytes: *const u8, len: usize, size_26_6: i64) -> *mut c_void;
+    /// ネイティブフォントハンドルを解放する。
     fn pictsumu_font_close(font: *mut c_void);
+    /// ネイティブフォントの行高を返す。
     fn pictsumu_font_line_height(font: *mut c_void) -> i64;
+    /// 文字のグリフ画像とメトリクスを取得する C API。
     fn pictsumu_font_glyph(
         font: *mut c_void,
         cp: u32,
@@ -40,6 +45,7 @@ pub(crate) struct Font {
     _bytes: Vec<u8>,
 }
 impl Drop for Font {
+    /// ネイティブフォントを閉じる。
     fn drop(&mut self) {
         unsafe {
             pictsumu_font_close(self.handle.as_ptr());
@@ -57,6 +63,7 @@ pub(crate) struct RasterGlyph {
     pub(crate) kern: i64,
 }
 impl Font {
+    /// 上限付きでフォントを読み込み、指定サイズで初期化する。
     pub(crate) fn open(path: &Path, size: f64) -> io::Result<Self> {
         let mut bytes = Vec::new();
         File::open(path)?
@@ -74,6 +81,7 @@ impl Font {
             _bytes: bytes,
         })
     }
+    /// フォントの行高を取得し、有効な画素単位に変換する。
     pub(crate) fn line_height(&self) -> io::Result<u64> {
         let height = unsafe { pictsumu_font_line_height(self.handle.as_ptr()) };
         if height < 0 {
@@ -81,6 +89,7 @@ impl Font {
         }
         Ok(((height + 32) / 64).max(1) as u64)
     }
+    /// 文字のグリフ・カーニング・メトリクスを取得し、画素予算を検査する。
     pub(crate) fn glyph(
         &self,
         ch: char,

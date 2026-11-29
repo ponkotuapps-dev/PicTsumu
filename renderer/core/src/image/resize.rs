@@ -132,6 +132,7 @@ pub(crate) fn sample_region(
     lanczos_pixel(source, (input_w, input_h), (cx, cy), (sx, sy), cancel)
 }
 
+/// Lanczos フィルタの入力支持範囲を計算し、画像境界に収める。
 fn support(center: f64, scale: f64, input: u64) -> (u64, u64) {
     let start = (center - 3.0 * scale).ceil().max(0.0) as u64;
     let end = ((center + 3.0 * scale).floor() as u64).min(input - 1);
@@ -207,15 +208,18 @@ fn lanczos_pixel(
 
 #[cfg(test)]
 mod tests {
+    //! 大座標で等倍サンプリングした場合の透過色保持を検証する。
     use super::*;
 
     struct TransparentSource {
         calls: usize,
     }
     impl ImageLike for TransparentSource {
+        /// 現在の画像座標系での幅と高さを返す。
         fn dimensions(&self) -> (u64, u64) {
             (130_000, 130_000)
         }
+        /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
         fn get_range(&mut self, range: Rect, output: &mut [u8]) -> io::Result<()> {
             self.calls += 1;
             assert_eq!(range, Rect::new(63, 63, 64, 64).unwrap());
@@ -224,6 +228,7 @@ mod tests {
         }
     }
 
+    /// Test case: Integer identity preserves transparent RGB at large coordinates.
     #[test]
     fn integer_identity_preserves_transparent_rgb_at_large_coordinates() {
         let mut source = TransparentSource { calls: 0 };

@@ -67,8 +67,10 @@ impl Rect {
 
 #[cfg(test)]
 mod tests {
+    //! 半開矩形の寸法計算と符号・座標境界の検証を確認する。
     use super::Rect;
 
+    /// Test case: Unsigned constructor checks all coordinates.
     #[test]
     fn unsigned_constructor_checks_all_coordinates() {
         use super::GeometryError;
@@ -90,6 +92,7 @@ mod tests {
         assert_eq!((negative.width(), negative.height()), (8, 6));
     }
 
+    /// Test case: Dimensions use exclusive edges and handle invalid order.
     #[test]
     fn dimensions_use_exclusive_edges_and_handle_invalid_order() {
         let rect = Rect {

@@ -1,8 +1,11 @@
+//! 文字境界計測と描画の一致および折返し・入力検証を確認する。
+
 mod support;
 
 use serde_json::json;
 use std::{fs, process::Command};
 
+/// Test case: Text bounds matches render and reports errors.
 #[test]
 fn text_bounds_matches_render_and_reports_errors() {
     let dir = std::env::temp_dir().join(format!("pictsumu-text-bounds-{}", std::process::id()));
@@ -106,6 +109,7 @@ fn text_bounds_matches_render_and_reports_errors() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Wraps character by character and always places one character.
 #[test]
 fn wraps_character_by_character_and_always_places_one_character() {
     let dir = std::env::temp_dir().join(format!("pictsumu-wrap-{}", std::process::id()));

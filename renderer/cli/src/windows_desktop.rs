@@ -19,20 +19,32 @@ struct AllocConsoleOptions {
 }
 #[link(name = "kernel32")]
 extern "system" {
+    /// 指定された種別の Windows 標準ハンドルを返す。
     fn GetStdHandle(kind: u32) -> Handle;
+    /// 指定した Windows 標準ハンドルを設定する。
     fn SetStdHandle(kind: u32, handle: Handle) -> i32;
+    /// 現在のプロセスを Windows コンソールから切り離す。
     fn FreeConsole() -> i32;
+    /// 現在のプロセスに Windows コンソールを割り当てる。
     fn AllocConsole() -> i32;
+    /// ロード済みの Windows モジュールのハンドルを取得する。
     fn GetModuleHandleA(name: *const std::ffi::c_char) -> Handle;
+    /// 指定モジュールのエクスポート関数のアドレスを取得する。
     fn GetProcAddress(module: Handle, name: *const std::ffi::c_char) -> *const std::ffi::c_void;
+    /// 指定プロセスの Windows コンソールへ接続する。
     fn AttachConsole(pid: u32) -> i32;
+    /// 接続中のコンソールウィンドウのハンドルを取得する。
     fn GetConsoleWindow() -> Handle;
+    /// コンソール制御イベントのハンドラーを登録または解除する。
     fn SetConsoleCtrlHandler(
         handler: Option<unsafe extern "system" fn(u32) -> i32>,
         add: i32,
     ) -> i32;
+    /// 指定グループへ Windows コンソール制御イベントを送る。
     fn GenerateConsoleCtrlEvent(event: u32, group: u32) -> i32;
+    /// 指定したアクセス権で Windows プロセスハンドルを開く。
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
+    /// Windows プロセスの作成時刻と実行時間を取得する。
     fn GetProcessTimes(
         process: Handle,
         created: *mut FileTime,
@@ -40,17 +52,21 @@ extern "system" {
         kernel: *mut FileTime,
         user: *mut FileTime,
     ) -> i32;
+    /// Windows ハンドルが通知状態になるまで指定時間待機する。
     fn WaitForSingleObject(handle: Handle, milliseconds: u32) -> u32;
+    /// 所有する Windows ハンドルを閉じる。
     fn CloseHandle(handle: Handle) -> i32;
 }
 #[link(name = "user32")]
 extern "system" {
+    /// Windows ウィンドウの表示状態を変更する。
     fn ShowWindow(window: Handle, command: i32) -> i32;
 }
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 const STD_HANDLES: [u32; 3] = [(-10i32) as u32, (-11i32) as u32, (-12i32) as u32];
 
+/// Desktop制御用の専用コンソールを確保し、標準ハンドルを復元する。
 fn allocate_private_console() -> io::Result<()> {
     const ALLOC_CONSOLE_MODE_NO_WINDOW: i32 = 2;
     const ALLOC_CONSOLE_RESULT_NEW_CONSOLE: i32 = 1;
@@ -92,6 +108,7 @@ fn allocate_private_console() -> io::Result<()> {
     Ok(())
 }
 
+/// Desktop制御用コンソールを準備する。
 pub fn prepare() -> io::Result<()> {
     unsafe {
         let handles = STD_HANDLES.map(|kind| GetStdHandle(kind));
@@ -108,6 +125,7 @@ pub fn prepare() -> io::Result<()> {
     Ok(())
 }
 
+/// 制御イベントを受付可能になったことを親へ通知する。
 pub fn announce_ready() -> io::Result<()> {
     if ENABLED.load(Ordering::Acquire) {
         println!("CONTROL READY");
@@ -116,9 +134,11 @@ pub fn announce_ready() -> io::Result<()> {
     Ok(())
 }
 
+/// 対象プロセスの識別情報を照合し、Desktopの中止制御イベントを送る。
 pub fn cancel(pid: u32, started_ms: u64) -> io::Result<()> {
     struct Process(Handle);
     impl Drop for Process {
+        /// 取得したWindowsプロセスハンドルを閉じる。
         fn drop(&mut self) {
             unsafe {
                 CloseHandle(self.0);

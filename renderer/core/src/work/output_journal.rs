@@ -58,6 +58,7 @@ enum RecordStatus {
 }
 
 // Windows enforces the byte-range lock on reads through other handles.
+/// 既にロックを保持しているファイルから記録内容を読み取る。
 #[cfg(test)]
 pub(super) fn read_locked_file(mut file: &File) -> io::Result<String> {
     use std::io::{Seek, SeekFrom};
@@ -124,6 +125,7 @@ pub fn inspect_record(work_dir: &Path, name: &str) -> io::Result<Option<PendingO
     }
 }
 
+/// 回収記録を検査して、ロック付き候補・使用中または消失・不正を区別する。
 fn inspect_record_status(work_dir: &Path, name: &str) -> io::Result<RecordStatus> {
     let Some(suffix) = name
         .strip_prefix(".pictsumu-output-record-")
@@ -233,6 +235,7 @@ impl PendingOutput {
     }
 }
 
+/// 処理完了した回収記録を削除する。
 fn remove_record(path: &Path) -> io::Result<()> {
     fs::remove_file(path)?;
     sync_directory(path.parent().ok_or_else(|| {
@@ -243,18 +246,21 @@ fn remove_record(path: &Path) -> io::Result<()> {
     })?)
 }
 
+/// 記録の変更に伴う親ディレクトリの同期を OS に応じて処理する。
 #[cfg(unix)]
 fn sync_directory(path: &Path) -> io::Result<()> {
     File::open(path)?.sync_all()
 }
 
 // Windows でのディレクトリ同期は別途実装・検証が必要。
+/// 記録の変更に伴う親ディレクトリの同期を OS に応じて処理する。
 #[cfg(not(unix))]
 fn sync_directory(_path: &Path) -> io::Result<()> {
     Ok(())
 }
 
 impl OutputJournal {
+    /// 取得済みのロックを使って回収記録の内容を読み込む。
     #[cfg(test)]
     pub(super) fn read_locked_record(&self) -> io::Result<String> {
         read_locked_file(&self.file)
@@ -404,8 +410,10 @@ impl OutputJournal {
 
 #[cfg(test)]
 mod tests {
+    //! 回収記録の追記中断・ロック・列挙と完了時の削除を検証する。
     use super::*;
 
+    /// Test case: Torn append retains previous snapshot and rejects changed identity.
     #[cfg(target_os = "linux")]
     #[test]
     fn torn_append_retains_previous_snapshot_and_rejects_changed_identity() {
@@ -471,6 +479,7 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Process death during append preserves last complete snapshot.
     #[cfg(target_os = "linux")]
     #[test]
     fn process_death_during_append_preserves_last_complete_snapshot() {
@@ -501,6 +510,7 @@ mod tests {
         }
         struct ChildGuard(std::process::Child);
         impl Drop for ChildGuard {
+            /// 試験が所有する子プロセスを停止し、終了を回収する。
             fn drop(&mut self) {
                 let _ = self.0.kill();
                 let _ = self.0.wait();
@@ -547,6 +557,7 @@ mod tests {
         drop(pending);
         fs::remove_dir_all(root).unwrap();
     }
+    /// Test case: Scan skips active and invalid records and continues after failure.
     #[test]
     fn scan_skips_active_and_invalid_records_and_continues_after_failure() {
         let root =
@@ -601,6 +612,7 @@ mod tests {
         drop(active);
         fs::remove_dir_all(root).unwrap();
     }
+    /// Test case: Record persists unless explicitly completed and never overwrites.
     #[test]
     fn record_persists_unless_explicitly_completed_and_never_overwrites() {
         let root =

@@ -25,6 +25,7 @@ pub struct TextBoundsResult {
     pub line_ends: Vec<i64>,
 }
 
+/// 不正な入力を示すエラーを生成する。
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
@@ -54,6 +55,7 @@ pub fn measure_request(path: &Path, cancel: &CancelToken) -> io::Result<TextBoun
     .0)
 }
 
+/// 文字境界と折返し位置を計算し、各行の UTF-8 バイト範囲も返す。
 pub(super) fn measure(
     text: &str,
     font_path: &str,

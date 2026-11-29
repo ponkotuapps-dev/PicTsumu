@@ -94,6 +94,7 @@ impl Builder {
         self.push_row_cancelable(row, None)
     }
 
+    /// 中止を確認しながら次の RGBA 行をタイル用バッファと作業ファイルに追加する。
     pub(crate) fn push_row_cancelable(
         &mut self,
         row: &[u8],
@@ -206,6 +207,7 @@ impl Builder {
         self.finish_cancelable(None)
     }
 
+    /// 全行がそろったことを確認し、残りのバッチを中止可能な形で書き出す。
     pub(crate) fn finish_cancelable(
         mut self,
         cancel: Option<&crate::CancelToken>,
@@ -231,8 +233,10 @@ impl Builder {
 
 #[cfg(test)]
 mod cancellation_tests {
+    //! 最後の行バッチの確定中止と未完成データ回収を検証する。
     use super::*;
 
+    /// Test case: Cancelled final batch is discarded.
     #[test]
     fn cancelled_final_batch_is_discarded() {
         let parent =

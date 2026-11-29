@@ -1,3 +1,5 @@
+//! Desktop 管理入力の共有ロックと子プロセス終了時の解放を検証する。
+
 mod support;
 
 use std::{
@@ -7,6 +9,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+/// テスト用ファイルへの排他ロックが取得可能か確認する。
 #[cfg(unix)]
 fn exclusive(file: &std::fs::File) -> bool {
     use std::os::fd::AsRawFd;
@@ -16,6 +19,7 @@ fn exclusive(file: &std::fs::File) -> bool {
     unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETLK, &lock) == 0 }
 }
 
+/// テスト用ファイルのロックを解除する。
 #[cfg(unix)]
 fn unlock(file: &std::fs::File) {
     use std::os::fd::AsRawFd;
@@ -28,6 +32,7 @@ fn unlock(file: &std::fs::File) {
     );
 }
 
+/// テスト用ファイルへの排他ロックが取得可能か確認する。
 #[cfg(windows)]
 fn exclusive(file: &std::fs::File) -> bool {
     match file.try_lock() {
@@ -37,11 +42,13 @@ fn exclusive(file: &std::fs::File) -> bool {
     }
 }
 
+/// テスト用ファイルのロックを解除する。
 #[cfg(windows)]
 fn unlock(file: &std::fs::File) {
     use std::os::windows::io::AsRawHandle;
     #[link(name = "kernel32")]
     extern "system" {
+        /// 指定したファイルのバイト範囲ロックを解除する。
         fn UnlockFile(
             handle: *mut std::ffi::c_void,
             low: u32,
@@ -56,6 +63,7 @@ fn unlock(file: &std::fs::File) {
     );
 }
 
+/// Test case: Child holds shared input lock before request until exit.
 #[test]
 fn child_holds_shared_input_lock_before_request_until_exit() {
     let root = support::manifest_dir()

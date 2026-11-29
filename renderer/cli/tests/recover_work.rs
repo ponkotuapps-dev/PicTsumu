@@ -1,3 +1,5 @@
+//! 停止済みの既知作業ディレクトリだけを CLI から回収する試験。
+
 mod support;
 
 use std::{
@@ -6,6 +8,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// Test case: Recovers only inactive recognized work.
 #[test]
 fn recovers_only_inactive_recognized_work() {
     let root = std::env::temp_dir().join(format!(

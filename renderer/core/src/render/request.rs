@@ -7,6 +7,7 @@ use std::{
 };
 
 // 構文の検証自体は json5 に任せ、再帰解析の前に深さだけを制限する。
+/// JSON5 の文字列とコメントを除外し、再帰解析前に入れ子の深さを制限する。
 fn check_depth(text: &str, cancel: Option<&crate::CancelToken>) -> io::Result<()> {
     enum State {
         Normal,
@@ -68,6 +69,7 @@ fn check_depth(text: &str, cancel: Option<&crate::CancelToken>) -> io::Result<()
     Ok(())
 }
 
+/// 要求ファイルをサイズ上限付きで読み込み、中止を確認して解析する。
 pub(super) fn read<T: DeserializeOwned>(path: &Path, cancel: &crate::CancelToken) -> io::Result<T> {
     cancel.check()?;
     let mut bytes = Vec::new();
@@ -85,6 +87,7 @@ pub(super) fn read<T: DeserializeOwned>(path: &Path, cancel: &crate::CancelToken
     parse(&bytes, cancel)
 }
 
+/// サイズ・UTF-8・入れ子深さを検査し、JSON5 を指定型へ変換する。
 pub(super) fn parse<T: DeserializeOwned>(
     bytes: &[u8],
     cancel: &crate::CancelToken,
@@ -107,8 +110,10 @@ pub(super) fn parse<T: DeserializeOwned>(
 
 #[cfg(test)]
 mod tests {
+    //! JSON5 の入れ子制限と要求読込みの中止を検証する。
     use super::check_depth;
 
+    /// Test case: Cancelled request is interrupted before opening input.
     #[test]
     fn cancelled_request_is_interrupted_before_opening_input() {
         let token = crate::CancelToken::new();
@@ -122,6 +127,7 @@ mod tests {
         );
     }
 
+    /// Test case: Nesting limit ignores strings and comments.
     #[test]
     fn nesting_limit_ignores_strings_and_comments() {
         assert!(check_depth(&format!("{{x: [{}]}}", "[".repeat(127)), None).is_err());

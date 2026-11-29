@@ -1,3 +1,5 @@
+//! プレビュー作業領域の所有権・ロック・回収条件の結合試験。
+
 mod support;
 
 use std::{
@@ -7,6 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+/// 指定作業ディレクトリの CLI 回収コマンドを実行し、標準出力を返す。
 fn recover(dir: &Path) -> String {
     let output = Command::new(support::cli_path())
         .arg("__recover-preview")
@@ -21,6 +24,7 @@ fn recover(dir: &Path) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
+/// Test case: Recovers only known owned preview contents.
 #[test]
 fn recovers_only_known_owned_preview_contents() {
     let parent = std::env::temp_dir().join(format!(
@@ -72,6 +76,7 @@ fn recovers_only_known_owned_preview_contents() {
     }
 }
 
+/// Test case: Live owner blocks recovery.
 #[test]
 fn live_owner_blocks_recovery() {
     let parent = std::env::temp_dir().join(format!("pictsumu-preview-lock-{}", std::process::id()));
@@ -108,6 +113,7 @@ fn live_owner_blocks_recovery() {
     fs::remove_dir(&parent).unwrap();
 }
 
+/// Test case: Preview symlink is never followed.
 #[cfg(unix)]
 #[test]
 fn preview_symlink_is_never_followed() {

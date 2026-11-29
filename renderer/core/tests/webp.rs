@@ -1,3 +1,5 @@
+//! WebP の可逆・非可逆・透過・EXIF と不正入力の結合試験。
+
 use pictsumu_renderer_core::image::{load_any_image, Rect};
 use std::{fs, io};
 
@@ -5,6 +7,7 @@ const LOSSLESS: &[u8] = include_bytes!("../../../tests/fixtures/tile-lossless.we
 const EXIF: &[u8] = include_bytes!("../../../tests/fixtures/tile-exif.webp");
 const LOSSY: &[u8] = include_bytes!("../../../tests/fixtures/tile-lossy-alpha.webp");
 
+/// 指定座標の独立した期待RGBA画素を返す。
 fn expected(x: usize, y: usize) -> [u8; 4] {
     [
         (x * 3) as u8,
@@ -15,6 +18,7 @@ fn expected(x: usize, y: usize) -> [u8; 4] {
 }
 
 // Replace the fixture's EXIF payload while keeping the WebP raster unchanged.
+/// 指定方向とバイト順のEXIFを含むテスト用WebPを構築する。
 fn with_orientation(orientation: u16, little_endian: bool, exif_prefix: bool) -> Vec<u8> {
     let mut webp = EXIF.to_vec();
     let offset = webp.windows(4).rposition(|bytes| bytes == b"EXIF").unwrap();
@@ -60,6 +64,7 @@ fn with_orientation(orientation: u16, little_endian: bool, exif_prefix: bool) ->
     webp
 }
 
+/// Test case: WebP EXIF all orientations and byte orders match every pixel.
 #[test]
 fn webp_exif_all_orientations_and_byte_orders_match_every_pixel() {
     let dir = std::env::temp_dir().join(format!("pictsumu-webp-orient-{}", std::process::id()));
@@ -122,6 +127,7 @@ fn webp_exif_all_orientations_and_byte_orders_match_every_pixel() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: WebP rejects invalid EXIF orientation.
 #[test]
 fn webp_rejects_invalid_exif_orientation() {
     let dir =
@@ -143,6 +149,7 @@ fn webp_rejects_invalid_exif_orientation() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: WebP EXIF reaches thumbnail and positioned render.
 #[test]
 fn webp_exif_reaches_thumbnail_and_positioned_render() {
     use pictsumu_renderer_core::{
@@ -212,6 +219,7 @@ fn webp_exif_reaches_thumbnail_and_positioned_render() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: WebP loads lossless lossy alpha and EXIF.
 #[test]
 fn webp_loads_lossless_lossy_alpha_and_exif() {
     let dir = std::env::temp_dir().join(format!("pictsumu-webp-{}", std::process::id()));
@@ -259,6 +267,7 @@ fn webp_loads_lossless_lossy_alpha_and_exif() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: WebP rejects truncation and limits without leaving work files.
 #[test]
 fn webp_rejects_truncation_and_limits_without_leaving_work_files() {
     let dir = std::env::temp_dir().join(format!("pictsumu-webp-errors-{}", std::process::id()));

@@ -13,6 +13,7 @@ const MAGIC: &[u8] = b"PicTsumu recoverable output v1\n";
 const MARKER: &str = "owner.lock";
 const STAGE: &str = "output.tmp";
 
+/// Windows の作業ディレクトリ識別子が作成時の値と一致するか確認する。
 #[cfg(any(windows, test))]
 fn windows_identity_matches(
     expected: super::output_journal::StageIdentity,
@@ -24,6 +25,7 @@ fn windows_identity_matches(
         && expected.inode == actual.inode
 }
 
+/// 回収途中の失敗時に所有マーカーを上書きせず復元する。
 #[cfg(any(windows, test))]
 fn restore_marker(directory: &Path, token: &str) -> io::Result<()> {
     let mut file = OpenOptions::new()
@@ -57,6 +59,7 @@ pub struct VerifiedTrackedStage {
     _parent: File,
 }
 
+/// Linux の出力ディレクトリと記録の識別情報を照合する。
 #[cfg(target_os = "linux")]
 fn verify_linux_output(
     record: &super::output_journal::PendingOutput,
@@ -64,6 +67,7 @@ fn verify_linux_output(
 ) -> io::Result<Option<Option<File>>> {
     use std::os::unix::fs::MetadataExt;
     extern "C" {
+        /// 現在のプロセスの実効ユーザー ID を返す libc API。
         fn geteuid() -> u32;
     }
     match super::safe_directory::open_child_file(directory, Path::new(STAGE)) {
@@ -86,10 +90,12 @@ fn verify_linux_output(
     }
 }
 
+/// Linux の所有マーカーの属性を検査する。
 #[cfg(target_os = "linux")]
 fn valid_linux_marker(marker: &File) -> io::Result<bool> {
     use std::os::unix::fs::MetadataExt;
     extern "C" {
+        /// 現在のプロセスの実効ユーザー ID を返す libc API。
         fn geteuid() -> u32;
     }
     let metadata = marker.metadata()?;
@@ -106,6 +112,7 @@ impl VerifiedTrackedStage {
         self.delete_after_check(|| {})
     }
 
+    /// 回収対象の確認後に、検査済みのファイル・ディレクトリを削除する。
     fn delete_after_check(self, after_check: impl FnOnce()) -> io::Result<()> {
         let Self {
             _record: record,
@@ -207,6 +214,7 @@ pub fn verify_tracked_stage(
     {
         use std::os::unix::fs::MetadataExt;
         extern "C" {
+            /// 現在のプロセスの実効ユーザー ID を返す libc API。
             fn geteuid() -> u32;
         }
         let Some(identity) = record.identity else {
@@ -373,6 +381,7 @@ pub struct Staging {
     journal: Option<super::output_journal::OutputJournal>,
 }
 impl Staging {
+    /// 出力先用の名前付き一時ファイルと所有管理オブジェクトを作成する。
     pub fn create(output: &Path) -> io::Result<(File, Self)> {
         Self::create_inner(output, None)
     }
@@ -382,6 +391,7 @@ impl Staging {
         Self::create_inner(output, Some(work_dir))
     }
 
+    /// 追跡記録の有無に応じて一時出力と所有マーカーを初期化する。
     fn create_inner(output: &Path, work_dir: Option<&Path>) -> io::Result<(File, Self)> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let parent = output
@@ -477,6 +487,7 @@ impl Staging {
     }
 }
 impl Drop for Staging {
+    /// 未完成出力と所有マーカーを回収し、ディレクトリの削除成功時だけ記録を完了する。
     fn drop(&mut self) {
         match fs::remove_file(&self.path) {
             Ok(()) => (),
@@ -548,6 +559,7 @@ pub fn recover(parent: &Path) -> io::Result<RecoveryReport> {
     }
     Ok(report)
 }
+/// 既知の作業ディレクトリを検査して回収し、回収結果を返す。
 fn recover_one(dir: &Path) -> io::Result<bool> {
     let marker = dir.join(MARKER);
     let stage = dir.join(STAGE);
@@ -590,8 +602,10 @@ fn recover_one(dir: &Path) -> io::Result<bool> {
 
 #[cfg(test)]
 mod tests {
+    //! 出力 staging の識別、所有マーカー、ロックと未完成データ回収を検証する。
     use super::*;
 
+    /// Test case: Restored marker never overwrites existing file.
     #[test]
     fn restored_marker_never_overwrites_existing_file() {
         let root =
@@ -609,6 +623,7 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Windows identity requires nonzero matching file id.
     #[test]
     fn windows_identity_requires_nonzero_matching_file_id() {
         use super::super::output_journal::StageIdentity;
@@ -621,6 +636,7 @@ mod tests {
         assert!(windows_identity_matches(id(0, 2), id(0, 2)));
     }
 
+    /// Test case: Late unknown entry restores marker and can be retried.
     #[cfg(windows)]
     #[test]
     #[ignore = "requires a filesystem permitting new entries while staging is held"]
@@ -664,9 +680,11 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Tracked recovery continues after unsafe candidate and skips active.
     #[cfg(windows)]
     #[test]
     fn tracked_recovery_continues_after_unsafe_candidate_and_skips_active() {
+        /// テストで通常の回収を行わず一時領域を残す。
         fn abandon(mut stage: Staging, file: File) -> PathBuf {
             let path = stage.dir.clone();
             drop(file);
@@ -718,6 +736,7 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Test case: Unfinished initialization removes empty directory but not unknown content.
     #[test]
     fn unfinished_initialization_removes_empty_directory_but_not_unknown_content() {
         let parent =
@@ -746,6 +765,7 @@ mod tests {
         fs::remove_dir_all(parent).unwrap();
     }
 
+    /// Test case: Recovery removes only recognized inactive outputs.
     #[test]
     fn recovery_removes_only_recognized_inactive_outputs() {
         let parent =
@@ -771,6 +791,7 @@ mod tests {
         fs::remove_dir_all(&parent).unwrap();
     }
 
+    /// Test case: Tracked staging keeps record until cleanup succeeds.
     #[test]
     fn tracked_staging_keeps_record_until_cleanup_succeeds() {
         let parent =
@@ -814,6 +835,7 @@ mod tests {
         fs::remove_dir_all(parent).unwrap();
     }
 
+    /// Test case: Recovery preserves unknown content and symbolic links.
     #[cfg(unix)]
     #[test]
     fn recovery_preserves_unknown_content_and_symbolic_links() {
@@ -843,6 +865,7 @@ mod tests {
         fs::remove_dir_all(parent).unwrap();
     }
 
+    /// Test case: Recovery skips another process and recovers after termination.
     #[test]
     fn recovery_skips_another_process_and_recovers_after_termination() {
         use std::{
@@ -862,6 +885,7 @@ mod tests {
         }
         struct ChildGuard(std::process::Child);
         impl Drop for ChildGuard {
+            /// 試験が所有する子プロセスを停止し、終了を回収する。
             fn drop(&mut self) {
                 let _ = self.0.kill();
                 let _ = self.0.wait();

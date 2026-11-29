@@ -9,6 +9,7 @@ struct Segment<'a> {
     end: f32,
     kind: Kind<'a>,
 }
+/// ICC 区分曲線を構成する数式または標本補間。
 enum Kind<'a> {
     Formula(u16, [f32; 5]),
     Sampled {
@@ -20,6 +21,7 @@ enum Kind<'a> {
 }
 
 impl<'a> CurveSet<'a> {
+    /// ICC の曲線集合または区分曲線の構造と要素範囲を検証して構築する。
     pub(super) fn parse(data: &'a [u8], cancel: Option<&CancelToken>) -> io::Result<Option<Self>> {
         let Some(channels) = u16be(data, 8).map(usize::from) else {
             return Ok(None);
@@ -53,12 +55,14 @@ impl<'a> CurveSet<'a> {
         }
         Ok(Some(Self(curves)))
     }
+    /// 各チャンネルに対応する曲線を適用し、無効な評価なら None を返す。
     pub(super) fn apply(&self, values: &mut [f32; 16]) -> Option<()> {
         for (curve, value) in self.0.iter().zip(values.iter_mut()) {
             *value = curve.sample(*value)?;
         }
         Some(())
     }
+    /// 入力値に対応する曲線または区間を評価し、無効な結果なら None を返す。
     #[cfg(test)]
     fn sample(&self, input: [f32; 3]) -> Option<[f32; 3]> {
         let mut values = [0.0; 16];
@@ -68,6 +72,7 @@ impl<'a> CurveSet<'a> {
     }
 }
 impl<'a> Curve<'a> {
+    /// ICC の曲線集合または区分曲線の構造と要素範囲を検証して構築する。
     fn parse(data: &'a [u8], cancel: Option<&CancelToken>) -> io::Result<Option<Self>> {
         let parsed = (|| {
             if data.get(..8)? != b"curf\0\0\0\0" || u16be(data, 10)? != 0 {
@@ -151,13 +156,22 @@ impl<'a> Curve<'a> {
         super::inspect::check_cancel(cancel)?;
         Ok(parsed)
     }
+    /// 入力値に対応する曲線または区間を評価し、無効な結果なら None を返す。
     fn sample(&self, value: f32) -> Option<f32> {
         self.0.iter().find(|s| value <= s.end)?.sample(value)
     }
 }
 impl Segment<'_> {
+    /// 区間内の入力値を評価する。
     fn sample(&self, x: f32) -> Option<f32> {
-        let y = match &self.kind {
+        self.kind.sample(x)
+    }
+}
+
+impl Kind<'_> {
+    /// 数式または標本補間を評価し、有限の出力値だけを返す。
+    fn sample(&self, x: f32) -> Option<f32> {
+        let y = match self {
             Kind::Formula(ty, p) => match ty {
                 0 => {
                     let v = p[1] * x + p[2];
@@ -204,16 +218,21 @@ impl Segment<'_> {
 
 #[cfg(test)]
 mod tests {
+    //! 数式・標本曲線の評価、等しい区間境界と無効値を検証する。
     use super::*;
+    /// テスト用バイト列に16ビット big-endian 整数を追加する。
     fn u16write(b: &mut Vec<u8>, n: u16) {
         b.extend(n.to_be_bytes());
     }
+    /// テスト用バイト列に32ビット big-endian 整数を追加する。
     fn u32write(b: &mut Vec<u8>, n: u32) {
         b.extend(n.to_be_bytes());
     }
+    /// テスト用バイト列に32ビット浮動小数点値を big-endian で追加する。
     fn float(b: &mut Vec<u8>, n: f32) {
         u32write(b, n.to_bits());
     }
+    /// テスト用の数式曲線セグメントを組み立てる。
     fn formula(b: &mut Vec<u8>, ty: u16, p: &[f32]) {
         b.extend(b"parf\0\0\0\0");
         u16write(b, ty);
@@ -222,6 +241,7 @@ mod tests {
             float(b, v);
         }
     }
+    /// テスト用の曲線集合タグを組み立てる。
     fn curve_set(curve: &[u8]) -> Vec<u8> {
         let mut b = b"cvst\0\0\0\0".to_vec();
         u16write(&mut b, 3);
@@ -233,12 +253,14 @@ mod tests {
         b.extend(curve);
         b
     }
+    /// 指定セグメント数のテスト用曲線ヘッダーを生成する。
     fn curve_header(n: u16) -> Vec<u8> {
         let mut b = b"curf\0\0\0\0".to_vec();
         u16write(&mut b, n);
         u16write(&mut b, 0);
         b
     }
+    /// Test case: Formula types and invalid values.
     #[test]
     fn formula_types_and_invalid_values() {
         for (ty, params, x, expected) in [
@@ -256,6 +278,7 @@ mod tests {
         formula(&mut c, 0, &[1., f32::NAN, 0., 0.]);
         assert!(CurveSet::parse(&curve_set(&c), None).unwrap().is_none());
     }
+    /// Test case: Equal sampled breakpoints use first segment at boundary.
     #[test]
     fn equal_sampled_breakpoints_use_first_segment_at_boundary() {
         let mut c = curve_header(4);
@@ -278,6 +301,7 @@ mod tests {
         }
     }
 
+    /// Test case: Equal breakpoints are allowed for formula segments.
     #[test]
     fn equal_breakpoints_are_allowed_for_formula_segments() {
         let mut c = curve_header(3);
@@ -296,6 +320,7 @@ mod tests {
         assert!(CurveSet::parse(&invalid, None).unwrap().is_none());
     }
 
+    /// Test case: Sampled segments interpolate and use previous endpoint.
     #[test]
     fn sampled_segments_interpolate_and_use_previous_endpoint() {
         let mut c = curve_header(3);

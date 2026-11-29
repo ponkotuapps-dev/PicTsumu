@@ -149,9 +149,11 @@ impl TileCachedImage {
 }
 
 impl ImageLike for TileCachedImage {
+    /// 現在の画像座標系での幅と高さを返す。
     fn dimensions(&self) -> (u64, u64) {
         TileCachedImage::dimensions(self)
     }
+    /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
     fn get_range(&mut self, range: Rect, output: &mut [u8]) -> io::Result<()> {
         TileCachedImage::get_range(self, range, output)
     }

@@ -15,6 +15,8 @@ pub(super) const CACHE_BYTES: usize = (EDGE * EDGE * 4) as usize;
 
 #[cfg(test)]
 mod layout_tests {
+    //! 大きなタイルファイルのオフセットと疎ファイル I/O を検証する。
+    /// Test case: Sparse tile I/O beyond two gibibytes.
     #[test]
     #[ignore = "requires a filesystem supporting a sparse file larger than 2 GiB"]
     fn sparse_tile_io_beyond_two_gibibytes() {
@@ -63,6 +65,7 @@ mod layout_tests {
         std::fs::remove_dir(parent).unwrap();
     }
 
+    /// Test case: Failed batch cannot be published and is removed.
     #[test]
     fn failed_batch_cannot_be_published_and_is_removed() {
         use super::Builder;
@@ -84,8 +87,10 @@ mod layout_tests {
 
 #[cfg(test)]
 mod tests {
+    //! タイルバッチの失敗回収、パディング予算とキャッシュ容量を検証する。
     use super::{storage_bytes, tile_offset, Builder};
 
+    /// Test case: Padded storage budget checks dimensions and overflow.
     #[test]
     fn padded_storage_budget_checks_dimensions_and_overflow() {
         assert_eq!(storage_bytes(1, 1).unwrap(), 16384);
@@ -94,6 +99,7 @@ mod tests {
         assert!(storage_bytes(u64::MAX, u64::MAX).is_err());
     }
 
+    /// Test case: Cache capacity follows longest edge and rounds up.
     #[test]
     fn cache_capacity_follows_longest_edge_and_rounds_up() {
         let parent =
@@ -125,6 +131,7 @@ mod tests {
         std::fs::remove_dir(parent).unwrap();
     }
 
+    /// Test case: Offset supports files larger than two gibibytes.
     #[test]
     fn offset_supports_files_larger_than_two_gibibytes() {
         let width = 65_536;

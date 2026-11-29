@@ -7,6 +7,7 @@ use std::{
 
 static PARENT_PIPE: AtomicBool = AtomicBool::new(false);
 
+/// 親の標準入力パイプ切断を中止通知として扱う設定を有効にする。
 pub fn enable_parent_pipe() {
     PARENT_PIPE.store(true, Ordering::Release);
 }
@@ -17,6 +18,7 @@ pub struct SignalCancel {
 }
 
 impl SignalCancel {
+    /// OSシグナルを中止トークンに伝えるための監視を開始する。
     pub fn new() -> io::Result<Self> {
         let id = cancel_registry::create();
         if id == 0 {
@@ -72,6 +74,7 @@ impl SignalCancel {
         })
     }
 
+    /// 処理全体で共有する中止トークンを借用する。
     pub fn token(&self) -> &CancelToken {
         &self
             .running
@@ -82,6 +85,7 @@ impl SignalCancel {
 }
 
 impl Drop for SignalCancel {
+    /// 実行中ハンドルを終了状態にして登録を解放する。監視スレッドはプロセス終了まで生存し得る。
     fn drop(&mut self) {
         drop(self.running.take());
         let _ = cancel_registry::release(self.id);

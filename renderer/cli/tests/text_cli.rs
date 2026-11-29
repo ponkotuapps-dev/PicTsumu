@@ -1,9 +1,12 @@
+//! 文字色・揃え・折返し・クリップと失敗時の CLI 結果を確認する。
+
 mod support;
 
 use pictsumu_renderer_core::image::{load_png_oriented, Rect};
 use serde_json::json;
 use std::{fs, process::Command};
 
+/// Test case: Text command renders alignment color and reports invalid fonts.
 #[test]
 fn text_command_renders_alignment_color_and_reports_invalid_fonts() {
     let dir = std::env::temp_dir().join(format!("pictsumu-cli-text-{}", std::process::id()));
@@ -113,6 +116,7 @@ fn text_command_renders_alignment_color_and_reports_invalid_fonts() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Boxed text wraps aligns and clips.
 #[test]
 fn boxed_text_wraps_aligns_and_clips() {
     let dir = std::env::temp_dir().join(format!("pictsumu-box-text-{}", std::process::id()));

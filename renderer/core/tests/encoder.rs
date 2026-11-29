@@ -1,3 +1,5 @@
+//! PNG・JPEG・WebP の行エンコーダーの画素と異常系を検証する。
+
 use pictsumu_renderer_core::{
     codecs::{ImageEncoder, OutputFormat},
     image::{load_any_image, Rect},
@@ -5,6 +7,7 @@ use pictsumu_renderer_core::{
 };
 use std::{fs, io};
 
+/// Test case: Three encoders write pixels and validate rows.
 #[test]
 fn three_encoders_write_pixels_and_validate_rows() {
     let dir = std::env::temp_dir().join(format!("pictsumu-encoders-{}", std::process::id()));
@@ -67,6 +70,7 @@ fn three_encoders_write_pixels_and_validate_rows() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: Invalid options incomplete and cancelled are errors.
 #[test]
 fn invalid_options_incomplete_and_cancelled_are_errors() {
     let dir = std::env::temp_dir().join(format!("pictsumu-encoder-errors-{}", std::process::id()));
@@ -142,6 +146,7 @@ fn invalid_options_incomplete_and_cancelled_are_errors() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: JPEG quality changes encoding and WebP preserves invisible RGB.
 #[test]
 fn jpeg_quality_changes_encoding_and_webp_preserves_invisible_rgb() {
     let dir = std::env::temp_dir().join(format!("pictsumu-quality-{}", std::process::id()));
@@ -207,6 +212,7 @@ fn jpeg_quality_changes_encoding_and_webp_preserves_invisible_rgb() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: JPEG composites against the requested background.
 #[test]
 fn jpeg_composites_against_the_requested_background() {
     let dir = std::env::temp_dir().join(format!("pictsumu-jpeg-background-{}", std::process::id()));
@@ -252,6 +258,7 @@ fn jpeg_composites_against_the_requested_background() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// Test case: PNG and JPEG report output write failure.
 #[cfg(target_os = "linux")]
 #[test]
 fn png_and_jpeg_report_output_write_failure() {
