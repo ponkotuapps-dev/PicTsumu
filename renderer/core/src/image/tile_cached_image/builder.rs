@@ -293,7 +293,7 @@ impl Builder {
         let (width, height) = self
             .oriented
             .map_or((self.width, self.height), |layout| layout.dimensions());
-        Ok(TileCachedImage::new(self.file, width, height, self.work))
+        TileCachedImage::new(self.file, width, height, self.work)
     }
 }
 

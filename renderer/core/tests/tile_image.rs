@@ -776,14 +776,12 @@ fn image_loader_rejects_unsupported_and_cancelled_inputs() {
     fs::remove_dir(dir).unwrap();
 }
 
-/// Test case: Cache keeps recent tiles and evicts the least recently used.
+/// 2タイル行を跨ぐ部分矩形や窓の移動後の再訪を独立画素で照合する。
 #[test]
-fn cache_keeps_recent_tiles_and_evicts_the_least_recently_used() {
-    let dir = std::env::temp_dir().join(format!("pictsumu-lru-test-{}", std::process::id()));
+fn mapped_image_reads_across_many_bands_and_revisits() {
+    let dir = std::env::temp_dir().join(format!("pictsumu-mapped-test-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
-    // The partial tenth column counts toward the long-edge capacity.
-    let width = 64 * 9 + 1;
-    let height = 65;
+    let (width, height) = (577u64, 259u64);
     let mut builder = Builder::new(
         &dir,
         width,
@@ -792,36 +790,27 @@ fn cache_keeps_recent_tiles_and_evicts_the_least_recently_used() {
     )
     .unwrap();
     for y in 0..height {
-        let row: Vec<u8> = (0..width).flat_map(|x| pixel(x, y)).collect();
+        let row: Vec<_> = (0..width).flat_map(|x| pixel(x, y)).collect();
         builder.push_row(&row).unwrap();
     }
     let mut image = builder.finish().unwrap();
-    let read = |image: &mut pictsumu_renderer_core::image::TileCachedImage, tile: u64, y: u64| {
-        let mut out = [0; 4];
+    for (x, y, w, h) in [
+        (63, 63, 15, 130),
+        (570, 190, 7, 69),
+        (0, 0, 577, 259),
+        (63, 63, 15, 130),
+        (568, 127, 9, 3),
+    ] {
+        let mut out = vec![0; (w * h * 4) as usize];
         image
-            .get_range(
-                Rect::from_u64(tile * 64, y, tile * 64 + 1, y + 1).unwrap(),
-                &mut out,
-            )
-            .map(|_| out)
-    };
-    for index in 0..10 {
-        assert_eq!(read(&mut image, index, 0).unwrap(), pixel(index * 64, 0));
+            .get_range(Rect::from_u64(x, y, x + w, y + h).unwrap(), &mut out)
+            .unwrap();
+        for (i, got) in out.as_chunks::<4>().0.iter().enumerate() {
+            assert_eq!(*got, pixel(x + i as u64 % w, y + i as u64 / w));
+        }
     }
-    assert_eq!(read(&mut image, 0, 0).unwrap(), pixel(0, 0));
-    assert_eq!(read(&mut image, 0, 64).unwrap(), pixel(0, 64));
-    let work = fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
-    fs::OpenOptions::new()
-        .write(true)
-        .open(work.join("0.rgba"))
-        .unwrap()
-        .set_len(0)
-        .unwrap();
-    assert_eq!(read(&mut image, 0, 0).unwrap(), pixel(0, 0));
-    assert!(read(&mut image, 1, 0).is_err());
-    assert_eq!(read(&mut image, 9, 0).unwrap(), pixel(9 * 64, 0));
-    assert_eq!(read(&mut image, 0, 64).unwrap(), pixel(0, 64));
     drop(image);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
     fs::remove_dir(dir).unwrap();
 }
 

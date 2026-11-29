@@ -1,68 +1,57 @@
-//! タイル画像の LRU 読出し。
-use super::{invalid, tile_offset, CACHE_BYTES, EDGE};
+//! タイル画像の上限付き2タイル行メモリマップ読出し。
+use super::{invalid, mapping::MappedBands, CACHE_BYTES, EDGE};
 use crate::image::{image_store::ImageStore, ImageLike, Rect};
 use crate::work::render_recovery::RenderWorkDirectory;
-use std::{
-    collections::VecDeque,
-    fs::File,
-    io::{self, Read, Seek, SeekFrom},
-};
+use std::{fs::File, io};
 
-/// 元画像座標の矩形と、そのタイルの画素を保持するキャッシュ項目。
-pub(super) struct CachedTile {
-    /// 元画像におけるタイルの実際の範囲。端では 64 より小さい。
-    rect: Rect,
-    /// 行順の RGBA 画素。各画素は R・G・B・A の順に 4 バイト。
-    ///
-    /// 行ストライドは端の部分タイルを含め常に `EDGE * 4` バイト。
-    /// タイル内座標 `(x, y)` のバイトオフセットは
-    /// `(y * EDGE + x) * 4` となる。
-    ///
-    /// 画像の範囲外のパディングは使用しない。
-    pixels: Box<[u8; CACHE_BYTES]>,
-}
-
-/// ディスク上の RGBA タイルを小さな LRU キャッシュで読む画像。
-///
-/// タイルは 64×64 ピクセルの固定配置で、端はパディングする。
-/// 所有する作業領域は画像の破棄時に回収される。
-/// キャッシュ容量は画像の長辺をタイル辺長で割り、端数を切り上げた数。
-/// タイルは読出し時に確保され、ジョブ全体のメモリ予算ではない。
+/// ディスク上の固定長RGBAタイルを最大64 MiBの2タイル行の読取り専用窓から参照する。
+/// タイル単位のヒープキャッシュは持たない。完成済み私有ファイルは
+/// マッピングの寿命中に書換え・切詰めしない。
 pub struct TileCachedImage {
-    /// 元画像の寸法と、タイル配置の画素ファイル。
+    /// ファイルハンドルと作業領域より先にマッピングを破棄する。
+    pub(super) mapping: MappedBands,
+    /// 画像の寸法と、タイル配置された画素ファイル。
     store: ImageStore,
-    /// 先頭が最も新しく使われたタイルの LRU キュー。
-    pub(super) cache: VecDeque<CachedTile>,
-    /// 長辺に沿うタイルを一列保持できるキャッシュ容量。
-    pub(super) cache_tiles: u64,
-    /// 画素ファイルを閉じた後に作業領域を削除するため、最後に破棄する。
+    /// ファイルを閉じた後に作業領域を削除する。
     _work: RenderWorkDirectory,
 }
 impl TileCachedImage {
-    /// 完成済みのタイルファイルと、それを管理する作業領域を所有する。
-    pub(super) fn new(file: File, width: u64, height: u64, work: RenderWorkDirectory) -> Self {
-        Self {
+    /// 完成済みタイルファイルと、その作業領域を所有する。
+    pub(super) fn new(
+        file: File,
+        width: u64,
+        height: u64,
+        work: RenderWorkDirectory,
+    ) -> io::Result<Self> {
+        let mapping = match MappedBands::new(&file, width, height) {
+            Ok(mapping) => mapping,
+            Err(error) => {
+                // Windowsでもファイルを閉じてから回収ディレクトリを破棄する。
+                drop(file);
+                drop(work);
+                return Err(error);
+            }
+        };
+        Ok(Self {
+            mapping,
             store: ImageStore {
                 file,
                 width,
                 height,
             },
-            cache: VecDeque::new(),
-            cache_tiles: width.max(height).div_ceil(EDGE),
             _work: work,
-        }
+        })
     }
 
-    /// 元画像座標における幅と高さをピクセル単位で返す。
+    /// 画像の幅と高さをピクセル単位で返す。
     pub fn dimensions(&self) -> (u64, u64) {
         (self.store.width, self.store.height)
     }
-    /// 画像内の空でない矩形を、呼出し側のバッファへ RGBA 順に読み出す。
-    /// I/O 失敗時は出力が部分的に書き換わる場合がある。
-    ///
-    /// `output` の長さは `range.width() * range.height() * 4` バイトとする。
-    /// 不正な範囲・長さ、計算のオーバーフロー、ファイル読出し失敗は
-    /// エラーを返す。読出しに伴い LRU の順序が変化する。
+
+    /// 画像内の空でない矩形を行順RGBAで読み出す。
+    /// タイル行ごとにマップを取得し、各タイルと交差する全行をコピーする。
+    /// 不正な矩形・バッファ長やマップ失敗はエラーとして返す。
+    /// エラー時に出力が部分的に書き換わる場合がある。
     pub fn get_range(&mut self, range: Rect, output: &mut [u8]) -> io::Result<()> {
         let (width, height) = self.dimensions();
         if range.left >= range.right
@@ -83,66 +72,44 @@ impl TileCachedImage {
         if output.len() != len {
             return Err(invalid("incorrect output buffer size"));
         }
-        let row_bytes =
-            usize::try_from(range.width() * 4).map_err(|_| invalid("row size overflow"))?;
-        for y in range.top..range.bottom {
-            let mut x = range.left;
-            while x < range.right {
-                let left = x / EDGE as i64 * EDGE as i64;
-                let top = y / EDGE as i64 * EDGE as i64;
-                let index = self
-                    .cache
-                    .iter()
-                    .position(|entry| entry.rect.left == left && entry.rect.top == top);
-                let entry = if let Some(index) = index {
-                    self.cache.remove(index).expect("cache index")
-                } else {
-                    let tile = Rect {
-                        left,
-                        top,
-                        right: i64::try_from(
-                            (left as u64)
-                                .saturating_add(EDGE)
-                                .min(width)
-                                .min(i64::MAX as u64),
-                        )
-                        .map_err(|_| invalid("tile coordinate overflow"))?,
-                        bottom: i64::try_from(
-                            (top as u64)
-                                .saturating_add(EDGE)
-                                .min(height)
-                                .min(i64::MAX as u64),
-                        )
-                        .map_err(|_| invalid("tile coordinate overflow"))?,
-                    };
-                    let mut pixels = Box::new([0; CACHE_BYTES]);
-                    let ImageStore {
-                        file,
-                        width,
-                        height,
-                    } = &mut self.store;
-                    file.seek(SeekFrom::Start(tile_offset(
-                        *width,
-                        *height,
-                        left as u64,
-                        top as u64,
-                    )))?;
-                    file.read_exact(&mut pixels[..])?;
-                    if self.cache.len() as u64 >= self.cache_tiles {
-                        self.cache.pop_back();
+        let row_bytes = range.width() as usize * 4;
+        let (left, top, right, bottom) = (
+            range.left as u64,
+            range.top as u64,
+            range.right as u64,
+            range.bottom as u64,
+        );
+        let last_band = (bottom - 1) / EDGE;
+        let mut y = top;
+        while y < bottom {
+            let band = y / EDGE;
+            let tile_y = band * EDGE;
+            let y_end = (tile_y + EDGE).min(bottom);
+            let mut x = left;
+            while x < right {
+                let tile_index = x / EDGE;
+                let pixels = self
+                    .mapping
+                    .tiles(&self.store.file, band, last_band, tile_index)?;
+                let span_end =
+                    ((tile_index + (pixels.len() / CACHE_BYTES) as u64) * EDGE).min(right);
+                while x < span_end {
+                    let tile_x = x / EDGE * EDGE;
+                    let x_end = (tile_x + EDGE).min(right);
+                    let tile_offset = (x / EDGE - tile_index) as usize * CACHE_BYTES;
+                    let count = ((x_end - x) * 4) as usize;
+                    let source_x = ((x - tile_x) * 4) as usize;
+                    let dest_x = ((x - left) * 4) as usize;
+                    for row in y..y_end {
+                        let from =
+                            tile_offset + (row - tile_y) as usize * EDGE as usize * 4 + source_x;
+                        let to = (row - top) as usize * row_bytes + dest_x;
+                        output[to..to + count].copy_from_slice(&pixels[from..from + count]);
                     }
-                    CachedTile { rect: tile, pixels }
-                };
-                self.cache.push_front(entry);
-                let entry = self.cache.front().expect("cache filled");
-                let tile = entry.rect;
-                let pixels = (tile.right - x).min(range.right - x);
-                let count = (pixels * 4) as usize;
-                let from = (((y - tile.top) * EDGE as i64 + x - tile.left) * 4) as usize;
-                let to = (y - range.top) as usize * row_bytes + ((x - range.left) * 4) as usize;
-                output[to..to + count].copy_from_slice(&entry.pixels[from..from + count]);
-                x += pixels;
+                    x = x_end;
+                }
             }
+            y = y_end;
         }
         Ok(())
     }
@@ -153,7 +120,8 @@ impl ImageLike for TileCachedImage {
     fn dimensions(&self) -> (u64, u64) {
         TileCachedImage::dimensions(self)
     }
-    /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
+
+    /// 指定矩形のRGBA8画素を行順に出力バッファへ書き込む。
     fn get_range(&mut self, range: Rect, output: &mut [u8]) -> io::Result<()> {
         TileCachedImage::get_range(self, range, output)
     }

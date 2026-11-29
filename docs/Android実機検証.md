@@ -86,3 +86,16 @@ Pixel 7a（Android 17、物理RAM 7,645,440 KiB）で、releaseプロファイ�
 3条件ともJNI描画成功、出力全画素・不透明度一致、最大成分誤差0。Adam7のunlink済み退避384,000,000 bytes、Progressive JPEG係数退避768,000,000 bytesも測定した。最大native PSSは順に19.25／9.57／12.98 MiB。MemoryLimiterの `memory.high limit=512MB` イベントを確認し、終了理由は計測試験の正常終了。cgroupの直接値は取得不能なため、PSSと総制限値を同一視しない。試験専用領域とプロセスを回収した。
 
 生ログ・summary.json・全画素照合: `test-reports/preoriented-loader/pixel7a-512-50k-rotated/`、`pixel7a-512-adam7-rotated/`、`pixel7a-512-progressive-rotated/`。前回の実機試験と比較した単発測定であり、端末負荷や温度などの影響を含む。他の巨大画像・WebPのピークや実アプリUI経由はこの変更後には再測定していない。
+
+## 2026-11-30 — 2タイル行メモリマップの実機検証
+
+Pixel 7a（Android 17）で、正立済みタイルの読出しLRUを幅に応じた2タイル行メモリマップへ変更した版を、単位付き512MB指定のJNI試験で測定した。
+
+| 入力 | 窓の論理長 | 時間 (s) | PSS最大 (MiB) | native PSS最大 (MiB) | VmHWM (MiB) |
+|---|---:|---:|---:|---:|---:|
+| PNG 50,000×50,000、EXIF 6、RGBA相当10GB | 24.44 MiB | 164.42 | 109.36 | 19.31 | 254.79 |
+| PNG 1,000,000×256、EXIFなし、RGBA相当1.024GB | 488.28 MiB | 22.89 | 371.11 | 24.59 | 486.75 |
+
+10GB回転画像は旧正立済みLRU版211.89秒／PSS109.79 MiBから1.29倍高速化。幅100万画素の条件では窓長が512MB指定に近いが、実際のページ常駐とメモリ制限は別であり全画素一致で正常完了した。PSS基準95,210 KiB → 最大380,021 KiB（増分約278.14 MiB）。両条件ともOSの `memory.high limit=512MB` イベント・計測試験の正常終了を確認し、cgroup直接値は取得不能。RGBA照合、作業領域回収、試験プロセス終了を確認した。
+
+生ログは `test-reports/mmap-two-bands/pixel7a-512-50k-rotated/` と `pixel7a-512-million-wide/`。この版では巨大Adam7・Progressive JPEG、複数入力の37.25GiB横長出力、WebPピークとUI経由を再測定していない。Windows実機は未試験。

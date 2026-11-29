@@ -60,6 +60,8 @@ EXIF方向の合成は `cargo test --manifest-path renderer/Cargo.toml -p pictsu
 
 リサイズ性能の比較は、ローカルの `samples/` を準備して `cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --features sample-benchmarks --bench resize_samples --locked -- --baseline before-resize-optimization` を実行する。最適化前の基準値作成・入力の条件・計測結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
 
+最大2タイル行・64 MiB上限のマッピングの境界（帯内分割を含む）・再利用・不正ファイル検証は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --lib image::tile_cached_image::tests --locked`、2 GiB超の疎ファイルでのマッピングは `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --lib sparse_tile_io_beyond_two_gibibytes --locked -- --ignored --nocapture` で行う。
+
 画像のランダム矩形読出しの比較は、`cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --bench get_range --locked` を実行する。実画像は不要で、固定シードの4096×4096 RGBA8画像をメモリと製品タイルで比較する。既定で10,000矩形（幅・高さ各1〜64px）を循環し、各画像を5秒計測する。環境変数 `PICTSUMU_GET_RANGE_SECONDS`（秒）、`PICTSUMU_GET_RANGE_MAX_WIDTH`、`PICTSUMU_GET_RANGE_MAX_HEIGHT` で時間・矩形寸法上限を変更できる。両画像を90度回転済みの画素として準備し直接読出しを比較する場合は `PICTSUMU_GET_RANGE_ORIENTATION=90 cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --bench get_range --locked`（回転・生成は計測外）。条件と結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
 
 Linuxでシステムのlibyuvを参考計測する場合は、`mkdir -p test-reports/orientation-optimization` の後、`cc -std=c11 -O3 -Wall -Wextra -Werror renderer/core/benches/get_range_libyuv.c -l:libyuv.so.0 -o test-reports/orientation-optimization/libyuv-bench` と `test-reports/orientation-optimization/libyuv-bench` を実行する。libyuvはこの任意の比較用プログラムにだけ使用し、製品や通常のRustベンチマークの依存には追加していない。
