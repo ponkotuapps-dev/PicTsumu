@@ -18,3 +18,15 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Stora
 [build-dependencies]
 cc = "=1.2.0"
 pkg-config = "=0.3.34"
+
+[dev-dependencies]
+criterion = { version = "=0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[features]
+# The sample images are local fixtures excluded from Git.
+sample-benchmarks = []
+
+[[bench]]
+name = "resize_samples"
+harness = false
+required-features = ["sample-benchmarks"]

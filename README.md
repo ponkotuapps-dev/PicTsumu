@@ -52,6 +52,8 @@ cargo doc --manifest-path renderer/Cargo.toml --workspace --no-deps --document-p
 
 最後のコマンドは内部実装の関数も含む Rustdoc を `renderer/target/doc/` に生成する。モジュール・関数のコメントと型ごとの責務の配置は [Rust レンダラー仕様](docs/renderer.md#23-コードの構成とコメント) を参照。
 
+リサイズ性能の比較は、ローカルの `samples/` を準備して `cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --features sample-benchmarks --bench resize_samples --locked -- --baseline before-resize-optimization` を実行する。最適化前の基準値作成・入力の条件・計測結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
+
 ### ビルド設定の共有
 
 `build-logic` は composite build の Gradle プラグインを提供し、`common/src/buildConfig/java` のソースをビルド設定と `commonMain` で共有する。Android の `versionCode` と `versionName` は `AppVersion.kt` の同名プロパティを参照する。変更後は `./gradlew :appAndroid:tasks :common:compileKotlinDesktop checkKotlinDeclarationOrder` でプラグインの解決と共通コードのコンパイルを確認できる。

@@ -2343,3 +2343,9 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 - Rust workspace の core・cli・android・xtask、ビルドスクリプト、結合試験を含む全101ファイルを確認。ファイル／インラインモジュールの `//!`、公開・非公開関数、トレイト実装、ネイティブ FFI 宣言、テスト関数の `///` を補完した。簡易宣言走査で716件の関数宣言・定義にコメントを確認し、実装の契約や所有権・中止条件を記述した。既存のコメントは保持。
 - EXIF 方向の行列と寸法を `Orientation::affine` へ、色文字列・RGBA 変換を `Argb` へ、要求の型付き命令・形式オプション・文字揃えへの変換を `DrawCommand`・`DrawOutput`・`TextAlignment` の定義側へ移動した。`Alignment` の基準位置、エンコーダー `Writer` の形式固有処理、ICC の `Element` と `Kind`、`InspectError` のエラー変換も、それぞれの型に集約した。CLI サブコマンドの定義・判定・実行は新設 `command.rs` に移し、Android の描画／サムネイルの同期 C ABI イベント変換を共通化。プロトコル、公開形式、処理順、資源上限は変更していない。
 - ARGB バイト順・無効文字列、形式別の出力設定と描画命令の変換、Android C ABI のイベント種別と UTF-16 の回帰試験を4件追加。Linux の Cargo workspace 全テスト204件成功・失敗0・条件付き未実行4件（巨大JPEGメタデータ計測、2 GiB超の疎ファイル、匿名出力公開、4 GBタイルストレス）。Rustfmt、Clippy（警告をエラー化）、非公開項目を含む Rustdoc 生成も成功（`test-reports/rust-organization-final-*.log`）。Android arm64-v8a／x86_64 の API 29 向け Rust 静的ライブラリと Windows x86_64 GNU CLI のクロスビルド成功。今回の変更後の Android APK/JNI 実機、Windows 実機、巨大画像の性能再測定は未実施。README と renderer 仕様に確認手順・責務の方針を追記した。
+
+## 2026-11-30 Lanczos リサイズのベンチマーク基準値
+
+- `pictsumu-renderer-core` の開発用依存に Criterion 0.8.2 を追加し Cargo.lock を更新。製品の通常依存には含まれないことを確認。Git 管理外の `samples/` を使用するので `sample-benchmarks` の明示指定で有効にする `resize_samples` ベンチマークを追加した。
+- 代表6画像（cats、anime、emoji、flowers、events、review JPEG）の10変倍条件を、メモリ入力と製品タイル入力の各10サンプル、計20条件で最適化前に実測。デコードを計測外、タイル出力作成・書込み・回収を計測内とした。Linux x86_64、Ryzen AI MAX+ 395、Rust 1.100.0、bench プロファイル。猫1/2縮小はメモリ1.202秒／タイル1.741秒、1/8縮小1.110秒／1.679秒、1.25倍拡大2.101秒／2.977秒。基準値名 `before-resize-optimization` として全20条件の Criterion JSON を保存し、専用作業ディレクトリの回収を確認した。
+- `docs/ベンチマーク記録.md` に入力ハッシュ・寸法、全推定時間と95%信頼区間・出力画素/秒、再現手順と所見を記録。Rustfmt、ベンチマークを有効にした Clippy、Linux workspace 自動試験204件成功・失敗0・条件付き未実行4件。リサイズ実装は変更していない。Android／Windows 実機・最小 Rust 1.89 での実行は未検証。
