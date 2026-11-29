@@ -30,3 +30,7 @@ sample-benchmarks = []
 name = "resize_samples"
 harness = false
 required-features = ["sample-benchmarks"]
+
+[[bench]]
+name = "get_range"
+harness = false

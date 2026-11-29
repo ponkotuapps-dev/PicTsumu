@@ -1019,18 +1019,25 @@ fn orientation_accepts_and_composes_with_any_image_like() {
         }
         /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
         fn get_range(&mut self, range: Rect, output: &mut [u8]) -> std::io::Result<()> {
-            if range.width() != 1
-                || range.height() != 1
-                || range.left >= 3
-                || range.top >= 2
-                || output.len() != 4
+            if range.left < 0
+                || range.top < 0
+                || range.right > 3
+                || range.bottom > 2
+                || range.width() == 0
+                || range.height() == 0
+                || output.len() as u64 != range.width() * range.height() * 4
             {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::InvalidInput,
                     "bad region",
                 ));
             }
-            output.copy_from_slice(&[b'a' + (range.top * 3 + range.left) as u8, 0, 0, 255]);
+            let width = range.width() as i64;
+            for (i, pixel) in output.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let x = range.left + i as i64 % width;
+                let y = range.top + i as i64 / width;
+                *pixel = [b'a' + (y * 3 + x) as u8, 0, 0, 255];
+            }
             Ok(())
         }
     }

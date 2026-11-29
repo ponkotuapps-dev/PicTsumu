@@ -137,10 +137,12 @@ fn cancellation_during_filtering_removes_incomplete_output() {
         /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
         fn get_range(&mut self, _: Rect, output: &mut [u8]) -> std::io::Result<()> {
             self.calls += 1;
-            if self.calls == 3 {
+            if self.calls == 1 {
                 self.token.cancel();
             }
-            output.copy_from_slice(&[42, 70, 90, 255]);
+            for pixel in output.as_chunks_mut::<4>().0 {
+                *pixel = [42, 70, 90, 255];
+            }
             Ok(())
         }
     }
@@ -156,7 +158,7 @@ fn cancellation_during_filtering_removes_incomplete_output() {
         result.err().unwrap().kind(),
         std::io::ErrorKind::Interrupted
     );
-    assert!(source.calls <= 1024);
+    assert_eq!(source.calls, 1);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
     fs::remove_dir(dir).unwrap();
 }

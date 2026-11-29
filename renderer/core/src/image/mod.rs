@@ -32,7 +32,7 @@ pub use image_like::ImageLike;
 pub use orientation::{Orientation, OrientedImage};
 pub use rect::Rect;
 pub use resize::resized;
-pub(crate) use resize::sample_region;
+pub(crate) use resize::RowSampler;
 pub use size::Size;
 pub(crate) use tile_cached_image::storage_bytes;
 pub use tile_cached_image::{Builder, TileCachedImage};

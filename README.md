@@ -54,6 +54,12 @@ cargo doc --manifest-path renderer/Cargo.toml --workspace --no-deps --document-p
 
 リサイズ性能の比較は、ローカルの `samples/` を準備して `cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --features sample-benchmarks --bench resize_samples --locked -- --baseline before-resize-optimization` を実行する。最適化前の基準値作成・入力の条件・計測結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
 
+画像のランダム矩形読出しの比較は、`cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --bench get_range --locked` を実行する。実画像は不要で、固定シードの4096×4096 RGBA8画像をメモリと製品タイルで比較する。既定で10,000矩形（幅・高さ各1〜64px）を循環し、各画像を5秒計測する。環境変数 `PICTSUMU_GET_RANGE_SECONDS`（秒）、`PICTSUMU_GET_RANGE_MAX_WIDTH`、`PICTSUMU_GET_RANGE_MAX_HEIGHT` で時間・矩形寸法上限を変更できる。両画像を90度回転した `OrientedImage` として比較する場合は `PICTSUMU_GET_RANGE_ORIENTATION=90 cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --bench get_range --locked`。条件と結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
+
+Linuxでシステムのlibyuvを参考計測する場合は、`mkdir -p test-reports/orientation-optimization` の後、`cc -std=c11 -O3 -Wall -Wextra -Werror renderer/core/benches/get_range_libyuv.c -l:libyuv.so.0 -o test-reports/orientation-optimization/libyuv-bench` と `test-reports/orientation-optimization/libyuv-bench` を実行する。libyuvはこの任意の比較用プログラムにだけ使用し、製品や通常のRustベンチマークの依存には追加していない。
+
+リサイズの変更前・後の release CLI を別々に保存しておくと、`python3 tests/integration/resize_compare_cli.py --before <変更前CLI> --after <変更後CLI> --report test-reports/resize-compare --pillow` で samples の描画・サムネイル・半透明合成のRGBA完全一致とPillowの参考速度を確認できる。
+
 ### ビルド設定の共有
 
 `build-logic` は composite build の Gradle プラグインを提供し、`common/src/buildConfig/java` のソースをビルド設定と `commonMain` で共有する。Android の `versionCode` と `versionName` は `AppVersion.kt` の同名プロパティを参照する。変更後は `./gradlew :appAndroid:tasks :common:compileKotlinDesktop checkKotlinDeclarationOrder` でプラグインの解決と共通コードのコンパイルを確認できる。

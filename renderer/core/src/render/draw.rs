@@ -283,6 +283,7 @@ pub fn render_events_with_tracking(
     cancelled(cancel)?;
     let write = |file: &File| {
         let mut encoder = crate::codecs::ImageEncoder::new(file, width, height, format, cancel)?;
+        let mut sampler = crate::image::RowSampler::default();
         for y in 0..height {
             cancelled(cancel)?;
             for (i, command) in commands.iter().enumerate() {
@@ -384,19 +385,15 @@ pub fn render_events_with_tracking(
                             active[i] = Some((image, size));
                         }
                         let image = &mut active[i].as_mut().expect("loaded image").0;
-                        for x in left..right {
-                            if x % 1024 == 0 {
-                                cancelled(cancel)?;
-                            }
-                            let pixel = crate::image::sample_region(
-                                image,
-                                (b.left, b.top, b.right, b.bottom),
-                                u64::from(x),
-                                u64::from(y),
-                                Some(cancel),
-                            )?;
-                            over(&mut row[x as usize * 4..x as usize * 4 + 4], pixel);
-                        }
+                        sampler.select_source(i);
+                        sampler.sample_row(
+                            image,
+                            (b.left, b.top, b.right, b.bottom),
+                            u64::from(left)..u64::from(right),
+                            u64::from(y),
+                            Some(cancel),
+                            |x, pixel| over(&mut row[x as usize * 4..x as usize * 4 + 4], pixel),
+                        )?;
                     }
                 }
             }

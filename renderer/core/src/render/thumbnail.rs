@@ -73,23 +73,17 @@ fn generate_inner(
             },
             cancel,
         )?;
+        let mut sampler = image::RowSampler::default();
+        sampler.select_source(0);
         for y in 0..height {
-            if cancel.is_cancelled() {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
-            }
-            for x in 0..width {
-                if x % 1024 == 0 && cancel.is_cancelled() {
-                    return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
-                }
-                let pixel = image::sample_region(
-                    &mut image,
-                    (0.0, 0.0, width as f64, height as f64),
-                    u64::from(x),
-                    u64::from(y),
-                    Some(cancel),
-                )?;
-                row[x as usize * 4..x as usize * 4 + 4].copy_from_slice(&pixel);
-            }
+            sampler.sample_row(
+                &mut image,
+                (0.0, 0.0, width as f64, height as f64),
+                0..u64::from(width),
+                u64::from(y),
+                Some(cancel),
+                |x, pixel| row[x as usize * 4..x as usize * 4 + 4].copy_from_slice(&pixel),
+            )?;
             encoder.write_row(&row)?;
             event(super::execute::RenderEvent::Progress {
                 row: y + 1,
