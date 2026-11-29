@@ -1,6 +1,6 @@
 //! WebP の可逆・非可逆・透過・EXIF と不正入力の結合試験。
 
-use pictsumu_renderer_core::image::{load_any_image, Rect};
+use pictsumu_renderer_core::image::{load_any_image, Orientation, Rect};
 use std::{fs, io};
 
 const LOSSLESS: &[u8] = include_bytes!("../../../tests/fixtures/tile-lossless.webp");
@@ -80,6 +80,10 @@ fn webp_exif_all_orientations_and_byte_orders_match_every_pixel() {
                 .unwrap();
                 let file = fs::File::open(&path).unwrap();
                 let mut image = load_any_image(&file, &dir, 65536, 67 * 4, None).unwrap();
+                assert_eq!(
+                    image.original_orientation(),
+                    Orientation::try_from(orientation as u8).unwrap()
+                );
                 let (width, height) = if orientation <= 4 { (67, 65) } else { (65, 67) };
                 assert_eq!(
                     image.dimensions(),

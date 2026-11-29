@@ -4,7 +4,7 @@ use crate::image::{invalid, Builder, LoadedImage};
 use std::io;
 use std::path::Path;
 
-/// JPEG をディスク上の画像にデコードし、EXIF の向きをビューとして保持する。
+/// JPEG をEXIF正立後のタイル画像へ直接デコードし、元の方向を保持する。
 ///
 /// `disk_budget` は RGBA 画素と progressive JPEG の係数ファイルを含む。
 /// `row_budget` はデコード行の上限であり、プロセス全体のメモリ上限ではない。
@@ -14,7 +14,7 @@ use std::path::Path;
 /// 非対応形式・メタデータ、予算超過、I/O・デコード失敗時はエラーを返す。
 /// 中止時のエラー種別は `Interrupted`。
 #[cfg(any(unix, windows))]
-pub fn load_jpeg_oriented(
+pub fn load_jpeg(
     input: &std::fs::File,
     parent: &Path,
     disk_budget: u64,
@@ -41,7 +41,8 @@ pub fn load_jpeg_oriented(
     if row > row_budget || row > 64 * 1024 * 1024 {
         return Err(invalid("source row exceeds decode budget"));
     }
-    let mut builder = Builder::new(parent, width, height, disk_budget)?;
+    let warnings = super::color::jpeg_warnings(input, info.exif_color, cancel)?;
+    let mut builder = Builder::new_oriented(parent, width, height, info.orientation, disk_budget)?;
     let work_path = builder.work_dir().to_path_buf();
     crate::codecs::decode_to_tiles(
         input,
@@ -54,5 +55,9 @@ pub fn load_jpeg_oriented(
         &work_path,
         cancel,
     )?;
-    LoadedImage::from_orientation(builder.finish_cancelable(cancel)?, info.orientation)
+    Ok(LoadedImage::from_oriented(
+        builder.finish_cancelable(cancel)?,
+        info.orientation,
+        warnings,
+    ))
 }

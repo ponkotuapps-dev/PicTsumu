@@ -107,3 +107,55 @@ fn rejects_invalid_values_and_handles_extreme_boundaries() {
         Err(GeometryError::OutOfBounds)
     );
 }
+
+/// 非正方形の画素グリッドに各方向を独立した画素式で適用する。
+fn apply_to_grid(input: &[Vec<u8>], orientation: E) -> Vec<Vec<u8>> {
+    let h = input.len();
+    let w = input[0].len();
+    let (out_w, out_h) = if orientation as u8 >= 5 {
+        (h, w)
+    } else {
+        (w, h)
+    };
+    (0..out_h)
+        .map(|y| {
+            (0..out_w)
+                .map(|x| {
+                    let (sx, sy) = match orientation {
+                        E::Normal => (x, y),
+                        E::MirrorX => (w - 1 - x, y),
+                        E::Rotate180 => (w - 1 - x, h - 1 - y),
+                        E::MirrorY => (x, h - 1 - y),
+                        E::Transpose => (y, x),
+                        E::Rotate90 => (y, h - 1 - x),
+                        E::Transverse => (w - 1 - y, h - 1 - x),
+                        E::Rotate270 => (w - 1 - y, x),
+                    };
+                    input[sy][sx]
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// 8×8通りの合成方向が順番に各変換を適用した画素配置に一致する。
+#[test]
+fn merge_orientation_matches_all_ordered_pairs() {
+    use pictsumu_renderer_core::image::merge_orientation;
+    for first in 1..=8 {
+        for second in 1..=8 {
+            let orientation1 = E::try_from(first).unwrap();
+            let orientation2 = E::try_from(second).unwrap();
+            let merged = merge_orientation(orientation1, orientation2);
+            assert_eq!(
+                fixture(merged as u8),
+                apply_to_grid(&fixture(first), orientation2),
+                "{orientation1:?} -> {orientation2:?}"
+            );
+        }
+    }
+    assert_eq!(merge_orientation(E::Rotate90, E::Rotate90), E::Rotate180);
+    assert_eq!(merge_orientation(E::Rotate90, E::Rotate270), E::Normal);
+    assert_eq!(merge_orientation(E::MirrorX, E::Rotate90), E::Transverse);
+    assert_eq!(merge_orientation(E::Rotate90, E::MirrorX), E::Transpose);
+}

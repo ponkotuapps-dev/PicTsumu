@@ -7,7 +7,7 @@ fn decode_test_png(
     width: u64,
     height: u64,
 ) -> std::io::Result<()> {
-    use pictsumu_renderer_core::image::{load_any_image, Rect};
+    use crate::image::{load_any_image, Rect};
     use std::io::Write;
     let mut image = load_any_image(input, &std::env::temp_dir(), 1_000_000, width * 4, None)?;
     assert_eq!(image.dimensions(), (width, height));
@@ -52,7 +52,7 @@ fn rgb_png_transparency_is_decoded_instead_of_discarded() {
 /// Test case: PNG color declarations are checked.
 #[test]
 fn png_color_declarations_are_checked() {
-    use pictsumu_renderer_core::codecs::inspect::{inspect_png_color, PngColorHint};
+    use super::{inspect_png_color, PngColorHint};
     use std::io::Cursor;
     /// CRCを含むテスト用PNGチャンクを組み立てる。
     fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
@@ -77,7 +77,7 @@ fn png_color_declarations_are_checked() {
     std::fs::create_dir(&dir).unwrap();
     let path = dir.join("base.png");
     let f = std::fs::File::create(&path).unwrap();
-    let mut enc = pictsumu_renderer_core::codecs::PngEncoder::new(&f, 2, 2).unwrap();
+    let mut enc = crate::codecs::PngEncoder::new(&f, 2, 2).unwrap();
     enc.write_row(&[64, 96, 128, 255, 0, 255, 0, 255]).unwrap();
     enc.write_row(&[0, 0, 255, 255, 255, 255, 0, 255]).unwrap();
     enc.finish().unwrap();
@@ -102,16 +102,16 @@ fn png_color_declarations_are_checked() {
     let thumbnail_path = dir.join("gamma.thum");
     std::fs::write(&gamma_path, insert(&base, &gamma)).unwrap();
     let mut warnings = Vec::new();
-    pictsumu_renderer_core::render::thumbnail::generate(
-        &pictsumu_renderer_core::render::thumbnail::ThumbnailRequest {
+    crate::render::thumbnail::generate(
+        &crate::render::thumbnail::ThumbnailRequest {
             in_file: gamma_path.to_string_lossy().into_owned(),
             out_file: thumbnail_path.to_string_lossy().into_owned(),
             max_width: 2,
             max_height: 2,
         },
-        &pictsumu_renderer_core::CancelToken::new(),
+        &crate::CancelToken::new(),
         |event| {
-            if let pictsumu_renderer_core::render::execute::RenderEvent::Warning(message) = event {
+            if let crate::render::execute::RenderEvent::Warning(message) = event {
                 warnings.push(message.to_owned());
             }
         },
@@ -122,14 +122,10 @@ fn png_color_declarations_are_checked() {
         ["PNG has an unsupported color profile; RGB values are unchanged"]
     );
     let thumbnail = std::fs::File::open(&thumbnail_path).unwrap();
-    let mut image =
-        pictsumu_renderer_core::image::load_any_image(&thumbnail, &dir, 16384, 8, None).unwrap();
+    let mut image = crate::image::load_any_image(&thumbnail, &dir, 16384, 8, None).unwrap();
     let mut pixel = [0; 4];
     image
-        .get_range(
-            pictsumu_renderer_core::image::Rect::new(0, 0, 1, 1).unwrap(),
-            &mut pixel,
-        )
+        .get_range(crate::image::Rect::new(0, 0, 1, 1).unwrap(), &mut pixel)
         .unwrap();
     assert_eq!(pixel, [64, 96, 128, 255]);
     drop(image);
@@ -152,18 +148,16 @@ fn png_color_declarations_are_checked() {
         std::fs::write(&gamma_path, hdr).unwrap();
         std::fs::remove_file(&thumbnail_path).unwrap();
         warnings.clear();
-        pictsumu_renderer_core::render::thumbnail::generate(
-            &pictsumu_renderer_core::render::thumbnail::ThumbnailRequest {
+        crate::render::thumbnail::generate(
+            &crate::render::thumbnail::ThumbnailRequest {
                 in_file: gamma_path.to_string_lossy().into_owned(),
                 out_file: thumbnail_path.to_string_lossy().into_owned(),
                 max_width: 2,
                 max_height: 2,
             },
-            &pictsumu_renderer_core::CancelToken::new(),
+            &crate::CancelToken::new(),
             |event| {
-                if let pictsumu_renderer_core::render::execute::RenderEvent::Warning(message) =
-                    event
-                {
+                if let crate::render::execute::RenderEvent::Warning(message) = event {
                     warnings.push(message.to_owned());
                 }
             },
@@ -174,20 +168,19 @@ fn png_color_declarations_are_checked() {
             ["PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged"]
         );
         let file = std::fs::File::open(&thumbnail_path).unwrap();
-        let mut image =
-            pictsumu_renderer_core::image::load_any_image(&file, &dir, 16384, 8, None).unwrap();
+        let mut image = crate::image::load_any_image(&file, &dir, 16384, 8, None).unwrap();
         let mut pixel = [0; 4];
         image
-            .get_range(
-                pictsumu_renderer_core::image::Rect::new(0, 0, 1, 1).unwrap(),
-                &mut pixel,
-            )
+            .get_range(crate::image::Rect::new(0, 0, 1, 1).unwrap(), &mut pixel)
             .unwrap();
         assert_eq!(pixel, [64, 96, 128, 255]);
         drop(image);
         drop(file);
     }
-    let srgb_icc = include_bytes!("../../../tests/fixtures/icc-srgb.png");
+    let srgb_icc = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/icc-srgb.png"
+    ));
     assert_eq!(
         inspect_png_color(Cursor::new(srgb_icc)).unwrap(),
         PngColorHint::Srgb

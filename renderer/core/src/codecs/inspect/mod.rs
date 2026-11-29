@@ -23,8 +23,10 @@ pub enum Warning {
     MultipleExif,
     ExifTooLarge,
 }
+/// デコーダー内部で使用するヘッダー検査結果。
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ImageInfo {
+pub(super) struct DecodeInfo {
+    /// 回転適用前の符号化画像の寸法。
     pub size: Size,
     pub format: Format,
     pub orientation: Orientation,
@@ -134,8 +136,8 @@ impl Metadata {
         self.exif_color = Some(parse_exif_color(data));
     }
     /// メタデータを確定し、曖昧な向きは正立として画像情報を返す。
-    fn finish(self, size: Size, format: Format) -> ImageInfo {
-        ImageInfo {
+    fn finish(self, size: Size, format: Format) -> DecodeInfo {
+        DecodeInfo {
             size,
             format,
             orientation: if self.ambiguous {
@@ -152,7 +154,8 @@ impl Metadata {
 /// Inspects seekable input without loading the file or raster into memory.
 /// PNG validates IHDR/eXIf CRCs, but skips IDAT CRCs and does not decode pixels.
 /// JPEG stops after the first SOS header; later metadata/scans are not inspected.
-pub fn inspect<R: Read + Seek>(input: R) -> Result<ImageInfo, InspectError> {
+#[cfg(test)]
+fn inspect<R: Read + Seek>(input: R) -> Result<DecodeInfo, InspectError> {
     inspect_cancelable(input, None)
 }
 
@@ -166,10 +169,10 @@ pub(crate) fn check_cancel(cancel: Option<&crate::CancelToken>) -> io::Result<()
 }
 
 /// PNG または JPEG のヘッダーを中止可能な形で検査する。
-pub(crate) fn inspect_cancelable<R: Read + Seek>(
+pub(super) fn inspect_cancelable<R: Read + Seek>(
     mut input: R,
     cancel: Option<&crate::CancelToken>,
-) -> Result<ImageInfo, InspectError> {
+) -> Result<DecodeInfo, InspectError> {
     check_cancel(cancel)?;
     let length = input.seek(SeekFrom::End(0))?;
     input.seek(SeekFrom::Start(0))?;
@@ -219,8 +222,9 @@ mod jpeg;
 mod png;
 mod tiff;
 pub(crate) mod webp;
-pub use png::{inspect_png_color, PngColorHint};
-pub(crate) use png::{inspect_png_color_details, validate_png_color_structure};
+pub(crate) use png::inspect_png_color_details;
+#[cfg(test)]
+use png::{inspect_png_color, PngColorHint};
 pub(crate) use tiff::{parse_exif_color, parse_tiff};
 
 #[cfg(test)]
@@ -271,3 +275,8 @@ mod cancellation_tests {
         assert_eq!(error.into_io_error().kind(), io::ErrorKind::Interrupted);
     }
 }
+
+#[cfg(test)]
+mod image_metadata_tests;
+#[cfg(test)]
+mod tests;

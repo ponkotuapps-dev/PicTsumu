@@ -25,12 +25,6 @@ fn generate_inner(
         ));
     }
     let input = File::open(&request.in_file)?;
-    for warning in codecs::color_warnings(&input, Some(cancel))? {
-        event(super::execute::RenderEvent::Warning(warning));
-        if cancel.is_cancelled() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
-        }
-    }
     let mut image = image::load_any_image(
         &input,
         Path::new(&request.out_file)
@@ -41,6 +35,12 @@ fn generate_inner(
         crate::render::resource_limits::MAX_ROW_BYTES,
         Some(cancel),
     )?;
+    for &warning in image.color_warnings() {
+        event(super::execute::RenderEvent::Warning(warning));
+        if cancel.is_cancelled() {
+            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+        }
+    }
     let (source_width, source_height) = image.dimensions();
     let scale = (request.max_width as f64 / source_width as f64)
         .min(request.max_height as f64 / source_height as f64)

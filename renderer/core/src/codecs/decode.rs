@@ -243,7 +243,7 @@ mod tests {
         )
         .unwrap();
         let input = File::open(path).unwrap();
-        let (tiles, _) =
+        let tiles =
             crate::codecs::load_png::load_png(&input, &work, 1024 * 1024, 4096, None).unwrap();
         drop(tiles);
         drop(input);

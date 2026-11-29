@@ -1,7 +1,7 @@
 //! EXIF・画像ヘッダーのバイト順、境界、破損と制限を検証する。
 
-use pictsumu_renderer_core::codecs::inspect::{inspect, Format, InspectError, Warning};
-use pictsumu_renderer_core::image::{Orientation as E, Size};
+use super::{inspect, Format, InspectError, Warning};
+use crate::image::{Orientation as E, Size};
 use std::io::Cursor;
 
 /// 指定した向きとバイト順のEXIF TIFFを生成する。
@@ -193,7 +193,10 @@ fn jpeg_scan_modes_and_existing_fixtures() {
             ..
         }
     ));
-    let bytes = include_bytes!("../../../tests/fixtures/sequential-multiscan.jpg");
+    let bytes = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/sequential-multiscan.jpg"
+    ));
     assert!(matches!(
         inspect(Cursor::new(bytes)).unwrap().format,
         Format::Jpeg {
@@ -202,7 +205,10 @@ fn jpeg_scan_modes_and_existing_fixtures() {
             ..
         }
     ));
-    let bytes = include_bytes!("../../../tests/fixtures/rgb8-adam7.png");
+    let bytes = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/rgb8-adam7.png"
+    ));
     assert!(matches!(
         inspect(Cursor::new(bytes)).unwrap().format,
         Format::Png {

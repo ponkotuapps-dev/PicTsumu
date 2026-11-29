@@ -1,7 +1,7 @@
 //! 座標付き描画命令の寸法・画素・重ね順・出力追跡を検証する。
 
 use pictsumu_renderer_core::{
-    image::load_png_oriented,
+    image::load_png,
     image::Argb,
     image::Rect,
     render::draw::{self, Bounds, Command},
@@ -101,7 +101,7 @@ fn positioned_commands_render_images_in_order_and_cleanup() {
     .unwrap();
     assert_eq!(progress, [(1, 2), (2, 2)]);
     let file = std::fs::File::open(&output).unwrap();
-    let mut image = load_png_oriented(&file, &dir, 16384, 12, None).unwrap();
+    let mut image = load_png(&file, &dir, 16384, 12, None).unwrap();
     let mut pixels = [0; 24];
     image
         .get_range(
@@ -175,7 +175,7 @@ fn asymmetric_stroke_composites_corners_only_once() {
     )
     .unwrap();
     let file = std::fs::File::open(&output).unwrap();
-    let mut image = load_png_oriented(&file, &dir, 16384, 16, None).unwrap();
+    let mut image = load_png(&file, &dir, 16384, 16, None).unwrap();
     let mut pixels = [0; 64];
     image
         .get_range(

@@ -3,7 +3,7 @@
 use super::*;
 
 /// JPEG の最初の走査ヘッダーまで解析し、寸法・形式・EXIF を返す。
-pub(super) fn jpeg<R: Read + Seek>(r: &mut Reader<R>) -> Result<ImageInfo, InspectError> {
+pub(super) fn jpeg<R: Read + Seek>(r: &mut Reader<R>) -> Result<DecodeInfo, InspectError> {
     if r.bytes::<2>()? != [0xff, 0xd8] {
         return Err(InspectError::Invalid("missing SOI"));
     }

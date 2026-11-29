@@ -1,6 +1,6 @@
 //! タイル格納・任意矩形読出し・向き補正・画像形式と回収を確認する。
 
-use pictsumu_renderer_core::image::{Orientation, Orientation as E, OrientedImage};
+use pictsumu_renderer_core::image::{Orientation, Orientation as E};
 use pictsumu_renderer_core::{image::Builder, image::Rect};
 use std::fs;
 
@@ -304,19 +304,21 @@ fn rotate_resize_and_cancel_with_bounded_intermediates() {
     use pictsumu_renderer_core::{image::resized, CancelToken};
     let dir = std::env::temp_dir().join(format!("pictsumu-tile-transform-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
-    let mut builder = Builder::new(&dir, 3, 2, 16384).unwrap();
     // Each pixel's red byte is a unique letter, making orientation obvious.
-    for row in [b"abc", b"def"] {
-        let rgba: Vec<u8> = row.iter().flat_map(|v| [*v, 0, 0, 255]).collect();
-        builder.push_row(&rgba).unwrap();
-    }
-    let mut source = builder.finish().unwrap();
+    let build = |direction| {
+        let mut builder = Builder::new_oriented(&dir, 3, 2, direction, 16384).unwrap();
+        for row in [b"abc", b"def"] {
+            let rgba: Vec<u8> = row.iter().flat_map(|v| [*v, 0, 0, 255]).collect();
+            builder.push_row(&rgba).unwrap();
+        }
+        builder.finish().unwrap()
+    };
     for (direction, expected) in [
         (Orientation::Rotate90, "daebfc"),
         (Orientation::Rotate180, "fedcba"),
         (Orientation::Rotate270, "cfbead"),
     ] {
-        let mut transformed = OrientedImage::new(&mut source, direction).unwrap();
+        let mut transformed = build(direction);
         let (w, h) = transformed.dimensions();
         let mut pixels = vec![0; (w * h * 4) as usize];
         transformed
@@ -342,9 +344,10 @@ fn rotate_resize_and_cancel_with_bounded_intermediates() {
         assert_eq!(
             fs::read_dir(&dir).unwrap().count(),
             1,
-            "rotation created a temporary image"
+            "rotation created more than one temporary image"
         );
     }
+    let mut source = build(Orientation::Normal);
     let mut small = resized(&mut source, 2, 1, &dir, 16384, 8, None).unwrap();
     let mut got = [0; 8];
     small
@@ -400,15 +403,8 @@ fn png_decodes_into_tiled_store_and_cleans_up_on_failure() {
         encoder.write_row(&row).unwrap();
     }
     encoder.finish().unwrap();
-    let (mut image, info) = load_png(&file, &dir, 65536, 67 * 4, None).unwrap();
-    assert_eq!(info.orientation, Orientation::Normal);
-    let loaded =
-        pictsumu_renderer_core::image::load_png_oriented(&file, &dir, 65536, 67 * 4, None).unwrap();
-    assert!(matches!(
-        &loaded,
-        pictsumu_renderer_core::image::LoadedImage::Original(_)
-    ));
-    drop(loaded);
+    let mut image = load_png(&file, &dir, 65536, 67 * 4, None).unwrap();
+    assert_eq!(image.original_orientation(), Orientation::Normal);
     let mut got = [0; 24];
     image
         .get_range(
@@ -458,10 +454,9 @@ fn png_decodes_into_tiled_store_and_cleans_up_on_failure() {
     fs::remove_dir(dir).unwrap();
 }
 
-/// Test case: Oriented view applies all EXIF orientations.
+/// 正立済みBuilderの公開APIが全EXIF方向・境界読出しに対応する。
 #[test]
-fn oriented_view_applies_all_exif_orientations() {
-    use pictsumu_renderer_core::image::OrientedImage;
+fn oriented_builder_applies_all_exif_orientations() {
     let dir = std::env::temp_dir().join(format!("pictsumu-oriented-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     for (orientation, expected, dims) in [
@@ -474,13 +469,13 @@ fn oriented_view_applies_all_exif_orientations() {
         (E::Transverse, "fcebda", (2, 3)),
         (E::Rotate270, "cfbead", (2, 3)),
     ] {
-        let mut builder = Builder::new(&dir, 3, 2, 16384).unwrap();
+        let mut builder = Builder::new_oriented(&dir, 3, 2, orientation, 16384).unwrap();
         for row in [b"abc", b"def"] {
             builder
                 .push_row(&row.iter().flat_map(|v| [*v, 0, 0, 255]).collect::<Vec<_>>())
                 .unwrap();
         }
-        let mut view = OrientedImage::new(builder.finish().unwrap(), orientation).unwrap();
+        let mut view = builder.finish().unwrap();
         assert_eq!(view.dimensions(), dims);
         let mut got = [0; 24];
         view.get_range(
@@ -590,10 +585,7 @@ fn png_exif_is_applied_by_oriented_loader() {
     fs::write(&path, with_exif).unwrap();
     let file = std::fs::File::open(&path).unwrap();
     let mut view = load_any_image(&file, &dir, 16384, 12, None).unwrap();
-    assert!(matches!(
-        &view,
-        pictsumu_renderer_core::image::LoadedImage::Oriented(_)
-    ));
+    assert_eq!(view.original_orientation(), Orientation::Rotate90);
     assert_eq!(view.dimensions(), (2, 3));
     let mut pixels = [0; 24];
     view.get_range(
@@ -625,7 +617,7 @@ fn png_exif_is_applied_by_oriented_loader() {
 /// Test case: JPEG baseline and progressive decode to oriented tile store.
 #[test]
 fn jpeg_baseline_and_progressive_decode_to_oriented_tile_store() {
-    use pictsumu_renderer_core::{image::load_jpeg_oriented, CancelToken};
+    use pictsumu_renderer_core::{image::load_jpeg, CancelToken};
     let dir = std::env::temp_dir().join(format!("pictsumu-jpeg-tile-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let expected: [[u8; 3]; 6] = [
@@ -649,11 +641,8 @@ fn jpeg_baseline_and_progressive_decode_to_oriented_tile_store() {
         let path = dir.join(name);
         fs::write(&path, bytes).unwrap();
         let file = std::fs::File::open(&path).unwrap();
-        let mut view = load_jpeg_oriented(&file, &dir, 64 * 1024, 12, None).unwrap();
-        assert!(matches!(
-            &view,
-            pictsumu_renderer_core::image::LoadedImage::Original(_)
-        ));
+        let mut view = load_jpeg(&file, &dir, 64 * 1024, 12, None).unwrap();
+        assert_eq!(view.original_orientation(), Orientation::Normal);
         assert_eq!(view.dimensions(), (3, 2));
         let mut pixels = [0; 24];
         view.get_range(
@@ -673,15 +662,15 @@ fn jpeg_baseline_and_progressive_decode_to_oriented_tile_store() {
             assert_eq!(actual[3], 255);
         }
         drop(view);
-        assert!(load_jpeg_oriented(&file, &dir, 23, 12, None).is_err());
-        assert!(load_jpeg_oriented(&file, &dir, 64 * 1024, 11, None).is_err());
+        assert!(load_jpeg(&file, &dir, 23, 12, None).is_err());
+        assert!(load_jpeg(&file, &dir, 64 * 1024, 11, None).is_err());
         if name == "progressive.jpg" {
-            assert!(load_jpeg_oriented(&file, &dir, 16384, 12, None).is_err());
+            assert!(load_jpeg(&file, &dir, 16384, 12, None).is_err());
         }
         let token = CancelToken::new();
         token.cancel();
         assert_eq!(
-            load_jpeg_oriented(&file, &dir, 64 * 1024, 12, Some(&token))
+            load_jpeg(&file, &dir, 64 * 1024, 12, Some(&token))
                 .err()
                 .unwrap()
                 .kind(),
@@ -985,7 +974,7 @@ fn normalizes_noninterlaced_palette_and_grayscale_to_rgba() {
         let path = dir.join(format!("input-{index}.png"));
         fs::File::create(&path).unwrap().write_all(input).unwrap();
         let file = fs::File::open(&path).unwrap();
-        let (mut image, _) = load_png(&file, &dir, 16384, 12, None).unwrap();
+        let mut image = load_png(&file, &dir, 16384, 12, None).unwrap();
         let mut pixels = [0; 12];
         image
             .get_range(
@@ -1007,56 +996,28 @@ fn normalizes_noninterlaced_palette_and_grayscale_to_rgba() {
     fs::remove_dir(dir).unwrap();
 }
 
-/// Test case: Orientation accepts and composes with any image like.
+/// 二つの向きを合成してからBuilderへ一度だけ渡し、借用ImageLikeとして読み出す。
 #[test]
-fn orientation_accepts_and_composes_with_any_image_like() {
-    use pictsumu_renderer_core::image::ImageLike;
-    struct MemoryImage;
-    impl ImageLike for MemoryImage {
-        /// 現在の画像座標系での幅と高さを返す。
-        fn dimensions(&self) -> (u64, u64) {
-            (3, 2)
-        }
-        /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
-        fn get_range(&mut self, range: Rect, output: &mut [u8]) -> std::io::Result<()> {
-            if range.left < 0
-                || range.top < 0
-                || range.right > 3
-                || range.bottom > 2
-                || range.width() == 0
-                || range.height() == 0
-                || output.len() as u64 != range.width() * range.height() * 4
-            {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::InvalidInput,
-                    "bad region",
-                ));
-            }
-            let width = range.width() as i64;
-            for (i, pixel) in output.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                let x = range.left + i as i64 % width;
-                let y = range.top + i as i64 / width;
-                *pixel = [b'a' + (y * 3 + x) as u8, 0, 0, 255];
-            }
-            Ok(())
-        }
+fn combined_orientation_is_written_once() {
+    use pictsumu_renderer_core::image::{merge_orientation, ImageLike};
+    let dir = std::env::temp_dir().join(format!(
+        "pictsumu-combined-orientation-{}",
+        std::process::id()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let direction = merge_orientation(Orientation::Rotate90, Orientation::Rotate90);
+    let mut builder = Builder::new_oriented(&dir, 3, 2, direction, 16384).unwrap();
+    for row in [b"abc", b"def"] {
+        builder
+            .push_row(&row.iter().flat_map(|v| [*v, 0, 0, 255]).collect::<Vec<_>>())
+            .unwrap();
     }
-    let mut source = MemoryImage;
-    let source: &mut dyn ImageLike = &mut source;
-    let rotated = OrientedImage::new(source, Orientation::Rotate90).unwrap();
-    let mut twice = OrientedImage::new(rotated, Orientation::Rotate90).unwrap();
-    assert_eq!(twice.dimensions(), (3, 2));
+    let mut image = builder.finish().unwrap();
+    let borrowed: &mut dyn ImageLike = &mut image;
+    assert_eq!(borrowed.dimensions(), (3, 2));
     let mut pixels = [0; 24];
-    twice
-        .get_range(
-            Rect {
-                left: 0,
-                top: 0,
-                right: 3,
-                bottom: 2,
-            },
-            &mut pixels,
-        )
+    borrowed
+        .get_range(Rect::from_u64(0, 0, 3, 2).unwrap(), &mut pixels)
         .unwrap();
     assert_eq!(
         pixels
@@ -1067,15 +1028,11 @@ fn orientation_accepts_and_composes_with_any_image_like() {
             .collect::<Vec<_>>(),
         b"fedcba"
     );
-    assert!(twice
-        .get_range(
-            Rect {
-                left: 3,
-                top: 0,
-                right: 4,
-                bottom: 1
-            },
-            &mut [0; 4]
-        )
+    assert!(borrowed
+        .get_range(Rect::from_u64(3, 0, 4, 1).unwrap(), &mut [0; 4])
         .is_err());
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    drop(image);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    fs::remove_dir(dir).unwrap();
 }

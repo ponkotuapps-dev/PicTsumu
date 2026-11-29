@@ -6,7 +6,8 @@ use super::*;
 /// detected, not parsed or converted. Missing declarations mean an sRGB
 /// assumption is required and must be retained by the caller.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PngColorHint {
+#[cfg(test)]
+pub(super) enum PngColorHint {
     Unspecified,
     Srgb,
     RequiresConversion,
@@ -20,12 +21,14 @@ pub enum PngColorHint {
 
 /// Scan color declarations and bounded ICC profiles without decoding IDAT. This complements,
 /// but does not replace, `inspect` or full pixel/CRC validation.
-pub fn inspect_png_color<R: Read + Seek>(input: R) -> Result<PngColorHint, InspectError> {
+#[cfg(test)]
+pub(super) fn inspect_png_color<R: Read + Seek>(input: R) -> Result<PngColorHint, InspectError> {
     inspect_png_color_cancelable(input, None)
 }
 
 /// PNG の色・HDR 宣言を中止可能な形で分類する。
-pub(crate) fn inspect_png_color_cancelable<R: Read + Seek>(
+#[cfg(test)]
+pub(super) fn inspect_png_color_cancelable<R: Read + Seek>(
     input: R,
     cancel: Option<&crate::CancelToken>,
 ) -> Result<PngColorHint, InspectError> {
@@ -36,11 +39,13 @@ pub(crate) struct PngColorDetails {
     pub color_unsupported: bool,
     pub hdr: bool,
     pub xmp_unverified: bool,
+    #[cfg(test)]
     srgb: bool,
 }
 
+#[cfg(test)]
 impl PngColorDetails {
-    /// 複数の色・HDR 検査結果を公開の分類値へまとめる。
+    /// 複数の色・HDR 検査結果をテスト用の分類値へまとめる。
     fn hint(&self) -> PngColorHint {
         if self.hdr {
             PngColorHint::HdrMetadata
@@ -68,7 +73,8 @@ pub(crate) fn inspect_png_color_details<R: Read + Seek>(
 
 /// Validate the color-chunk structure without repeating ICC classification.
 /// Decoding only needs structural errors; warnings are collected separately.
-pub(crate) fn validate_png_color_structure<R: Read + Seek>(
+#[cfg(test)]
+fn validate_png_color_structure<R: Read + Seek>(
     input: R,
     cancel: Option<&crate::CancelToken>,
 ) -> Result<(), InspectError> {
@@ -257,6 +263,7 @@ fn inspect_png_color_impl<R: Read + Seek>(
                         || (icc.is_none() && !srgb && !cicp_srgb && !cicp_hdr && legacy),
                     hdr,
                     xmp_unverified,
+                    #[cfg(test)]
                     srgb: srgb || cicp_srgb || icc == Some(true),
                 });
             }
@@ -266,7 +273,7 @@ fn inspect_png_color_impl<R: Read + Seek>(
     Err(InspectError::TooManyChunks)
 }
 /// PNG の寸法・形式・EXIF をチャンク構造の検証とともに取得する。
-pub(super) fn png<R: Read + Seek>(r: &mut Reader<R>) -> Result<ImageInfo, InspectError> {
+pub(super) fn png<R: Read + Seek>(r: &mut Reader<R>) -> Result<DecodeInfo, InspectError> {
     let _signature = r.bytes::<8>()?;
     let mut metadata = Metadata::default();
     let mut header = None;

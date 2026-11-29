@@ -365,10 +365,6 @@ pub fn render_events_with_tracking(
                                 .checked_sub(used)
                                 .ok_or_else(|| invalid("source disk budget exceeded"))?;
                             let input = File::open(path)?;
-                            for warning in crate::codecs::color_warnings(&input, Some(cancel))? {
-                                event(crate::render::execute::RenderEvent::Warning(warning));
-                                cancelled(cancel)?;
-                            }
                             let image = load_any_image(
                                 &input,
                                 work_parent,
@@ -376,6 +372,10 @@ pub fn render_events_with_tracking(
                                 row_budget,
                                 Some(cancel),
                             )?;
+                            for &warning in image.color_warnings() {
+                                event(crate::render::execute::RenderEvent::Warning(warning));
+                                cancelled(cancel)?;
+                            }
                             let (w, h) = image.dimensions();
                             let size = crate::image::storage_bytes(w, h)?;
                             used = used

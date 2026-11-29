@@ -9,82 +9,79 @@ const ICC_WARNING: &str =
     "Embedded ICC profile is unsupported or cannot be verified; RGB values are unchanged";
 const HDR_WARNING: &str = "JPEG may contain an HDR gain map; HDR is not reproduced";
 
-/// 色宣言を検査して保守的に警告する。ICC の判定には展開・数値比較を行うが、画像の画素は変換しない。
-pub(crate) fn color_warnings(
+/// PNGの色宣言・HDRを検査し、解析済みEXIF ColorSpaceと合わせて警告を返す。
+/// ICCの数値比較はここで一度だけ行い、画素は変更しない。
+pub(super) fn png_warnings(
     input: &File,
+    exif_color: Result<Option<u16>, ()>,
     cancel: Option<&crate::CancelToken>,
 ) -> io::Result<Vec<&'static str>> {
-    super::inspect::check_cancel(cancel)?;
-    let mut file = input.try_clone()?;
-    file.seek(SeekFrom::Start(0))?;
-    let mut magic = [0; 12];
-    let mut count = 0;
-    while count < magic.len() {
-        match file.read(&mut magic[count..]) {
-            Ok(0) => break,
-            Ok(n) => count += n,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error),
-        }
-    }
+    let details = super::inspect::inspect_png_color_details(input.try_clone()?, cancel)
+        .map_err(super::inspect::InspectError::into_io_error)?;
     let mut warnings = Vec::new();
-    let color = if count >= 8 && magic[..8] == *b"\x89PNG\r\n\x1a\n" {
-        let details = super::inspect::inspect_png_color_details(file.try_clone()?, cancel)
-            .map_err(super::inspect::InspectError::into_io_error)?;
-        if details.color_unsupported {
-            warnings.push("PNG has an unsupported color profile; RGB values are unchanged");
-        }
-        if details.hdr {
-            warnings.push(
-                "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged",
-            );
-        }
-        if details.xmp_unverified {
-            warnings.push("PNG XMP cannot be fully inspected; HDR may not be reproduced");
-        }
-        Some(
-            super::inspect::inspect_cancelable(file.try_clone()?, cancel)
-                .map_err(super::inspect::InspectError::into_io_error)?
-                .exif_color,
-        )
-    } else if count >= 2 && magic[..2] == [0xff, 0xd8] {
-        let (icc, gain_map, xmp_unknown) = jpeg_metadata(&mut file, cancel)?;
-        if icc == Some(false) {
-            warnings.push(ICC_WARNING);
-        }
-        if gain_map {
-            warnings.push(HDR_WARNING);
-        }
-        if xmp_unknown {
-            warnings.push("JPEG extended XMP cannot be fully inspected; HDR may not be reproduced");
-        }
-        Some(
-            super::inspect::inspect_cancelable(file.try_clone()?, cancel)
-                .map_err(super::inspect::InspectError::into_io_error)?
-                .exif_color,
-        )
-    } else if count >= 12 && &magic[..4] == b"RIFF" && &magic[8..12] == b"WEBP" {
-        let (icc, gain_map) = webp_metadata(&mut file, cancel)?;
-        if icc == Some(false) {
-            warnings.push(ICC_WARNING);
-        }
-        if gain_map {
-            warnings.push("WebP XMP may describe an HDR gain map; HDR is not reproduced");
-        }
-        Some(super::inspect::webp::header(&file, cancel)?.exif_color)
-    } else {
-        None
-    };
-    match color {
-        Some(Ok(Some(1))) | Some(Ok(None)) | None => {}
-        Some(Ok(Some(_))) => {
-            warnings.push("EXIF color space is not sRGB; RGB values are unchanged")
-        }
-        Some(Err(())) => {
-            warnings.push("EXIF color space cannot be verified; RGB values are unchanged")
-        }
+    if details.color_unsupported {
+        warnings.push("PNG has an unsupported color profile; RGB values are unchanged");
     }
+    if details.hdr {
+        warnings.push(
+            "PNG has HDR-related metadata; HDR is not reproduced and RGB values are unchanged",
+        );
+    }
+    if details.xmp_unverified {
+        warnings.push("PNG XMP cannot be fully inspected; HDR may not be reproduced");
+    }
+    append_exif_warning(&mut warnings, exif_color);
     Ok(warnings)
+}
+
+/// JPEGのICC・HDRメタデータを末尾まで検査し、解析済みEXIF情報を併合する。
+pub(super) fn jpeg_warnings(
+    input: &File,
+    exif_color: Result<Option<u16>, ()>,
+    cancel: Option<&crate::CancelToken>,
+) -> io::Result<Vec<&'static str>> {
+    let mut file = input.try_clone()?;
+    let (icc, gain_map, xmp_unknown) = jpeg_metadata(&mut file, cancel)?;
+    let mut warnings = Vec::new();
+    if icc == Some(false) {
+        warnings.push(ICC_WARNING);
+    }
+    if gain_map {
+        warnings.push(HDR_WARNING);
+    }
+    if xmp_unknown {
+        warnings.push("JPEG extended XMP cannot be fully inspected; HDR may not be reproduced");
+    }
+    append_exif_warning(&mut warnings, exif_color);
+    Ok(warnings)
+}
+
+/// WebPのICC・XMPと解析済みEXIF ColorSpaceから警告を組み立てる。
+pub(super) fn webp_warnings(
+    input: &File,
+    exif_color: Result<Option<u16>, ()>,
+    cancel: Option<&crate::CancelToken>,
+) -> io::Result<Vec<&'static str>> {
+    let mut file = input.try_clone()?;
+    let (icc, gain_map) = webp_metadata(&mut file, cancel)?;
+    let mut warnings = Vec::new();
+    if icc == Some(false) {
+        warnings.push(ICC_WARNING);
+    }
+    if gain_map {
+        warnings.push("WebP XMP may describe an HDR gain map; HDR is not reproduced");
+    }
+    append_exif_warning(&mut warnings, exif_color);
+    Ok(warnings)
+}
+
+/// EXIFの色空間がsRGB以外・判定不能の場合に警告する。
+fn append_exif_warning(warnings: &mut Vec<&'static str>, color: Result<Option<u16>, ()>) {
+    match color {
+        Ok(Some(1) | None) => {}
+        Ok(Some(_)) => warnings.push("EXIF color space is not sRGB; RGB values are unchanged"),
+        Err(()) => warnings.push("EXIF color space cannot be verified; RGB values are unchanged"),
+    }
 }
 
 // Locate the next marker without decompressing entropy-coded data. FF00 is

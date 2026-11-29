@@ -1,6 +1,8 @@
 //! 行入力からタイル画像を構築する。
 use super::{invalid, storage_bytes, tile_offset, TileCachedImage, CACHE_BYTES, EDGE};
-use crate::work::render_recovery::RenderWorkDirectory;
+use crate::{image::Orientation, work::render_recovery::RenderWorkDirectory};
+mod oriented;
+use oriented::OrientedLayout;
 use std::{
     fs::{File, OpenOptions},
     io::{self, Seek, SeekFrom, Write},
@@ -9,6 +11,8 @@ use std::{
 
 /// 行をタイル単位でまとめて書くためのバッファの最大バイト数。
 const WRITE_BATCH_BYTES: usize = 4 * 1024 * 1024;
+/// 正立化では幅50,000程度でも64行を一括転置できるよう上限を16 MiBにする。
+const ORIENTED_BATCH_BYTES: usize = 16 * 1024 * 1024;
 
 /// RGBA 行を上から順に受け取り、一時タイル画像を構築する。
 ///
@@ -17,11 +21,13 @@ const WRITE_BATCH_BYTES: usize = 4 * 1024 * 1024;
 pub struct Builder {
     /// 出力先のタイル配置ファイル。
     pub(super) file: File,
-    /// 構築する画像の幅。
+    /// 入力画像の幅。
     width: u64,
-    /// 構築する画像の高さ。
+    /// 入力画像の高さ。
     height: u64,
-    /// 次に追加する行の Y 座標。
+    /// 正立化する場合の元座標と出力座標の関係。
+    oriented: Option<OrientedLayout>,
+    /// 次に追加する行の元画像 Y 座標。
     next_row: u64,
     /// タイル単位の書出しをまとめる入力行。
     batch: Vec<u8>,
@@ -42,13 +48,45 @@ impl Builder {
     /// ゼロ寸法、オーバーフロー、予算超過、割当てや I/O の失敗は
     /// エラーを返す。
     pub fn new(parent: &Path, width: u64, height: u64, disk_budget: u64) -> io::Result<Self> {
+        Self::new_with_layout(parent, width, height, disk_budget, None)
+    }
+
+    /// 元画像の寸法・EXIF方向を指定して、入力行から正立済みタイルを直接構築する。
+    ///
+    /// 入力は元画像の行順・幅のまま。完成画像の寸法は方向補正後になる。
+    /// 最大64行・16 MiBの帯と小ブロックで処理し、元画像の中間ファイルは作らない。
+    /// Normalは従来のBuilderと同じ経路・予算を使う。
+    pub fn new_oriented(
+        parent: &Path,
+        width: u64,
+        height: u64,
+        orientation: Orientation,
+        disk_budget: u64,
+    ) -> io::Result<Self> {
+        if orientation == Orientation::Normal {
+            return Self::new(parent, width, height, disk_budget);
+        }
+        let layout = OrientedLayout::new(width, height, orientation)?;
+        Self::new_with_layout(parent, width, height, disk_budget, Some(layout))
+    }
+
+    /// 元画像の行幅と正立後のディスク寸法を別々に検証して作業領域を確保する。
+    fn new_with_layout(
+        parent: &Path,
+        width: u64,
+        height: u64,
+        disk_budget: u64,
+        oriented: Option<OrientedLayout>,
+    ) -> io::Result<Self> {
         let row = width
             .checked_mul(4)
             .ok_or_else(|| invalid("row overflow"))?;
         if width == 0 || height == 0 || usize::try_from(row).is_err() {
             return Err(invalid("invalid image dimensions"));
         }
-        let bytes = storage_bytes(width, height)?;
+        let (output_width, output_height) =
+            oriented.map_or((width, height), |layout| layout.dimensions());
+        let bytes = storage_bytes(output_width, output_height)?;
         if bytes > disk_budget {
             return Err(invalid("tile image exceeds disk budget"));
         }
@@ -61,7 +99,7 @@ impl Builder {
             .open(path)?;
         file.set_len(bytes)?;
         let row_bytes = row as usize;
-        let batch_limit = (WRITE_BATCH_BYTES / row_bytes).min(EDGE as usize);
+        let batch_limit = Self::batch_limit(row_bytes, oriented.is_some());
         let mut batch = Vec::new();
         if batch_limit > 0 {
             batch
@@ -72,6 +110,7 @@ impl Builder {
             file,
             width,
             height,
+            oriented,
             next_row: 0,
             batch,
             batch_rows: 0,
@@ -80,6 +119,16 @@ impl Builder {
             work,
         })
     }
+    /// 1行の長さから、固定バイト予算に収まる最大64行の帯を決める。
+    fn batch_limit(row_bytes: usize, oriented: bool) -> usize {
+        let budget = if oriented {
+            ORIENTED_BATCH_BYTES
+        } else {
+            WRITE_BATCH_BYTES
+        };
+        (budget / row_bytes).min(EDGE as usize)
+    }
+
     /// ビルダーが所有する作業ディレクトリのパスを返す。
     pub(crate) fn work_dir(&self) -> &Path {
         &self.work.path
@@ -126,7 +175,11 @@ impl Builder {
         self.batch.extend_from_slice(row);
         self.batch_rows += 1;
         self.next_row += 1;
-        if self.batch_rows == self.batch_limit || self.next_row.is_multiple_of(EDGE) {
+        let band_end = self.oriented.map_or_else(
+            || self.next_row.is_multiple_of(EDGE),
+            |layout| layout.is_band_end(self.next_row),
+        );
+        if self.batch_rows == self.batch_limit || band_end {
             if let Err(error) = self.flush_batch(cancel) {
                 self.failed = true;
                 return Err(error);
@@ -141,6 +194,9 @@ impl Builder {
         row: &[u8],
         cancel: Option<&crate::CancelToken>,
     ) -> io::Result<()> {
+        if let Some(layout) = self.oriented {
+            return layout.write_rows(&mut self.file, row, self.next_row, 1, cancel);
+        }
         let mut x = 0;
         while x < self.width {
             if cancel.is_some_and(crate::CancelToken::is_cancelled) {
@@ -167,6 +223,18 @@ impl Builder {
             return Ok(());
         }
         let first_row = self.next_row - self.batch_rows as u64;
+        if let Some(layout) = self.oriented {
+            layout.write_rows(
+                &mut self.file,
+                &self.batch,
+                first_row,
+                self.batch_rows,
+                cancel,
+            )?;
+            self.batch.clear();
+            self.batch_rows = 0;
+            return Ok(());
+        }
         let row_bytes = (self.width * 4) as usize;
         let mut tile = [0u8; CACHE_BYTES];
         let mut x = 0;
@@ -222,12 +290,10 @@ impl Builder {
             return Err(invalid("image has missing rows"));
         }
         self.flush_batch(cancel)?;
-        Ok(TileCachedImage::new(
-            self.file,
-            self.width,
-            self.height,
-            self.work,
-        ))
+        let (width, height) = self
+            .oriented
+            .map_or((self.width, self.height), |layout| layout.dimensions());
+        Ok(TileCachedImage::new(self.file, width, height, self.work))
     }
 }
 
@@ -255,3 +321,6 @@ mod cancellation_tests {
         std::fs::remove_dir(parent).unwrap();
     }
 }
+
+#[cfg(test)]
+mod tests;

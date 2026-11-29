@@ -50,11 +50,17 @@ cargo test --manifest-path renderer/Cargo.toml --workspace --locked
 cargo doc --manifest-path renderer/Cargo.toml --workspace --no-deps --document-private-items --locked
 ```
 
+EXIF方向の合成は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --test orientation --locked` で全64組合せを照合する。
+
+正立済みローダー・色警告の回帰試験は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --test loaded_image --locked`（PNG、Adam7、JPEG、Progressive JPEG、可逆／非可逆WebP、全8方向・両バイト順）。デコーダー内部メタデータ検査は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --lib codecs::inspect --locked`。CLIの描画とサムネイルの方向比較はreleaseビルド後に `python3 tests/integration/orientation_cli.py --renderer renderer/target/release/pictsumu-renderer-cli` を実行する。
+
+正立済みタイルの直接書込みは `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --lib image::tile_cached_image::builder::tests --locked` で、全8方向・端数タイル・帯バッファの上限と分割・I/O失敗を検証できる。
+
 最後のコマンドは内部実装の関数も含む Rustdoc を `renderer/target/doc/` に生成する。モジュール・関数のコメントと型ごとの責務の配置は [Rust レンダラー仕様](docs/renderer.md#23-コードの構成とコメント) を参照。
 
 リサイズ性能の比較は、ローカルの `samples/` を準備して `cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --features sample-benchmarks --bench resize_samples --locked -- --baseline before-resize-optimization` を実行する。最適化前の基準値作成・入力の条件・計測結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
 
-画像のランダム矩形読出しの比較は、`cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --bench get_range --locked` を実行する。実画像は不要で、固定シードの4096×4096 RGBA8画像をメモリと製品タイルで比較する。既定で10,000矩形（幅・高さ各1〜64px）を循環し、各画像を5秒計測する。環境変数 `PICTSUMU_GET_RANGE_SECONDS`（秒）、`PICTSUMU_GET_RANGE_MAX_WIDTH`、`PICTSUMU_GET_RANGE_MAX_HEIGHT` で時間・矩形寸法上限を変更できる。両画像を90度回転した `OrientedImage` として比較する場合は `PICTSUMU_GET_RANGE_ORIENTATION=90 cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --bench get_range --locked`。条件と結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
+画像のランダム矩形読出しの比較は、`cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --bench get_range --locked` を実行する。実画像は不要で、固定シードの4096×4096 RGBA8画像をメモリと製品タイルで比較する。既定で10,000矩形（幅・高さ各1〜64px）を循環し、各画像を5秒計測する。環境変数 `PICTSUMU_GET_RANGE_SECONDS`（秒）、`PICTSUMU_GET_RANGE_MAX_WIDTH`、`PICTSUMU_GET_RANGE_MAX_HEIGHT` で時間・矩形寸法上限を変更できる。両画像を90度回転済みの画素として準備し直接読出しを比較する場合は `PICTSUMU_GET_RANGE_ORIENTATION=90 cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --bench get_range --locked`（回転・生成は計測外）。条件と結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
 
 Linuxでシステムのlibyuvを参考計測する場合は、`mkdir -p test-reports/orientation-optimization` の後、`cc -std=c11 -O3 -Wall -Wextra -Werror renderer/core/benches/get_range_libyuv.c -l:libyuv.so.0 -o test-reports/orientation-optimization/libyuv-bench` と `test-reports/orientation-optimization/libyuv-bench` を実行する。libyuvはこの任意の比較用プログラムにだけ使用し、製品や通常のRustベンチマークの依存には追加していない。
 

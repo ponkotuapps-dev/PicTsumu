@@ -253,13 +253,10 @@ fn single_shot_render_emits_rows_and_rejects_bad_requests() {
         String::from_utf8(result.stdout).unwrap(),
         "Render started\nPROGRESS 1 2\nPROGRESS 2 2\nRender completed\n"
     );
-    let info =
-        pictsumu_renderer_core::codecs::inspect::inspect(fs::File::open(&output).unwrap()).unwrap();
-    assert_eq!((info.size.width(), info.size.height()), (3, 2));
     let mut pixels = [0; 24];
     let file = fs::File::open(&output).unwrap();
-    let mut view =
-        pictsumu_renderer_core::image::load_png_oriented(&file, &dir, 16384, 12, None).unwrap();
+    let mut view = pictsumu_renderer_core::image::load_png(&file, &dir, 16384, 12, None).unwrap();
+    assert_eq!(view.dimensions(), (3, 2));
     view.get_range(
         pictsumu_renderer_core::image::Rect {
             left: 0,
@@ -298,8 +295,7 @@ fn single_shot_render_emits_rows_and_rejects_bad_requests() {
         String::from_utf8_lossy(&result.stderr)
     );
     let file = fs::File::open(&output).unwrap();
-    let mut view =
-        pictsumu_renderer_core::image::load_png_oriented(&file, &dir, 16384, 12, None).unwrap();
+    let mut view = pictsumu_renderer_core::image::load_png(&file, &dir, 16384, 12, None).unwrap();
     let mut pixels = [0; 24];
     view.get_range(
         pictsumu_renderer_core::image::Rect {

@@ -3,10 +3,7 @@
 
 mod support;
 
-use pictsumu_renderer_core::image::{
-    orientation::{Orientation, OrientedImage},
-    Builder, ImageLike, Rect, TileCachedImage,
-};
+use pictsumu_renderer_core::image::{Builder, ImageLike, Orientation, Rect, TileCachedImage};
 use std::{
     hint::black_box,
     time::{Duration, Instant},
@@ -45,19 +42,42 @@ fn setting(name: &str, default: u64, max: u64) -> u64 {
 }
 
 /// すべてのRGBA成分を固定シードで満たす。試験専用の64 MiBの連続画像。
-fn noise_image() -> MemoryImage {
+fn noise_image(orientation: Orientation) -> MemoryImage {
     let mut random = Random(IMAGE_SEED);
     let mut pixels = vec![0; (EDGE * EDGE * 4) as usize];
-    for chunk in pixels.as_chunks_mut::<8>().0 {
-        chunk.copy_from_slice(&random.next().to_le_bytes());
+    match orientation {
+        Orientation::Normal => {
+            for chunk in pixels.as_chunks_mut::<8>().0 {
+                chunk.copy_from_slice(&random.next().to_le_bytes());
+            }
+        }
+        Orientation::Rotate90 => {
+            // 元画像と同一の乱数順で生成し、独立した座標式で正立済みメモリへ配置する。
+            for i in 0..EDGE * EDGE / 2 {
+                let bytes = random.next().to_le_bytes();
+                for j in 0..2 {
+                    let n = i * 2 + j;
+                    let (x, y) = (n % EDGE, n / EDGE);
+                    let at = ((x * EDGE + EDGE - 1 - y) * 4) as usize;
+                    let from = j as usize * 4;
+                    pixels[at..at + 4].copy_from_slice(&bytes[from..from + 4]);
+                }
+            }
+        }
+        _ => unreachable!("unsupported benchmark orientation"),
     }
     MemoryImage::new(EDGE, EDGE, pixels)
 }
 
 /// 元画像の行を製品のBuilderに渡し、同一内容のタイル画像を構築する。
-fn tiled_image(source: &mut impl ImageLike, work: &WorkDir) -> TileCachedImage {
+fn tiled_image(
+    source: &mut impl ImageLike,
+    work: &WorkDir,
+    orientation: Orientation,
+) -> TileCachedImage {
     let (width, height) = source.dimensions();
-    let mut builder = Builder::new(&work.0, width, height, width * height * 4).unwrap();
+    let mut builder =
+        Builder::new_oriented(&work.0, width, height, orientation, width * height * 4).unwrap();
     let mut row = vec![0; (width * 4) as usize];
     for y in 0..height {
         source
@@ -199,23 +219,23 @@ fn main() {
         _ => panic!("PICTSUMU_GET_RANGE_ORIENTATION must be 0 or 90"),
     };
     let work = WorkDir::new("Get-range");
-    let mut memory = noise_image();
-    let mut tiled = tiled_image(&mut memory, &work);
+    let mut source = noise_image(Orientation::Normal);
+    let mut tiled = tiled_image(&mut source, &work, orientation);
+    let mut memory = if orientation == Orientation::Normal {
+        source
+    } else {
+        drop(source);
+        noise_image(orientation)
+    };
     let requests = requests(max_width, max_height);
     let mut buffer = vec![0; (max_width * max_height * 4) as usize];
     let avg_bytes =
         requests.iter().map(|r| r.bytes as u64).sum::<u64>() as f64 / requests.len() as f64;
     println!(
-        "image={EDGE}x{EDGE} RGBA8, image_seed={IMAGE_SEED:#018x}, rect_seed={RECT_SEED:#018x}, requests={}, size=1..={max_width} x 1..={max_height}, mean_bytes={avg_bytes:.2}, duration={seconds}s/backend, orientation={orientation:?}",
+        "image={EDGE}x{EDGE} RGBA8, image_seed={IMAGE_SEED:#018x}, rect_seed={RECT_SEED:#018x}, requests={}, size=1..={max_width} x 1..={max_height}, mean_bytes={avg_bytes:.2}, duration={seconds}s/backend, orientation={orientation:?}, storage=preoriented",
         requests.len()
     );
     let duration = Duration::from_secs(seconds);
-    if orientation == Orientation::Normal {
-        compare(&mut memory, &mut tiled, &requests, &mut buffer, duration);
-    } else {
-        // 回転済み画像を別途生成しない。元画像を座標変換ビューとして直接読む。
-        let mut memory = OrientedImage::new(memory, orientation).unwrap();
-        let mut tiled = OrientedImage::new(tiled, orientation).unwrap();
-        compare(&mut memory, &mut tiled, &requests, &mut buffer, duration);
-    }
+    // 計測は正立済み画素の直接読出しのみ。タイル生成・回転は計測外。
+    compare(&mut memory, &mut tiled, &requests, &mut buffer, duration);
 }

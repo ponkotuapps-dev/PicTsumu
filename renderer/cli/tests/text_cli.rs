@@ -2,7 +2,7 @@
 
 mod support;
 
-use pictsumu_renderer_core::image::{load_png_oriented, Rect};
+use pictsumu_renderer_core::image::{load_png, Rect};
 use serde_json::json;
 use std::{fs, process::Command};
 
@@ -34,7 +34,7 @@ fn text_command_renders_alignment_color_and_reports_invalid_fonts() {
             String::from_utf8_lossy(&result.stderr)
         );
         let mut image =
-            load_png_oriented(&fs::File::open(&output).unwrap(), &dir, 65536, 400, None).unwrap();
+            load_png(&fs::File::open(&output).unwrap(), &dir, 65536, 400, None).unwrap();
         let mut pixels = vec![0; 100 * 60 * 4];
         image
             .get_range(Rect::new(0, 0, 100, 60).unwrap(), &mut pixels)
@@ -75,7 +75,7 @@ fn text_command_renders_alignment_color_and_reports_invalid_fonts() {
         .unwrap()
         .status
         .success());
-    let mut only = load_png_oriented(
+    let mut only = load_png(
         &fs::File::open(&only_text).unwrap(),
         &dir,
         65536,
@@ -143,7 +143,7 @@ fn boxed_text_wraps_aligns_and_clips() {
             String::from_utf8_lossy(&result.stderr)
         );
         let mut image =
-            load_png_oriented(&fs::File::open(&output).unwrap(), &dir, 65536, 400, None).unwrap();
+            load_png(&fs::File::open(&output).unwrap(), &dir, 65536, 400, None).unwrap();
         let mut pixels = vec![0; 80 * 70 * 4];
         image
             .get_range(Rect::new(0, 0, 80, 70).unwrap(), &mut pixels)
@@ -190,7 +190,7 @@ fn boxed_text_wraps_aligns_and_clips() {
         .unwrap()
         .status
         .success());
-    let mut image = load_png_oriented(
+    let mut image = load_png(
         &fs::File::open(&clipped_output).unwrap(),
         &dir,
         65536,

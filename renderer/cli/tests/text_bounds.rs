@@ -45,7 +45,7 @@ fn text_bounds_matches_render_and_reports_errors() {
         .status()
         .unwrap()
         .success());
-    let mut image = pictsumu_renderer_core::image::load_png_oriented(
+    let mut image = pictsumu_renderer_core::image::load_png(
         &fs::File::open(rendered).unwrap(),
         &dir,
         65536,

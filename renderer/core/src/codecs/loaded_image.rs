@@ -1,43 +1,50 @@
-//! デコード済み画像と EXIF 正立ビューの選択、入力形式の振り分け。
+//! 正立済みタイル画像と元のEXIF方向の保持、入力形式の振り分け。
 
-use crate::image::Orientation;
-use crate::image::{ImageLike, OrientedImage, Rect, TileCachedImage};
+use crate::image::{ImageLike, Orientation, Rect, TileCachedImage};
 use std::{io, path::Path};
 
-/// EXIF の向きを適用した座標で画素を読み出せるデコード済み画像。
-pub enum LoadedImage {
-    /// 変換不要のため、タイルストアから直接読み出す。
-    Original(TileCachedImage),
-    /// 領域読出し時に EXIF の座標変換を適用する。
-    Oriented(OrientedImage<TileCachedImage>),
+/// デコード時にEXIF方向を適用済みのタイル画像。
+pub struct LoadedImage {
+    /// 正立後の座標で格納された画素。読出し時に向き補正しない。
+    image: TileCachedImage,
+    /// 元画像のEXIF方向。指定がなければNormal。
+    original_orientation: Orientation,
+    /// 元ファイルの色メタデータをロード時に検査した結果。
+    color_warnings: Vec<&'static str>,
 }
 
 impl LoadedImage {
-    /// 正立なら元画像を、それ以外なら EXIF 座標変換を行うビューを返す。
-    pub(crate) fn from_orientation(
-        source: TileCachedImage,
-        orientation: Orientation,
-    ) -> io::Result<Self> {
-        match orientation {
-            Orientation::Normal => Ok(Self::Original(source)),
-            _ => Ok(Self::Oriented(OrientedImage::new(source, orientation)?)),
+    /// 正立済みとして構築したタイル画像を、元のEXIF方向と共に保持する。
+    pub(crate) fn from_oriented(
+        image: TileCachedImage,
+        original_orientation: Orientation,
+        color_warnings: Vec<&'static str>,
+    ) -> Self {
+        Self {
+            image,
+            original_orientation,
+            color_warnings,
         }
+    }
+
+    /// ロード時に検査した色メタデータの警告を返す。
+    pub fn color_warnings(&self) -> &[&'static str] {
+        &self.color_warnings
+    }
+
+    /// 元画像のEXIF方向を返す。画素には適用済みなので再適用しない。
+    pub fn original_orientation(&self) -> Orientation {
+        self.original_orientation
     }
 
     /// EXIF の向きを適用した後の幅と高さを返す。
     pub fn dimensions(&self) -> (u64, u64) {
-        match self {
-            Self::Original(image) => image.dimensions(),
-            Self::Oriented(image) => image.dimensions(),
-        }
+        self.image.dimensions()
     }
 
-    /// 正立後の座標で矩形を読み出す。バッファの条件は [`ImageLike`] に従う。
+    /// 正立後の矩形をタイル画像から直接読み出す。バッファの条件は[`ImageLike`]に従う。
     pub fn get_range(&mut self, range: Rect, output: &mut [u8]) -> io::Result<()> {
-        match self {
-            Self::Original(image) => image.get_range(range, output),
-            Self::Oriented(image) => image.get_range(range, output),
-        }
+        self.image.get_range(range, output)
     }
 }
 
@@ -46,6 +53,10 @@ impl ImageLike for LoadedImage {
     fn dimensions(&self) -> (u64, u64) {
         LoadedImage::dimensions(self)
     }
+    /// ロード時に取得済みの警告を返す。
+    fn color_warnings(&self) -> &[&'static str] {
+        LoadedImage::color_warnings(self)
+    }
     /// 指定矩形の RGBA8 画素を行順に出力バッファへ書き込む。
     fn get_range(&mut self, range: Rect, output: &mut [u8]) -> io::Result<()> {
         LoadedImage::get_range(self, range, output)
@@ -53,7 +64,7 @@ impl ImageLike for LoadedImage {
 }
 
 #[cfg(any(unix, windows))]
-use super::{load_jpeg_oriented, load_png_oriented};
+use super::{load_jpeg, load_png};
 
 /// ファイル内容でデコーダーを選び、EXIF 正立後の画像を返す。
 ///
@@ -89,9 +100,9 @@ pub fn load_any_image(
         }
     }
     if count >= 8 && header[..8] == *b"\x89PNG\r\n\x1a\n" {
-        load_png_oriented(input, parent, disk_budget, row_budget, cancel)
+        load_png(input, parent, disk_budget, row_budget, cancel)
     } else if count >= 2 && header[..2] == [0xff, 0xd8] {
-        load_jpeg_oriented(input, parent, disk_budget, row_budget, cancel)
+        load_jpeg(input, parent, disk_budget, row_budget, cancel)
     } else if count >= 12 && &header[..4] == b"RIFF" && &header[8..12] == b"WEBP" {
         crate::codecs::load_webp::load(input, parent, disk_budget, row_budget, cancel)
     } else {
@@ -104,15 +115,15 @@ pub fn load_any_image(
 
 #[cfg(test)]
 mod tests {
-    //! EXIF 正立時の元画像と座標変換ビューの使い分けを検証する。
+    //! 正立済みタイル画像の直接読出しと元の方向の保持を検証する。
     use super::LoadedImage;
     use crate::image::Orientation as E;
     use crate::image::{Builder, Rect};
     use std::fs;
 
-    /// Test case: Normal uses source and other orientations use views.
+    /// 全方向で正立済みタイル画像を直接読み、元のEXIF方向を保持する。
     #[test]
-    fn normal_uses_source_and_other_orientations_use_views() {
+    fn loaded_image_retains_orientation_and_reads_preoriented_tiles() {
         let parent = std::env::temp_dir().join(format!("pictsumu-loaded-{}", std::process::id()));
         fs::create_dir(&parent).unwrap();
         for (orientation, expected) in [
@@ -125,18 +136,15 @@ mod tests {
             (E::Transverse, "fcebda"),
             (E::Rotate270, "cfbead"),
         ] {
-            let mut builder = Builder::new(&parent, 3, 2, 16384).unwrap();
+            let mut builder = Builder::new_oriented(&parent, 3, 2, orientation, 16384).unwrap();
             for row in [b"abc", b"def"] {
                 builder
                     .push_row(&row.iter().flat_map(|&v| [v, 0, 0, 255]).collect::<Vec<_>>())
                     .unwrap();
             }
             let mut image =
-                LoadedImage::from_orientation(builder.finish().unwrap(), orientation).unwrap();
-            assert_eq!(
-                matches!(&image, LoadedImage::Original(_)),
-                orientation == E::Normal
-            );
+                LoadedImage::from_oriented(builder.finish().unwrap(), orientation, Vec::new());
+            assert_eq!(image.original_orientation(), orientation);
             let (width, height) = image.dimensions();
             let mut pixels = [0; 24];
             image

@@ -8,7 +8,7 @@ use crate::image::{Builder, LoadedImage};
 use crate::CancelToken;
 use std::{fs::File, io, path::Path};
 
-/// WebP を行単位でタイルへ渡し、EXIF の向きを適用した画像を返す。
+/// WebP を行単位で正立後のタイルへ渡し、元のEXIF方向を保持した画像を返す。
 ///
 /// `disk_budget` は中間 RGBA 画素、`row_budget` は 1 行の上限を表す。
 /// 入力は呼出し終了まで変更してはならない。mutex の待機中および
@@ -28,13 +28,24 @@ pub(crate) fn load(
             "source row exceeds decode budget",
         ));
     }
-    let mut builder = Builder::new(parent, u64::from(width), u64::from(height), disk_budget)?;
+    let warnings = super::color::webp_warnings(input, header.exif_color, cancel)?;
+    let mut builder = Builder::new_oriented(
+        parent,
+        u64::from(width),
+        u64::from(height),
+        orientation,
+        disk_budget,
+    )?;
     // Cancellation must work while waiting for another WebP decode.
     let guard = crate::codecs::webp_sync::lock(cancel)?;
     let result = crate::codecs::decode_webp_to_tiles(input, &mut builder, width, height, cancel);
     drop(guard);
     result?;
-    LoadedImage::from_orientation(builder.finish_cancelable(cancel)?, orientation)
+    Ok(LoadedImage::from_oriented(
+        builder.finish_cancelable(cancel)?,
+        orientation,
+        warnings,
+    ))
 }
 
 #[cfg(test)]
