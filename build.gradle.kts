@@ -65,7 +65,7 @@ tasks.register("deploy") {
     description = "Copy host Fat JARs and renderer to the project root when contents differ."
     dependsOn("buildLocalArtifacts")
     doLast {
-        val desktopJars = fileTree("appJvm/build/compose/jars").matching { include("appJvm-$localOs-$localArch-*.jar") }.files
+        val desktopJars = fileTree("appJvm/build/compose/jars").matching { include("PicTsumu-$localOs-$localArch-*.jar") }.files
         check(desktopJars.size == 1) { "Expected one Desktop uber JAR, found: $desktopJars" }
         val artifacts = listOf(
             desktopJars.single() to file("picTsumu-$localOs-$localArch.jar"),

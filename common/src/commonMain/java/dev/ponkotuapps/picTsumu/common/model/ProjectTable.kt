@@ -99,7 +99,9 @@ data class ProjectTable(
     @Serializable
     data class SizeLimit(val mode: LimitMode = LimitMode.NONE, val value: Long? = null)
     /** 保存する画像の符号化形式。 */
-    enum class OutputFormat { PNG, JPEG, WEBP }
+    enum class OutputFormat(val defaultEncodingValue: Int, val encodingRange: IntRange) {
+        PNG(6, 0..9), JPEG(92, 1..100), WEBP(85, 0..100),
+    }
     /** 出力画像全体の背景、余白、形式、保存先に関する設定。
      * @property outer 外枠の幅。
      * @property horizontalGap セル間の水平間隔。
@@ -110,7 +112,7 @@ data class ProjectTable(
      * @property jpegQuality JPEG 品質。
      * @property nameTemplate 出力ファイル名のテンプレート。
      * @property webpQuality WebP 品質。
-     * @property pngCompressionLevel PNG 圧縮レベル。null は既定値。
+     * @property pngCompressionLevel PNG 圧縮レベル。旧設定のnullは既定値6として扱う。
      * @property outerFrameArgb 外枠の色。
      * @property innerFrame 内側の枠の幅。
      * @property innerFrameArgb 内側の枠の色。
@@ -120,8 +122,8 @@ data class ProjectTable(
     data class OutputSettings(
         val outer: Padding = Padding(), val horizontalGap: Long = 0, val verticalGap: Long = 0,
         val backgroundArgb: Long = 0, val sizeLimit: SizeLimit = SizeLimit(),
-        val format: OutputFormat = OutputFormat.PNG, val jpegQuality: Int = 92, val nameTemplate: String = "PicTsumu",
-        val webpQuality: Int = 85, val pngCompressionLevel: Int? = null,
+        val format: OutputFormat = OutputFormat.PNG, val jpegQuality: Int = OutputFormat.JPEG.defaultEncodingValue, val nameTemplate: String = "PicTsumu",
+        val webpQuality: Int = OutputFormat.WEBP.defaultEncodingValue, val pngCompressionLevel: Int? = OutputFormat.PNG.defaultEncodingValue,
         val outerFrameArgb: Long = 0,
         val innerFrame: Padding = Padding(),
         val innerFrameArgb: Long = 0,

@@ -1,4 +1,4 @@
-package dev.ponkotuapps.picTsumu.common.ui
+package dev.ponkotuapps.picTsumu.common.ui.table
 
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry

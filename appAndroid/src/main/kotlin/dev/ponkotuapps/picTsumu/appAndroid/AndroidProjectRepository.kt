@@ -12,6 +12,7 @@ import dev.ponkotuapps.picTsumu.common.model.insertImage
 import dev.ponkotuapps.picTsumu.common.model.patchImageSettings
 import dev.ponkotuapps.picTsumu.common.model.prepareMerge
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
+import dev.ponkotuapps.picTsumu.common.model.swapImages
 import dev.ponkotuapps.picTsumu.common.model.removeImage
 import dev.ponkotuapps.picTsumu.common.model.removeImages
 import dev.ponkotuapps.picTsumu.common.model.resetImageSettings
@@ -180,6 +181,7 @@ internal class AndroidProjectRepository(
         input: InputStream, maxBytes: Long, x: Int, y: Int,
         onBytesCopied: (Long) -> Unit = {}, isCancelled: () -> Boolean = { false },
         control: AndroidImportControl? = null, onCopyFinished: (Long) -> Unit = {},
+        onThumbnailProgress: (Long, Long) -> Unit = { _, _ -> },
     ): ProjectTable {
         val before = load()
         val imageSettings = preferences?.defaultImageSettings() ?: ProjectTable.ImageSettings()
@@ -213,7 +215,7 @@ internal class AndroidProjectRepository(
                         AndroidThumbnail.generate(
                             request.absolutePath, handle,
                             object : NativeBridge.Events {
-                                override fun onProgress(row: Long, total: Long) = Unit
+                                override fun onProgress(row: Long, total: Long) = onThumbnailProgress(row, total)
                                 override fun onWarning(message: String) {
                                     require(warnings.size < ProjectTable.MAX_WARNINGS_PER_IMAGE && message.isNotEmpty() && message.length <= ProjectTable.MAX_WARNING_LENGTH) { "too many or oversized image warnings" }
                                     warnings.add(message)
@@ -444,6 +446,16 @@ internal class AndroidProjectRepository(
         val updated = before.prepareMove(selected, target).apply()
         store.save(updated)
         cleanupUnreferenced(before, updated)
+        return updated.detached()
+    }
+
+    /** 画像だけを交換し、参照集合と描画設定を維持する。 */
+    @Synchronized
+    fun swapImages(first: ProjectTable.Point, second: ProjectTable.Point, expected: ProjectTable): ProjectTable {
+        val before = load()
+        ensureSameContent(before, expected)
+        val updated = before.swapImages(first, second)
+        store.save(updated)
         return updated.detached()
     }
 

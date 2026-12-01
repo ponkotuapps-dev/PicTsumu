@@ -2,10 +2,13 @@ package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.util.EmptyScope
+import dev.ponkotuapps.picTsumu.common.ui.save.PreviewRequestKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -76,7 +79,7 @@ enum class BusyReason {
 enum class LoadStatus { LOADING, READY, FAILED }
 
 /** Errors that must remain visible when a platform screen is recreated. */
-enum class OperationError { SAVE_NAME, PICKER, LOAD, REMOVE, MOVE, MERGE, RESET, CELL_SETTINGS, GRID_EDIT, SHARE_INVALID, SHARE_BUSY }
+enum class OperationError { SAVE_NAME, PICKER, LOAD, REMOVE, MOVE, SWAP, MERGE, RESET, CELL_SETTINGS, GRID_EDIT, SHARE_INVALID, SHARE_BUSY }
 
 /**
  * 編集画面とその派生表示に必要な状態を、一貫した値として保持する。
@@ -87,11 +90,13 @@ enum class OperationError { SAVE_NAME, PICKER, LOAD, REMOVE, MOVE, MERGE, RESET,
  * @property outputName 空文字も含めて保持するファイル名の下書き。
  * @property outputFolder 不正な値も含めて保持する Android 保存先の下書き。
  * @property selecting 複数選択モードを表示中かどうか。
- * @property selectedCells 選択中セルの代表座標。
+ * @property selectedCells 選択中の全セル座標（結合セルは内部全体）。
  * @property loadStatus プロジェクト読込みの状態。
  * @property loadProjectKey プロセス内で読込みを受け付けたプロジェクトの識別子。
+ * @property previewRequestKey 最後に受け付けたプレビューの入力と生成上限。
  * @property previewImage 最後に生成したプレビュー画像。
  * @property previewLoading プレビューを生成中かどうか。
+ * @property previewProgress プレビューの行進捗（総行数到達時は後処理中）。
  * @property previewError プレビュー失敗時の詳細。
  * @property temporaryWorkBytes 確認済みの一時領域の使用量。
  * @property operationError 画面の再生成後も表示する操作エラー。
@@ -108,8 +113,10 @@ data class EditorSnapshot(
     val selectedCells: Set<ProjectTable.Point> = emptySet(),
     val loadStatus: LoadStatus = LoadStatus.READY,
     internal val loadProjectKey: String? = null,
+    val previewRequestKey: PreviewRequestKey? = null,
     val previewImage: ImageBitmap? = null,
     val previewLoading: Boolean = false,
+    val previewProgress: Pair<Long, Long>? = null,
     val previewError: String? = null,
     val temporaryWorkBytes: Long? = null,
     val operationError: OperationError? = null,
@@ -118,6 +125,17 @@ data class EditorSnapshot(
 ) {
     /** 編集を禁止する操作が一つでもあるかどうか。 */
     val isBusy get() = busyReason != BusyReason.IDLE
+
+    /** 保存先・名前・エンコード設定は固定品質プレビューの描画入力に影響しない。 */
+    val canEditOutputMetadata get() = loadStatus == LoadStatus.READY &&
+        (busyReason == BusyReason.IDLE || busyReason == BusyReason.PREVIEW)
+
+    /** プレビュー中は出力形式と圧縮品質だけを変更できる。 */
+    fun canChangeOutputSettings(value: ProjectTable.OutputSettings): Boolean =
+        canEditOutputMetadata && (!isBusy || table.output.copy(
+            format = value.format, jpegQuality = value.jpegQuality, webpQuality = value.webpQuality,
+            pngCompressionLevel = value.pngCompressionLevel,
+        ) == value)
 }
 
 /** 直列キューに投入する処理の種類。 */
@@ -241,7 +259,7 @@ class PicTsumuUiState(
     var previewLoading: Boolean
         get() = snapshot.value.previewLoading
         set(value) {
-            mutableSnapshot.update { it.copy(previewLoading = value) }
+            mutableSnapshot.update { it.copy(previewLoading = value, previewProgress = null) }
         }
 
     /** プレビュー生成の失敗理由。 */
@@ -371,6 +389,26 @@ class PicTsumuUiState(
     fun enqueueBusy(queueItemType: QueueItemType, busyReason: BusyReason, onDiscard: () -> Unit = {}, block: suspend () -> Unit): Boolean =
         enqueueReserved(queueItemType, busyReason, prepare = { it }, onRelease = {}, onDiscard = onDiscard, block = block)
 
+    /** プレビューの識別子とbusyを同時に予約し、同じ入力の成功済み画像を再利用する。 */
+    fun enqueuePreview(
+        table: ProjectTable, width: Int, height: Int, options: LayoutOptions = LayoutOptions(),
+        maxPixels: Long = DEFAULT_PREVIEW_MAX_PIXELS, onDiscard: () -> Unit = {}, block: suspend () -> Unit,
+    ): Boolean {
+        val key = PreviewRequestKey.create(table, width, height, options, maxPixels)
+        return enqueueReserved(
+            QueueItemType.PREVIEW, BusyReason.PREVIEW,
+            prepare = { current ->
+                if (current.loadStatus != LoadStatus.READY || current.table != table || table.cells.isEmpty() ||
+                    (current.previewRequestKey == key && current.previewImage != null && current.previewError == null)) null
+                else current.copy(previewRequestKey = key, previewImage = null, previewError = null,
+                    previewLoading = true, previewProgress = null)
+            },
+            onRelease = { previewLoading = false },
+            onDiscard = onDiscard,
+            block = block,
+        )
+    }
+
     /** ピッカーの busy 予約を解除せず、後続処理へ原子的に引き継ぐ。 */
     fun enqueueBusyFrom(
         queueItemType: QueueItemType,
@@ -498,7 +536,7 @@ class PicTsumuUiState(
         mutableSnapshot.update { it.copy(selectedCells = emptySet(), selecting = false) }
     }
 
-    /** 指定セルの選択を切り替え、結合セルは代表座標で扱う。 */
+    /** 指定セルの選択を切り替え、結合セルは内部全体を一度に切り替える。 */
     fun toggleSelection(x: Int, y: Int) {
         mutableSnapshot.update {
             checkEditable(it)
@@ -507,7 +545,17 @@ class PicTsumuUiState(
             val merge =
                 it.table.merges.firstOrNull { merge -> x in merge.left..merge.right && y in merge.top..merge.bottom }
             val point = if (merge == null) ProjectTable.Point(x, y) else ProjectTable.Point(merge.left, merge.top)
-            it.copy(selectedCells = if (point in it.selectedCells) it.selectedCells - point else it.selectedCells + point)
+            val deselect = point in it.selectedCells
+            val selected = it.selectedCells.toMutableSet()
+            if (merge == null) {
+                if (deselect) selected.remove(point) else selected.add(point)
+            } else {
+                for (row in merge.top..merge.bottom) for (column in merge.left..merge.right) {
+                    val member = ProjectTable.Point(column, row)
+                    if (deselect) selected.remove(member) else selected.add(member)
+                }
+            }
+            it.copy(selectedCells = selected)
         }
     }
 
@@ -543,7 +591,7 @@ class PicTsumuUiState(
     fun updateOutputName(value: String) {
         require(value.length <= 1024 && '\u0000' !in value)
         mutableSnapshot.update {
-            checkEditable(it)
+            check(it.canEditOutputMetadata) { "output name is unavailable" }
             val table = if (value.isNotEmpty()) {
                 val output = it.table.output.copy(nameTemplate = value).also { output -> output.validate() }
                 it.table.copy(output = output)
@@ -556,7 +604,7 @@ class PicTsumuUiState(
     fun updateOutputFolder(value: String) {
         require(value.length <= 1024 && '\u0000' !in value)
         mutableSnapshot.update {
-            checkEditable(it); it.copy(
+            check(it.canEditOutputMetadata) { "output folder is unavailable" }; it.copy(
             outputFolder = value,
             table = if (validAndroidOutputFolder(value)) it.table.copy(
                 output = it.table.output.copy(
@@ -570,7 +618,10 @@ class PicTsumuUiState(
     /** 検証済みの出力設定を確定表に反映する。 */
     fun updateOutputSettings(value: ProjectTable.OutputSettings) {
         value.validate()
-        mutableSnapshot.update { checkEditable(it); it.copy(table = it.table.copy(output = value)) }
+        mutableSnapshot.update {
+            check(it.canChangeOutputSettings(value)) { "output settings are unavailable" }
+            it.copy(table = it.table.copy(output = value))
+        }
     }
 
     /** 読込み画面へ切り替え、表示用の表と選択・プレビューを初期化する。 */
@@ -595,8 +646,10 @@ class PicTsumuUiState(
                 outputFolder = empty.output.androidRelativeFolder,
                 selecting = false,
                 selectedCells = emptySet(),
+                previewRequestKey = null,
                 previewImage = null,
                 previewLoading = false,
+                previewProgress = null,
                 previewError = null,
                 temporaryWorkBytes = null,
             )
@@ -640,6 +693,11 @@ class PicTsumuUiState(
     /** 保存の進捗とログを初期化し、進行中にする。 */
     fun beginSave() {
         mutableSaveProgress.value = SaveProgress(running = true)
+    }
+
+    /** 実行中のプレビューだけに行進捗を反映する。 */
+    fun reportPreviewProgress(row: Long, total: Long) {
+        mutableSnapshot.update { if (it.previewLoading) it.copy(previewProgress = row to total) else it }
     }
 
     /** 保存中なら最終出力行と総行数を更新する。 */

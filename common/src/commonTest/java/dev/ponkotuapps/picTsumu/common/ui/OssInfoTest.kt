@@ -1,5 +1,6 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
+import dev.ponkotuapps.picTsumu.common.ui.dialog.parseOssCatalog
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 

@@ -218,8 +218,8 @@ class DesktopRender internal constructor(private val executable: Path, private v
     internal fun recoverOutputRecords(directory: Path): Job =
         startCommand(if (windows) "__recover-output-records" else "__inspect-output-records", directory)
     /** JSON 要求を標準入力で渡して描画を開始する。 */
-    internal fun startJson(json: String, previewLock: Path? = null, trackOutput: Boolean = false): Job =
-        startCommand("render", Path.of("-"), json.toByteArray(StandardCharsets.UTF_8), previewLock, trackOutput)
+    internal fun startJson(json: String, previewLock: Path? = null, trackOutput: Boolean = false, onProgress: (Progress) -> Unit = {}): Job =
+        startCommand("render", Path.of("-"), json.toByteArray(StandardCharsets.UTF_8), previewLock, trackOutput, onProgress)
     /** JSON 要求を標準入力で渡してサムネイル生成を開始する。 */
     internal fun startThumbnailJson(json: String, onProgress: (Progress) -> Unit = {}): Job =
         startCommand("thumbnail", Path.of("-"), json.toByteArray(StandardCharsets.UTF_8), onProgress = onProgress)

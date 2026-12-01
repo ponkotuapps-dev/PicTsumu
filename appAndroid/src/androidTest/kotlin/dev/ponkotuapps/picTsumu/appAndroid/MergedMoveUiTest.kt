@@ -58,7 +58,7 @@ class MergedMoveUiTest : PlatformFreeSpec() {
                     awaitState { it.loadedUiState?.let { state -> !state.isBusy && state.table == original } == true }
                     click("Select cells", "セルを選択")
                     tapCell(1, 1)
-                    awaitState { it.loadedUiState?.selectedCells == setOf(ProjectTable.Point(0, 0)) }
+                    awaitState { it.loadedUiState?.selectedCells == setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)) }
                     click("Selection actions", "選択したセルの操作")
                     click("Move", "移動")
                     tapCell(2, 1)

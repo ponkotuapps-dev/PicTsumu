@@ -20,6 +20,7 @@ import dev.ponkotuapps.picTsumu.common.model.GridEdit
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.previewPlan
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.db.SaveFailure
@@ -139,13 +140,15 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
 
     /** 保存先選択を予約し、選択失敗時も通知して予約を解除する。 */
     fun chooseDestination(action: () -> Unit) {
-        if (!beginDestinationSelection()) return
+        // Swingの保存先選択はモーダルで、プレビューのbusy予約を上書きしない。
+        val duringPreview = !closing && uiState.busyReason == BusyReason.PREVIEW
+        if (!duringPreview && !beginDestinationSelection()) return
         try {
             action()
         } catch (failure: Exception) {
             pickerFailed(failure, destination = true)
         } finally {
-            endDestinationSelection()
+            if (!duringPreview) endDestinationSelection()
         }
     }
 
@@ -283,6 +286,7 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
 
     fun editOutputName(value: String) {
         val state = editor ?: return
+        if (!state.snapshot.value.canEditOutputMetadata) return
         state.updateOutputName(value)
         if (value.isNotEmpty()) {
             persistOutputSettings(state.table.detached(), Res.string.save_name_failed)
@@ -291,7 +295,7 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
 
     fun editOutputSettings(value: ProjectTable.OutputSettings) {
         val state = editor ?: return
-        if (state.isBusy) return
+        if (!state.snapshot.value.canChangeOutputSettings(value)) return
         state.updateOutputSettings(value)
         persistOutputSettings(state.table.detached(), Res.string.save_failed)
     }
@@ -527,6 +531,10 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
     fun moveCells(selected: Set<ProjectTable.Point>, target: ProjectTable.Point, expected: ProjectTable) =
         editTable(Res.string.move_failed, cleanup = true) { repository.moveCells(selected, target, expected) }
 
+    /** 画像だけを交換し、セル設定を維持する。 */
+    fun swapImages(first: ProjectTable.Point, second: ProjectTable.Point, expected: ProjectTable) =
+        editTable(Res.string.swap_failed) { repository.swapImages(first, second, expected) }
+
     /** 選択範囲を結合し、不要になった管理ファイルを回収する。 */
     fun mergeCells(selected: Set<ProjectTable.Point>, expected: ProjectTable) =
         editTable(Res.string.merge_failed, cleanup = true) { repository.mergeCells(selected, expected) }
@@ -558,20 +566,19 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
         if (state.isBusy || state.table.cells.isEmpty()) return
         val table = state.table.detached()
         val options = preferences?.layoutOptions() ?: LayoutOptions()
-        previewImage = null
-        previewError = null
-        previewLoading = true
-        val accepted = state.enqueueBusy(QueueItemType.PREVIEW, BusyReason.PREVIEW, onDiscard = {
+        val maxPixels = preferences?.previewMaxPixels?.value?.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS
+        state.enqueuePreview(table, width, height, options, maxPixels, onDiscard = {
             previewError = message(Res.string.operation_cancelled)
-            previewLoading = false
         }) {
             try {
                 previewImage = withContext(ioDispatcher) {
                     DesktopPreviewWork.create(root).use { work ->
                         val directory = work.directory
                         val output = directory.resolve("preview.webp")
-                        val request = TableLayout.previewPlan(table, output.toAbsolutePath().toString(), directory.toAbsolutePath().toString(), width, height, options).toJson()
-                        val result = renderer.startJson(request, work.marker.toAbsolutePath()).await()
+                        val request = TableLayout.previewPlan(table, output.toAbsolutePath().toString(), directory.toAbsolutePath().toString(), width, height, options, maxPixels).toJson()
+                        val result = renderer.startJson(request, work.marker.toAbsolutePath(), onProgress = { progress ->
+                            state.reportPreviewProgress(progress.row, progress.total)
+                        }).await()
                         if (result.exitCode != 0) throw IOException(result.log)
                         org.jetbrains.skia.Image.makeFromEncoded(Files.readAllBytes(output)).toComposeImageBitmap()
                     }
@@ -579,11 +586,8 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
             } catch (failure: Throwable) {
                 reportFailure(failure)
                 previewError = failure.message ?: failure.toString()
-            } finally {
-                previewLoading = false
             }
         }
-        if (!accepted) previewLoading = false
     }
 
     fun save(directory: Path) {

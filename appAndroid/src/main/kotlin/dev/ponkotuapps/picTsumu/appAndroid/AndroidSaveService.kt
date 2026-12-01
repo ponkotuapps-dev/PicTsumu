@@ -22,6 +22,7 @@ import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.util.koin
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import dev.ponkotuapps.picTsumu.common.ui.isPostProcessing
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.ui.SavedOutput
@@ -216,9 +217,10 @@ internal class AndroidSaveService : Service() {
                         override fun onProgress(row: Long, total: Long) {
                             AndroidSaveJob.progress(row, total)
                             val now = SystemClock.elapsedRealtime()
-                            if (now - lastUpdate >= 500) {
+                            val postProcessing = isPostProcessing(row, total)
+                            if (postProcessing || now - lastUpdate >= 500) {
                                 lastUpdate = now
-                                runCatching { notifications.notify(NOTIFICATION_ID, notification(text(Res.string.processing_progress, row.toString(), total.toString()), row, total, true)) }
+                                runCatching { notifications.notify(NOTIFICATION_ID, notification(if (postProcessing) text(Res.string.processing_postprocess) else text(Res.string.processing_progress, row.toString(), total.toString()), row, total, true)) }
                                     .onFailure(::reportSaveException)
                             }
                         }
@@ -283,7 +285,7 @@ internal class AndroidSaveService : Service() {
         val builder = Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("PicTsumu")
             .setContentText(message).setContentIntent(intent).setOngoing(ongoing)
             .setAutoCancel(!ongoing)
-        if (ongoing) builder.setProgress(1000, if (total > 0) ((row.coerceIn(0, total).toDouble() / total) * 1000).toInt() else 0, total <= 0)
+        if (ongoing) builder.setProgress(1000, if (total > 0) ((row.coerceIn(0, total).toDouble() / total) * 1000).toInt() else 0, total <= 0 || isPostProcessing(row, total))
         return builder.build()
     }
 

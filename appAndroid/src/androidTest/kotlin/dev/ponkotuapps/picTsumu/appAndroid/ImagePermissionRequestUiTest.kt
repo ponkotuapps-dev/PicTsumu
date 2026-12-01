@@ -33,7 +33,7 @@ class ImagePermissionRequestUiTest : FreeSpec({
                 }
                 fun click(vararg labels: String) {
                     await(labels.joinToString()) {
-                        var node = all().firstOrNull { it.isVisibleToUser && it.text?.toString() in labels }
+                        var node = all().firstOrNull { it.isVisibleToUser && (it.text?.toString() in labels || it.contentDescription?.toString() in labels) }
                         while (node != null && !node.isClickable) node = node.parent
                         if (node != null) node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                         else { all().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); false }

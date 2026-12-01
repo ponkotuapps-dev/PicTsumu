@@ -3,8 +3,10 @@ package dev.ponkotuapps.picTsumu.common.pref
 import dev.ponkotuapps.picTsumu.common.archive.ArchiveManifest
 import dev.ponkotuapps.picTsumu.common.model.ImageFileFormat
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.choose_image
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
@@ -19,6 +21,8 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_column_width
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_row_height
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_size_desc
+import dev.ponkotuapps.picTsumu.common.resources.pref_preview_max_pixels
+import dev.ponkotuapps.picTsumu.common.resources.pref_preview_max_pixels_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_jpeg_quality
 import dev.ponkotuapps.picTsumu.common.resources.pref_jpeg_quality_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_language
@@ -26,6 +30,7 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_language_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_output_format
 import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression
 import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression_desc
+import dev.ponkotuapps.picTsumu.common.resources.pref_ui_scale
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme
 import dev.ponkotuapps.picTsumu.common.resources.pref_usage_statistics
 import dev.ponkotuapps.picTsumu.common.resources.pref_webp_quality
@@ -36,6 +41,11 @@ import dev.ponkotuapps.picTsumu.common.util.koin
 /** Language and appearance choices; System follows the device setting. */
 enum class AppLanguage { System, English, Japanese }
 enum class AppTheme { System, Light, Dark }
+
+/** Desktopの絶対UI倍率。SystemはJVMの自動判定・外部指定を維持する。 */
+enum class DesktopUiScale(val percent: Int?) {
+    System(null), Scale100(100), Scale200(200), Scale300(300),
+}
 
 /** Application preferences and defaults copied into newly added image cells. */
 class AppPref(private val store: PrefStore) {
@@ -54,6 +64,17 @@ class AppPref(private val store: PrefStore) {
         defaultValue = AppTheme.System,
         titleId = Res.string.pref_theme,
     )
+    /** JVMの描画倍率。Desktop起動時に適用する。 */
+    val desktopUiScale = store.enumPref(
+        key = "desktopUiScale",
+        defaultValue = DesktopUiScale.System,
+        titleId = Res.string.pref_ui_scale,
+    )
+    /** Last directory containing an image approved in the Desktop image picker. */
+    val desktopInputFolder = store.nullableStringPref(
+        key = "desktopInputFolder",
+        titleId = Res.string.choose_image,
+    )
     /** Last desktop destination; Android keeps its Pictures-relative path in the project. */
     val desktopOutputFolder = store.nullableStringPref(
         key = "desktopOutputFolder",
@@ -70,6 +91,12 @@ class AppPref(private val store: PrefStore) {
         defaultValue = 0,
         titleId = Res.string.pref_empty_column_width,
         descId = Res.string.pref_empty_size_desc,
+    )
+    val previewMaxPixels = store.longPref(
+        key = "previewMaxPixels",
+        defaultValue = DEFAULT_PREVIEW_MAX_PIXELS,
+        titleId = Res.string.pref_preview_max_pixels,
+        descId = Res.string.pref_preview_max_pixels_desc,
     )
     val sendUsageStatistics = store.booleanPref(
         key = "sendUsageStatistics",
@@ -130,19 +157,19 @@ class AppPref(private val store: PrefStore) {
     )
     val outImageQuality = store.intPref(
         key = "outImageQuality",
-        defaultValue = 92,
+        defaultValue = ProjectTable.OutputFormat.JPEG.defaultEncodingValue,
         titleId = Res.string.pref_jpeg_quality,
         descId = Res.string.pref_jpeg_quality_desc,
     )
     val outWebpQuality = store.intPref(
         key = "outWebpQuality",
-        defaultValue = 85,
+        defaultValue = ProjectTable.OutputFormat.WEBP.defaultEncodingValue,
         titleId = Res.string.pref_webp_quality,
         descId = Res.string.pref_webp_quality_desc,
     )
-    val outPngCompression = store.nullableIntPref(
+    val outPngCompression = store.intPref(
         key = "outPngCompression",
-        defaultValue = null,
+        defaultValue = ProjectTable.OutputFormat.PNG.defaultEncodingValue,
         titleId = Res.string.pref_png_compression,
         descId = Res.string.pref_png_compression_desc,
     )
@@ -173,6 +200,15 @@ class AppPref(private val store: PrefStore) {
             set(cellBackgroundArgb.key, cellBackgroundArgb.encode(settings.backgroundArgb))
             set(cellSizeLimitMode.key, cellSizeLimitMode.encode(settings.sizeLimit.mode))
             set(cellSizeLimitValue.key, cellSizeLimitValue.encode(settings.sizeLimit.value))
+        }
+    }
+
+    /** 空セルの論理寸法を同時に確定し、片方だけ変更された状態を公開しない。 */
+    fun setEmptyCellMinimums(width: Long, height: Long) {
+        require(width >= 0L && height >= 0L)
+        store.update {
+            set(emptyColumnWidth.key, emptyColumnWidth.encode(width))
+            set(emptyRowHeight.key, emptyRowHeight.encode(height))
         }
     }
 

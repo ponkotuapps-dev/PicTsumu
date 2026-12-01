@@ -17,6 +17,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 @OptIn(ExperimentalTestApi::class)
 class SavePreviewRaceUiTest : FreeSpec({
@@ -24,7 +26,7 @@ class SavePreviewRaceUiTest : FreeSpec({
         val table = ProjectTable(0, 1, 1, listOf(
             ProjectTable.Cell(0, 0, "/test/source.png", sourceSize = ProjectTable.SourceSize(20, 20)),
         ), emptyList())
-        val state = PicTsumuUiState(table)
+        val state = PicTsumuUiState(table, queueScope = CoroutineScope(Dispatchers.Default))
         state.select(Screen.Save)
         val checking = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -36,7 +38,7 @@ class SavePreviewRaceUiTest : FreeSpec({
                     val snapshot by state.snapshot.collectAsState()
                     PicTsumuApp(
                         state = state,
-                        onPreview = { _, _ -> state.previewImage = ImageBitmap(20, 20) },
+                        onPreview = { width, height -> state.enqueuePreview(state.table, width, height) { state.previewImage = ImageBitmap(20, 20) } },
                         previewImage = snapshot.previewImage,
                         previewLoading = snapshot.previewLoading,
                         previewError = snapshot.previewError,

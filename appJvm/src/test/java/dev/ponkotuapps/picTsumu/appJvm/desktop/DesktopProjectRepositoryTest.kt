@@ -175,6 +175,27 @@ class DesktopProjectRepositoryTest : FreeSpec({
             }
         } finally { root.toFile().deleteRecursively() }
     }
+    "image exchange persists only image references and keeps both files" {
+        val root = Files.createTempDirectory("pictsumu-swap-")
+        try {
+            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+                val repository = DesktopProjectRepository(root, renderer)
+                val images = Files.createDirectory(root.resolve("images"))
+                val first = Files.writeString(images.resolve("a"), "source")
+                val second = Files.writeString(images.resolve("b"), "destination")
+                val thumbnail = Files.writeString(images.resolve("b.thum"), "thumbnail")
+                val a = ProjectTable.Cell(0, 0, first.toString(), ProjectTable.ImageSettings(backgroundArgb = 0xff123456))
+                val b = ProjectTable.Cell(1, 0, second.toString(), ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4)))
+                val initial = ProjectTable(0, 2, 1, listOf(a, b), emptyList())
+                repository.save(initial)
+                val swapped = repository.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0), initial)
+                swapped.cells shouldBe listOf(a.copy(imageFile = b.imageFile), b.copy(imageFile = a.imageFile))
+                repository.load() shouldBe swapped
+                listOf(first, second, thumbnail).all(Files::exists) shouldBe true
+                shouldThrow<IllegalStateException> { repository.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0), initial) }
+            }
+        } finally { root.toFile().deleteRecursively() }
+    }
     "confirmed cell move is persisted and a stale snapshot is rejected" {
         val root = Files.createTempDirectory("pictsumu-move-")
         try {

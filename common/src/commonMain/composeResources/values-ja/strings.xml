@@ -1,7 +1,7 @@
 <resources>
     <string name="archive_failed">アーカイブ処理に失敗しました</string>
     <string name="archive_exported">表をエクスポートしました: %1$s</string>
-    <string name="developer">開発者</string>
+    <string name="developer">特殊</string>
     <string name="archive_export">表データのエクスポート</string>
     <string name="archive_import">表データのインポート</string>
     <string name="archive_confirm">既存のデータは失われます。よろしいですか？</string>
@@ -37,8 +37,12 @@
     <string name="cell_not_selected">未選択</string>
     <string name="selection_actions">選択したセルの操作</string>
     <string name="move">移動</string>
+    <string name="move_image_above">上へ移動（%1$s 列目）</string>
+    <string name="move_image_below">下へ移動（%1$s 列目）</string>
+    <string name="move_image_left">左へ移動（%1$s 行目）</string>
+    <string name="move_image_right">右へ移動（%1$s 行目）</string>
     <string name="move_here">ここへ移動</string>
-    <string name="choose_move_target">移動先を選択</string>
+    <string name="choose_move_target">対象を選択</string>
     <string name="move_overwrite_confirmation">移動先の画像は表から除去されます。移動しますか？</string>
     <string name="move_invalid">ここには移動できません。表の範囲と結合セルを確認してください。</string>
     <string name="move_failed">セルを移動できませんでした</string>
@@ -78,6 +82,7 @@
     <string name="drop_copy_required">Ctrl キーを押しながらドロップして画像をコピーしてください。</string>
     <string name="drop_single_image_required">画像ファイルを１枚ずつドロップしてください。</string>
     <string name="drop_transfer_failed">ドロップされたファイルを読み取れませんでした。もう一度お試しください。</string>
+    <string name="processing_postprocess">後処理中です</string>
     <string name="processing_progress">処理中 %1$s / %2$s</string>
     <string name="cancel">キャンセル</string>
     <string name="stop">中止</string>
@@ -106,7 +111,7 @@
     <string name="source_check_failed">元画像が見つからないか、読み取れません。</string>
     <string name="workspace_checking">作業領域の空き容量を確認中…</string>
     <string name="workspace_unknown">作業領域の空き容量を確認できません。</string>
-    <string name="workspace_available">作業領域の空き容量：%1$s。保存先は別の領域の場合があります。</string>
+    <string name="workspace_available">作業領域の空き容量：%1$s</string>
     <string name="workspace_full">一時ファイル用の空き容量がありません。</string>
     <string name="desktop_output_folder">保存先フォルダ</string>
     <string name="output_folder_not_selected">保存先フォルダが選択されていません。</string>
@@ -115,7 +120,7 @@
     <string name="destination_invalid">保存先フォルダが存在しないか、書き込めません。</string>
     <string name="destination_available">保存先の空き容量：%1$s</string>
     <string name="destination_full">保存先の空き容量がありません。</string>
-    <string name="output_layout">画像全体のレイアウト</string>
+    <string name="output_layout">出力画像のレイアウト</string>
     <string name="output_background_argb">全体背景色（AARRGGBB、16進数）</string>
     <string name="output_outer_frame">外枠１</string>
     <string name="output_inner_frame">外枠２</string>
@@ -183,8 +188,16 @@
     <string name="waiting_for_processing">処理の終了を待っています</string>
     <string name="cleanup_failed">不要なファイルを削除できませんでした: %1$s (%2$s)</string>
     <string name="warning_label">警告</string>
+    <string name="settings_about">アプリ情報</string>
+    <string name="settings_ui">UI</string>
+    <string name="settings_performance">パフォーマンス</string>
+    <string name="settings_maintenance">メンテナンス</string>
+    <string name="settings_usage_statistics">利用統計</string>
+    <string name="settings_version">バージョン %1$s</string>
     <string name="pref_language">表示言語</string>
     <string name="pref_language_desc">表示言語を選択します。端末の言語に合わせることもできます。</string>
+    <string name="pref_ui_scale">UI表示倍率</string>
+    <string name="pref_ui_scale_restart">UI表示倍率の変更はアプリを再起動すると反映されます。</string>
     <string name="pref_theme">テーマ</string>
     <string name="pref_empty_row_height">空セルの最低高さ</string>
     <string name="pref_empty_column_width">空セルの最低幅</string>
@@ -204,13 +217,13 @@
     <string name="pref_cell_size_limit_value_desc">選択したモードに応じて、正のピクセル数または総画素数を入力します。</string>
     <string name="pref_output_format">保存形式</string>
     <string name="pref_jpeg_quality">JPEG 品質</string>
-    <string name="pref_jpeg_quality_desc">1〜100 の値を指定します。</string>
+    <string name="pref_jpeg_quality_desc">1〜100 の値を指定します。デフォルトは92（空欄の場合）。</string>
     <string name="pref_webp_quality">WebP 品質</string>
-    <string name="pref_webp_quality_desc">0〜99 は非可逆、100 は可逆です。</string>
+    <string name="pref_webp_quality_desc">0〜99 は非可逆、100 は可逆です。デフォルトは85（空欄の場合）。</string>
     <string name="pref_png_compression">PNG 圧縮レベル</string>
-    <string name="pref_png_compression_desc">PNG は劣化しません。圧縮レベルは 0〜9、または既定値を選択します。</string>
+    <string name="pref_png_compression_desc">PNG は劣化しません。圧縮レベルは0〜9。デフォルトは6（空欄の場合）。</string>
     <string name="pref_system">システムに合わせる</string>
-    <string name="pref_language_english">英語</string>
+    <string name="pref_language_english">English</string>
     <string name="pref_language_japanese">日本語</string>
     <string name="pref_theme_light">ライト</string>
     <string name="pref_theme_dark">ダーク</string>
@@ -242,4 +255,9 @@
     <string name="oss_empty">ライブラリが見つかりません。</string>
     <string name="oss_load_failed">OSS 情報を読み込めませんでした。</string>
     <string name="oss_no_license">ライセンス情報なし</string>
+    <string name="pref_preview_max_pixels">プレビュー画素数上限</string>
+    <string name="pref_preview_max_pixels_desc">生成するプレビュー画像の最大画素数。</string>
+    <string name="swap">交換</string>
+    <string name="swap_here">ここで画像を交換</string>
+    <string name="swap_failed">画像を交換できませんでした</string>
 </resources>

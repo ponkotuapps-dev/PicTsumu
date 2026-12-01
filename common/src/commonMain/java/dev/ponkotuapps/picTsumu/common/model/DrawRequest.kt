@@ -133,9 +133,9 @@ data class DrawRequest(
     // 描画コマンドのリスト
     val commands: List<DrawCommand>,
     val format: ProjectTable.OutputFormat = ProjectTable.OutputFormat.PNG,
-    val jpegQuality: Int = 92,
-    val webpQuality: Int = 85,
-    val pngCompressionLevel: Int? = null,
+    val jpegQuality: Int = ProjectTable.OutputFormat.JPEG.defaultEncodingValue,
+    val webpQuality: Int = ProjectTable.OutputFormat.WEBP.defaultEncodingValue,
+    val pngCompressionLevel: Int? = ProjectTable.OutputFormat.PNG.defaultEncodingValue,
 ) {
 
     private companion object {
@@ -180,7 +180,7 @@ data class DrawRequest(
             require(minimumBytes <= MAX_REQUEST_BYTES) { "render request exceeds 1 MiB" }
         }
         val output = when (format) {
-            ProjectTable.OutputFormat.PNG -> RenderWireOutput(outputPath, "png", compressionLevel = pngCompressionLevel)
+            ProjectTable.OutputFormat.PNG -> RenderWireOutput(outputPath, "png", compressionLevel = pngCompressionLevel ?: ProjectTable.OutputFormat.PNG.defaultEncodingValue)
             ProjectTable.OutputFormat.JPEG -> RenderWireOutput(outputPath, "jpeg", quality = jpegQuality)
             ProjectTable.OutputFormat.WEBP -> RenderWireOutput(outputPath, "webp", quality = webpQuality)
         }

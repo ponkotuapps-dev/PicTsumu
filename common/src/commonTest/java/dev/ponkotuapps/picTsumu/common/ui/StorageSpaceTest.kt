@@ -1,5 +1,8 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
+import dev.ponkotuapps.picTsumu.common.ui.save.canSaveWithWorkSpace
+import dev.ponkotuapps.picTsumu.common.ui.save.canSaveWithDestinationSpace
+import dev.ponkotuapps.picTsumu.common.ui.save.canSaveWithPreview
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec

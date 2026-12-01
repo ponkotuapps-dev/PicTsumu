@@ -145,7 +145,7 @@ internal class JvmPrefStoreFactory(
     private val dispatcherProvider: DispatcherProvider,
 ) : PrefStoreFactory {
     companion object {
-        private fun prefFileName(name: String): String {
+        internal fun prefFileName(name: String): String {
             val bytes = name.toByteArray(Charsets.UTF_8)
             require(bytes.isNotEmpty() && bytes.size <= 180 && bytes.toString(Charsets.UTF_8) == name) { "Invalid preference store name" }
             return "prefs-" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) + ".json"

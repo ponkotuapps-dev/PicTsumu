@@ -1,7 +1,7 @@
 <resources>
     <string name="archive_failed">Archive operation failed</string>
     <string name="archive_exported">Table exported: %1$s</string>
-    <string name="developer">Developer</string>
+    <string name="developer">Advanced</string>
     <string name="archive_export">Export table data</string>
     <string name="archive_import">Import table data</string>
     <string name="archive_confirm">Existing data will be lost. Continue?</string>
@@ -37,8 +37,12 @@
     <string name="cell_not_selected">Not selected</string>
     <string name="selection_actions">Selection actions</string>
     <string name="move">Move</string>
+    <string name="move_image_above">Move above, column %1$s</string>
+    <string name="move_image_below">Move below, column %1$s</string>
+    <string name="move_image_left">Move left, row %1$s</string>
+    <string name="move_image_right">Move right, row %1$s</string>
     <string name="move_here">Move here</string>
-    <string name="choose_move_target">Choose where to move</string>
+    <string name="choose_move_target">Select target</string>
     <string name="move_overwrite_confirmation">Images at the destination will be removed from the table. Move anyway?</string>
     <string name="move_invalid">The selection cannot be moved there. Check the table boundary and merged cells.</string>
     <string name="move_failed">Could not move cells</string>
@@ -78,6 +82,7 @@
     <string name="drop_copy_required">Hold Ctrl while dropping to copy the image.</string>
     <string name="drop_single_image_required">Drop one image file at a time.</string>
     <string name="drop_transfer_failed">Could not read the dropped file. Try again.</string>
+    <string name="processing_postprocess">Post-processing…</string>
     <string name="processing_progress">Processing %1$s / %2$s</string>
     <string name="cancel">Cancel</string>
     <string name="stop">Stop</string>
@@ -106,7 +111,7 @@
     <string name="source_check_failed">A source image is missing or cannot be read.</string>
     <string name="workspace_checking">Checking free work space…</string>
     <string name="workspace_unknown">Could not check free work space.</string>
-    <string name="workspace_available">Free work space: %1$s. The output folder may be on another volume.</string>
+    <string name="workspace_available">Free work space: %1$s</string>
     <string name="workspace_full">No free space is available for temporary files.</string>
     <string name="desktop_output_folder">Output folder</string>
     <string name="output_folder_not_selected">No output folder selected.</string>
@@ -183,8 +188,16 @@
     <string name="waiting_for_processing">Waiting for processing to finish</string>
     <string name="cleanup_failed">Could not remove unused file: %1$s (%2$s)</string>
     <string name="warning_label">Warning</string>
+    <string name="settings_about">About</string>
+    <string name="settings_ui">UI</string>
+    <string name="settings_performance">Performance</string>
+    <string name="settings_maintenance">Maintenance</string>
+    <string name="settings_usage_statistics">Usage statistics</string>
+    <string name="settings_version">Version %1$s</string>
     <string name="pref_language">Language</string>
     <string name="pref_language_desc">Choose the display language, or follow the device language.</string>
+    <string name="pref_ui_scale">UI scale</string>
+    <string name="pref_ui_scale_restart">UI scale changes take effect after restarting the app.</string>
     <string name="pref_theme">Theme</string>
     <string name="pref_empty_row_height">Minimum empty cell height</string>
     <string name="pref_empty_column_width">Minimum empty cell width</string>
@@ -204,14 +217,14 @@
     <string name="pref_cell_size_limit_value_desc">Enter a positive pixel count or total pixel area according to the selected mode.</string>
     <string name="pref_output_format">Output format</string>
     <string name="pref_jpeg_quality">JPEG quality</string>
-    <string name="pref_jpeg_quality_desc">Choose a value from 1 to 100.</string>
+    <string name="pref_jpeg_quality_desc">Choose a value from 1 to 100. Default is 92 (if left blank).</string>
     <string name="pref_webp_quality">WebP quality</string>
-    <string name="pref_webp_quality_desc">0–99 is lossy; 100 is lossless.</string>
+    <string name="pref_webp_quality_desc">0–99 is lossy; 100 is lossless. Default is 85 (if left blank).</string>
     <string name="pref_png_compression">PNG compression level</string>
-    <string name="pref_png_compression_desc">PNG is lossless. Choose a compression level from 0 to 9, or use the default.</string>
+    <string name="pref_png_compression_desc">PNG is lossless. Compression level is 0–9. Default is 6 (if left blank).</string>
     <string name="pref_system">System default</string>
     <string name="pref_language_english">English</string>
-    <string name="pref_language_japanese">Japanese</string>
+    <string name="pref_language_japanese">日本語</string>
     <string name="pref_theme_light">Light</string>
     <string name="pref_theme_dark">Dark</string>
     <string name="pref_limit_none">No limit</string>
@@ -242,4 +255,9 @@
     <string name="oss_empty">No libraries found.</string>
     <string name="oss_load_failed">Could not load open-source information.</string>
     <string name="oss_no_license">License information unavailable</string>
+    <string name="pref_preview_max_pixels">Preview pixel limit</string>
+    <string name="pref_preview_max_pixels_desc">Maximum pixel count of the generated preview image.</string>
+    <string name="swap">Exchange</string>
+    <string name="swap_here">Exchange image here</string>
+    <string name="swap_failed">Could not exchange images</string>
 </resources>

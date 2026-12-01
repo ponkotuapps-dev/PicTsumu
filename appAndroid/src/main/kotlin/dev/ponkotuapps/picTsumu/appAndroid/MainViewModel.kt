@@ -10,6 +10,7 @@ import dev.ponkotuapps.picTsumu.appAndroid.engine.NativeBridge
 import dev.ponkotuapps.picTsumu.appAndroid.util.toUriOrNull
 import dev.ponkotuapps.picTsumu.common.archive.ArchiveIO
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
 import dev.ponkotuapps.picTsumu.common.model.previewPlan
 import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
@@ -329,6 +330,7 @@ internal class MainViewModel(
     /** 出力名の下書きを更新し、有効な値を保存キューへ渡す。 */
     internal fun editOutputName(value: String) {
         if (uiState.isNotLoaded) error("editOutputName: table not loaded.")
+        if (!uiState.snapshot.value.canEditOutputMetadata) return
         uiState.updateOutputName(value)
         if (value.isNotEmpty()) {
             outputSettingsDirty = true
@@ -339,6 +341,7 @@ internal class MainViewModel(
     /** Android 保存先の下書きを更新し、有効な値を保存キューへ渡す。 */
     internal fun editOutputFolder(value: String) {
         if (uiState.isNotLoaded) error("editOutputFolder: table not loaded.")
+        if (!uiState.snapshot.value.canEditOutputMetadata) return
         uiState.updateOutputFolder(value)
         if (validAndroidOutputFolder(value)) {
             outputSettingsDirty = true
@@ -348,7 +351,7 @@ internal class MainViewModel(
 
     /** 出力設定を共有状態に反映し、キューで永続化する。 */
     internal fun editOutputSettings(value: ProjectTable.OutputSettings) {
-        if (uiState.isNotLoaded || uiState.isBusy) return
+        if (uiState.isNotLoaded || !uiState.snapshot.value.canChangeOutputSettings(value)) return
         uiState.updateOutputSettings(value)
         uiState.enqueue(QueueItemType.SETTINGS) {
             try {
@@ -423,7 +426,8 @@ internal class MainViewModel(
                         CancellableImageInput(asset.createInputStream(), asset.fileDescriptor, control).use {
                             repository.importAt(
                                 it, MAX_IMPORT_BYTES, x, y, control = control,
-                                onCopyFinished = { count -> AndroidImportJob.copied(control, count) },
+                                onCopyFinished = { count -> AndroidImportJob.generatingThumbnail(control, count) },
+                                onThumbnailProgress = { row, total -> AndroidImportJob.thumbnailProgress(control, row, total) },
                                 onBytesCopied = { count ->
                                     val now = System.nanoTime()
                                     if (now - lastUpdate >= 100_000_000L) {
@@ -464,15 +468,13 @@ internal class MainViewModel(
         }
     }
 
-    /** 指定された表示寸法に収まる WebP プレビューを JNI で生成する。 */
+    /** 指定された画面寸法・画素数上限に収まる WebP プレビューを JNI で生成する。 */
     internal fun preview(width: Int, height: Int) {
         if (uiState.isNotLoaded || uiState.isBusy || uiState.table.cells.isEmpty()) return
         val table = uiState.table.detached()
         val options = appPref.layoutOptions()
-        uiState.enqueueBusy(QueueItemType.PREVIEW, BusyReason.PREVIEW) {
-            uiState.previewImage = null
-            uiState.previewError = null
-            uiState.previewLoading = true
+        val maxPixels = appPref.previewMaxPixels.value.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS
+        uiState.enqueuePreview(table, width, height, options, maxPixels) {
             try {
                 val image = withContext(dispatcherProvider.io) {
                     val directory = File.createTempFile("preview-", "", cacheDir)
@@ -488,6 +490,7 @@ internal class MainViewModel(
                                 width,
                                 height,
                                 options,
+                                maxPixels,
                             ).toJson(),
                         )
                         val handle = NativeBridge.createCancelHandle()
@@ -497,7 +500,7 @@ internal class MainViewModel(
                             val code = NativeBridge.render(
                                 request.absolutePath, handle,
                                 object : NativeBridge.Events {
-                                    override fun onProgress(row: Long, total: Long) = Unit
+                                    override fun onProgress(row: Long, total: Long) = uiState.reportPreviewProgress(row, total)
                                     override fun onWarning(message: String) = Unit
                                     override fun onLog(message: String) {
                                         if (log.length < 8192) log.appendLine(message.take(8192 - log.length))
@@ -521,8 +524,6 @@ internal class MainViewModel(
             } catch (ex: Throwable) {
                 recordEx(ex)
                 uiState.previewError = ex.message ?: ex.toString()
-            } finally {
-                uiState.previewLoading = false
             }
         }
     }

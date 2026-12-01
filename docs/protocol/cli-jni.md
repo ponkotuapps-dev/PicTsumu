@@ -22,7 +22,7 @@ Desktop 起動時には内部操作 `__recover-work DIRECTORY` を使い、ア�
 
 ## CLI の出力と終了
 
-- `render`・`thumbnail` は標準出力に `PROGRESS <row> <total>`、`WARNING <message>` を行単位で出力する。進捗は出力行の完了数と総行数。その他の標準出力は処理ログとして扱う。
+- `render`・`thumbnail` は標準出力に `PROGRESS <row> <total>`、`WARNING <message>` を行単位で出力する。進捗は出力行の完了数と総行数。CLI/JNI共通で行処理中の初回の進捗は即時、その後は前回から1秒以上経過した場合だけ通知する。最終行はループ内で通知せず、ループ脱出後に row == total を必ず通知する。これはエンコード終了・出力確定前の後処理開始であり、成功・失敗・中止は終了コード／戻り値・RESULTで判定する。その他の標準出力は処理ログとして扱う。
 - `thumbnail` と `textBounds` は成功時に `RESULT <JSON>` を１行出力する。`render` は成功時に完了ログを出す。失敗時の説明は標準エラーに出力される。libpng・libjpeg の診断はコールバックで取得し、処理ログとして標準出力へ出力する。
 - render／thumbnail は終了コード 0 が成功、1 が処理失敗、4 が協調中止。中止は結果 JSON から判定しない。強制終了などでは別の終了状態となる。
 - Unix では SIGINT／SIGTERM を協調中止に変換する。Windows では `CTRL_C_EVENT`／`CTRL_BREAK_EVENT` を中止要求へ変換する登録を行う。Windows 実機での実行は未検証。Wine 11.0 の補助試験では子専用コンソールでの `CTRL_C_EVENT` による描画・サムネイル中止は成功した一方、`CTRL_BREAK_EVENT` 送信後に CLI が中止せず、独立したコンソール制御の試験でも期待したハンドラーによる正常終了を確認できなかった。停止を即時に保証せず、呼出し元は子プロセスの終了を待つ。

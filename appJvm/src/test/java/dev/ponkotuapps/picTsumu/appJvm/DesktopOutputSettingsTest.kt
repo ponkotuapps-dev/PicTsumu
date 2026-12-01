@@ -48,6 +48,12 @@ class DesktopOutputSettingsTest : FreeSpec({
                 controller.chooseDestination { retried = true }
                 retried shouldBe true
                 controller.uiState.busyReason shouldBe BusyReason.IDLE
+                controller.uiState.updateBusyReason(BusyReason.PREVIEW)
+                var pickedDuringPreview = false
+                controller.chooseDestination { pickedDuringPreview = true }
+                pickedDuringPreview shouldBe true
+                controller.uiState.busyReason shouldBe BusyReason.PREVIEW
+                controller.uiState.clearBusyReason(BusyReason.PREVIEW)
             }
         } finally {
             val closed = CountDownLatch(1)

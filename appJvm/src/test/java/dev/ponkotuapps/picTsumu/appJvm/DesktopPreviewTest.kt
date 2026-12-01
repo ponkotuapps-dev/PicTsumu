@@ -55,9 +55,15 @@ class DesktopPreviewTest : FreeSpec({
             until { !controller.previewLoading }
             ui {
                 controller.previewError shouldBe null
-                val pixels = checkNotNull(controller.previewImage).toPixelMap()
+                val cachedImage = checkNotNull(controller.previewImage)
+                val pixels = cachedImage.toPixelMap()
                 pixels[0, 0].alpha shouldBe 0f
                 pixels[5, 5].alpha shouldBe 1f
+                // 同じ入力・表示サイズの再要求はレンダラーを起動せず、画像も破棄しない。
+                controller.preview(11, 11)
+                controller.uiState.isBusy shouldBe false
+                controller.previewLoading shouldBe false
+                (controller.previewImage === cachedImage) shouldBe true
                 controller.editOutputSettings(controller.uiState.table.output.copy(backgroundArgb = 0xff2080e0))
                 controller.preview(11, 11)
             }
@@ -157,6 +163,11 @@ class DesktopPreviewTest : FreeSpec({
                 controller.uiState.busyReason shouldBe BusyReason.PREVIEW
                 controller.previewLoading shouldBe true
                 controller.previewImage shouldBe null
+                controller.editOutputName("while-preview")
+                controller.editOutputSettings(controller.uiState.table.output.copy(format = ProjectTable.OutputFormat.JPEG))
+                controller.uiState.outputName shouldBe "while-preview"
+                controller.uiState.table.output.format shouldBe ProjectTable.OutputFormat.JPEG
+                controller.uiState.busyReason shouldBe BusyReason.PREVIEW
             }
             Files.list(project).use { paths -> paths.anyMatch { it.fileName.toString().startsWith(".preview-") } shouldBe false }
             release.complete(Unit)
@@ -166,6 +177,10 @@ class DesktopPreviewTest : FreeSpec({
                 controller.previewImage?.width shouldBe 40
                 controller.previewImage?.height shouldBe 20
                 controller.editor?.isBusy shouldBe false
+                val cached = controller.previewImage
+                controller.preview(40, 40)
+                (controller.previewImage === cached) shouldBe true
+                controller.uiState.isBusy shouldBe false
             }
             Files.list(project).use { paths -> paths.anyMatch { it.fileName.toString().startsWith(".preview-") } shouldBe false }
         } finally {

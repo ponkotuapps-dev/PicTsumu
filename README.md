@@ -39,6 +39,40 @@ Windows 実機での結果と、大きな画像を全画素照合する Windows 
 
 `./picTsumu --version` と `./picTsumuCli --version` はバージョンを表示して終了する。JVM のバージョンは `common` の `AppVersion.versionName` で定義し、Android の `versionName` と揃える。
 
+セルの右クリック・長押し・通常クリックは `./gradlew :common:desktopTest --tests "*TableCellMenuUiTest"` で検証する。
+
+各保存形式の既定品質・圧縮レベルと空欄の許容は `./gradlew :common:desktopTest --tests "*SaveQualityDefaultsUiTest" --tests "*RenderWireTest" --tests "*AppPrefTest"` で検証する。
+
+設定タブのセクション順序・設定内容・狭い画面での操作は `./gradlew :common:desktopTest --tests "*SettingsSectionsUiTest"` で確認する。
+
+新しい画像の既定値の表ツールバーからの編集と既存画像への適用確認は `./gradlew :common:desktopTest --tests "*NewImageDefaultsUiTest"` で検証する。
+
+空セルの最低幅・最低高さの全体レイアウトダイアログでの確定・取消・入力検証は `./gradlew :common:desktopTest --tests "*OutputLayoutMinimumsUiTest"` で検証する。
+
+保存ツールバーの固定表示・中央寄せ・操作は `./gradlew :common:desktopTest --tests "*SaveToolbarUiTest"` で検証する。
+
+表ツールバーのモード別背景・初期化操作は `./gradlew :common:desktopTest --tests "*TableToolbarUiTest"` で検証する。
+
+単一画像の結合先移動と画像交換は `./gradlew :common:desktopTest --tests "*TableMovementTest" --tests "*TableImageSwapUiTest" :appJvm:test --tests "*DesktopProjectRepositoryTest"` で検証する。
+
+結合セルの単一操作領域、全座標選択、代表座標の移動先指定は `./gradlew :common:desktopTest --tests "*MergedTableCellUiTest" --tests "*PicTsumuUiStateTest"` で検証する。
+
+表の中央揃えとスクロール余白は `./gradlew :common:desktopTest --tests "*TableCenteringUiTest" --tests "*TableVisibleColumnsTest"` で検証する。
+
+設定ダイアログのドラッグと表・設定系UIの非操作型スクロールインジケーターは `./gradlew :common:desktopTest --tests "*ScrollIndicatorUiTest"` で検証する。
+
+設定・保存・特殊タブのマウスドラッグとプレビューのパン残量・ピンチ操作は `./gradlew :common:desktopTest --tests "*DragScrollUiTest" --tests "*PreviewViewportTest"` で検証する。
+
+プレビューの解像度選択・画素数上限・ウィンドウリサイズでの再利用は `./gradlew :common:desktopTest --tests "*PreviewPlanTest" --tests "*PreviewReuseUiTest" --tests "*PreviewViewportTest" --tests "*AppPrefTest"` で検証する。
+
+プレビュー中の保存先・名前・形式の変更は `./gradlew :common:desktopTest --tests "*PreviewOutputMetadataUiTest" --tests "*PreviewPlanTest" :appJvm:test --tests "*DesktopOutputSettingsTest"` で検証する。
+
+表タブの処理中オーバーレイとプレビューの再利用は `./gradlew :common:desktopTest --tests "*PreviewReuseUiTest" --tests "*SavePreviewRaceUiTest" :appJvm:test --tests "*DesktopPreviewTest"` で検証する。
+
+後処理表示・空セルと四辺の追加操作のUIテストは `./gradlew :common:desktopTest --tests "*ProgressAndAddIconUiTest"` で実行する。
+
+Desktopの表示設定の永続化・初期化用倍率の確認は `./gradlew :appJvm:test --tests "*DesktopAppearanceTest"` で実行する。
+
 ### Rust レンダラーの検証とドキュメント
 
 ネイティブ依存を準備したホストで、プロジェクトルートから次を実行する。

@@ -1,16 +1,16 @@
-package dev.ponkotuapps.picTsumu.common.ui
+package dev.ponkotuapps.picTsumu.common.ui.dialog
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -28,7 +28,7 @@ internal fun BulkCellSettingsDialog(count: Int, enabled: Boolean, onDismiss: () 
         Res.string.pref_cell_padding_right, Res.string.pref_cell_padding_bottom, Res.string.cell_background_argb)
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(Res.string.bulk_cell_settings)) },
         text = {
-            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 480.dp).dragVerticalScroll().testTag("bulk-cell-settings-scroll").padding(end = 8.dp)) {
                 Text(stringResource(Res.string.bulk_cell_settings_desc, count.toString()), style = MaterialTheme.typography.bodyMedium)
                 labels.forEachIndexed { index, label ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

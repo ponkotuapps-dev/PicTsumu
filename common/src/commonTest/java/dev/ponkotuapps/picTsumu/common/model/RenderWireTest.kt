@@ -9,6 +9,16 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 class RenderWireTest : FreeSpec({
+    "PNG default and legacy unspecified compression both serialize as level 6" {
+        val commands = listOf(DrawCommand.Fill(DrawBounds(0f, 0f, 1f, 1f), 0xff000000u))
+        for (request in listOf(DrawRequest("/out", "/work", commands),
+            DrawRequest("/out", "/work", commands, pngCompressionLevel = null))) {
+            val output = Json.parseToJsonElement(request.toJson()).jsonObject.getValue("output").jsonObject
+            output.getValue("compressionLevel").jsonPrimitive.content shouldBe "6"
+        }
+        ProjectTable.OutputSettings().pngCompressionLevel shouldBe 6
+    }
+
     "パス上限は文字数ではなく UTF-8 バイト数で検査する" {
         val bounds = DrawBounds(0f, 0f, 1f, 1f)
         DrawCommand.Image(bounds, "/" + "猫".repeat(1365))

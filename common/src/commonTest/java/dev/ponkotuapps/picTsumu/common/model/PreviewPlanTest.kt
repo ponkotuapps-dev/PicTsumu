@@ -1,6 +1,7 @@
 package dev.ponkotuapps.picTsumu.common.model
 
 import io.kotest.matchers.shouldBe
+import io.kotest.assertions.throwables.shouldThrow
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
 class PreviewPlanTest : FreeSpec() {
@@ -12,6 +13,17 @@ class PreviewPlanTest : FreeSpec() {
             jpeg.commands shouldBe png.commands
             jpeg.format shouldBe ProjectTable.OutputFormat.WEBP
         }
+        "preview is independent of final output format size limits" {
+            val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a",
+                sourceSize = ProjectTable.SourceSize(70_000, 35_000))), emptyList())
+            val png = TableLayout.previewPlan(table, "/preview.webp", "/work", 100, 100)
+            for (format in listOf(ProjectTable.OutputFormat.JPEG, ProjectTable.OutputFormat.WEBP)) {
+                val changed = table.copy(output = table.output.copy(format = format))
+                shouldThrow<IllegalArgumentException> { TableLayout.plan(changed, "/output", "/work") }
+                TableLayout.previewPlan(changed, "/preview.webp", "/work", 100, 100) shouldBe png
+            }
+            png.outputSize() shouldBe (100 to 50)
+        }
         "preview preserves layout and fits the UI viewport" {
             val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a", sourceSize = ProjectTable.SourceSize(400, 200))), emptyList())
             val request = TableLayout.previewPlan(table, "/preview.webp", "/work", 100, 100)
@@ -20,6 +32,20 @@ class PreviewPlanTest : FreeSpec() {
             request.webpQuality shouldBe 90
             val image = request.commands.filterIsInstance<DrawCommand.Image>().single()
             image.bounds shouldBe DrawBounds(0f, 0f, 100f, 50f)
+        }
+        "preview chooses the smallest of output size, screen bounds and aspect-ratio pixel budget" {
+            fun preview(w: Long, h: Long, screenW: Int, screenH: Int, pixels: Long = DEFAULT_PREVIEW_MAX_PIXELS): Pair<Int, Int>? {
+                val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a",
+                    sourceSize = ProjectTable.SourceSize(w, h))), emptyList())
+                return TableLayout.previewPlan(table, "/preview.webp", "/work", screenW, screenH, maxPixels = pixels).outputSize()
+            }
+            preview(100, 50, 1920, 1080) shouldBe (100 to 50)
+            preview(8000, 4000, 1920, 1080) shouldBe (1920 to 960)
+            preview(8000, 8000, 7680, 4320) shouldBe (4096 to 4096)
+            preview(4000, 2000, 4096, 4096, 1_000_000) shouldBe (1414 to 707)
+            preview(2000, 4000, 4096, 4096, 1_000_000) shouldBe (707 to 1414)
+            preview(1000, 1, 100, 100, 2) shouldBe (2 to 1)
+            preview(1, 1000, 100, 100, 2) shouldBe (1 to 2)
         }
         "small images are not enlarged and a thin image remains visible" {
             fun preview(width: Long, height: Long) = TableLayout.previewPlan(

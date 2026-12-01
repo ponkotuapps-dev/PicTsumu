@@ -1,4 +1,4 @@
-package dev.ponkotuapps.picTsumu.common.ui
+package dev.ponkotuapps.picTsumu.common.ui.dialog
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme

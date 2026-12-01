@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.graphics.Point
+import androidx.compose.ui.unit.IntSize
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -46,6 +48,7 @@ import dev.ponkotuapps.picTsumu.common.resources.image_remove_failed
 import dev.ponkotuapps.picTsumu.common.resources.merge_failed
 import dev.ponkotuapps.picTsumu.common.resources.message_with_detail
 import dev.ponkotuapps.picTsumu.common.resources.move_failed
+import dev.ponkotuapps.picTsumu.common.resources.swap_failed
 import dev.ponkotuapps.picTsumu.common.resources.open_saved_image_failed
 import dev.ponkotuapps.picTsumu.common.resources.operation_cancelled
 import dev.ponkotuapps.picTsumu.common.resources.reset_failed
@@ -59,7 +62,7 @@ import dev.ponkotuapps.picTsumu.common.resources.temporary_work_failed
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
-import dev.ponkotuapps.picTsumu.common.ui.ImageImportDialog
+import dev.ponkotuapps.picTsumu.common.ui.dialog.ImageImportDialog
 import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuApp
@@ -245,6 +248,8 @@ class MainActivity : ComponentActivity() {
                         ImageImportDialog(
                             it.bytes,
                             if (it.cancelling) null else AndroidImportJob::cancel,
+                            generatingThumbnail = it.generatingThumbnail,
+                            thumbnailProgress = it.thumbnailProgress,
                         )
                     }
                 }
@@ -252,6 +257,12 @@ class MainActivity : ComponentActivity() {
                 else -> PicTsumuApp(
                     state = editorState,
                     preferences = appPref,
+                    previewScreenSize = if (Build.VERSION.SDK_INT >= 30) {
+                        windowManager.maximumWindowMetrics.bounds.let { IntSize(it.width(), it.height()) }
+                    } else {
+                        @Suppress("DEPRECATION")
+                        Point().also { windowManager.defaultDisplay.getRealSize(it) }.let { IntSize(it.x, it.y) }
+                    },
                     loadOssInfo = {
                         listOf(R.raw.gradle_dependencies, R.raw.rust_dependencies, R.raw.native_dependencies).map { id ->
                             resources.openRawResource(id).bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -397,6 +408,9 @@ class MainActivity : ComponentActivity() {
                             repository.moveCells(selected, target, expected)
                         }
                     },
+                    onSwapImages = { first, second, expected ->
+                        viewModel.editTable(OperationError.SWAP) { repository.swapImages(first, second, expected) }
+                    },
                     onMergeCells = { selected, expected ->
                         // 選択範囲を結合セルにする
                         viewModel.editTable(OperationError.MERGE, cleanup = true) {
@@ -426,6 +440,8 @@ class MainActivity : ComponentActivity() {
                     sharedImagePending = activityState.pendingSharedImage != null,
                     onCancelSharedImage = { viewModel.activityState.update { it.copy(pendingSharedImage = null) } },
                     importCopiedBytes = imageImport?.bytes,
+                    importGeneratingThumbnail = imageImport?.generatingThumbnail == true,
+                    importThumbnailProgress = imageImport?.thumbnailProgress,
                     onCancelImport = if (imageImport != null && imageImport?.cancelling == false) AndroidImportJob::cancel else null,
                     onOutputNameChange = { viewModel.editOutputName(it) },
                     onOutputFolderChange = { viewModel.editOutputFolder(it) },
@@ -491,6 +507,7 @@ class MainActivity : ComponentActivity() {
                             OperationError.LOAD -> stringResource(Res.string.image_load_failed)
                             OperationError.REMOVE -> stringResource(Res.string.image_remove_failed)
                             OperationError.MOVE -> stringResource(Res.string.move_failed)
+                            OperationError.SWAP -> stringResource(Res.string.swap_failed)
                             OperationError.MERGE -> stringResource(Res.string.merge_failed)
                             OperationError.RESET -> stringResource(Res.string.reset_failed)
                             OperationError.CELL_SETTINGS -> stringResource(Res.string.cell_settings_failed)

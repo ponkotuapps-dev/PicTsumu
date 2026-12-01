@@ -284,6 +284,7 @@ pub fn render_events_with_tracking(
     let write = |file: &File| {
         let mut encoder = crate::codecs::ImageEncoder::new(file, width, height, format, cancel)?;
         let mut sampler = crate::image::RowSampler::default();
+        let mut progress = super::progress::ProgressThrottle::default();
         for y in 0..height {
             cancelled(cancel)?;
             for (i, command) in commands.iter().enumerate() {
@@ -398,11 +399,12 @@ pub fn render_events_with_tracking(
                 }
             }
             encoder.write_row(&row)?;
-            event(crate::render::execute::RenderEvent::Progress {
-                row: y + 1,
-                total: height,
-            });
+            if y + 1 < height {
+                progress.report(y + 1, height, &mut event);
+            }
         }
+        cancel.check()?;
+        progress.finish_rows(height, &mut event);
         encoder.finish()
     };
     if track_output {

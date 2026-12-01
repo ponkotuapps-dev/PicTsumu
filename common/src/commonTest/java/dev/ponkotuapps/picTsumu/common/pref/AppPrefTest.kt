@@ -10,6 +10,22 @@ import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
 
 class AppPrefTest : FreeSpec({
+    "encoding defaults are explicit for all output formats" {
+        val pref = AppPref(PrefStoreMock())
+        pref.outImageQuality.value shouldBe 92
+        pref.outWebpQuality.value shouldBe 85
+        pref.outPngCompression.value shouldBe 6
+        pref.defaultOutputSettings().pngCompressionLevel shouldBe 6
+    }
+
+    "preview pixel limit defaults to 4096 squared and persists" {
+        val store = PrefStoreMock()
+        val pref = AppPref(store)
+        pref.previewMaxPixels.value shouldBe 4096L * 4096L
+        pref.previewMaxPixels.set(1_000_000L)
+        AppPref(store).previewMaxPixels.value shouldBe 1_000_000L
+    }
+
     "durable default image settings are written together" {
         val store = PrefStoreMock()
         val pref = AppPref(store)

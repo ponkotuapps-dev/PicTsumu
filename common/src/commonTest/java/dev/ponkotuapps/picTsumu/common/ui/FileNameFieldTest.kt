@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
+import dev.ponkotuapps.picTsumu.common.ui.dialog.insertFileNameMacro
 
 class FileNameFieldTest : FreeSpec() {
     init {

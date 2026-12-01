@@ -1,0 +1,118 @@
+package dev.ponkotuapps.picTsumu.common.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.pref.AppTheme
+import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
+import dev.ponkotuapps.picTsumu.common.resources.*
+import io.kotest.core.spec.style.FreeSpec
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
+
+@OptIn(ExperimentalTestApi::class)
+class SaveToolbarUiTest : FreeSpec({
+    "保存ツールバーは狭い画面と広い画面で中央寄せされ、スクロールしても固定される" {
+        for (width in listOf(320.dp, 800.dp)) {
+            val state = PicTsumuUiState(ProjectTable(0, 1, 1, listOf(
+                ProjectTable.Cell(0, 0, "/test/a.png", sourceSize = ProjectTable.SourceSize(20, 20)),
+            ), emptyList()), queueScope = CoroutineScope(Dispatchers.Default))
+            val pref = AppPref(PrefStoreMock()).also { it.theme.set(AppTheme.Light) }
+            var saved = 0
+            try {
+                state.select(Screen.Save)
+                runComposeUiTest {
+                    setContent {
+                        val snapshot by state.snapshot.collectAsState()
+                        Box(Modifier.size(width, 380.dp)) {
+                            PicTsumuApp(state = state, preferences = pref,
+                                onPreview = { w, h ->
+                                    state.enqueuePreview(state.table, w, h, pref.layoutOptions()) {
+                                        state.previewImage = ImageBitmap(20, 20)
+                                    }
+                                },
+                                previewImage = snapshot.previewImage, previewLoading = snapshot.previewLoading,
+                                onOutputSettingsChange = state::updateOutputSettings,
+                                onSave = { saved++ })
+                        }
+                    }
+                    val toolbar = onNodeWithTag("save-toolbar")
+                    val scroll = onNodeWithTag("save-scroll")
+                    val layout = onNodeWithText(getString(Res.string.output_layout))
+                    val save = onNodeWithTag("save-output")
+                    val preview = onNodeWithContentDescription(getString(Res.string.preview))
+                    waitUntil(timeoutMillis = 10_000) { runCatching { save.assertIsEnabled() }.isSuccess }
+                    val toolbarBounds = toolbar.fetchSemanticsNode().boundsInRoot
+                    val layoutBounds = layout.fetchSemanticsNode().boundsInRoot
+                    val saveBounds = save.fetchSemanticsNode().boundsInRoot
+                    val scrollBounds = scroll.fetchSemanticsNode().boundsInRoot
+                    (abs((layoutBounds.left + saveBounds.right) / 2f - toolbarBounds.center.x) <= 1f) shouldBe true
+                    (toolbarBounds.bottom <= preview.fetchSemanticsNode().boundsInRoot.top) shouldBe true
+                    toolbarBounds.bottom shouldBe scrollBounds.top
+                    toolbarBounds.width shouldBe scrollBounds.width
+                    val expected = Color.Gray.copy(alpha = .3f).compositeOver(lightColorScheme().surface)
+                    val actual = toolbar.captureToImage().toPixelMap()[1, 1]
+                    (abs(actual.red - expected.red) < .02f && abs(actual.green - expected.green) < .02f &&
+                        abs(actual.blue - expected.blue) < .02f) shouldBe true
+                    scroll.performMouseInput {
+                        moveTo(Offset(this.width * .97f, height * .8f)); press()
+                        moveTo(Offset(this.width * .97f, height * .2f), delayMillis = 200); release()
+                    }
+                    (scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f) shouldBe true
+                    toolbar.fetchSemanticsNode().boundsInRoot shouldBe toolbarBounds
+                    layout.fetchSemanticsNode().boundsInRoot shouldBe layoutBounds
+                    save.fetchSemanticsNode().boundsInRoot shouldBe saveBounds
+                    layout.performClick()
+                    onNode(isDialog()).assertIsDisplayed()
+                    onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
+                    save.performClick()
+                    runOnIdle { saved shouldBe 1 }
+                }
+            } finally { runBlocking { state.closeQueue() } }
+        }
+    }
+    "作業領域と保存先の空き容量は保存先カードの上に連続して表示される" {
+        for (desktop in listOf(false, true)) {
+            val state = PicTsumuUiState()
+            try {
+                state.select(Screen.Save)
+                runComposeUiTest {
+                    setContent {
+                        PicTsumuApp(state = state, onWorkSpaceBytes = { 1L shl 30 },
+                            onDestinationSpaceBytes = { 2L shl 30 },
+                            onOutputFolderChange = if (desktop) null else state::updateOutputFolder,
+                            desktopOutputDirectory = if (desktop) "/test/output" else null,
+                            onChooseDesktopOutputDirectory = if (desktop) ({}) else null)
+                    }
+                    val work = onNodeWithText(getString(Res.string.workspace_available, "1 GiB"))
+                    val destination = onNodeWithText(getString(Res.string.destination_available, "2 GiB"))
+                    val folder = onNodeWithText(getString(if (desktop) Res.string.desktop_output_folder else Res.string.output_folder))
+                    waitUntil(timeoutMillis = 10_000) { work.isDisplayed() && destination.isDisplayed() }
+                    val workBounds = work.fetchSemanticsNode().boundsInRoot
+                    val destinationBounds = destination.fetchSemanticsNode().boundsInRoot
+                    (abs(workBounds.bottom - destinationBounds.top) <= 1f) shouldBe true
+                    (folder.fetchSemanticsNode().boundsInRoot.top >= destinationBounds.bottom) shouldBe true
+                }
+            } finally { runBlocking { state.closeQueue() } }
+        }
+    }
+
+})

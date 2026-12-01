@@ -28,15 +28,32 @@ class PicTsumuUiStateTest : FreeSpec() {
             state.outputFolder shouldBe "../invalid"
             state.table.output.androidRelativeFolder shouldBe "trip/2026"
         }
-        "selecting any part of a merge toggles the representative" {
+        "selecting any part of a merge toggles all covered cells" {
             val table = ProjectTable(0, 3, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")), listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(1, 0))))
             val state = PicTsumuUiState(table)
             state.startSelection()
             state.toggleSelection(2, 0)
-            state.selectedCells shouldBe setOf(ProjectTable.Point(1, 0))
+            state.selectedCells shouldBe setOf(ProjectTable.Point(1, 0), ProjectTable.Point(2, 0))
             state.toggleSelection(1, 0)
             state.selectedCells shouldBe emptySet()
             state.selecting shouldBe true
+        }
+        "preview allows output metadata but rejects visual edits and other busy states" {
+            val state = PicTsumuUiState()
+            state.updateBusyReason(BusyReason.PREVIEW)
+            state.updateOutputName("new-name")
+            state.updateOutputFolder("subfolder")
+            state.updateOutputSettings(state.table.output.copy(format = ProjectTable.OutputFormat.JPEG, jpegQuality = 80))
+            state.outputName shouldBe "new-name"
+            state.outputFolder shouldBe "subfolder"
+            state.table.output.format shouldBe ProjectTable.OutputFormat.JPEG
+            state.busyReason shouldBe BusyReason.PREVIEW
+            shouldThrow<IllegalStateException> { state.updateOutputSettings(state.table.output.copy(backgroundArgb = 0xff123456)) }
+            shouldThrow<IllegalStateException> { state.startSelection() }
+            state.updateBusyReason(BusyReason.SAVING)
+            shouldThrow<IllegalStateException> { state.updateOutputName("blocked") }
+            shouldThrow<IllegalStateException> { state.updateOutputFolder("blocked") }
+            shouldThrow<IllegalStateException> { state.updateOutputSettings(state.table.output.copy(format = ProjectTable.OutputFormat.PNG)) }
         }
         "selection stays active when its last cell is deselected" {
             val state = PicTsumuUiState()
@@ -84,7 +101,9 @@ class PicTsumuUiStateTest : FreeSpec() {
             for (reason in BusyReason.entries.filter { it != BusyReason.IDLE }) {
                 state.updateBusyReason(reason)
                 state.isBusy shouldBe true
-                shouldThrow<IllegalStateException> { state.updateOutputName("not allowed") }
+                if (reason == BusyReason.PREVIEW) state.updateOutputName("allowed")
+                else shouldThrow<IllegalStateException> { state.updateOutputName("not allowed") }
+                shouldThrow<IllegalStateException> { state.startSelection() }
                 state.clearBusyReason(BusyReason.IDLE)
                 state.busyReason shouldBe reason
                 state.clearBusyReason(reason)

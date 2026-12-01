@@ -158,6 +158,48 @@ fn thumbnail_command_reports_dimensions_and_writes_webp() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// 短時間の複数行サムネイルは最初の行と後処理開始だけ通知し、結果は通常通り返す。
+#[test]
+fn thumbnail_progress_is_throttled() {
+    let dir = std::env::temp_dir().join(format!(
+        "pictsumu-cli-thumb-throttle-{}",
+        std::process::id()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let input = support::manifest_dir().join("../../appAndroid/src/androidTest/assets/input.png");
+    let output = dir.join("image.thum");
+    let request = dir.join("request.json");
+    fs::write(
+        &request,
+        serde_json::to_vec(&json!({
+            "inFile": input, "outFile": output, "maxWidth": 2, "maxHeight": 2
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let result = Command::new(support::cli_path())
+        .arg("thumbnail")
+        .arg(&request)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let stdout = String::from_utf8(result.stdout).unwrap();
+    assert_eq!(
+        stdout
+            .lines()
+            .filter(|line| line.starts_with("PROGRESS "))
+            .collect::<Vec<_>>(),
+        ["PROGRESS 1 2", "PROGRESS 2 2"]
+    );
+    assert!(stdout.lines().any(|line| line.starts_with("RESULT ")));
+    assert!(output.is_file());
+    fs::remove_dir_all(dir).unwrap();
+}
+
 /// Test case: Output formats and quality reach the shared renderer.
 #[test]
 fn output_formats_and_quality_reach_the_shared_renderer() {

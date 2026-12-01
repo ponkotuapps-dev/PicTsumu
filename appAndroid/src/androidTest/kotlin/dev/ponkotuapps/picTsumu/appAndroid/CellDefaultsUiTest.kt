@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -47,7 +48,7 @@ class CellDefaultsUiTest : PlatformFreeSpec() {
                         compose.waitUntil(15_000) { var ready = false; scenario.onActivity { ready = predicate(it) }; ready }
                     }
                     fun click(en: String, ja: String, scroll: Boolean = false) {
-                        val node = compose.onNode((hasText(en) or hasText(ja)) and hasClickAction())
+                        val node = compose.onNode((hasText(en) or hasText(ja) or hasContentDescription(en) or hasContentDescription(ja)) and hasClickAction())
                         if (scroll) node.performScrollTo()
                         node.performClick()
                     }
@@ -55,7 +56,7 @@ class CellDefaultsUiTest : PlatformFreeSpec() {
                         compose.onNode((hasText(en) or hasText(ja)) and hasAnyAncestor(isDialog()) and hasClickAction()).performClick()
                     }
                     fun edit(value: String, checkBusy: Boolean = false) {
-                        click("Edit defaults for new images", "新しい画像の既定値を編集", scroll = true)
+                        click("Edit defaults for new images", "新しい画像の既定値を編集")
                         val field = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and
                             (hasText("Image padding: top") or hasText("画像の余白：上")))
                         field.performTextReplacement(value)
@@ -70,7 +71,6 @@ class CellDefaultsUiTest : PlatformFreeSpec() {
                         ok.performClick()
                     }
                     awaitState { it.loadedUiState?.let { state -> !state.isBusy && state.table == original } == true }
-                    click("Settings", "設定")
                     edit("12", checkBusy = true)
                     dialogClick("Cancel", "キャンセル")
                     compose.waitUntil(15_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }

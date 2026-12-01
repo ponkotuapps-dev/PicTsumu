@@ -1,5 +1,8 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
+import dev.ponkotuapps.picTsumu.common.ui.save.PreviewTransform
+import dev.ponkotuapps.picTsumu.common.ui.save.adjust
+import dev.ponkotuapps.picTsumu.common.ui.save.resize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import io.kotest.matchers.shouldBe
@@ -17,6 +20,12 @@ class PreviewViewportTest : FreeSpec() {
             panned.pan shouldBe Offset(100f, -50f)
             val reset = panned.adjust(viewport, image, Offset(100f, 50f), .01f, Offset.Zero)
             reset shouldBe PreviewTransform()
+        }
+        "resize retains zoom and scales and clamps pan" {
+            val image = IntSize(200, 100)
+            val transform = PreviewTransform(2f, Offset(80f, 40f))
+            transform.resize(IntSize(200, 100), IntSize(400, 200), image) shouldBe PreviewTransform(2f, Offset(160f, 80f))
+            transform.resize(IntSize(200, 100), IntSize(500, 100), image) shouldBe PreviewTransform(2f, Offset(0f, 40f))
         }
         "letterboxed image does not pan outside its fitted bounds" {
             val transform = PreviewTransform().adjust(IntSize(200, 100), IntSize(100, 100), Offset(100f, 50f), 1.5f, Offset(100f, 100f))

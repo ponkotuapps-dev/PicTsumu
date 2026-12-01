@@ -74,6 +74,7 @@ fn generate_inner(
             cancel,
         )?;
         let mut sampler = image::RowSampler::default();
+        let mut progress = super::progress::ProgressThrottle::default();
         sampler.select_source(0);
         for y in 0..height {
             sampler.sample_row(
@@ -85,11 +86,12 @@ fn generate_inner(
                 |x, pixel| row[x as usize * 4..x as usize * 4 + 4].copy_from_slice(&pixel),
             )?;
             encoder.write_row(&row)?;
-            event(super::execute::RenderEvent::Progress {
-                row: y + 1,
-                total: height,
-            });
+            if y + 1 < height {
+                progress.report(y + 1, height, event);
+            }
         }
+        cancel.check()?;
+        progress.finish_rows(height, event);
         encoder.finish()
     })?;
     Ok(ThumbnailResult {

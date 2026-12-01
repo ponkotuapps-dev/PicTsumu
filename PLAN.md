@@ -120,11 +120,11 @@
   - 共有ライブラリ依存をなくせるならそれがベスト
   - 依存をなくせないなら、配布パッケージもdpkgやrpmの形にしなければならない。Debian/Ubuntuのメジャーリリース別にdpkgを作る煩雑さが残る
 
-- OSSライセンス情報画面を作り、UIの開発者タブから開けるようにする
+- OSSライセンス情報画面を作り、UIの特殊タブから開けるようにする
 
 ### OSS 情報の方針と作業途中の状態
 
-- Android・Desktop は共通 Compose の OSS 情報画面を使う。検索機能は不要。ライブラリのタイトル、バージョン、名称、説明、ライセンスと利用可能なリンクを表示する。CLI も依存情報 JSON をリソースに含める。現状の画面への導線は設定タブにあるため、上記の開発者タブへの移動が必要。
+- Android・Desktop は共通 Compose の OSS 情報画面を使う。検索機能は不要。ライブラリのタイトル、バージョン、名称、説明、ライセンスと利用可能なリンクを表示する。CLI も依存情報 JSON をリソースに含める。現状の画面への導線は設定タブにあるため、上記の特殊タブへの移動が必要。
 - Gradle の runtime 依存は製品ごとに `gradlew dependencies` で列挙する。Gradle プラグインや Gradle 内部 API で依存情報を収集しない。Android は `releaseRuntimeClasspath`、Desktop・CLI は `runtimeClasspath` を使い、POM と親 POM から表示情報を読む。POM の URL ごとの取得結果は `cache/oss-poms/` に保存し、１時間以内は再利用する。配布 JSON に `pomUrl` は不要。Gradle 依存の表示タイトルは `group:artifact` とし、POM の `name` も保持する。
 - [generate-oss-info.py](scripts/generate-oss-info.py) が Gradle 依存を収集する。Android の raw リソースは `gradle_dependencies.json`（`R.raw.gradle_dependencies`）、Desktop・CLI は `gradle-dependencies.json`。Android の raw 名にはハイフンを使えない。POM キャッシュと Gradle レポート解釈のテストは `scripts/test_generate_oss_info.py`。
 - renderer の Rust・ネイティブ依存は、製品で使う renderer ごとに別の `rust-dependencies.json`・`native-dependencies.json` として生成し、Gradle 依存とともに表示する。Android の raw リソース名はそれぞれ `rust_dependencies.json`・`native_dependencies.json` とする。Android は JNI 用 renderer、Desktop・CLI は renderer CLI を対象とし、Android の arm64-v8a と x86_64、Desktop の OS・アーキテクチャの差を考慮する。

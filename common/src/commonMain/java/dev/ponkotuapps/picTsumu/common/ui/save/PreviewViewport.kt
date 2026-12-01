@@ -1,7 +1,14 @@
-package dev.ponkotuapps.picTsumu.common.ui
+package dev.ponkotuapps.picTsumu.common.ui.save
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -17,7 +24,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -47,11 +62,29 @@ internal fun PreviewTransform.adjust(
     ))
 }
 
+/** 表示領域変更でも画像を再生成せず、ズーム率と可能な限り画像上の中心位置を維持する。 */
+internal fun PreviewTransform.resize(oldViewport: IntSize, newViewport: IntSize, image: IntSize): PreviewTransform {
+    if (newViewport.width <= 0 || newViewport.height <= 0 || image.width <= 0 || image.height <= 0) return this
+    fun fit(viewport: IntSize) = minOf(viewport.width.toFloat() / image.width, viewport.height.toFloat() / image.height)
+    val oldFit = fit(oldViewport)
+    val scaled = if (oldFit > 0f) copy(pan = pan * (fit(newViewport) / oldFit)) else this
+    return scaled.adjust(newViewport, image, Offset.Zero, 1f, Offset.Zero)
+}
+
 @Composable
 internal fun PreviewViewport(image: ImageBitmap) {
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var transform by remember(image) { mutableStateOf(PreviewTransform()) }
     val sourceSize = IntSize(image.width, image.height)
+    val dispatcher = remember { NestedScrollDispatcher() }
+    val connection = remember { object : NestedScrollConnection {} }
+    // 画像自身が移動できる量を先に消費し、残りだけを親のスクロールへ渡す。
+    fun panImage(movement: Offset) {
+        val previous = transform
+        transform = previous.adjust(viewport, sourceSize, Offset.Zero, 1f, movement)
+        val consumed = transform.pan - previous.pan
+        dispatcher.dispatchPostScroll(consumed, movement - consumed, NestedScrollSource.UserInput)
+    }
     val imageLabel = stringResource(Res.string.preview)
     val zoomIn = stringResource(Res.string.preview_zoom_in)
     val zoomOut = stringResource(Res.string.preview_zoom_out)
@@ -68,10 +101,51 @@ internal fun PreviewViewport(image: ImageBitmap) {
             if ((row + column) % 2 == 0) drawRect(Color(0xffaaaaaa),
                 topLeft = Offset(column * edge, row * edge), size = Size(edge, edge))
         }
-    }.onSizeChanged { viewport = it }
-        .pointerInput(image, viewport) {
-            detectTransformGestures { centroid, pan, zoom, _ ->
-                transform = transform.adjust(viewport, sourceSize, centroid, zoom, pan)
+    }.onSizeChanged {
+        transform = transform.resize(viewport, it, sourceSize)
+        viewport = it
+    }
+        .nestedScroll(connection, dispatcher)
+        .pointerInput(image, viewport, dispatcher) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (down.type == PointerType.Mouse) {
+                    if (!currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+                    val started = awaitTouchSlopOrCancellation(down.id) { change, beyond ->
+                        panImage(beyond)
+                        change.consume()
+                    }
+                    if (started != null) drag(started.id) { change ->
+                        panImage(change.positionChange())
+                        change.consume()
+                    }
+                    return@awaitEachGesture
+                }
+                var pastSlop = false
+                var accumulatedPan = Offset.Zero
+                var accumulatedZoom = 1f
+                // 複数指の操作はプレビュー内で完結させる。単指ではパンの残量を伝達する。
+                do {
+                    val event = awaitPointerEvent()
+                    if (event.changes.any { it.isConsumed }) break
+                    val multiple = event.changes.count { it.pressed } > 1
+                    val movement = event.calculatePan()
+                    val zoom = event.calculateZoom()
+                    if (!pastSlop) {
+                        accumulatedPan += movement
+                        accumulatedZoom *= zoom
+                        val zoomMotion = kotlin.math.abs(1f - accumulatedZoom) * event.calculateCentroidSize(useCurrent = false)
+                        pastSlop = accumulatedPan.getDistance() > viewConfiguration.touchSlop || zoomMotion > viewConfiguration.touchSlop
+                    }
+                    if (pastSlop) {
+                        if (multiple) {
+                            transform = transform.adjust(viewport, sourceSize, event.calculateCentroid(useCurrent = false), zoom, movement)
+                        } else {
+                            panImage(movement)
+                        }
+                    }
+                    if (pastSlop || multiple) event.changes.forEach { if (it.positionChanged()) it.consume() }
+                } while (event.changes.any { it.pressed })
             }
         }, contentAlignment = Alignment.Center) {
         Image(image, contentDescription = imageLabel, modifier = Modifier.fillMaxSize().graphicsLayer {

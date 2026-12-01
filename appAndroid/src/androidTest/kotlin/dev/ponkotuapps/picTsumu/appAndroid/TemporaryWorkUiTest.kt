@@ -209,7 +209,7 @@ class TemporaryWorkUiTest : FreeSpec({
                 fun click(vararg labels: String) {
                     await(labels.joinToString()) {
                         val all = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                        var node = all.firstOrNull { it.text?.toString() in labels && it.isVisibleToUser }
+                        var node = all.firstOrNull { (it.text?.toString() in labels || it.contentDescription?.toString() in labels) && it.isVisibleToUser }
                         while (node != null && !node.isClickable) node = node.parent
                         if (node != null) node.performAction(AccessibilityNodeInfo.ACTION_CLICK) else {
                             all.firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); false

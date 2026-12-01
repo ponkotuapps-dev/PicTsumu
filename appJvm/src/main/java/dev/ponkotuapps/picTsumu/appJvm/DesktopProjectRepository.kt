@@ -16,6 +16,7 @@ import dev.ponkotuapps.picTsumu.common.model.patchImageSettings
 import dev.ponkotuapps.picTsumu.common.model.changedImageDefaults
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
+import dev.ponkotuapps.picTsumu.common.model.swapImages
 import dev.ponkotuapps.picTsumu.common.model.prepareMerge
 import dev.ponkotuapps.picTsumu.common.model.unmergeAt
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
@@ -157,6 +158,15 @@ internal class DesktopProjectRepository(private val root: Path, private val rend
         val updated = before.prepareMove(selected, target).apply()
         save(updated)
         cleanupUnreferenced(before, updated)
+        return updated.detached()
+    }
+
+    /** 画像だけを交換する。参照集合は変化しないため回収は不要。 */
+    @Synchronized fun swapImages(first: ProjectTable.Point, second: ProjectTable.Point, expected: ProjectTable): ProjectTable {
+        val before = load()
+        ensureSameContent(before, expected)
+        val updated = before.swapImages(first, second)
+        save(updated)
         return updated.detached()
     }
 

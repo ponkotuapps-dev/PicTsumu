@@ -2,6 +2,7 @@
 pub mod draw;
 pub mod draw_request;
 pub mod execute;
+mod progress;
 mod request;
 pub(crate) mod resource_limits;
 pub mod text;

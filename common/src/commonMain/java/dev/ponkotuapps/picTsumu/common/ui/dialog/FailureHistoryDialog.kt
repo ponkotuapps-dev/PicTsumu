@@ -1,4 +1,4 @@
-package dev.ponkotuapps.picTsumu.common.ui
+package dev.ponkotuapps.picTsumu.common.ui.dialog
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

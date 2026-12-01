@@ -1,11 +1,18 @@
 package dev.ponkotuapps.picTsumu.appJvm
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.FrameWindowScope
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.room.Room
@@ -27,11 +34,12 @@ import dev.ponkotuapps.picTsumu.common.stats.Telemetry
 import dev.ponkotuapps.picTsumu.common.stats.installUncaughtHandler
 import dev.ponkotuapps.picTsumu.common.stats.postHogModule
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
+import dev.ponkotuapps.picTsumu.common.ui.settings.DesktopAppearanceSettings
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuApp
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.ProjectLoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
-import dev.ponkotuapps.picTsumu.common.ui.ShutdownDialog
+import dev.ponkotuapps.picTsumu.common.ui.dialog.ShutdownDialog
 import dev.ponkotuapps.picTsumu.common.util.DispatcherProvider
 import dev.ponkotuapps.picTsumu.common.util.DispatcherProviderImpl
 import dev.ponkotuapps.picTsumu.common.util.koin
@@ -42,6 +50,7 @@ import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Locale
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -124,16 +133,40 @@ internal fun desktopPrefModule(root: Path) = module {
     single<DispatcherProvider> { DispatcherProviderImpl() }
 }
 
+/** 言語変更時にウィンドウ・コントローラーを保持し、内部のComposeコンテンツを新しいロケールで再構成する。 */
+@Composable
+private fun ApplicationScope.LocalizedWindow(
+    systemLocale: Locale,
+    onCloseRequest: () -> Unit,
+    title: String,
+    content: @Composable FrameWindowScope.() -> Unit,
+) {
+    Window(onCloseRequest = onCloseRequest, title = title) {
+        val language by appPref.language.flow.collectAsState(appPref.language.value)
+        var appliedLocale by remember { mutableStateOf(Locale.getDefault()) }
+        LaunchedEffect(language) {
+            val next = language.desktopLocale(systemLocale)
+            Locale.setDefault(next)
+            appliedLocale = next
+        }
+        key(appliedLocale) { content() }
+    }
+}
+
 fun main(args: Array<String>) {
     if ("--version" in args) {
         println(AppVersion.versionName)
         return
     }
+    // AWT・Compose・DIを初期化する前でないとJava2Dが倍率をキャッシュする。
+    val preferencesDirectory = dataDirectory().resolve("preferences")
+    startupDesktopUiScale(preferencesDirectory).java2dScale()?.let { System.setProperty("sun.java2d.uiScale", it) }
+    val systemLocale = Locale.getDefault()
     ensureDesktopDataRoot(dataDirectory())
     val telemetryDirectory = dataDirectory().resolve("telemetry")
     startKoin {
         modules(
-            desktopPrefModule(dataDirectory().resolve("preferences")),
+            desktopPrefModule(preferencesDirectory),
             postHogModule(
                 directory = telemetryDirectory.toFile(),
                 database = {
@@ -149,6 +182,7 @@ fun main(args: Array<String>) {
             ),
         )
     }
+    Locale.setDefault(appPref.language.value.desktopLocale(systemLocale))
     // Start the sender and restore a saved uncaught exception even if no new event is logged.
     runCatching { koin.get<Telemetry>() }
     installUncaughtHandler()
@@ -164,10 +198,11 @@ fun main(args: Array<String>) {
                 )
             }
             LaunchedEffect(controller) { controller.load() }
-            Window(onCloseRequest = { controller.close(::exitApplication) }, title = "PicTsumu") {
+            LocalizedWindow(systemLocale, onCloseRequest = { controller.close(::exitApplication) }, title = "PicTsumu") {
                 val outputDirectoryName by appPref.desktopOutputFolder.flow.collectAsState(appPref.desktopOutputFolder.value)
                 val outputDirectory =
                     remember(outputDirectoryName) { outputDirectoryName?.let { runCatching { Path.of(it) }.getOrNull() } }
+                val imagePickerFolder = remember { DesktopImagePickerFolder(appPref) }
                 val chooseImage = stringResource(Res.string.choose_image)
                 val imageFileFilter = stringResource(Res.string.image_file_filter)
                 val chooseOutputFolder = stringResource(Res.string.choose_output_folder)
@@ -186,6 +221,8 @@ fun main(args: Array<String>) {
                     else -> PicTsumuApp(
                         state = state,
                         preferences = appPref,
+                        previewScreenSize = window.graphicsConfiguration.device.displayMode.let { IntSize(it.width, it.height) },
+                        appearanceSettings = { enabled -> DesktopAppearanceSettings(appPref, enabled) },
                         loadOssInfo = {
                             listOf("gradle-dependencies.json", "rust-dependencies.json", "native-dependencies.json").map { name ->
                                 requireNotNull(Thread.currentThread().contextClassLoader.getResourceAsStream(name)).bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -196,7 +233,7 @@ fun main(args: Array<String>) {
                                 SwingUtilities.invokeLater {
                                     try {
                                         if (window.isDisplayable) {
-                                            val chooser = JFileChooser().apply {
+                                            val chooser = JFileChooser(imagePickerFolder.initialDirectory()).apply {
                                                 dialogTitle = chooseImage
                                                 fileFilter = FileNameExtensionFilter(
                                                     imageFileFilter,
@@ -211,6 +248,7 @@ fun main(args: Array<String>) {
                                                 JFileChooser.CANCEL_OPTION -> null
                                                 else -> error("Image picker failed")
                                             }
+                                            imagePickerFolder.rememberSelection(selected)
                                             controller.endImageSelection()
                                             if (selected != null) controller.importImage(selected, x, y)
                                         }
@@ -270,6 +308,7 @@ fun main(args: Array<String>) {
                         onUpdateCellDefaults = controller::updateCellDefaults,
                         onEditGrid = controller::editGrid,
                         onMoveCells = controller::moveCells,
+                        onSwapImages = controller::swapImages,
                         onMergeCells = controller::mergeCells,
                         onUnmergeCell = controller::unmergeCell,
                         onLoadThumbnail = ::loadThumbnail,

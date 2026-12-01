@@ -2416,3 +2416,245 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 
 - ユーザー指示により1画像あたりの論理マッピング窓を64 MiB以下に制限。2タイル行が収まる画像は既存方式を維持し、収まらない場合は1タイル行、さらに広い場合は64 MiB単位の連続タイル列へ分割。矩形読出しは窓内のタイルをまとめてコピーし、窓境界を越える場合も行順RGBAを維持する。ファイル配置・Builderは変更なし。窓長は全プロセスのRSS上限ではない。
 - 幅131,072／131,073／262,144／262,145／1,000,000pxで帯境界と窓境界を跨ぐ画素、再マップ回数、窓長を検証。Linux workspace全ターゲット221件成功、失敗0、条件付き未実行4件。Rustfmt・Clippy（全feature、警告エラー化）成功。ログは `test-reports/mmap-window-cap/`。Android巨大画像の実測値は上限導入前のもので、今回の実機・Windows実機再試験は未実施。IDEA・README・仕様・試験計画・設計判断0004を更新。1画像あたり1出力矩形の順次走査を主な性能指標とする。
+
+## 2026-11-30 Linux ローカルデプロイ
+
+- `./gradlew --no-daemon --offline deploy` でコミット `6fb05c9` の成果物を配置。Desktopの生成名が `PicTsumu-linux-x64-1.0.0.jar` になっているのに、従来の `appJvm-` パターンが旧JARを選択していたため、deployの検索パターンを修正して再実行。3成果物ともビルド元とのバイト一致、各実行コマンドのバージョン表示（0.1.0）を確認。Androidへのインストールや外部公開は行っていない。
+
+## 2026-11-30 Desktopのディスプレイ倍率調査
+
+- Compose Desktop 1.12.2 の `LayoutConfiguration.desktop.kt` を確認。AWTの `GraphicsConfiguration.defaultTransform.scaleX` をdensityに使用し、fontScaleは1固定。GNOME/Wayland実環境のMutter DisplayConfigは3840×2160モニターの論理倍率2.0を返すが、Zulu JDK 21.0.13.1のAWTは1.0、Toolkitは96 DPIを返す。`GDK_SCALE=2` または `-Dsun.java2d.uiScale=2` を一時的に指定したJava試験では2.0と認識した。OS設定は変更なし。固定1.25倍の文字拡大案はユーザーの意図と異なるため撤回し、再デプロイ成功。倍率の自動補正は未実装。
+
+## 2026-11-30 Desktop画像選択のフォルダ記憶
+
+- Desktopの画像選択で確定したファイルの親ディレクトリを `desktopInputFolder` に保存し、次回のJFileChooser初期フォルダとして使う。再起動後も復元し、取消時は変更せず、欠損・不正な保存値や利用できないフォルダは既定の場所にフォールバックする。保存先・アーカイブ選択・Androidには影響しない。
+- `DesktopImagePickerFolderTest` で初回・別フォルダへの更新・取消・設定の再読込・消失や不正パスのフォールバックを確認。Kotlin宣言順チェックとLinuxローカルdeploy成功。実際のダイアログ操作による追加試験は未実施。
+
+## 2026-11-30 OSS情報一覧のスクロール確認
+
+- 既存の `LazyColumn` がスクロール可能であることを確認し、30件の依存情報をDesktop Compose UI Testでマウスホイール操作して末尾と固定の閉じるボタンが表示される回帰試験を追加。Linux XvfbでOSS情報試験3件成功。製品のスクロール実装は変更していない。
+
+## 2026-11-30 アプリの多言語対応状況の確認
+
+- Compose Resourcesの英語・日本語の文字列キーを照合（各243件、欠落なし）。DesktopのResourcesTestで日本語と未対応言語の英語フォールバックを再確認。Save failure historyは画像保存失敗の日時とエラー詳細を記録・閲覧・削除する現行機能で、日本語訳は「保存失敗履歴」。AppPrefにはSystem／English／Japaneseの言語設定があるが、現行UIからの切替操作とアプリ実行時の適用処理は未実装。現時点の実行環境は英語ロケール。製品コードの変更なし。
+
+## 2026-11-30 OSS情報一覧のマウスドラッグ対応
+
+- OSS情報のLazyColumnに左マウスボタンによる縦ドラッグを追加。移動閾値を超えたらスクロールに変換し、リンクのクリックを誤発火させない。タッチ・ホイールの既存処理を維持。
+- XvfbのDesktop Compose UI Testで一覧の末尾へのドラッグと先頭への逆ドラッグ、ホイール、リンク通常クリック・ドラッグ時の誤発火防止を含む5件成功。Kotlin宣言順検査247ファイル、Android Debug Kotlinコンパイル、Linuxローカルデプロイ成功。実機Android・Windowsおよび配布物の物理マウス操作は未検証。
+
+## 2026-11-30 Linuxの表示言語判定の環境差調査
+
+- GNOMEのセッション・シェルはLANG=ja_JP.UTF-8、LANGUAGE=ja:en_US:en、AccountsServiceのユーザー言語もja。対して実際のCodexバックエンドはLANG=en_US.UTF-8、LANGUAGE空。エージェントの実行シェルはさらにLC_ALL=C.UTF-8で、JVMのuser.languageはen。Compose Desktop 1.12.2のリソース選択はLocale.getDefault()を使用。LC_ALL/LANGをja_JP.UTF-8に指定したJavaプローブでuser.language=ja、user.country=JPを確認。PicTsumuの言語自動判定処理は変更していない。以前起動していたPicTsumuのプロセスは調査時点では確認できず、その環境変数は直接取得していない。
+
+## 2026-11-30 Desktopの表示言語とUI倍率設定
+
+- 設定タブ先頭に表示言語（System／English／日本語）とUI倍率（System／100%／200%／300%）を追加。言語を切替えるとJVMの既定Localeを更新し、ウィンドウとコントローラーを保持してCompose内容を再構成。Systemは起動時のJVMロケールに戻す。倍率は設定ファイルをDI・AWT初期化前に読み、sun.java2d.uiScaleへ渡して次回起動時に適用する。SystemではJVMの自動判定・起動引数を変更しない。現行LinuxのJava2Dが小数倍率を切り捨てることをプローブで確認したため整数倍率のみ。画像の出力設定とは独立、AndroidのUIは従来のシステム設定のまま。
+- DesktopAppearanceTestの3件（言語選択、倍率、保存・再読込・起動前読込・不正値）成功。宣言順250ファイル、Android Debug Kotlinコンパイル、ローカルdeploy成功。4K相当Xvfbで英語から日本語、明示日本語からSystem英語への即時切替と200%選択の設定書込みを確認。初期試作ではKoin後に倍率を指定しても効かなかったため初期化前読込へ修正、100%の800×600px、200%の1600×1200pxの日本語設定画面を実測・目視確認。試作の倍率選択後の終了試験1回が応答しなかったため、その試験プロセスのみ回収した。最終版の200%起動とSystem復帰試験は正常終了。画面記録は `test-reports/desktop-appearance/`。Windows実機・Androidの設定操作は未実施。
+
+## 2026-11-30 render・thumbnail進捗コールバックの1秒間引き
+
+- Rust core共通の `ProgressThrottle` を追加し、描画・サムネイルの出力行処理で第一行は即時、その後は単調時計で前回通知から1秒以上経過した場合のみ通知する。抑制行では時刻を更新せず、最終行も例外としない。CLI・JNI共通で適用。警告・ログ・エラー、中止確認と出力確定は従来どおり、処理の成否は進捗とは独立した戻り値・結果で判定する。IDEA・renderer仕様・CLI/JNI契約を更新。
+- 時刻境界を待機なしに検証する単体試験と短時間サムネイルのCLI試験を追加。短時間2行の描画・サムネイルでは最初の通知だけ発行するようRust、Desktop、Android JNI試験の期待値を更新。workspace全ターゲット223件成功・失敗0・条件付き未実行4件、Rustfmt・Clippy成功。DesktopのCLI/画像取込み試験18件、Kotlin宣言順250ファイル、Android計測試験Kotlinコンパイルと両ABIのRust releaseクロスビルド、ローカルdeploy成功。Android実機でのコールバック間隔測定は未実施。ログは `test-reports/progress-throttle/`。
+
+## 2026-11-30 後処理進捗と画像追加アイコン
+
+- render・thumbnailの行ループは最終行を通常進捗通知から除外し、ループ終了後・encoder.finish前に `row == total` を間引き対象外で通知する。既存CLI／JNIイベント形式を保持し、成功判定は戻り値・RESULT・確定済み出力で行う。1秒間引きはループ内だけ適用する。KMPの保存・サムネイル取込み・プレビューは後処理中の翻訳文言と不定進捗表示を使い、Android保存通知も後処理を即時表示する。Android取込みのサムネイルコールバックを共有状態へ伝え、取消時もその状態を保持する。
+- 指定されたGoogle Material Symbols Outlinedのadd_box 24dp Kotlinベクターを共通UIに取り込み、空セルと四辺の追加ボタンを同一図柄へ変更。翻訳文字列は読み上げ名として保持し、座標・クリック・D&D経路を維持する。配布元とApache 2.0ライセンス本文を記録・同梱した。
+- Rust workspace223件成功、失敗0、条件付き未実行4、Rustfmt・Clippy成功。Desktop Compose UI4件（保存／取込み／プレビューの後処理、空セル・四辺の操作、プレビュー競合）とDesktop CLI／取込み／プレビュー21件、Android取込み状態4件、Android計測試験Kotlinコンパイル、Kotlin宣言順、Android両ABI release Rustクロスビルド、Linuxローカルdeploy成功。Xvfbで日本語空表の実画面を目視確認。ライセンス本文のJAR同梱を確認。Android・Windows実機の画面操作は未実施。記録は `test-reports/postprocessing-add-icon/`。IDEA・renderer／CLI/JNI／アプリ仕様・デザインガイド・README更新。
+
+## 2026-11-30 表編集UIのセンタリングとコンテンツ余白
+
+- 表のツールバーとスクロール領域を分け、LazyColumnは残り領域全体を占有する。縦方向はArrangement.Centerと上下16dpのcontentPadding、横方向はセル・四辺48dp操作・左右16dp余白を含むコンテンツ幅から中央配置とスクロール範囲を算出する。各軸を独立に判定し、あふれる場合は端の余白もスクロール対象にする。仮想化、追加座標、D&Dの修飾子、キーボード・ドラッグを維持。ピンチ時の横方向の基準点は旧・新コンテンツ原点で補正する。
+- 共通計算試験4件、Desktop UI試験6件（中央配置・横長・縦長、選択モード、追加ボタン・後処理表示）成功。Kotlin宣言順254ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbの日本語800×600実画面で中央配置を目視し正常終了を確認（`test-reports/table-centering/table.png`）。Android実機・Windowsでの操作、および画面座標を固定した既存のX11操作スクリプトの再調整・実行は今回未実施。IDEA・アプリ仕様・デザインガイド・README更新。
+
+## 2026-12-01 テーブルツールバーの整理
+
+- テーブルタブ内の重複見出しを削除し、全幅・最小48dpのツールバーに通常操作をまとめた。通常時はグレー（alpha 0.3）、セル選択中はprimaryContainer、移動先選択中はtertiaryContainer。選択ボタンの右にMaterial Symbols Outlinedのdelete（24dp）を置き、初期化は通常時のみ表示（空表・処理中は無効）、既存確認ダイアログと翻訳済み読み上げ名を維持。移動先選択中は取消操作と状態文言を表示する。
+- Desktop UI試験7件成功（ツールバーのライト・ダーク両テーマの実画素色、モード切替・初期化の表示条件、取消・確定、中央揃え・追加ボタン等）。Kotlin宣言順256ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbの日本語実画面で通常・選択モードを確認。初回の試験用ウィンドウ終了要求が時間切れとなり当該プロセスを回収、再試験は正常終了。画面は `test-reports/table-toolbar/`。Android・Windows実機操作、固定座標旧X11試験は未実施。IDEA・アプリ仕様・デザインガイド・README更新。
+
+## 2026-12-01 移動先選択アイコンと表外移動
+
+- 指定されたMaterial Symbols Outlined location_on（24dp、weight 400、FILL 0）を共有UIに取り込み、「ここへ移動」のテキストをアイコンへ変更。四辺は通常の追加ボタンと同じ操作位置に移動先アイコンを表示し、翻訳された読み上げ名を付与、移動中はD&Dによる新規取込みを有効にしない。画像・結合セルの既存サムネイルをアイコン背面にalpha 0.5で表示する。従来の表内移動の上書き確認を維持。
+- 共通モデルで四辺の仮座標を許可。選択範囲全体が指定方向の表外に収まるよう平行移動し、必要な行列を拡張・最小矩形へ正規化する。上・左は選択範囲の下・右端を元の表の境界に接するよう扱う。全画像を表外へ移動する場合の正規化、結合の復元座標、寸法上限と四隅の不正候補を検証。Desktop・Androidは同じモデルを使用する。
+- 共通モデル8件、Desktop UI9件（四辺、半透明画素、上書き取消、既存ツールバー・中央揃え等）、Desktopリポジトリ試験16件、Kotlin宣言順258ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Android・Windows実機操作は未実施。IDEA・アプリ仕様・デザインガイド更新。
+
+## 2026-12-01 セル選択ボタンのアイコン化
+
+- 通常時のツールバーの「セルを選択」を指定のMaterial Symbols Outlined select_check_box（24dp、weight 400、FILL 0）のIconButtonに変更。翻訳済み読み上げ名、初期化アイコンとの並び、選択中の「完了」操作とモード切替は維持。Desktop・AndroidのUI試験を読み上げ名に合わせて更新した。
+- Desktop UI回帰試験9件、Kotlin宣言順259ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。日本語実画面をXvfbで目視確認し正常終了（`test-reports/select-checkbox/table.png`）。Android・Windows実機は未検証。IDEA・アプリ仕様・デザインガイド更新。
+
+## 2026-12-01 セル選択終了ボタンのアイコン化
+
+- セル選択中の「完了」を指定のMaterial Symbols Outlined check（24dp、weight 400、FILL 0）のIconButtonに変更し、ツールバー左端・選択数の左に配置。翻訳済み読み上げ名と選択終了処理、右端の選択メニュー、移動先選択モードは維持。IDEA・アプリ仕様・デザインガイド更新。
+- Desktop UI回帰試験6件、Kotlin宣言順260ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。日本語の選択モード実画面をXvfbで目視確認し正常終了（`test-reports/check-selection/table-selection.png`）。Android・Windows実機操作は未検証。
+
+## 2026-12-01 セル選択メニューのアイコン化
+
+- セル選択中の右端の3点文字ボタンを指定のMaterial Symbols Outlined more_vert（24dp、weight 400、FILL 0）のIconButtonに変更。翻訳済み読み上げ名と既存メニュー動作を保持。IDEA・アプリ仕様・デザインガイドを更新。
+- Desktop UI回帰試験3件成功、Kotlin宣言順261ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。日本語実画面をXvfbで目視確認し正常終了（`test-reports/more-vert/table-selection.png`）。Android・Windows実機は未検証。
+
+## 2026-12-01 選択モードの空セルアイコン
+
+- セル複数選択中の通常空セルの「空」を指定のMaterial Symbols Outlined crop_free（24dp、weight 400、FILL 0）へ変更。翻訳済み読み上げ名、セル選択操作と結合セルの表示は維持。IDEA・アプリ仕様・デザインガイドを更新。
+- Desktop UI回帰試験6件、Kotlin宣言順262ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbで実画面を目視確認し正常終了（`test-reports/crop-free/table-selection.png`）。Android・Windows実機は未検証。
+
+## 2026-12-01 選択モードの空の結合セルアイコン
+
+- セル選択中の空の結合セルに表示する「結合」を指定のMaterial Symbols Outlined cell_merge（24dp、weight 400、FILL 0）へ差し替え。翻訳済み読み上げ名、既存の表示位置、結合全体の代表セル選択、画像付き結合セルのサムネイルを維持。IDEA・アプリ仕様・デザインガイド更新。
+- Desktop UI回帰試験7件（結合セルの代表選択を含む）、Kotlin宣言順263ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。隔離Xvfbで空の結合セルの実画面を目視確認し正常終了（`test-reports/cell-merge-icon/table-selection.png`）。Android・Windows実機未検証。
+
+## 2026-12-01 上部ナビゲーションのアイコン化と特殊タブの改名
+
+- 上部4タブの文字を指定のMaterial Symbols Outlined（24dp、weight 400、FILL 0）のsettings、grid_on、download、question_markへ変更。英語DeveloperをAdvanced、日本語開発者を特殊に変更し、画面見出しと読み上げ名にも適用。画面状態・タブ順・選択インジケーターを維持。文字幅・フォント倍率依存のスクロール判定を48dp×タブ数に変更し、320dp幅で全タブを表示する。Android試験のタブ操作を読み上げ名対応に更新。IDEA・PLAN・アプリ仕様・デザインガイド更新。
+- Desktop UI／リソース試験7件、Kotlin宣言順268ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbで日本語実画面を目視確認し正常終了（`test-reports/navigation-tabs/table.png`）。Android・Windows実機は未検証。
+
+## 2026-12-01 タブの表示順と初期選択
+
+- 共通UIのタブをテーブル・保存・設定・特殊の順に変更。既存の初期状態およびプロジェクト読み込み時のテーブル選択を維持し、IDEA・アプリ仕様・デザインガイドを更新。
+- Desktop UI回帰試験6件（320dp幅の表示順・初期選択を含む）、Kotlin宣言順268ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbで起動直後の表示順とテーブル選択を目視確認（`test-reports/tab-order/table.png`）。試験アプリは通常終了要求がタイムアウトし、試験所有プロセスを停止・回収した。Android・Windows実機は未検証。
+
+## 2026-12-01 セル複数選択モードのスクロール位置維持
+
+- 四辺の操作の表示条件と領域確保を分離した。複数選択中は左右48dpの領域と上下48dpの空のLazyColumn項目を維持し、ボタン・読み上げ・ドロップ先を表示しない。通常時・移動先選択時と同じコンテンツ寸法・項目番号でスクロール位置を維持する。IDEA・アプリ仕様・デザインガイド更新。
+- 横長・縦長の表を末端までスクロールして選択開始・終了前後のセル座標が一致することと外周操作の非表示・復帰を自動検証。Desktop回帰試験11件、Kotlin宣言順268ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfb実画面も確認し試験アプリは正常終了（`test-reports/selection-placeholder/table.png`、`table-selection.png`）。Android・Windows実機は未検証。
+
+## 2026-12-01 タブのマウスドラッグとプレビューのnested scroll
+
+- 共通のdragVerticalScrollを設定・保存・特殊タブへ適用。マウス左ボタンのドラッグを追加し、標準のタッチ・ホイール・nested scrollと通常クリックを維持する。表UIは既存の二軸処理のままとする。
+- プレビューは単指とマウスのパンで実際に変化した画像の移動量を求め、NestedScrollDispatcher.dispatchPostScrollで未消費分を親に伝達する。複数指のピンチ中は親に伝達せず、画像中心・拡大率制限とズームボタンを維持する。IDEA・アプリ仕様・デザインガイド・READMEを更新。
+- Desktop回帰試験16件（3タブ実画面、等倍・拡大時のマウスドラッグ残量、シミュレートした単指ドラッグ・ピンチ、既存の表示・OSS操作等）、Kotlin宣言順270ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbで日本語設定タブのマウスドラッグ前後を目視確認し試験アプリは正常終了（`test-reports/drag-scroll/screen-settings-before.png`、`screen-settings-after.png`）。Android・Windows実機操作は未検証。
+
+## 2026-12-01 表ツールバー全モードの中央寄せ
+
+- 通常・セル複数選択・移動先選択の3種類のツールバー内容を一まとまりとして中央に配置。背景は全幅のまま維持し、狭い画面では見出しに残りの幅を割り当てる。移動先選択見出しを日本語「対象を選択」、英語「Select target」に変更。キャンセルは指定Material Symbols Outlined close（24dp、weight 400、FILL 0）のアイコンボタンに変更し、読み上げ名と取消動作を維持。IDEA・アプリ仕様・デザインガイド更新。
+- Desktop UI回帰試験8件成功（全3モードの中央配置、ライト・ダークの背景色、取消と初期化操作を含む）。Kotlin宣言順271ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbで日本語通常・複数選択の実画面を目視確認し正常終了（`test-reports/centered-toolbar/table.png`、`table-selection.png`）。Android・Windows実機操作は未検証。
+
+## 2026-12-01 セルの右クリックメニュー
+
+- 通常編集モードのセルにマウス右クリックを追加し、長押しと同じセルメニューを開く。空セル・画像入りセル・結合セル代表座標の既存処理を共有する。右ドラッグや左右ボタン同時押しではメニューを開かず、表のマウスドラッグスクロールは左ボタンに限定。選択・移動先選択・処理中の既存動作を維持。IDEA・アプリ仕様・デザインガイド・READMEを更新。
+- Desktop UI回帰試験7件（右クリック、画像選択との区別、タッチ長押し、右ドラッグ、複数選択中のメニュー非表示等）、Kotlin宣言順272ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbの実画面で右クリックによるメニュー表示を確認し試験アプリ正常終了（`test-reports/cell-right-click/table-menu.png`）。Android・Windows実機操作は未検証。
+
+## 2026-12-01 タブストリップの最大幅
+
+- 共通上部ナビゲーションを最大500dp幅とし、広い画面では左右余白を均等に取る。狭い画面は利用可能な幅にフィットさせ、極小幅での従来のスクロール判定、タブの選択・読み上げ名、表のビューポート全幅を維持。IDEA・アプリ仕様・デザインガイド更新。
+- Desktop UI回帰試験7件（320dp・800dp幅でのストリップ寸法・中央位置と表領域を含む）、Kotlin宣言順272ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbで800dp幅の実画面を目視確認し正常終了（`test-reports/tab-strip-width/table.png`）。Android・Windows実機未検証。
+
+## 2026-12-01 結合セルを単一のUI操作単位にする
+
+- LazyColumnの行・列の仮想化を維持し、結合範囲内の個別セルを操作対象から除外した。実測行座標の派生状態と横スクロール原点から可視矩形を計算し、結合領域ごとに単一のクリック・長押し・右クリック・フォーカス・読み上げ・ドロップ先を配置する。代表行が画面外でも操作可能。サムネイル、外枠、1個の操作アイコンを結合全体の座標で描画し、巨大な結合範囲全体のComposeレイアウトを確保しない。表のドラッグ・ピンチは共通親へ移し、結合セル上でも縦ホイールを使えるようにした。
+- 複数選択の状態は結合内部の全座標を一括トグルする。表示上の選択数と結合操作の有効判定は論理セル単位を維持し、画像を対象とする一括操作は従来どおり代表画像を処理する。移動先として結合セルの任意部分を指定した場合は左上の代表座標を用いる。IDEA・アプリ仕様・デザインガイド・READMEとAndroid計測試験の期待値を更新。
+- Desktop UI・モデル回帰試験32件成功（2×2の単一操作対象と4色サムネイル、全座標選択・解除、代表への移動先指定、画面外代表の8×8結合・ホイール・左ドラッグ等）。Kotlin宣言順273ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbの実画面で2×2結合の右下クリックによる全体選択、1個の中央アイコンと選択枠を目視確認し試験アプリは正常終了（`test-reports/merged-single-cell/table.png`、`table-selected.png`）。Android・Windows実機操作は未検証。
+
+## 2026-12-01 表タブの処理中オーバーレイとプレビュー再利用
+
+- 表タブの上部に挿入していた汎用「処理中」行を、ツールバーと表全体を覆う半透明オーバーレイに置換。スピナーと現行の進捗（後処理を含む）を中央に表示し、ポインター操作を遮断。表の寸法・座標は維持し、タブ切替は許可。保存タブのプレビュー処理では枠内の進捗表示のみとする。既存の保存・取込み専用ダイアログは維持。
+- 要求済み状態がSaveScreenのrememberにあり、タブ切替で失われていた問題を修正。共有EditorSnapshotにPreviewRequestKeyを保持し、両プラットフォームのキュー予約時にキー・busy・プレビュー状態を原子的に更新。同じ描画入力・表示サイズの成功済み結果は再生成しない。保存名・保存先・圧縮品質・リビジョンをキーから除外し、描画設定・表・空行列設定・サイズ変更で再生成する。画面の制約から表示寸法を取得し、未測定による処理中表示のちらつきを抑制。失敗した結果はタブ再表示で再試行可能。IDEA・アプリ仕様・デザインガイド・README更新。
+- 共通Desktop回帰試験25件、実CLIを使うDesktopPreviewTest 3件（同一要求の重複排除を含む）、Kotlin宣言順275ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。隔離Xvfbでsamples/catsの9画像を使いプレビュー中の表の覆い表示、完了後の保存タブ再表示と再生成作業ディレクトリが残らないことを確認。アプリ・レンダラーとも終了（`test-reports/preview-reuse/table-busy.png`、`table-save.png`、`table-reopened.png`）。Android・Windows実機操作は未検証。
+
+## 2026-12-01 保存タブの固定ツールバー
+
+- 保存タブ上部に全幅の薄いグレー（alpha 0.3）の固定ツールバーを追加。「画像全体のレイアウト」と「保存」ボタンを一まとまりとして中央に並べ、狭い幅では折り返し可能とした。重複する保存見出しと下部の旧ボタン配置を除去。既存のダイアログ・保存可否判定・非同期検査を維持し、プレビューおよび設定だけを縦スクロールする。プレビューの要求幅は従来の両側16dp余白を保つ。IDEA・アプリ仕様・デザインガイド・README更新。
+- Desktop UI回帰試験10件（320dp・800dp幅の配置、背景色、スクロール前後の固定座標、レイアウトダイアログと保存操作、プレビュー再利用等）、Kotlin宣言順276ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。隔離Xvfbでサンプル9画像の保存タブのスクロール前後を目視確認し、アプリとレンダラーは終了（`test-reports/save-toolbar/table-save.png`、`table-scrolled.png`）。Android・Windows実機未検証。
+
+## 2026-12-01 プレビュー生成中の保存メタデータ編集
+
+- プレビュー生成中に保存先、ファイル名、保存形式・圧縮品質を編集可能にした。共有状態でPREVIEW中のエンコード設定だけの変更を認め、描画レイアウトや表編集、保存実行と他のbusy理由の編集禁止は維持する。Desktopのモーダル保存先選択はプレビューの予約を上書きせず、Androidのダイアログも使用可能にする。両プラットフォームの保存メタデータ更新は既存の直列保存キューを通す。
+- プレビューのキャッシュキーから最終保存形式を除外し、縮小前の論理寸法をPNG基準で計画してWebPプレビューを生成する。最終出力の形式別寸法制限は従来どおり別途検査するため、形式変更でもプレビューを再生成しない。IDEA・アプリ仕様・デザインガイド・README更新。
+- 共通Desktop回帰試験19件、Desktopコントローラーと実CLI試験6件（プレビュー中の保存設定変更・重複要求排除、保存先ピッカー、形式固有寸法制限の分離を含む）、Kotlin宣言順277ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。隔離Xvfbで9画像のプレビュー中に保存先・名前カードが有効である画面を目視確認し、アプリとレンダラーは正常終了（`test-reports/preview-output-metadata/table-busy-save.png`）。Android・Windows実機は未検証。
+
+## 2026-12-01 保存タブの空き容量表示順
+
+- 作業領域と保存先の空き容量を保存先編集カードより上に連続表示する。Desktopの保存先未選択時の非表示、AndroidのPictures既定位置、取得中・失敗・容量ゼロの警告と保存判定は維持。日英リソースから「保存先は別の領域の場合があります」の注釈を削除。IDEA・アプリ仕様更新。
+- Desktop回帰試験7件（Android・Desktop用の保存先カードに対する表示順、容量判定、保存ツールバー等）、Kotlin宣言順277ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Xvfbで保存先選択済みの日本語実画面を目視確認し、アプリとレンダラーは正常終了（`test-reports/storage-order/table-save.png`）。Android・Windows実機は未検証。
+
+## 2026-12-01 プレビュー画素数上限と画面サイズ独立の表示
+
+- 設定に「プレビュー画素数上限」を追加し、既定4096×4096＝16,777,216画素、1以上の整数のみ受け付ける。出力画像寸法、物理画面寸法、出力アスペクト比へ配分した総画素数上限から最小の倍率を採用し、整数寸法へ切り下げる。極端な細長画像でも最低1pxを確保し総画素数上限を守る。WebPの各辺16,383px上限も維持。Desktopは表示デバイスのDisplayMode、Androidは最大WindowMetrics（API29はreal size）を用いる。
+- プレビュー要求キーに画素数上限と画面寸法を含め、ウィンドウの表示領域を除外した。リサイズ時は既存ビットマップをフィットし直し、ズーム率を保ち、パンを表示倍率に合わせて変換・制限する。画素数設定や実際の描画設定変更では再生成。IDEA・アプリ仕様・デザインガイド・READMEを更新。
+- 共通Desktop/UI試験22件、Desktop実CLI試験3件、Kotlin宣言順277ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。隔離Xvfb（1280×900）で9画像のプレビューを生成し、800×600から1000×700へのウィンドウリサイズ後に再生成用作業ディレクトリが作られないこと、設定の既定値を目視確認（`test-reports/preview-screen-resize/table-resized.png`、`table-settings.png`）。試験アプリの通常終了要求はタイムアウトしたため所有プロセスのみ停止・回収。Android・Windows実機未検証。
+
+## 2026-12-01 単一画像の結合セルへの移動と画像交換
+
+- 単一の画像入り論理セルから別の結合セルへの移動は、移動先の結合を維持し代表座標へ画像を移す。既存画像は従来の上書き確認後に回収する。移動元も結合セルの場合は空の結合として保持する。複数論理セルの範囲移動の部分上書き禁止、四辺移動、正規化と設定を伴う従来の移動を維持。
+- 画像入りセルメニューおよび単一画像選択中のメニューに「交換」を追加。対象選択は既存のツールバーとlocation_onを再利用し、別の画像入りセルのみ選択可能（空セル・四辺・自分は対象外）。画像ファイル、元寸法、色警告だけを交換し、各セルの余白・背景・その他設定と結合範囲・復元位置を維持する。両プラットフォームのリポジトリで確定時の表照合と保存を行い、参照集合は変えないためファイル回収不要。IDEA・アプリ仕様・デザインガイド・README更新。
+- 共通モデル・Desktop UI回帰試験22件、Desktopリポジトリ試験17件成功、Android計測試験Kotlinコンパイル（交換の永続化試験を追加）、Kotlin宣言順チェック、Linuxローカルdeploy成功。Xvfb実画面の正常セル→結合セルで交換を実行しproject.jsonの参照入替と結合維持を確認、試験アプリ正常終了（`test-reports/image-swap/actual-target.png`、`actual-swapped.png`）。Android・Windows実機操作未検証。
+
+## 2026-12-01 保存形式の既定値と空欄入力
+
+- PNG圧縮レベルの既定値を6に明示し、JPEG 92・WebP 85と共通の形式別既定値／入力範囲として管理する。旧プロジェクトのnullは引き続き読込み可能で、PNG表示と描画要求では6に解決する。全形式で空欄なら既定値を保存状態へ反映し、入力欄の空欄を維持したまま保存を許可。範囲外・数値以外は従来どおり無効化する。日英の説明文に既定値と空欄時の動作を記載し、IDEA・アプリ仕様・デザインガイド・README更新。
+- 共通Desktop回帰試験21件（3形式の初期値・説明・不正入力・空欄からの保存、旧PNG未指定値のwire互換を含む）、Kotlin宣言順チェック、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。隔離Xvfbで日本語JPEG・PNG実画面の表示を確認し正常終了（`test-reports/quality-defaults/table-save.png`、`table-png.png`）。Android・Windows実機は未検証。
+
+## 2026-12-01 設定系ダイアログのドラッグとスクロールインジケーター
+
+- 共通dragVerticalScrollにスクロール可能時に表示する非操作型インジケーターを追加。可視割合と位置に追従し、収まる内容では表示しない。現在のJetBrains Material3 1.9.0はAndroidX Material3 1.5.0-alpha29のnonInteractiveScrollbarを含まないため、依存更新は行わず共通の描画Modifierで実装。保存・設定・特殊タブとセル設定・全体レイアウト・新しい画像の既定値・一括設定ダイアログへ適用した。セル設定のサムネイルは単指・マウスドラッグを親スクロールに任せ、複数指ピンチは維持。IDEA・アプリ仕様・デザインガイド・README更新。
+- Desktop UI回帰試験11件（インジケーターの画素検証・位置変化・非スクロール時非表示、各ダイアログでのドラッグと既存タブ操作を含む）、Kotlin宣言順チェック、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。隔離Xvfbの全体レイアウトダイアログ実画面でインジケーター表示を確認し正常終了（`test-reports/scroll-indicator/table-layout.png`）。Android・Windows実機未検証。
+
+## 2026-12-01 表の縦横スクロールインジケーター
+
+- 表のビューポートに既存の非操作型スクロールインジケーターと同じ外観の縦・横インジケーターを重ねて描画する。行高・四辺の操作領域・余白から縦の全長と位置を計算し、横は既存のスクロール範囲と位置を利用する。各軸でコンテンツが収まる場合は非表示とし、両方表示時は右下で重ならない。レイアウトやジェスチャー、選択モードの位置維持に影響しない。IDEA・アプリ仕様・デザインガイド・README更新。
+- Desktop UI・幾何学回帰試験13件成功（縦横各軸のみ・両軸・非表示の画素検証、スクロール後の位置も確認）。Kotlin宣言順281ファイル、Android計測試験Kotlinコンパイル、Linuxローカルdeploy成功。Android・Windows実機操作は未検証。
+
+## 2026-12-01 アイコンパッケージ整理
+
+- 共通UIのアイコン図柄13ファイルを `common.ui.icon` サブパッケージに移動し、参照元のimportを更新。図柄・ライセンス・動作は変更しない。
+- Desktop・Androidの共通Kotlinコンパイル、Kotlin宣言順チェック（281ファイル）成功。外観・挙動の変更がないため実機操作試験は未実施。
+
+## 2026-12-01 ダイアログパッケージ整理
+
+- 共通UIのダイアログ6ファイルを `common.ui.dialog` に移動。画像取り込み・ファイル名・保存フォルダの編集ダイアログも独立したファイルに切り出して同パッケージに配置した。画面固有の簡単な確認ダイアログは既存の画面内に維持。関連ヘルパー、Android・Desktop・テストの参照先を更新し、外観・動作は維持。
+- 関連Desktop試験16件、Desktopアプリ・Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（284ファイル）成功。Android・Windows実機操作は未実施。
+
+## 2026-12-01 タブ別画面実装の分割
+
+- `PicTsumuApp.kt` からテーブル・保存・設定・特殊の各タブの内容と専用ヘルパーを `TableScreen.kt`、`SaveScreen.kt`、`SettingsScreen.kt`、`DeveloperScreen.kt` に切り出した。アプリ本体には共通テーマ・タブナビゲーション・共通通知／ダイアログと画面の接続を維持する。本体は2536行から498行に減少。各タブの画面内ヘルパーはprivateを維持し、接続に必要なComposableのみinternalとした。動作変更なし。
+- 共通Desktop全試験198件成功、Desktopアプリ・Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（288ファイル）成功。Android・Windows実機操作は未実施。
+
+## 2026-12-01 テーブルタブのパッケージ整理
+
+- `common.ui.table` サブパッケージを追加し、TableScreen・TableVisibleColumns・ThumbnailLoadingを移動。表専用の縦横インジケーターも共通ドラッグスクロールからTableScrollIndicatorsへ切り出した。描画の共通関数、共通状態、既存のicon・dialogパッケージは維持。参照元とテストのimportを更新し、挙動は変更しない。
+- 共通Desktop全試験198件成功、Desktopアプリ・Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（289ファイル）成功。Android・Windows実機操作は未実施。
+
+## 2026-12-01 保存タブのパッケージ整理
+
+- `common.ui.save` サブパッケージを追加し、SaveScreen・FileNameField・PreviewViewport・PreviewRequestKeyを移動。保存可否の判定関数はStorageSpaceからSaveAvailabilityへ切り出し、設定タブでも使用する容量書式・共通スクロール・進捗表示・dialogパッケージは維持。共有プレビュー状態とテストの参照先を更新し、挙動は変更しない。
+- 共通Desktop全試験198件成功、Desktopアプリ・Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（290ファイル）成功。Android・Windows実機操作は未実施。
+
+## 2026-12-01 設定・特殊タブのパッケージ整理
+
+- 設定タブ専用のSettingsScreenとDesktopAppearanceSettingsを `common.ui.settings` に、特殊タブのDeveloperScreenを `common.ui.advanced` に移動。アプリ本体・Desktopの参照先を更新。ArchiveUiStateはタブを越えた処理・確認・通知の状態なので共通パッケージに維持し、共通スクロール・ダイアログも従来の配置を維持。挙動変更なし。
+- 共通Desktop全試験198件成功、Desktopアプリ・Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（290ファイル）成功。Android・Windows実機操作は未実施。
+
+## 2026-12-01 空セルの最低寸法を全体レイアウトへ移動
+
+- 設定タブの空セルの最低幅・高さを保存タブの全体レイアウトダイアログへ移動。既存の論理ピクセル単位・0以上の整数・既定値0・設定ストアとアーカイブ形式を維持し、OK時だけ両寸法を同じ設定更新で確定する。取消や不正入力は保存しない。既存のプレビュー要求キーと保存計算に同じ設定値を利用する。IDEA・アプリ仕様・デザインガイド・READMEを更新。
+- Desktop回帰試験19件成功（設定からの除去、初期値、負数無効、取消・確定・再表示、プレビュー再利用と寸法計算を含む）。Desktopアプリ・Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（291ファイル）、Linuxローカルdeploy成功。Android・Windows実機操作は未実施。
+
+## 2026-12-01 新規画像の既定値編集をテーブルへ移動
+
+- 設定タブの新規画像既定値編集を通常のテーブルツールバーへ移した。設定アイコンを初期化ボタンの右側に配置し、複数選択・対象選択中は非表示、処理中は無効とする。編集と既存画像への適用確認をNewImageDefaultsDialogに独立させ、従来の確定・取消・既定値のみ・既存画像にも適用の処理を維持。説明文も編集ダイアログへ移動し、IDEA・アプリ仕様・デザインガイド・READMEを更新。
+- Desktop回帰試験17件成功（空表・画像入り表、選択中非表示、設定タブからの除去、処理中無効、取消・既定値のみ・既存画像適用を含む）。AndroidのCellDefaultsUiTestの起点を表に修正し計測試験Kotlinコンパイル成功、Desktopコンパイル・Kotlin宣言順チェック（293ファイル）・Linuxローカルdeploy成功。Android・Windows実機操作は未実施。
+
+## 2026-12-01 設定タブのセクション分類
+
+- 設定をアプリ情報（About、AppVersion.versionName・OSS情報）、UI（言語・表示倍率・テーマ）、パフォーマンス（プレビュー画素数上限）、メンテナンス（一時データ・Androidの画像アクセス権限）、利用統計（保存失敗履歴・送信設定）の順に分類。日英の見出しを区切り線と読み上げ用heading semantics付きで表示する。テーマ選択は狭い幅で折り返し可能とし、既存の状態・動作・ドラッグスクロールを維持。IDEA・アプリ仕様・デザインガイド・READMEを更新。
+- Desktop回帰試験19件成功（5見出しと項目の順序、狭い幅での操作、OSS・保存失敗履歴と送信トグル、ドラッグスクロールなど）。Desktop・Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（294ファイル）、Linuxローカルdeploy成功。隔離Xvfbの実画面を日本語ライト800×600と英語ダーク360×640で確認（`test-reports/settings-sections/` のtop・bottom画像）、両試験アプリ正常終了。Android・Windows実機操作未実施。
+
+## 2026-12-01 新規画像既定値のボタンをテキストに変更
+
+- テーブル通常ツールバーの既定値編集を歯車アイコンから翻訳済みのテキストボタンへ変更。他のボタンと中央寄せ、処理中無効、選択中非表示を維持。幅制約を付けて長い文言も折り返し可能とした。IDEA・アプリ仕様・デザインガイドとUIテストを更新。
+- Desktop回帰試験6件成功、Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（294ファイル）、Linuxローカルdeploy成功。隔離Xvfbの英語ダーク360×640の実画面で文字が収まることを確認し正常終了（`test-reports/defaults-text-button/narrow-dark-toolbar.png`）。Android・Windows実機未検証。
+
+## 2026-12-01 プレビュー画素数上限の数値を右揃え
+
+- プレビュー画素数上限の入力テキストを右揃えにし、見出し・ラベル・説明・入力検証は維持。
+- Desktop回帰試験9件成功、Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（294ファイル）、Linuxローカルdeploy成功。隔離Xvfbで右揃えの実画面を確認（`test-reports/preview-pixel-align/settings-bottom.png`）。通常終了要求はタイムアウトしたため試験所有プロセスだけ停止・回収。Android・Windows実機未検証。
+
+## 2026-12-01 設定コンテンツの最大幅と中央寄せ
+
+- 設定タブの全項目を最大500dp（左右16dp余白を含む）のコンテンツ領域にまとめ、横中央に配置する。狭い画面では利用可能幅に収め、画面全幅のドラッグスクロール・右端インジケーターは維持。利用統計スイッチとラベルの最小間隔は12dp。IDEA・アプリ仕様・デザインガイドを更新。
+- Desktop回帰試験6件成功（800px・320px幅でのコンテンツ幅、中央位置、各操作、ドラッグスクロールを含む）。Android計測試験Kotlinコンパイル、Kotlin宣言順チェック（294ファイル）、Linuxローカルdeploy成功。隔離Xvfbの日本語800×600で中央寄せとスイッチ位置を目視確認（`test-reports/settings-centered/settings-bottom.png`）。通常終了要求はタイムアウトしたため所有プロセスのみ停止・回収。Android・Windows実機未検証。
+
+## 2026-12-01 設定UIライブラリの比較
+
+- 既存のAppPref/PrefStoreとMaterial 3を維持する前提で alorma/Compose-Settings と zhanghai/ComposePreference を比較。後者2.2.0は値・変更コールバックだけのAPIに加え選択リスト（ドロップダウン・ダイアログ）、ラジオ、スイッチ、カテゴリ、入力を備え、現行Material3 1.9.0と同じ依存バージョンのため第一試作候補。前者はUI専用モジュールが利点だがドロップダウンの専用部品は公開一覧になく、確認できた3.4.0のCompose依存に1.13.0-beta01が含まれる。最新版の依存解決・実画面は未検証。候補選定のみで依存追加・実装変更なし。

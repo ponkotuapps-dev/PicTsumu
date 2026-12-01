@@ -228,6 +228,21 @@ class AndroidProjectRepositoryTest : FreeSpec({
         AndroidProjectRepository(directory).load() shouldBe moved
         shouldThrow<IllegalStateException> { repository.moveCells(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial) }
     }
+    "画像交換はセル設定と管理ファイルを保持して保存する" {
+        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input.png").use { it.readBytes() }
+        val repository = AndroidProjectRepository(directory)
+        repository.importFirst(ByteArrayInputStream(bytes), 10000)
+        val imported = repository.importAt(ByteArrayInputStream(bytes), 10000, 1, 0)
+        val initial = repository.updateCellSettings(0, 0, ProjectTable.ImageSettings(backgroundArgb = 0xff123456), imported)
+        val a = initial.cells.first()
+        val b = initial.cells.last()
+        val exchanged = repository.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0), initial)
+        exchanged.cells shouldBe listOf(a.copy(imageFile = b.imageFile, sourceSize = b.sourceSize, warnings = b.warnings),
+            b.copy(imageFile = a.imageFile, sourceSize = a.sourceSize, warnings = a.warnings))
+        AndroidProjectRepository(directory).load() shouldBe exchanged
+        initial.references().all { File(it).exists() && File(it + ".thum").exists() } shouldBe true
+        shouldThrow<IllegalStateException> { repository.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0), initial) }
+    }
     "セルの連結と解除を保存する" {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input.png").use { it.readBytes() }
         val repository = AndroidProjectRepository(directory)

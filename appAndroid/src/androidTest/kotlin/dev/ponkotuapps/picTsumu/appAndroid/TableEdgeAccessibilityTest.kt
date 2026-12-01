@@ -40,7 +40,7 @@ class TableEdgeAccessibilityTest : PlatformFreeSpec() {
                     for ((english, japanese) in descriptions) {
                         compose.onNode(hasContentDescription(english) or hasContentDescription(japanese)).assertExists()
                     }
-                    compose.onNode(hasText("Select cells") or hasText("セルを選択")).performClick()
+                    compose.onNode(hasContentDescription("Select cells") or hasContentDescription("セルを選択")).performClick()
                     val cell = hasContentDescription("Row 1, column 1") or hasContentDescription("1 行目、1 列目")
                     compose.onNode(cell).performClick()
                     compose.onNode(cell).assert(

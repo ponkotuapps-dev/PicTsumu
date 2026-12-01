@@ -53,6 +53,8 @@ class OutputQualityUiTest : PlatformFreeSpec() {
                     save.assertIsNotEnabled()
                     quality.performTextReplacement("64")
                     save.assertIsEnabled()
+                    quality.performTextReplacement("")
+                    save.assertIsEnabled()
                 }
             } finally {
                 MainActivity.projectDirectoryOverride = null
