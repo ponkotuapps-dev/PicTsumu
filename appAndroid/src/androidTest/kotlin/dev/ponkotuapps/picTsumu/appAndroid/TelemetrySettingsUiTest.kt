@@ -2,7 +2,7 @@ package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -38,8 +38,7 @@ class TelemetrySettingsUiTest : PlatformFreeSpec() {
                         scenario.onActivity { it.loadedUiState?.let { state -> state.select(Screen.Settings); opened = true } }
                         opened
                     }
-                    val control = compose.onNode(hasContentDescription("Send usage statistics and error reports") or
-                        hasContentDescription("利用統計やエラー記録を送信する"))
+                    val control = compose.onNode(isToggleable())
                     control.performScrollTo().assertIsOn().performClick()
                     compose.waitUntil(10_000) { !appPref.sendUsageStatistics.value }
                     check(telemetry.optOut())

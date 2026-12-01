@@ -17,7 +17,7 @@ class TableCellMenuUiTest : FreeSpec({
         var picked = 0
         try {
             runComposeUiTest {
-                setContent { PicTsumuApp(state = state, onChooseImage = { _, _ -> picked++ }) }
+                setContent { TestPicTsumuApp(state = state, onChooseImage = { _, _ -> picked++ }) }
                 val choose = getString(Res.string.choose_image)
                 val cell = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "1") + ". " + choose)
                 val cancel = getString(Res.string.cancel)
@@ -38,7 +38,7 @@ class TableCellMenuUiTest : FreeSpec({
             listOf(ProjectTable.Cell(0, 0, "/test/image.png")), emptyList()))
         try {
             runComposeUiTest {
-                setContent { PicTsumuApp(state = state, onChooseImage = { _, _ -> }, onRemoveImage = { _, _ -> }) }
+                setContent { TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onRemoveImage = { _, _ -> }) }
                 val cell = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "1"))
                 val remove = getString(Res.string.remove)
                 cell.performMouseInput { rightClick(center) }

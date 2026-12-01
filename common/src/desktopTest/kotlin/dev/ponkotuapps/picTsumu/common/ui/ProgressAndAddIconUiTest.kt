@@ -22,7 +22,7 @@ class ProgressAndAddIconUiTest : FreeSpec({
         val state = PicTsumuUiState()
         try {
             runComposeUiTest {
-                setContent { PicTsumuApp(state = state, saving = true, progress = 2L to 2L, onCancel = {}) }
+                setContent { TestPicTsumuApp(state = state, saving = true, progress = 2L to 2L, onCancel = {}, cancelEnabled = true) }
                 onNodeWithText(label).assertIsDisplayed()
             }
             runComposeUiTest {
@@ -47,7 +47,7 @@ class ProgressAndAddIconUiTest : FreeSpec({
             state.reportPreviewProgress(2, 2)
             runComposeUiTest {
                 setContent {
-                    PicTsumuApp(state = state, onPreview = { _, _ -> }, previewLoading = true)
+                    TestPicTsumuApp(state = state, previewEnabled = true, onPreview = { _, _ -> }, previewLoading = true)
                 }
                 onNodeWithText(label).assertIsDisplayed()
             }
@@ -73,7 +73,7 @@ class ProgressAndAddIconUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 val chosen = mutableListOf<Pair<Int, Int>>()
-                setContent { PicTsumuApp(state = state, onChooseImage = { x, y -> chosen.add(x to y) }) }
+                setContent { TestPicTsumuApp(state = state, onChooseImage = { x, y -> chosen.add(x to y) }) }
                 onNodeWithText(choose).assertDoesNotExist()
                 for ((description, _) in targets) {
                     onNodeWithContentDescription(description).assertIsDisplayed().performClick()

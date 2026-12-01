@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +39,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
+import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.OutputName
@@ -60,13 +62,7 @@ import dev.ponkotuapps.picTsumu.common.resources.output_dimensions_invalid
 import dev.ponkotuapps.picTsumu.common.resources.output_dimensions_pending
 import dev.ponkotuapps.picTsumu.common.resources.output_folder_not_selected
 import dev.ponkotuapps.picTsumu.common.resources.output_layout
-import dev.ponkotuapps.picTsumu.common.resources.pref_jpeg_quality
-import dev.ponkotuapps.picTsumu.common.resources.pref_jpeg_quality_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_output_format
-import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression
-import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression_desc
-import dev.ponkotuapps.picTsumu.common.resources.pref_webp_quality
-import dev.ponkotuapps.picTsumu.common.resources.pref_webp_quality_desc
 import dev.ponkotuapps.picTsumu.common.resources.preview_failed
 import dev.ponkotuapps.picTsumu.common.resources.process_log
 import dev.ponkotuapps.picTsumu.common.resources.save
@@ -97,21 +93,24 @@ internal fun SaveScreen(
     preferences: AppPref?,
     previewScreenSize: IntSize,
     canEditOutputName: Boolean,
-    onOutputNameChange: ((String) -> Unit)?,
-    onOutputFolderChange: ((String) -> Unit)?,
-    onOutputSettingsChange: ((ProjectTable.OutputSettings) -> Unit)?,
-    onSave: (() -> Unit)?,
-    onPreview: ((Int, Int) -> Unit)?,
+    onOutputNameChange: (String) -> Unit,
+    onOutputFolderChange: (String) -> Unit,
+    onOutputSettingsChange: (ProjectTable.OutputSettings) -> Unit,
+    onSave: () -> Unit,
+    onPreview: (Int, Int) -> Unit,
     previewImage: ImageBitmap?,
     previewLoading: Boolean,
     previewError: String?,
     processLog: String?,
-    onCheckSource: ((String) -> Boolean)?,
-    onWorkSpaceBytes: (() -> Long)?,
+    onCheckSource: (String) -> Boolean,
+    onWorkSpaceBytes: () -> Long,
     desktopOutputDirectory: String?,
-    onChooseDesktopOutputDirectory: (() -> Unit)?,
-    onDestinationSpaceBytes: ((String) -> Long)?,
-    onDestinationNameExists: ((String, String) -> Boolean)?,
+    onChooseDesktopOutputDirectory: () -> Unit,
+    onDestinationSpaceBytes: (String) -> Long,
+    onDestinationNameExists: (String, String) -> Boolean,
+    showDesktopOutputFolder: Boolean,
+    showAndroidOutputFolder: Boolean,
+    previewEnabled: Boolean,
 ) {
     val editorSnapshot by state.snapshot.collectAsState()
     val emptyRow by (preferences?.emptyRowHeight?.flow ?: kotlinx.coroutines.flow.flowOf(0L)).collectAsState(preferences?.emptyRowHeight?.value ?: 0L)
@@ -163,7 +162,7 @@ internal fun SaveScreen(
         editorSnapshot.isBusy,
         onDestinationNameExists,
     ) {
-        if (!editorSnapshot.isBusy && desktopOutputDirectory != null && onDestinationNameExists != null) {
+        if (!editorSnapshot.isBusy && desktopOutputDirectory != null && showDesktopOutputFolder) {
             val template = editorSnapshot.outputName
             val format = output.format
             val directory = desktopOutputDirectory
@@ -180,7 +179,7 @@ internal fun SaveScreen(
             }
         }
     }
-    val destinationNameRequired = desktopOutputDirectory != null && onDestinationNameExists != null
+    val destinationNameRequired = desktopOutputDirectory != null && showDesktopOutputFolder
     val nameResult = destinationName.value ?: nameResultWithoutDestination
     val dimensionsState = remember(layoutKey, emptyRow, emptyColumn) { mutableStateOf<Result<Pair<Int, Int>>?>(null) }
     LaunchedEffect(layoutKey, emptyRow, emptyColumn) {
@@ -201,12 +200,13 @@ internal fun SaveScreen(
     }
     val dimensions = dimensionsState.value
     val destinationDirectory =
-        if (onChooseDesktopOutputDirectory != null) desktopOutputDirectory else if (onOutputFolderChange != null) editorSnapshot.outputFolder else null
+        if (showDesktopOutputFolder) desktopOutputDirectory else if (showAndroidOutputFolder) editorSnapshot.outputFolder else null
+    val destinationRequired = showDesktopOutputFolder || showAndroidOutputFolder
     val currentDestinationDirectory by rememberUpdatedState(destinationDirectory)
     val destinationSpaceState =
         remember(destinationDirectory, onDestinationSpaceBytes) { mutableStateOf<Result<Long>?>(null) }
     LaunchedEffect(destinationDirectory, onDestinationSpaceBytes, editorSnapshot.isBusy) {
-        if (!editorSnapshot.isBusy && destinationDirectory != null && onDestinationSpaceBytes != null) {
+        if (!editorSnapshot.isBusy && destinationDirectory != null) {
             destinationSpaceState.value = withContext(Dispatchers.IO) {
                 runCatching { onDestinationSpaceBytes(destinationDirectory).also { require(it >= 0) } }
             }
@@ -221,17 +221,17 @@ internal fun SaveScreen(
         output,
         editorSnapshot.isBusy,
     ) {
-        if (!editorSnapshot.isBusy && onWorkSpaceBytes != null) workSpaceState.value = withContext(Dispatchers.IO) {
+        if (!editorSnapshot.isBusy) workSpaceState.value = withContext(Dispatchers.IO) {
             runCatching { onWorkSpaceBytes().also { require(it >= 0) } }
         }
     }
     val sourceFiles =
         remember(editorSnapshot.table.cells) { editorSnapshot.table.cells.map { it.imageFile }.distinct() }
     val sourceCheck =
-        remember(sourceFiles, onCheckSource) { mutableStateOf<Boolean?>(if (onCheckSource == null) true else null) }
+        remember(sourceFiles, onCheckSource) { mutableStateOf<Boolean?>(null) }
     val sourceCheckScope = rememberCoroutineScope()
     LaunchedEffect(sourceFiles, onCheckSource) {
-        if (onCheckSource != null) sourceCheck.value = withContext(Dispatchers.IO) {
+        sourceCheck.value = withContext(Dispatchers.IO) {
             sourceFiles.all { runCatching { onCheckSource(it) }.getOrDefault(false) }
         }
     }
@@ -244,28 +244,14 @@ internal fun SaveScreen(
             onConfirm = { updated, width, height ->
                 editingLayout = null
                 if (width != emptyColumn || height != emptyRow) preferences?.setEmptyCellMinimums(width, height)
-                if (updated != snapshot) onOutputSettingsChange?.invoke(updated)
+                if (updated != snapshot) onOutputSettingsChange(updated)
             },
         )
     }
-    val defaultQuality = output.format.defaultEncodingValue
-    val quality = when (output.format) {
-        ProjectTable.OutputFormat.JPEG -> output.jpegQuality
-        ProjectTable.OutputFormat.WEBP -> output.webpQuality
-        ProjectTable.OutputFormat.PNG -> output.pngCompressionLevel ?: defaultQuality
-    }
-    var qualityDraft by remember(output.format) { mutableStateOf(quality.toString()) }
-    fun encodingValue(text: String): Int? = if (text.isEmpty()) defaultQuality else text.toIntOrNull()
-    // 空欄は既定値に対応する。保存された既定値の反映で入力欄を強制的に埋め戻さない。
-    LaunchedEffect(output.format, quality) {
-        if (encodingValue(qualityDraft) != quality) qualityDraft = quality.toString()
-    }
-    val qualityNumber = encodingValue(qualityDraft)
-    val qualityValid = qualityNumber != null && qualityNumber in output.format.encodingRange
     val requested = editorSnapshot.previewRequestKey == previewKey
     val currentPreviewRequested by rememberUpdatedState(requested)
-    LaunchedEffect(previewKey, onPreview != null) {
-        if (currentPreview != null && layoutKey.cells.isNotEmpty() && previewKey.width > 0 && previewKey.height > 0) {
+    LaunchedEffect(previewKey, previewEnabled) {
+        if (previewEnabled && layoutKey.cells.isNotEmpty() && previewKey.width > 0 && previewKey.height > 0) {
             val current = state.snapshot.first { !it.isBusy }
             if (PreviewRequestKey.create(
                     current.table,
@@ -276,7 +262,7 @@ internal fun SaveScreen(
                 ) == previewKey &&
                 !(current.previewRequestKey == previewKey && current.previewImage != null && current.previewError == null)
             ) {
-                currentPreview?.invoke(previewKey.width, previewKey.height)
+                currentPreview(previewKey.width, previewKey.height)
             }
         }
     }
@@ -290,62 +276,58 @@ internal fun SaveScreen(
         ) {
             TextButton(
                 onClick = { editingLayout = output },
-                enabled = onOutputSettingsChange != null && !editorSnapshot.isBusy,
+                enabled = !editorSnapshot.isBusy,
             ) {
                 Text(stringResource(Res.string.output_layout))
             }
             Button(
                 onClick = {
-                    if (onCheckSource == null && onWorkSpaceBytes == null && onDestinationSpaceBytes == null) onSave?.invoke()
-                    else {
-                        val tableSnapshot = editorSnapshot.table
-                        val nameSnapshot = editorSnapshot.outputName
-                        val folderSnapshot = editorSnapshot.outputFolder
-                        val qualitySnapshot = qualityDraft
-                        val destinationSnapshot = destinationDirectory
-                        sourceCheck.value = null
-                        sourceCheckScope.launch {
-                            val (readable, space, destinationSpace) = withContext(Dispatchers.IO) {
-                                val sourcesOk = onCheckSource == null || sourceFiles.all {
-                                    runCatching { onCheckSource(it) }.getOrDefault(false)
-                                }
-                                val available =
-                                    onWorkSpaceBytes?.let { check -> runCatching { check().also { require(it >= 0) } } }
-                                val destination = if (destinationSnapshot != null && onDestinationSpaceBytes != null) {
-                                    runCatching { onDestinationSpaceBytes(destinationSnapshot).also { require(it >= 0) } }
-                                } else null
-                                Triple(sourcesOk, available, destination)
+                    val tableSnapshot = editorSnapshot.table
+                    val nameSnapshot = editorSnapshot.outputName
+                    val folderSnapshot = editorSnapshot.outputFolder
+                    val destinationSnapshot = destinationDirectory
+                    sourceCheck.value = null
+                    sourceCheckScope.launch {
+                        val (readable, space, destinationSpace) = withContext(Dispatchers.IO) {
+                            val sourcesOk = sourceFiles.all {
+                                runCatching { onCheckSource(it) }.getOrDefault(false)
                             }
-                            sourceCheck.value = readable
-                            if (space != null) workSpaceState.value = space
-                            if (destinationSpace != null) destinationSpaceState.value = destinationSpace
-                            if (readable && canSaveWithWorkSpace(onWorkSpaceBytes != null, space) &&
-                                (onDestinationSpaceBytes == null || (destinationSnapshot != null && currentDestinationDirectory == destinationSnapshot &&
-                                    canSaveWithDestinationSpace(true, destinationSpace))) &&
-                                (onChooseDesktopOutputDirectory == null || destinationSnapshot != null) && state.table == tableSnapshot && state.outputName == nameSnapshot &&
-                                state.outputFolder == folderSnapshot && qualityDraft == qualitySnapshot && !state.isBusy &&
-                                canSaveWithPreview(
-                                    onPreview != null,
-                                    currentPreviewRequested,
-                                    state.previewLoading,
-                                    state.previewError,
-                                    state.previewImage != null,
-                                )
-                            ) onSave?.invoke()
+                            val available =
+                                runCatching { onWorkSpaceBytes().also { require(it >= 0) } }
+                            val destination = if (destinationSnapshot != null) {
+                                runCatching { onDestinationSpaceBytes(destinationSnapshot).also { require(it >= 0) } }
+                            } else null
+                            Triple(sourcesOk, available, destination)
                         }
+                        sourceCheck.value = readable
+                        workSpaceState.value = space
+                        if (destinationSpace != null) destinationSpaceState.value = destinationSpace
+                        if (readable && canSaveWithWorkSpace(true, space) &&
+                            (!destinationRequired || (destinationSnapshot != null && currentDestinationDirectory == destinationSnapshot &&
+                                canSaveWithDestinationSpace(true, destinationSpace))) &&
+                            (!showDesktopOutputFolder || destinationSnapshot != null) && state.table == tableSnapshot && state.outputName == nameSnapshot &&
+                            state.outputFolder == folderSnapshot && !state.isBusy &&
+                            canSaveWithPreview(
+                                previewEnabled,
+                                currentPreviewRequested,
+                                state.previewLoading,
+                                state.previewError,
+                                state.previewImage != null,
+                            )
+                        ) onSave()
                     }
                 },
                 modifier = Modifier.testTag("save-output"),
-                enabled = onSave != null && !editorSnapshot.isBusy && qualityValid && editorSnapshot.table.cells.isNotEmpty() &&
-                    sourceCheck.value == true && canSaveWithWorkSpace(onWorkSpaceBytes != null, workSpaceState.value) &&
-                    (onChooseDesktopOutputDirectory == null || desktopOutputDirectory != null) &&
-                    (onDestinationSpaceBytes == null || (destinationDirectory != null && canSaveWithDestinationSpace(
+                enabled = !editorSnapshot.isBusy && editorSnapshot.table.cells.isNotEmpty() &&
+                    sourceCheck.value == true && canSaveWithWorkSpace(true, workSpaceState.value) &&
+                    (!showDesktopOutputFolder || desktopOutputDirectory != null) &&
+                    (!destinationRequired || (destinationDirectory != null && canSaveWithDestinationSpace(
                         true,
                         destinationSpaceState.value,
                     ))) &&
                     (!destinationNameRequired || destinationName.value != null) && nameResult.isSuccess && dimensions?.isSuccess == true &&
-                    (onOutputFolderChange == null || validAndroidOutputFolder(editorSnapshot.outputFolder)) &&
-                    canSaveWithPreview(onPreview != null,
+                    (!showAndroidOutputFolder || validAndroidOutputFolder(editorSnapshot.outputFolder)) &&
+                    canSaveWithPreview(previewEnabled,
                         requested,
                         previewLoading,
                         previewError,
@@ -354,11 +336,13 @@ internal fun SaveScreen(
             ) { Text(stringResource(Res.string.save)) }
         }
         Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().dragVerticalScroll().testTag("save-scroll").padding(16.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().dragVerticalScroll().testTag("save-scroll"),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (onPreview != null && editorSnapshot.table.cells.isNotEmpty()) {
+            val showPreview = previewEnabled && editorSnapshot.table.cells.isNotEmpty()
+            if (showPreview) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(previewHeight)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp).height(previewHeight)
                         .border(1.dp, MaterialTheme.colorScheme.outline),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -382,36 +366,40 @@ internal fun SaveScreen(
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            if (editorSnapshot.table.cells.isNotEmpty()) {
-                if (sourceCheck.value == null) Text(stringResource(Res.string.source_check_pending))
-                if (sourceCheck.value == false) Text(
-                    stringResource(Res.string.source_check_failed),
-                    color = MaterialTheme.colorScheme.error,
-                )
-                when {
-                    dimensions == null -> Text(stringResource(Res.string.output_dimensions_pending))
-                    dimensions.isFailure -> Text(
-                        stringResource(
-                            Res.string.output_dimensions_invalid,
-                            dimensions.exceptionOrNull()?.message ?: "",
-                        ),
+            // プレビューとスクロール領域は全幅のまま、設定・情報だけを狭い中央カラムにする。
+            Column(
+                Modifier.widthIn(max = 500.dp).fillMaxWidth().testTag("save-content")
+                    .padding(start = 16.dp, end = 16.dp, top = if (showPreview) 0.dp else 16.dp, bottom = 16.dp),
+            ) {
+                if (editorSnapshot.table.cells.isNotEmpty()) {
+                    if (sourceCheck.value == null) Text(stringResource(Res.string.source_check_pending))
+                    if (sourceCheck.value == false) Text(
+                        stringResource(Res.string.source_check_failed),
                         color = MaterialTheme.colorScheme.error,
                     )
-
-                    else -> dimensions.getOrNull()?.let { (width, height) ->
-                        Text(
+                    when {
+                        dimensions == null -> Text(stringResource(Res.string.output_dimensions_pending))
+                        dimensions.isFailure -> Text(
                             stringResource(
-                                Res.string.output_dimensions,
-                                width.toString(),
-                                height.toString(),
-                                (width.toLong() * height).toString(),
+                                Res.string.output_dimensions_invalid,
+                                dimensions.exceptionOrNull()?.message ?: "",
                             ),
+                            color = MaterialTheme.colorScheme.error,
                         )
+
+                        else -> dimensions.getOrNull()?.let { (width, height) ->
+                            Text(
+                                stringResource(
+                                    Res.string.output_dimensions,
+                                    width.toString(),
+                                    height.toString(),
+                                    (width.toLong() * height).toString(),
+                                ),
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(8.dp))
-            }
-            if (onWorkSpaceBytes != null) {
                 val space = workSpaceState.value
                 when {
                     space == null -> Text(stringResource(Res.string.workspace_checking))
@@ -425,109 +413,79 @@ internal fun SaveScreen(
                         )
                     }
                 }
-            }
-            if (onDestinationSpaceBytes != null && destinationDirectory != null) {
-                DestinationSpaceIndicator(destinationSpaceState.value)
-            }
-            if (onWorkSpaceBytes != null || (onDestinationSpaceBytes != null && destinationDirectory != null)) {
+                if (destinationDirectory != null) {
+                    DestinationSpaceIndicator(destinationSpaceState.value)
+                }
                 Spacer(Modifier.height(8.dp))
-            }
-            if (onOutputFolderChange != null) {
-                OutputFolderField(
-                    folder = editorSnapshot.outputFolder,
+                if (showAndroidOutputFolder) {
+                    OutputFolderField(
+                        folder = editorSnapshot.outputFolder,
+                        enabled = canEditOutputName && canEditOutputMetadata,
+                        onChange = onOutputFolderChange,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+                if (showDesktopOutputFolder) {
+                    PreferencePanel {
+                        PreferenceAction(
+                            title = stringResource(Res.string.desktop_output_folder),
+                            subtitle = desktopOutputDirectory ?: stringResource(Res.string.output_folder_not_selected),
+                            enabled = canEditOutputMetadata.preferenceEnabled(), onClick = onChooseDesktopOutputDirectory,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                FileNameField(
+                    name = editorSnapshot.outputName,
+                    result = nameResult,
                     enabled = canEditOutputName && canEditOutputMetadata,
-                    onChange = onOutputFolderChange,
+                    validate = { draft ->
+                        runCatching {
+                            val suffix = when (output.format) {
+                                ProjectTable.OutputFormat.PNG -> ".png"
+                                ProjectTable.OutputFormat.JPEG -> ".jpg"
+                                ProjectTable.OutputFormat.WEBP -> ".webp"
+                            }
+                            OutputName.candidate(
+                                draft,
+                                Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+                                suffix,
+                            ) { false }
+                        }
+                    },
+                    onChange = onOutputNameChange,
                 )
                 Spacer(Modifier.height(12.dp))
-            }
-            if (onChooseDesktopOutputDirectory != null) {
-                OutlinedCard(
-                    onClick = onChooseDesktopOutputDirectory,
-                    enabled = canEditOutputMetadata,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            stringResource(Res.string.desktop_output_folder),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        Text(
-                            desktopOutputDirectory ?: stringResource(Res.string.output_folder_not_selected),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            FileNameField(
-                name = editorSnapshot.outputName,
-                result = nameResult,
-                enabled = canEditOutputName && canEditOutputMetadata,
-                validate = { draft ->
-                    runCatching {
-                        val suffix = when (output.format) {
-                            ProjectTable.OutputFormat.PNG -> ".png"
-                            ProjectTable.OutputFormat.JPEG -> ".jpg"
-                            ProjectTable.OutputFormat.WEBP -> ".webp"
-                        }
-                        OutputName.candidate(
-                            draft,
-                            Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
-                            suffix,
-                        ) { false }
-                    }
-                },
-                onChange = onOutputNameChange ?: state::updateOutputName,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(Res.string.pref_output_format), style = MaterialTheme.typography.titleMedium)
-            FlowRow {
-                ProjectTable.OutputFormat.entries.forEach { format ->
-                    FilterChip(
-                        selected = output.format == format,
-                        onClick = { onOutputSettingsChange?.invoke(output.copy(format = format)) },
-                        enabled = onOutputSettingsChange != null && canEditOutputMetadata,
-                        label = { Text(format.name) },
-                        modifier = Modifier.padding(end = 8.dp),
+                PreferencePanel {
+                    PreferenceSpinner(
+                        value = output.format, items = ProjectTable.OutputFormat.entries,
+                        onValueChange = { onOutputSettingsChange(output.copy(format = it)) },
+                        title = stringResource(Res.string.pref_output_format),
+                        enabled = (canEditOutputMetadata).preferenceEnabled(),
+                        itemTextProvider = { it.name },
                     )
                 }
-            }
-            val qualityTitle = when (output.format) {
-                ProjectTable.OutputFormat.JPEG -> Res.string.pref_jpeg_quality
-                ProjectTable.OutputFormat.WEBP -> Res.string.pref_webp_quality
-                ProjectTable.OutputFormat.PNG -> Res.string.pref_png_compression
-            }
-            val qualityHelp = when (output.format) {
-                ProjectTable.OutputFormat.JPEG -> Res.string.pref_jpeg_quality_desc
-                ProjectTable.OutputFormat.WEBP -> Res.string.pref_webp_quality_desc
-                ProjectTable.OutputFormat.PNG -> Res.string.pref_png_compression_desc
-            }
-            OutlinedTextField(
-                value = qualityDraft,
-                onValueChange = { input ->
-                    if (input.length <= 3) {
-                        qualityDraft = input
-                        val number = encodingValue(input)?.takeIf { it in output.format.encodingRange }
-                        val next = number?.let {
-                            when (output.format) {
-                                ProjectTable.OutputFormat.JPEG -> output.copy(jpegQuality = it)
-                                ProjectTable.OutputFormat.WEBP -> output.copy(webpQuality = it)
-                                ProjectTable.OutputFormat.PNG -> output.copy(pngCompressionLevel = it)
+                OutputQualityField(
+                    output = output,
+                    enabled = canEditOutputMetadata,
+                    onConfirm = { format, value ->
+                        // 確定時点の設定を基に更新し、他の項目を上書きしない。
+                        val current = state.table.output
+                        if (current.format == format && state.snapshot.value.canEditOutputMetadata) {
+                            val updated = when (format) {
+                                ProjectTable.OutputFormat.JPEG -> current.copy(jpegQuality = value)
+                                ProjectTable.OutputFormat.WEBP -> current.copy(webpQuality = value)
+                                ProjectTable.OutputFormat.PNG -> current.copy(pngCompressionLevel = value)
                             }
+                            if (updated != current) onOutputSettingsChange(updated)
                         }
-                        if (next != null) onOutputSettingsChange?.invoke(next)
-                    }
-                },
-                label = { Text(stringResource(qualityTitle)) },
-                supportingText = { Text(stringResource(qualityHelp)) },
-                isError = !qualityValid,
-                enabled = onOutputSettingsChange != null && canEditOutputMetadata,
-                singleLine = true,
-            )
-            if (!processLog.isNullOrBlank()) {
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(Res.string.process_log), style = MaterialTheme.typography.titleMedium)
-                Text(processLog)
+                    },
+                )
+                if (!processLog.isNullOrBlank()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(Res.string.process_log), style = MaterialTheme.typography.titleMedium)
+                    Text(processLog)
+                }
             }
         }
 

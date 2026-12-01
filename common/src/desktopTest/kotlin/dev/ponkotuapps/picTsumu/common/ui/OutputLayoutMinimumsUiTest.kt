@@ -22,7 +22,7 @@ class OutputLayoutMinimumsUiTest : FreeSpec({
             state.select(Screen.Settings)
             runSkikoComposeUiTest(size = Size(640f, 640f)) {
                 setContent {
-                    PicTsumuApp(state = state, preferences = pref, onOutputSettingsChange = state::updateOutputSettings)
+                    TestPicTsumuApp(state = state, preferences = pref, onOutputSettingsChange = state::updateOutputSettings)
                 }
                 onNodeWithText(getString(Res.string.pref_empty_column_width)).assertDoesNotExist()
                 onNodeWithText(getString(Res.string.pref_empty_row_height)).assertDoesNotExist()

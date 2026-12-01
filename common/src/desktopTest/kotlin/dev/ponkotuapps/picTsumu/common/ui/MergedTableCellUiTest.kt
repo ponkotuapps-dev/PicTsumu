@@ -46,7 +46,7 @@ class MergedTableCellUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(600.dp, 500.dp)) {
-                        PicTsumuApp(state = state, onChooseImage = { x, y -> picked = ProjectTable.Point(x, y) },
+                        TestPicTsumuApp(state = state, onChooseImage = { x, y -> picked = ProjectTable.Point(x, y) },
                             onLoadThumbnail = { bitmap }, onMoveCells = { points, destination, _ -> moved = points to destination })
                     }
                 }
@@ -88,7 +88,7 @@ class MergedTableCellUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(320.dp, 420.dp)) {
-                        PicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val range = getString(Res.string.cell_merged_range, "1", "8", "1", "8")

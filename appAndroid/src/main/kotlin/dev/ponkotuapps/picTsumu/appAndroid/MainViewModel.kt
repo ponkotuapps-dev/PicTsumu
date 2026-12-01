@@ -213,7 +213,7 @@ internal class MainViewModel(
                 uiState.archive.update { it.copy(error = ex.message ?: ex.toString()) }
             }
         }
-        uiState.enqueueBusy(QueueItemType.OTHER, BusyReason.EDITING_TABLE, block = task)
+        uiState.enqueueBusy(QueueItemType.OTHER, BusyReason.EXPORTING_ARCHIVE, block = task)
     }
 
     /** ピッカーの ZIP を一時領域へコピー・検証してから確認画面を表示する。 */
@@ -257,8 +257,8 @@ internal class MainViewModel(
                 withContext(NonCancellable + dispatcherProvider.io) { work?.deleteRecursively() }
             }
         }
-        val accepted = if (fromPicker) uiState.enqueueBusyFrom(QueueItemType.IMPORT, BusyReason.PICKING_IMAGE, BusyReason.EDITING_TABLE, block = task)
-            else uiState.enqueueBusy(QueueItemType.IMPORT, BusyReason.EDITING_TABLE, block = task)
+        val accepted = if (fromPicker) uiState.enqueueBusyFrom(QueueItemType.IMPORT, BusyReason.PICKING_IMAGE, BusyReason.IMPORTING_ARCHIVE, block = task)
+            else uiState.enqueueBusy(QueueItemType.IMPORT, BusyReason.IMPORTING_ARCHIVE, block = task)
         if (fromPicker && !accepted) uiState.clearBusyReason(BusyReason.PICKING_IMAGE)
     }
 
@@ -272,20 +272,20 @@ internal class MainViewModel(
     /** 確認後に表を復元する。失敗時は保存済み表を読み直す。 */
     fun confirmArchive() {
         val pending = uiState.archive.value.pending ?: return
-        val accepted = uiState.enqueueBusy(QueueItemType.IMPORT, BusyReason.EDITING_TABLE,
+        val accepted = uiState.enqueueBusy(QueueItemType.IMPORT, BusyReason.IMPORTING_ARCHIVE,
             onDiscard = { File(pending.directory).deleteRecursively() }) {
             try {
                 val table = withContext(dispatcherProvider.io) {
                     repository.restoreArchive(File(pending.directory, "data"), pending.manifest, pending.expected) { empty ->
-                        uiState.replaceTableWhileBusy(empty, BusyReason.EDITING_TABLE)
+                        uiState.replaceTableWhileBusy(empty, BusyReason.IMPORTING_ARCHIVE)
                     }
                 }
-                uiState.replaceTableWhileBusy(table, BusyReason.EDITING_TABLE)
+                uiState.replaceTableWhileBusy(table, BusyReason.IMPORTING_ARCHIVE)
             } catch (ex: Throwable) {
                 recordEx(ex)
                 try {
                     val table = withContext(dispatcherProvider.io) { repository.load() }
-                    uiState.replaceTableWhileBusy(table, BusyReason.EDITING_TABLE)
+                    uiState.replaceTableWhileBusy(table, BusyReason.IMPORTING_ARCHIVE)
                 } catch (loadFailure: Throwable) { ex.addSuppressed(loadFailure) }
                 uiState.archive.update { it.copy(error = ex.message ?: ex.toString()) }
             } finally {

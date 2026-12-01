@@ -247,7 +247,8 @@ class MainActivity : ComponentActivity() {
                     imageImport?.let {
                         ImageImportDialog(
                             it.bytes,
-                            if (it.cancelling) null else AndroidImportJob::cancel,
+                            AndroidImportJob::cancel,
+                            cancelEnabled = !it.cancelling,
                             generatingThumbnail = it.generatingThumbnail,
                             thumbnailProgress = it.thumbnailProgress,
                         )
@@ -442,12 +443,15 @@ class MainActivity : ComponentActivity() {
                     importCopiedBytes = imageImport?.bytes,
                     importGeneratingThumbnail = imageImport?.generatingThumbnail == true,
                     importThumbnailProgress = imageImport?.thumbnailProgress,
-                    onCancelImport = if (imageImport != null && imageImport?.cancelling == false) AndroidImportJob::cancel else null,
+                    onCancelImport = AndroidImportJob::cancel,
+                    importCancelEnabled = imageImport != null && imageImport?.cancelling == false,
                     onOutputNameChange = { viewModel.editOutputName(it) },
                     onOutputFolderChange = { viewModel.editOutputFolder(it) },
+                    showAndroidOutputFolder = true,
                     onOutputSettingsChange = { viewModel.editOutputSettings(it) },
                     onSave = ::requestSave,
-                    onCancel = if (saving) AndroidSaveJob::cancel else null,
+                    onCancel = AndroidSaveJob::cancel,
+                    cancelEnabled = saving,
                     saving = saving,
                     failureDatabase = koin.get<FailureDatabase>(),
                     failureHistoryAvailable = saveState is SaveState.Failed,
@@ -479,8 +483,10 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     onDismissSavedImage = AndroidSaveJob::dismiss,
-                    onOpenSavedImage = published?.let { image -> { launchPublishedImage(image, false, openFailed) } },
-                    onShareSavedImage = published?.let { image -> { launchPublishedImage(image, true, shareFailed) } },
+                    onOpenSavedImage = { published?.let { launchPublishedImage(it, false, openFailed) } },
+                    showOpenSavedImage = published != null,
+                    onShareSavedImage = { published?.let { launchPublishedImage(it, true, shareFailed) } },
+                    showShareSavedImage = published != null,
                     errorMessage = uiState.cleanupWarning?.let {
                         stringResource(
                             Res.string.cleanup_failed,

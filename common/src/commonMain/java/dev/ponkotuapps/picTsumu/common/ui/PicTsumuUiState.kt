@@ -72,7 +72,7 @@ enum class Screen { Settings, Table, Save, Developer }
 
 /** The single operation currently preventing table and settings edits. */
 enum class BusyReason {
-    IDLE, LOADING, PICKING_IMAGE, PICKING_DESTINATION, IMPORTING_IMAGE, EDITING_TABLE, PREVIEW, SAVING, SAVE_PERMISSION, TEMPORARY_WORK,
+    IDLE, LOADING, PICKING_IMAGE, PICKING_DESTINATION, IMPORTING_IMAGE, IMPORTING_ARCHIVE, EXPORTING_ARCHIVE, EDITING_TABLE, PREVIEW, SAVING, SAVE_PERMISSION, TEMPORARY_WORK,
 }
 
 /** プロジェクトの読込み中・成功・失敗を区別する。 */

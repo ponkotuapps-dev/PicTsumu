@@ -45,7 +45,7 @@ class FileNameMacroUiTest : PlatformFreeSpec() {
                         scenario.onActivity { it.loadedUiState?.let { state -> state.select(Screen.Save); opened = true } }
                         opened
                     }
-                    compose.onNode(hasText("ABCDEF") and hasClickAction()).performClick()
+                    compose.onNode(hasText("ABCDEF")).performClick()
                     val field = hasSetTextAction() and hasAnyAncestor(isDialog())
                     val ok = hasText("OK") and hasAnyAncestor(isDialog())
                     compose.onNode(field).performTextReplacement("")
@@ -67,7 +67,7 @@ class FileNameMacroUiTest : PlatformFreeSpec() {
                     compose.onNode(field).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString(expected)))
                     compose.onNode(ok).performClick()
                     compose.waitUntil(15_000) { store.load()?.output?.nameTemplate == expected }
-                    compose.onNode((hasText("Folder in Pictures") or hasText("Pictures 内のフォルダ")) and hasClickAction()).performClick()
+                    compose.onNode(hasText("Folder in Pictures") or hasText("Pictures 内のフォルダ")).performClick()
                     compose.onNode(field).performTextReplacement("../invalid")
                     compose.onNode(ok).assertIsNotEnabled()
                     compose.onNode(field).performTextReplacement("")

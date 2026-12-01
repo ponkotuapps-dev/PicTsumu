@@ -49,6 +49,13 @@ kotlin {
                 api(libs.kotlinxDatetime)
                 implementation(libs.composeFoundation)
                 implementation(libs.composeMaterial3)
+                implementation(libs.composePreferencesCore)
+                implementation(libs.composePreferencesBool)
+                implementation(libs.composePreferencesButton)
+                implementation(libs.composePreferencesList)
+                implementation(libs.composePreferencesInput)
+                implementation(libs.composeDialogsCore)
+                implementation(libs.anyColorPickerMaterial3)
                 api(libs.composeResources)
             }
         }

@@ -6,18 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.preference.SettingsInfoRow
+import dev.ponkotuapps.picTsumu.common.ui.preference.SettingsActionRow
 import org.jetbrains.compose.resources.stringResource
 
 /** Explicitly request selected access on API 34+; full access takes precedence when both are granted. */
@@ -53,12 +47,11 @@ internal fun Context.hasFullImageAccess(): Boolean {
 /** 画像アクセスの状態と権限要求・設定画面への操作を表示する。 */
 @Composable
 internal fun AndroidImageAccessSettings(full: Boolean, enabled: Boolean, request: () -> Unit, openSettings: () -> Unit) {
-    Spacer(Modifier.height(16.dp))
-    Text(stringResource(Res.string.image_access_title), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(Res.string.image_access_description), style = MaterialTheme.typography.bodyMedium)
-    Text(stringResource(if (full) Res.string.image_access_full else Res.string.image_access_limited), style = MaterialTheme.typography.bodyMedium)
-    FlowRow {
-        if (!full) TextButton(onClick = request, enabled = enabled) { Text(stringResource(Res.string.image_access_request)) }
-        TextButton(onClick = openSettings, enabled = enabled) { Text(stringResource(Res.string.image_access_settings)) }
-    }
+    SettingsInfoRow(
+        title = stringResource(Res.string.image_access_title),
+        subtitle = stringResource(Res.string.image_access_description),
+    )
+    SettingsInfoRow(stringResource(if (full) Res.string.image_access_full else Res.string.image_access_limited))
+    if (!full) SettingsActionRow(stringResource(Res.string.image_access_request), enabled, request)
+    SettingsActionRow(stringResource(Res.string.image_access_settings), enabled, openSettings)
 }

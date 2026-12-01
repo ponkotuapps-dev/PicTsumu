@@ -1,6 +1,7 @@
 package dev.ponkotuapps.picTsumu.appJvm
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,9 @@ import java.util.Locale
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
+import kotlin.system.exitProcess
+
+private val lifecycleLog = LogTag("DesktopLifecycle")
 
 private fun dataDirectory(): Path {
     val windows = System.getProperty("os.name").startsWith("Windows")
@@ -116,20 +120,21 @@ private fun loadThumbnail(imageFile: String): ImageBitmap? {
     return image.toComposeImageBitmap()
 }
 
-internal fun desktopPrefModule(root: Path) = module {
+internal fun desktopPrefModule(root: Path, printer: LogTag.Printer = JvmLogPrinter()) = module {
     single { PicTsumuUiState().apply { beginLoading() } }
     single<FailureDatabase> {
+        lifecycleLog.i("Opening failure database")
         Files.createDirectories(root)
         buildFailureDatabase(
             Room.databaseBuilder<FailureDatabase>(
                 root.resolve("failures.db").toAbsolutePath()
                     .toString(),
             ),
-        )
+        ).also { lifecycleLog.i("Failure database initialized") }
     }
     single<PrefStoreFactory> { JvmPrefStoreFactory(root, get()) }
     single { AppPref(get<PrefStoreFactory>().prefStore(AppPref.STORE_NAME)) }
-    single<LogTag.Printer> { JvmLogPrinter() }
+    single<LogTag.Printer> { printer }
     single<DispatcherProvider> { DispatcherProviderImpl() }
 }
 
@@ -142,6 +147,10 @@ private fun ApplicationScope.LocalizedWindow(
     content: @Composable FrameWindowScope.() -> Unit,
 ) {
     Window(onCloseRequest = onCloseRequest, title = title) {
+        DisposableEffect(Unit) {
+            lifecycleLog.i("Window composed")
+            onDispose { lifecycleLog.i("Window composition disposed") }
+        }
         val language by appPref.language.flow.collectAsState(appPref.language.value)
         var appliedLocale by remember { mutableStateOf(Locale.getDefault()) }
         LaunchedEffect(language) {
@@ -158,44 +167,73 @@ fun main(args: Array<String>) {
         println(AppVersion.versionName)
         return
     }
+    // DI初期化より前の段階も同じPrinterに直接出力する。
+    val console = JvmLogPrinter()
+    LogTag.tag = "PicTsumu"
+    fun boot(message: String) {
+        console.log(LogTag.tag, lifecycleLog.category, LogTag.LogLv.Info, message = message)
+    }
+    boot("Desktop startup: pid=${ProcessHandle.current().pid()}, version=${AppVersion.versionName}")
+    Runtime.getRuntime().addShutdownHook(Thread({
+        boot("JVM shutdown hook entered")
+    }, "pictsumu-shutdown-log"))
+
     // AWT・Compose・DIを初期化する前でないとJava2Dが倍率をキャッシュする。
-    val preferencesDirectory = dataDirectory().resolve("preferences")
+    boot("Startup: reading Desktop UI scale")
+    val root = dataDirectory()
+    val preferencesDirectory = root.resolve("preferences")
     startupDesktopUiScale(preferencesDirectory).java2dScale()?.let { System.setProperty("sun.java2d.uiScale", it) }
+    boot("Startup: Desktop UI scale applied")
     val systemLocale = Locale.getDefault()
-    ensureDesktopDataRoot(dataDirectory())
-    val telemetryDirectory = dataDirectory().resolve("telemetry")
+    boot("Startup: preparing application data directory")
+    ensureDesktopDataRoot(root)
+    boot("Startup: data directory ready; initializing Koin")
+    val telemetryDirectory = root.resolve("telemetry")
     startKoin {
         modules(
-            desktopPrefModule(preferencesDirectory),
+            desktopPrefModule(preferencesDirectory, console),
             postHogModule(
                 directory = telemetryDirectory.toFile(),
                 database = {
+                    lifecycleLog.i("Opening telemetry database")
                     Files.createDirectories(telemetryDirectory)
                     buildTelemetryDatabase(
                         Room.databaseBuilder<TelemetryDatabase>(
                             telemetryDirectory.resolve("events.db")
                                 .toString(),
                         ),
-                    )
+                    ).also { lifecycleLog.i("Telemetry database initialized") }
                 },
                 optOut = { !appPref.sendUsageStatistics.value },
             ),
         )
     }
+    lifecycleLog.i("Startup: Koin initialized; loading locale preference")
     Locale.setDefault(appPref.language.value.desktopLocale(systemLocale))
+    lifecycleLog.i("Startup: locale applied; initializing telemetry")
     // Start the sender and restore a saved uncaught exception even if no new event is logged.
     runCatching { koin.get<Telemetry>() }
+        .onSuccess { lifecycleLog.i("Startup: telemetry initialized") }
+        .onFailure { lifecycleLog.e(it, "Startup: telemetry initialization failed") }
     installUncaughtHandler()
+    lifecycleLog.i("Startup: uncaught exception handler installed; starting Compose application")
     try {
-        application {
+        // Composeの既定のexitProcess(0)ではfinallyに到達しない。
+        // 共有キューとTelemetryを閉じてから、main自身が正常終了を要求する。
+        application(exitProcessOnExit = false) {
+            DisposableEffect(Unit) {
+                lifecycleLog.i("Compose application composed")
+                onDispose { lifecycleLog.i("Compose application composition disposed") }
+            }
             val controller = remember {
+                lifecycleLog.i("Startup: constructing DesktopController")
                 DesktopController(
                     dataDirectory(),
                     rendererExecutable(),
                     appPref,
                     koin.get<FailureDatabase>(),
                     uiState = koin.get(),
-                )
+                ).also { lifecycleLog.i("Startup: DesktopController initialized") }
             }
             LaunchedEffect(controller) { controller.load() }
             LocalizedWindow(systemLocale, onCloseRequest = { controller.close(::exitApplication) }, title = "PicTsumu") {
@@ -320,6 +358,7 @@ fun main(args: Array<String>) {
                         onRefreshTemporaryWork = { controller.inspectTemporaryWork(false) },
                         onClearTemporaryWork = { controller.inspectTemporaryWork(true) },
                         desktopOutputDirectory = outputDirectory?.toString(),
+                        showDesktopOutputFolder = true,
                         onDestinationSpaceBytes = ::availableDestinationBytes,
                         onDestinationNameExists = ::destinationNameExists,
                         onChooseDesktopOutputDirectory = {
@@ -349,16 +388,20 @@ fun main(args: Array<String>) {
                         failureHistoryAvailable = saveState is SaveState.Failed,
                         saveMessage = controller.saveMessage,
                         onDismissSaveMessage = controller::dismissSaveMessage,
-                        onOpenSavedImage = if (controller.savedImage != null) controller::openSavedImage else null,
-                        onShareSavedImage = if (controller.savedImage != null) controller::copySavedImage else null,
+                        onOpenSavedImage = controller::openSavedImage,
+                        showOpenSavedImage = controller.savedImage != null,
+                        onShareSavedImage = controller::copySavedImage,
+                        showShareSavedImage = controller.savedImage != null,
                         savedImageShareByClipboard = true,
                         onSave = { outputDirectory?.let(controller::save) },
                         saving = saveState is SaveState.Running,
-                        onCancel = if (saveState is SaveState.Running) controller::cancel else null,
+                        onCancel = controller::cancel,
+                        cancelEnabled = saveState is SaveState.Running,
                         importCopiedBytes = controller.importCopiedBytes,
                         importGeneratingThumbnail = controller.importGeneratingThumbnail,
                         importThumbnailProgress = controller.importThumbnailProgress,
-                        onCancelImport = if (controller.importCopiedBytes != null && !controller.importCancelling) controller::cancelImport else null,
+                        onCancelImport = controller::cancelImport,
+                        importCancelEnabled = controller.importCopiedBytes != null && !controller.importCancelling,
                         progress = if (saveState is SaveState.Running) saveProgress.row to saveProgress.total else null,
                         processLog = saveProgress.log,
                         errorMessage = controller.error,
@@ -371,7 +414,12 @@ fun main(args: Array<String>) {
             }
         }
     } finally {
+        lifecycleLog.i("Compose application returned: closing UI queue")
         runBlocking { koin.get<PicTsumuUiState>().closeQueue() }
-        runCatching { telemetry.close() }
+        lifecycleLog.i("UI queue closed: closing telemetry")
+        runCatching { telemetry.close() }.onFailure { lifecycleLog.e(it, "Telemetry close failed") }
+        lifecycleLog.i("Main cleanup completed")
     }
+    lifecycleLog.i("Requesting JVM exit (status=0)")
+    exitProcess(0)
 }

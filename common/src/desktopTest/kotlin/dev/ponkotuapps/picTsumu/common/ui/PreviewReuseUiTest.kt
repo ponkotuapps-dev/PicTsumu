@@ -42,8 +42,8 @@ class PreviewReuseUiTest : FreeSpec({
                 setContent {
                     val snapshot by state.snapshot.collectAsState()
                     Box(Modifier.size(width.value, height.value)) {
-                        PicTsumuApp(state = state, preferences = pref, previewScreenSize = IntSize(1600, 900), onChooseImage = { _, _ -> picked++ },
-                            onPreview = { w, h ->
+                        TestPicTsumuApp(state = state, preferences = pref, previewScreenSize = IntSize(1600, 900), onChooseImage = { _, _ -> picked++ },
+                            previewEnabled = true, onPreview = { w, h ->
                                 w shouldBe 1600
                                 h shouldBe 900
                                 state.enqueuePreview(state.table, w, h, pref.layoutOptions(), pref.previewMaxPixels.value) {
@@ -132,11 +132,30 @@ class PreviewReuseUiTest : FreeSpec({
                 runOnIdle { pref.emptyRowHeight.set(10L) }
                 waitUntil(timeoutMillis = 10_000) { requests == 3 && !state.isBusy }
                 onNodeWithContentDescription(getString(Res.string.settings)).performClick()
-                val limitField = onNode(hasSetTextAction() and hasText(getString(Res.string.pref_preview_max_pixels)))
-                limitField.performScrollTo().assertIsEnabled()
-                limitField.performTextReplacement("0")
-                runOnIdle { pref.previewMaxPixels.value shouldBe 4096L * 4096L }
+                val limitRow = onNodeWithText(getString(Res.string.pref_preview_max_pixels))
+                fun limitValue(text: String) = onNodeWithText(text, useUnmergedTree = true)
+                val limitField = onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+                val ok = onNode(hasText(getString(Res.string.ok)) and hasAnyAncestor(isDialog()))
+                val cancel = onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog()))
+                limitRow.performScrollTo().assertIsEnabled()
+                limitValue("16Mi").assertExists()
+                limitField.assertDoesNotExist()
+                limitRow.performClick()
+                limitField.assertTextContains("16777216")
+                for (invalid in listOf("", "0", "-1", "abc", "9223372036854775808")) {
+                    limitField.performTextReplacement(invalid)
+                    ok.assertIsNotEnabled()
+                }
                 limitField.performTextReplacement("100000")
+                ok.assertIsEnabled()
+                runOnIdle { pref.previewMaxPixels.value shouldBe 4096L * 4096L }
+                cancel.performClick()
+                limitValue("16Mi").assertExists()
+                limitRow.performClick()
+                limitField.assertTextContains("16777216")
+                limitField.performTextReplacement("100000")
+                ok.performClick()
+                limitValue("100K").assertExists()
                 runOnIdle { pref.previewMaxPixels.value shouldBe 100_000L }
                 saveTab.performClick()
                 waitUntil(timeoutMillis = 10_000) { requests == 4 && !state.isBusy }

@@ -1,38 +1,28 @@
 package dev.ponkotuapps.picTsumu.common.ui.advanced
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
 import dev.ponkotuapps.picTsumu.common.resources.Res
-import dev.ponkotuapps.picTsumu.common.resources.archive_description
 import dev.ponkotuapps.picTsumu.common.resources.archive_export
+import dev.ponkotuapps.picTsumu.common.resources.archive_export_description
 import dev.ponkotuapps.picTsumu.common.resources.archive_import
-import dev.ponkotuapps.picTsumu.common.resources.developer
-import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
+import dev.ponkotuapps.picTsumu.common.resources.archive_import_description
+import dev.ponkotuapps.picTsumu.common.resources.archive_section
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceTab
+import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun DeveloperScreen(enabled: Boolean, onExport: (() -> Unit)?, onImport: (() -> Unit)?) {
-    Column(Modifier.fillMaxSize().dragVerticalScroll().testTag("advanced-scroll").padding(16.dp)) {
-        Text(stringResource(Res.string.developer), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(Res.string.archive_description), style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = { onExport?.invoke() }, enabled = enabled && onExport != null) {
-            Text(stringResource(Res.string.archive_export))
-        }
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = { onImport?.invoke() }, enabled = enabled && onImport != null) {
-            Text(stringResource(Res.string.archive_import))
+internal fun DeveloperScreen(enabled: Boolean, onExport: () -> Unit, onImport: () -> Unit) {
+    PreferenceTab("advanced-scroll", "advanced-content") {
+        PreferenceHeading(stringResource(Res.string.archive_section)) {
+            PreferenceAction(title = stringResource(Res.string.archive_export),
+                subtitle = stringResource(Res.string.archive_export_description), onClick = onExport,
+                enabled = enabled.preferenceEnabled())
+            PreferenceAction(title = stringResource(Res.string.archive_import),
+                subtitle = stringResource(Res.string.archive_import_description), onClick = onImport,
+                enabled = enabled.preferenceEnabled())
         }
     }
 }

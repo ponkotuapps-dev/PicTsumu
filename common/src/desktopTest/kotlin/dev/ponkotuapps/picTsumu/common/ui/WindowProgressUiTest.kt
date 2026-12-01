@@ -1,0 +1,71 @@
+package dev.ponkotuapps.picTsumu.common.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import dev.ponkotuapps.picTsumu.common.resources.*
+import io.kotest.core.spec.style.FreeSpec
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
+
+@OptIn(ExperimentalTestApi::class)
+class WindowProgressUiTest : FreeSpec({
+    "取込み・アーカイブ・保存は進捗未受信時から全画面モーダルでタブ移動を禁止する" {
+        for (size in listOf(Size(800f, 600f), Size(320f, 480f))) {
+            val state = PicTsumuUiState()
+            var saving by mutableStateOf(false)
+            var bytes by mutableStateOf<Long?>(null)
+            var progress by mutableStateOf<Pair<Long, Long>?>(null)
+            var cancels = 0
+            try {
+                runSkikoComposeUiTest(size = size) {
+                    setContent {
+                        TestPicTsumuApp(state = state, saving = saving, importCopiedBytes = bytes,
+                            onCancelImport = { cancels++ }, importCancelEnabled = bytes != null,
+                            onCancel = { cancels++ }, cancelEnabled = saving, progress = progress)
+                    }
+                    val overlay = onNodeWithTag("window-progress-overlay")
+                    val settingsTab = onNodeWithContentDescription(getString(Res.string.settings))
+                    val reasons = listOf(
+                        BusyReason.IMPORTING_IMAGE to Res.string.importing_image,
+                        BusyReason.IMPORTING_ARCHIVE to Res.string.importing_archive,
+                        BusyReason.EXPORTING_ARCHIVE to Res.string.exporting_archive,
+                        BusyReason.SAVING to Res.string.saving_image,
+                    )
+                    for ((reason, title) in reasons) {
+                        runOnIdle { state.updateBusyReason(reason) }
+                        val bounds = overlay.fetchSemanticsNode().boundsInRoot
+                        (abs(bounds.width - size.width) <= 1f) shouldBe true
+                        (abs(bounds.height - size.height) <= 1f) shouldBe true
+                        onNodeWithText(getString(title)).assertIsDisplayed()
+                        settingsTab.assertIsNotEnabled()
+                        runOnIdle { state.snapshot.value.screen shouldBe Screen.Table }
+                        if (reason == BusyReason.IMPORTING_IMAGE) {
+                            runOnIdle { bytes = 123 }
+                            onNodeWithText(getString(Res.string.import_copied_bytes, "123")).assertIsDisplayed()
+                            onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
+                            runOnIdle { bytes = null }
+                        }
+                        if (reason == BusyReason.SAVING) {
+                            runOnIdle { saving = true; progress = 20L to 20L }
+                            onNodeWithText(getString(Res.string.processing_postprocess)).assertIsDisplayed()
+                            onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
+                            runOnIdle { saving = false; progress = null }
+                        }
+                        runOnIdle { state.clearBusyReason(reason) }
+                        overlay.assertDoesNotExist()
+                        settingsTab.assertIsEnabled()
+                    }
+                    runOnIdle { cancels shouldBe 2 }
+                    settingsTab.performClick()
+                    runOnIdle { state.snapshot.value.screen shouldBe Screen.Settings }
+                }
+            } finally { runBlocking { state.closeQueue() } }
+        }
+    }
+})

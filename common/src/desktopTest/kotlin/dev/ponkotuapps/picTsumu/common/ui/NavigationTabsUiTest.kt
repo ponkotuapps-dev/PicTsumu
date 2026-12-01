@@ -34,7 +34,7 @@ class NavigationTabsUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(320.dp, 600.dp).testTag("navigation-root")) {
-                        PicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val root = onNodeWithTag("navigation-root").fetchSemanticsNode().boundsInRoot
@@ -55,7 +55,7 @@ class NavigationTabsUiTest : FreeSpec({
                     onNodeWithContentDescription(label).performClick().assertIsSelected()
                     runOnIdle { state.snapshot.value.screen shouldBe screen }
                 }
-                onNodeWithText(getString(Res.string.developer)).assertIsDisplayed()
+                onNodeWithTag("advanced-content").assertIsDisplayed()
             }
         } finally { runBlocking { state.closeQueue() } }
     }
@@ -65,7 +65,7 @@ class NavigationTabsUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(800.dp, 600.dp).testTag("navigation-root")) {
-                        PicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val root = onNodeWithTag("navigation-root").fetchSemanticsNode().boundsInRoot

@@ -25,6 +25,20 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 
+/** アンチエイリアスされたアイコン・文字の内側に、指定の前景色が描かれていることを確認する。 */
+@OptIn(ExperimentalTestApi::class)
+private fun SemanticsNodeInteraction.assertTint(expected: Color) {
+    val pixels = captureToImage().toPixelMap()
+    (0 until pixels.height).any { y ->
+        (0 until pixels.width).any { x ->
+            val color = pixels[x, y]
+            abs(color.red - expected.red) < .04f &&
+                abs(color.green - expected.green) < .04f &&
+                abs(color.blue - expected.blue) < .04f
+        }
+    } shouldBe true
+}
+
 @OptIn(ExperimentalTestApi::class)
 class TableToolbarUiTest : FreeSpec({
     "通常・セル選択・移動先選択のツールバーを区別し、初期化は通常時のみ可能" {
@@ -52,7 +66,7 @@ class TableToolbarUiTest : FreeSpec({
             try {
                 runComposeUiTest {
                     setContent {
-                        PicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> },
+                        TestPicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> },
                             onResetTable = { resetCount++ }, onMoveCells = { _, _, _ -> })
                     }
                     val toolbar = onNodeWithTag("table-toolbar")
@@ -70,11 +84,15 @@ class TableToolbarUiTest : FreeSpec({
                     onNodeWithText(select).assertDoesNotExist()
                     (resetIcon.fetchSemanticsNode().boundsInRoot.left >= selectButton.fetchSemanticsNode().boundsInRoot.right) shouldBe true
                     onNodeWithText(reset).assertDoesNotExist()
-                    assertCentered(selectButton, resetIcon)
                     // IconButtonは48dpのレイアウト枠の内側に40dpのセマンティクス領域を持つ。
                     val buttonSlotWidth = resetIcon.fetchSemanticsNode().boundsInRoot.center.x -
                         selectButton.fetchSemanticsNode().boundsInRoot.center.x
+                    val defaultsButton = onNodeWithText(getString(Res.string.edit_cell_defaults)).assertIsDisplayed()
+                    assertCentered(selectButton, defaultsButton,
+                        -(buttonSlotWidth - selectButton.fetchSemanticsNode().boundsInRoot.width) / 2f)
                     assertColor(toolbarPixel(), Color.Gray.copy(alpha = .3f).compositeOver(scheme.surface))
+                    selectButton.assertTint(scheme.primary)
+                    resetIcon.assertTint(scheme.primary)
                     selectButton.performClick()
                     resetIcon.assertDoesNotExist()
                     onNodeWithContentDescription(cell).performClick()
@@ -83,9 +101,12 @@ class TableToolbarUiTest : FreeSpec({
                     onNodeWithText(finish).assertDoesNotExist()
                     (finishIcon.fetchSemanticsNode().boundsInRoot.right <= onNodeWithText(selected).fetchSemanticsNode().boundsInRoot.left) shouldBe true
                     assertColor(toolbarPixel(), scheme.primaryContainer)
+                    finishIcon.assertTint(scheme.onPrimaryContainer)
+                    onNodeWithText(selected).assertTint(scheme.onPrimaryContainer)
                     val menuIcon = onNodeWithContentDescription(menu).assertIsDisplayed()
                     onNodeWithText("⋮").assertDoesNotExist()
                     (menuIcon.fetchSemanticsNode().boundsInRoot.left >= onNodeWithText(selected).fetchSemanticsNode().boundsInRoot.right) shouldBe true
+                    menuIcon.assertTint(scheme.onPrimaryContainer)
                     assertCentered(finishIcon, menuIcon)
                     menuIcon.performClick()
                     onNodeWithText(move).performClick()
@@ -94,6 +115,8 @@ class TableToolbarUiTest : FreeSpec({
                     assertColor(toolbarPixel(), scheme.tertiaryContainer)
                     val cancelIcon = onNodeWithContentDescription(cancel).assertIsDisplayed()
                     onNodeWithText(cancel).assertDoesNotExist()
+                    cancelIcon.assertTint(scheme.onTertiaryContainer)
+                    onNodeWithText(moveTitle).assertTint(scheme.onTertiaryContainer)
                     assertCentered(onNodeWithText(moveTitle), cancelIcon,
                         (buttonSlotWidth - cancelIcon.fetchSemanticsNode().boundsInRoot.width) / 2f)
                     cancelIcon.performClick()
@@ -112,4 +135,25 @@ class TableToolbarUiTest : FreeSpec({
             }
         }
     }
+    "通常ツールバーの画像ボタンと既定値テキストボタンは同じ前景色を使用する" {
+        for (theme in listOf(AppTheme.Light, AppTheme.Dark)) {
+            val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
+            val scheme = if (theme == AppTheme.Light) lightColorScheme() else darkColorScheme()
+            val state = PicTsumuUiState()
+            try {
+                runComposeUiTest {
+                    setContent {
+                        TestPicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> },
+                            onResetTable = {}, onUpdateCellDefaults = { _, _, _, _ -> })
+                    }
+                    onNodeWithContentDescription(getString(Res.string.select_cells)).assertTint(scheme.primary)
+                    onNodeWithText(getString(Res.string.edit_cell_defaults)).assertTint(scheme.primary)
+                    val background = Color.Gray.copy(alpha = .3f).compositeOver(scheme.surface)
+                    onNodeWithContentDescription(getString(Res.string.reset_table))
+                        .assertTint(scheme.primary.copy(alpha = .38f).compositeOver(background))
+                }
+            } finally { runBlocking { state.closeQueue() } }
+        }
+    }
+
 })

@@ -39,9 +39,19 @@ Windows 実機での結果と、大きな画像を全画素照合する Windows 
 
 `./picTsumu --version` と `./picTsumuCli --version` はバージョンを表示して終了する。JVM のバージョンは `common` の `AppVersion.versionName` で定義し、Android の `versionName` と揃える。
 
+Desktopの終了停止を調査する場合は、端末から `./picTsumu 2>&1 | tee /tmp/pictsumu-exit.log` で起動する。LogTagは標準エラーにPID・日時・初期化段階（UI倍率、データ領域、DI、設定、Telemetry、Compose、プロジェクト読込み）と終了段階（レンダラー、設定書込み、IO、入力ロック、Composeの破棄、共有キュー・Telemetryのクローズ、JVM shutdown hook）を記録する。ウィンドウが閉じた後もプロセスが残る場合は、ログのPIDを指定して `jcmd <PID> Thread.print -l > /tmp/pictsumu-threads.txt` を実行しスレッドダンプを取得する。
+
 セルの右クリック・長押し・通常クリックは `./gradlew :common:desktopTest --tests "*TableCellMenuUiTest"` で検証する。
 
-各保存形式の既定品質・圧縮レベルと空欄の許容は `./gradlew :common:desktopTest --tests "*SaveQualityDefaultsUiTest" --tests "*RenderWireTest" --tests "*AppPrefTest"` で検証する。
+各保存形式の品質・圧縮レベルの設定行、ダイアログ内の検証・取消・確定と空欄の既定値適用は `./gradlew :common:desktopTest --tests "*SaveQualityDefaultsUiTest" --tests "*RenderWireTest" --tests "*AppPrefTest"` で検証する。
+
+プレビュー画素数上限の略記、入力ダイアログと確定後の再生成は `./gradlew :common:desktopTest --tests "*PreviewPixelLimitFormatTest" --tests "*PreviewReuseUiTest" --tests "*SettingsSectionsUiTest"` で確認する。
+
+設定行の現在値の文字サイズ（項目名と同じbodyLarge）、Spinnerの現在値に合わせた幅と狭幅での折り返しは `./gradlew :common:desktopTest --tests "*PreferenceComponentsUiTest" --tests "*SaveQualityDefaultsUiTest"` で確認する。
+
+ComposePreferencesの選択・anyColorPickerの5色空間切替・色入力（透過を含む）・特殊タブの操作は `./gradlew :common:desktopTest --tests "*PreferenceComponentsUiTest" --tests "*AdvancedPreferencesUiTest" --tests "*SettingsSectionsUiTest"` で確認する。Androidの既定値・カラーピッカーは端末接続後に `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.CellDefaultsUiTest` で確認する。
+
+取込み・アーカイブ・画像出力の全画面進捗表示とプレビューの操作は `./gradlew :common:desktopTest --tests "*WindowProgressUiTest" --tests "*PreviewReuseUiTest" --tests "*PreviewOutputMetadataUiTest"` で確認する。Android実機では `MainActivityImportTest` と `SaveProcessLogUiTest` を実行する。
 
 設定タブのセクション順序・設定内容・狭い画面での操作は `./gradlew :common:desktopTest --tests "*SettingsSectionsUiTest"` で確認する。
 

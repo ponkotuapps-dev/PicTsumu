@@ -7,6 +7,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
+import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.*
@@ -18,7 +21,6 @@ internal fun BulkCellSettingsDialog(count: Int, enabled: Boolean, onDismiss: () 
     val checked = remember { mutableStateListOf(false, false, false, false, false, false) }
     val values = remember { mutableStateListOf("0", "0", "0", "0", "00000000", "") }
     var mode by remember { mutableStateOf(ProjectTable.LimitMode.NONE) }
-    var menu by remember { mutableStateOf(false) }
     val padding = values.take(4).map { it.toLongOrNull() }
     val color = values[4].takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }?.toLongOrNull(16)
     val limit = values[5].toLongOrNull()
@@ -34,28 +36,21 @@ internal fun BulkCellSettingsDialog(count: Int, enabled: Boolean, onDismiss: () 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked[index], enabled = enabled, onCheckedChange = { checked[index] = it })
                         val invalid = if (index == 4) color == null else padding[index] == null || padding[index]!! < 0
-                        OutlinedTextField(values[index], { values[index] = it }, enabled = enabled && checked[index], singleLine = true,
-                            label = { Text(stringResource(label)) }, isError = checked[index] && invalid,
-                            supportingText = { if (checked[index] && invalid) Text(stringResource(if (index == 4) Res.string.cell_color_invalid else Res.string.nonnegative_integer_required)) },
-                            modifier = Modifier.weight(1f))
+                        if (index == 4) ArgbPreferenceField(values[index], { values[index] = it }, stringResource(label),
+                            enabled = enabled && checked[index], modifier = Modifier.weight(1f), validate = checked[index])
+                        else NumericPreferenceField(values[index], { values[index] = it }, stringResource(label),
+                            enabled = enabled && checked[index], isError = checked[index] && invalid,
+                            errorText = stringResource(Res.string.nonnegative_integer_required), modifier = Modifier.weight(1f))
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked[5], enabled = enabled, onCheckedChange = { checked[5] = it })
                     Column {
-                        Text(stringResource(Res.string.pref_cell_size_limit_mode))
-                        Box {
-                            TextButton(onClick = { menu = true }, enabled = enabled && checked[5]) { Text(limitModeName(mode)) }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                ProjectTable.LimitMode.entries.forEach { option ->
-                                    DropdownMenuItem(text = { Text(limitModeName(option)) }, enabled = enabled, onClick = { mode = option; menu = false })
-                                }
-                            }
-                        }
-                        if (mode != ProjectTable.LimitMode.NONE) OutlinedTextField(values[5], { values[5] = it }, enabled = enabled && checked[5],
-                            label = { Text(stringResource(Res.string.pref_cell_size_limit_value)) }, singleLine = true,
+                        SizeLimitModePreference(mode, { mode = it }, enabled && checked[5])
+                        if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(values[5], { values[5] = it },
+                            stringResource(Res.string.pref_cell_size_limit_value), enabled && checked[5],
                             isError = checked[5] && (limit == null || limit <= 0),
-                            supportingText = { if (checked[5] && (limit == null || limit <= 0)) Text(stringResource(Res.string.positive_integer_required)) })
+                            errorText = stringResource(Res.string.positive_integer_required))
                     }
                 }
             }

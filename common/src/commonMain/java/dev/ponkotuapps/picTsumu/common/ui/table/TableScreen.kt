@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,9 +48,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -189,7 +192,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun TableBusyOverlay(progress: Pair<Long, Long>?, onCancel: (() -> Unit)?) {
+internal fun TableBusyOverlay(progress: Pair<Long, Long>?, onCancel: () -> Unit, showCancel: Boolean) {
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
             .testTag("table-busy-overlay").pointerInput(Unit) {
@@ -202,7 +205,7 @@ internal fun TableBusyOverlay(progress: Pair<Long, Long>?, onCancel: (() -> Unit
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CircularProgressIndicator()
             Text(if (progress != null) renderProgressText(progress) else stringResource(Res.string.processing))
-            if (onCancel != null) TextButton(onClick = onCancel) { Text(stringResource(Res.string.stop)) }
+            if (showCancel) TextButton(onClick = onCancel) { Text(stringResource(Res.string.stop)) }
         }
     }
 }
@@ -211,23 +214,23 @@ internal fun TableBusyOverlay(progress: Pair<Long, Long>?, onCancel: (() -> Unit
 internal fun TableScreen(
     state: PicTsumuUiState,
     preferences: AppPref?,
-    onChooseImage: ((Int, Int) -> Unit)?,
-    onRemoveImage: ((Int, Int) -> Unit)?,
-    onRemoveSelectedImages: ((Set<ProjectTable.Point>, ProjectTable) -> Unit)?,
-    onResetTable: ((ProjectTable) -> Unit)?,
-    onCellSettings: ((Int, Int, ProjectTable.ImageSettings, ProjectTable) -> Unit)?,
-    onResetCellSettings: ((Set<ProjectTable.Point>, ProjectTable.ImageSettings, ProjectTable) -> Unit)?,
-    onUpdateCellDefaults: ((ProjectTable.ImageSettings, ProjectTable.ImageSettings, Boolean, ProjectTable) -> Unit)?,
-    onPatchCellSettings: ((Set<ProjectTable.Point>, ImageSettingsPatch, ProjectTable) -> Unit)?,
-    onEditGrid: ((GridEdit, Int, ProjectTable) -> Unit)?,
-    onMoveCells: ((Set<ProjectTable.Point>, ProjectTable.Point, ProjectTable) -> Unit)?,
-    onSwapImages: ((ProjectTable.Point, ProjectTable.Point, ProjectTable) -> Unit)?,
-    onMergeCells: ((Set<ProjectTable.Point>, ProjectTable) -> Unit)?,
-    onUnmergeCell: ((Int, Int, ProjectTable) -> Unit)?,
-    onLoadThumbnail: ((String) -> ImageBitmap?)?,
+    onChooseImage: (Int, Int) -> Unit,
+    onRemoveImage: (Int, Int) -> Unit,
+    onRemoveSelectedImages: (Set<ProjectTable.Point>, ProjectTable) -> Unit,
+    onResetTable: (ProjectTable) -> Unit,
+    onCellSettings: (Int, Int, ProjectTable.ImageSettings, ProjectTable) -> Unit,
+    onResetCellSettings: (Set<ProjectTable.Point>, ProjectTable.ImageSettings, ProjectTable) -> Unit,
+    onUpdateCellDefaults: (ProjectTable.ImageSettings, ProjectTable.ImageSettings, Boolean, ProjectTable) -> Unit,
+    onPatchCellSettings: (Set<ProjectTable.Point>, ImageSettingsPatch, ProjectTable) -> Unit,
+    onEditGrid: (GridEdit, Int, ProjectTable) -> Unit,
+    onMoveCells: (Set<ProjectTable.Point>, ProjectTable.Point, ProjectTable) -> Unit,
+    onSwapImages: (ProjectTable.Point, ProjectTable.Point, ProjectTable) -> Unit,
+    onMergeCells: (Set<ProjectTable.Point>, ProjectTable) -> Unit,
+    onUnmergeCell: (Int, Int, ProjectTable) -> Unit,
+    onLoadThumbnail: (String) -> ImageBitmap?,
     canChooseImage: Boolean,
     sharedImagePending: Boolean,
-    onImageDropTarget: (@Composable (Int, Int, Color) -> Modifier)?,
+    onImageDropTarget: @Composable (Int, Int, Color) -> Modifier,
 ) {
     val editorSnapshot by state.snapshot.collectAsState()
     var horizontalOffset by remember { mutableFloatStateOf(0f) }
@@ -271,7 +274,7 @@ internal fun TableScreen(
             points.size, enabled = !editorSnapshot.isBusy, onDismiss = { bulkEditing = null },
             onConfirm = { patch ->
                 bulkEditing = null
-                onPatchCellSettings?.invoke(points, patch, snapshot)
+                onPatchCellSettings(points, patch, snapshot)
             },
         )
     }
@@ -283,7 +286,7 @@ internal fun TableScreen(
             confirmButton = {
                 TextButton(
                     enabled = !editorSnapshot.isBusy,
-                    onClick = { removingSelection = null; onRemoveSelectedImages?.invoke(points, snapshot) },
+                    onClick = { removingSelection = null; onRemoveSelectedImages(points, snapshot) },
                 ) {
                     Text(stringResource(Res.string.remove))
                 }
@@ -304,7 +307,7 @@ internal fun TableScreen(
     var invalidDefaults by remember { mutableStateOf(false) }
     var editingDefaults by remember { mutableStateOf<ProjectTable.ImageSettings?>(null) }
     editingDefaults?.let { old ->
-        if (onUpdateCellDefaults != null) NewImageDefaultsDialog(
+        NewImageDefaultsDialog(
             old = old, currentTable = { state.table }, enabled = !editorSnapshot.isBusy,
             onDismiss = { editingDefaults = null }, onUpdate = onUpdateCellDefaults,
         )
@@ -334,7 +337,7 @@ internal fun TableScreen(
             confirmButton = {
                 TextButton(
                     enabled = !editorSnapshot.isBusy,
-                    onClick = { resetCells = null; onResetCellSettings?.invoke(points, defaults, snapshot) },
+                    onClick = { resetCells = null; onResetCellSettings(points, defaults, snapshot) },
                 ) {
                     Text(stringResource(Res.string.reset_action))
                 }
@@ -349,7 +352,7 @@ internal fun TableScreen(
             cell, thumbnail, enabled = !editorSnapshot.isBusy, onDismiss = { editingCell = null },
             onConfirm = { settings ->
                 editingCell = null
-                onCellSettings?.invoke(cell.x, cell.y, settings, snapshot)
+                onCellSettings(cell.x, cell.y, settings, snapshot)
             },
         )
     }
@@ -362,7 +365,7 @@ internal fun TableScreen(
                 TextButton(
                     enabled = !editorSnapshot.isBusy,
                     onClick = {
-                        resetting = null; onResetTable?.invoke(snapshot)
+                        resetting = null; onResetTable(snapshot)
                     },
                 ) { Text(stringResource(Res.string.reset_table)) }
             },
@@ -373,7 +376,7 @@ internal fun TableScreen(
         swapping?.let { source ->
             if (swapTargetAllowed(x, y)) {
                 swapping = null
-                onSwapImages?.invoke(source, ProjectTable.Point(x, y), table.detached())
+                onSwapImages(source, ProjectTable.Point(x, y), table.detached())
             }
             return
         }
@@ -386,7 +389,7 @@ internal fun TableScreen(
                 val request = Triple(points, target, snapshot)
                 if (move.overwrittenImages.isNotEmpty()) pendingMove = request
                 else {
-                    moving = null; onMoveCells?.invoke(request.first, request.second, request.third)
+                    moving = null; onMoveCells(request.first, request.second, request.third)
                 }
             },
             onFailure = { moveError = true },
@@ -399,7 +402,7 @@ internal fun TableScreen(
         runCatching { snapshot.prepareMerge(points) }.fold(
             onSuccess = { proposal ->
                 if (proposal.removedImages.isNotEmpty()) pendingMerge = points to snapshot
-                else onMergeCells?.invoke(points, snapshot)
+                else onMergeCells(points, snapshot)
             },
             onFailure = { mergeError = true },
         )
@@ -417,7 +420,7 @@ internal fun TableScreen(
                 TextButton(
                     enabled = !editorSnapshot.isBusy,
                     onClick = {
-                        pendingMerge = null; onMergeCells?.invoke(
+                        pendingMerge = null; onMergeCells(
                         points,
                         snapshot,
                     )
@@ -446,7 +449,7 @@ internal fun TableScreen(
                 TextButton(
                     enabled = !editorSnapshot.isBusy,
                     onClick = {
-                        pendingMove = null; moving = null; onMoveCells?.invoke(
+                        pendingMove = null; moving = null; onMoveCells(
                         request.first,
                         request.second,
                         request.third,
@@ -471,7 +474,7 @@ internal fun TableScreen(
                 TextButton(
                     enabled = !editorSnapshot.isBusy,
                     onClick = {
-                        removing = null; onRemoveImage?.invoke(
+                        removing = null; onRemoveImage(
                         x,
                         y,
                     )
@@ -492,7 +495,7 @@ internal fun TableScreen(
                         selectedCell.warnings.forEach { Text(it) }
                         Spacer(Modifier.height(12.dp))
                     }
-                    if (selectedCell == null && onChooseImage != null) TextButton(
+                    if (selectedCell == null) TextButton(
                         enabled = !editorSnapshot.isBusy,
                         onClick = {
                             selected = null; onChooseImage(
@@ -501,32 +504,32 @@ internal fun TableScreen(
                         )
                         },
                     ) { Text(stringResource(if (sharedImagePending) Res.string.shared_image_place else Res.string.choose_image)) }
-                    if (selectedCell != null && onCellSettings != null) TextButton(
+                    if (selectedCell != null) TextButton(
                         enabled = !editorSnapshot.isBusy,
                         onClick = { selected = null; editingCell = selectedCell to table.detached() },
                     ) {
                         Text(stringResource(Res.string.cell_settings))
                     }
-                    if (selectedCell != null && preferences != null && onResetCellSettings != null) TextButton(
+                    if (selectedCell != null && preferences != null) TextButton(
                         enabled = !editorSnapshot.isBusy,
                         onClick = { selected = null; requestResetCells(setOf(ProjectTable.Point(x, y))) },
                     ) {
                         Text(stringResource(Res.string.reset_cell_settings))
                     }
-                    if (onMoveCells != null) TextButton(
+                    TextButton(
                         enabled = !editorSnapshot.isBusy,
                         onClick = { selected = null; moving = setOf(ProjectTable.Point(x, y)) },
                     ) {
                         Text(stringResource(Res.string.move))
                     }
-                    if (onSwapImages != null && selectedCell != null && cells.size > 1)
+                    if (selectedCell != null && cells.size > 1)
                         TextButton(
                             enabled = !editorSnapshot.isBusy,
                             onClick = {
                                 selected = null; swapping = ProjectTable.Point(x, y)
                             },
                         ) { Text(stringResource(Res.string.swap)) }
-                    if (onUnmergeCell != null && table.merges.any { x in it.left..it.right && y in it.top..it.bottom }) TextButton(
+                    if (table.merges.any { x in it.left..it.right && y in it.top..it.bottom }) TextButton(
                         enabled = !editorSnapshot.isBusy,
                         onClick = {
                             selected = null; onUnmergeCell(
@@ -536,11 +539,11 @@ internal fun TableScreen(
                         )
                         },
                     ) { Text(stringResource(Res.string.unmerge)) }
-                    if (selectedCell != null && onRemoveImage != null) TextButton(
+                    if (selectedCell != null) TextButton(
                         enabled = !editorSnapshot.isBusy,
                         onClick = { selected = null; removing = x to y },
                     ) { Text(stringResource(Res.string.remove)) }
-                    if (onEditGrid != null) {
+                    run {
                         HorizontalDivider(Modifier.padding(vertical = 8.dp))
                         fun edit(operation: GridEdit, index: Int) {
                             selected = null; onEditGrid(operation, index, table.detached())
@@ -612,119 +615,126 @@ internal fun TableScreen(
             editorSnapshot.selecting -> MaterialTheme.colorScheme.primaryContainer
             else -> Color.Gray.copy(alpha = 0.3f)
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().background(toolbarColor).heightIn(min = 48.dp)
-                .padding(horizontal = 8.dp).testTag("table-toolbar"),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (editorSnapshot.selecting && !choosingTarget) {
-                IconButton(onClick = { state.endSelection() }, enabled = !editorSnapshot.isBusy && canChooseImage) {
-                    Icon(CheckIcon, contentDescription = stringResource(Res.string.finish_selection))
-                }
-            }
-            when {
-                choosingTarget -> Text(
-                    stringResource(Res.string.choose_move_target), style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.weight(1f, fill = false),
-                )
-
-                editorSnapshot.selecting -> Text(
-                    stringResource(Res.string.selected_count, selectedLogicalCount.toString()),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-            if (editorSnapshot.selecting && !choosingTarget) {
-                val menuDescription = stringResource(Res.string.selection_actions)
-                Box {
-                    IconButton(onClick = { selectionMenu = true }, enabled = !editorSnapshot.isBusy && canChooseImage) {
-                        Icon(MoreVertIcon, contentDescription = menuDescription)
+        val toolbarContentColor = when {
+            choosingTarget -> MaterialTheme.colorScheme.onTertiaryContainer
+            editorSnapshot.selecting -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.primary
+        }
+        CompositionLocalProvider(LocalContentColor provides toolbarContentColor) {
+            Row(
+                modifier = Modifier.fillMaxWidth().background(toolbarColor).heightIn(min = 48.dp)
+                    .padding(horizontal = 8.dp).testTag("table-toolbar"),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (editorSnapshot.selecting && !choosingTarget) {
+                    IconButton(onClick = { state.endSelection() }, enabled = !editorSnapshot.isBusy && canChooseImage) {
+                        Icon(CheckIcon, contentDescription = stringResource(Res.string.finish_selection))
                     }
-                    DropdownMenu(expanded = selectionMenu, onDismissRequest = { selectionMenu = false }) {
-                        if (onRemoveSelectedImages != null) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.remove)) },
-                            enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any { (it.x to it.y) in cells },
-                            onClick = {
-                                selectionMenu = false
-                                val points =
-                                    editorSnapshot.selectedCells.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
-                                removingSelection = points to table.detached()
-                            },
-                        )
-                        if (onPatchCellSettings != null) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.bulk_cell_settings)) },
-                            enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any { (it.x to it.y) in cells },
-                            onClick = {
-                                selectionMenu = false
-                                val points =
-                                    editorSnapshot.selectedCells.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
-                                bulkEditing = points to table.detached()
-                            },
-                        )
-                        if (preferences != null && onResetCellSettings != null) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.reset_cell_settings)) },
-                            enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any { (it.x to it.y) in cells },
-                            onClick = { selectionMenu = false; requestResetCells(editorSnapshot.selectedCells) },
-                        )
-                        if (onMergeCells != null) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.merge)) },
-                            enabled = !editorSnapshot.isBusy && selectedLogicalCount >= 2,
-                            onClick = { selectionMenu = false; requestMerge() },
-                        )
-                        if (onMoveCells != null) DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.move)) },
-                            enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.isNotEmpty(),
-                            onClick = { selectionMenu = false; moving = editorSnapshot.selectedCells.toSet() },
-                        )
-                        if (onSwapImages != null && selectedImage != null && cells.size > 1) {
+                }
+                when {
+                    choosingTarget -> Text(
+                        stringResource(Res.string.choose_move_target), style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+
+                    editorSnapshot.selecting -> Text(
+                        stringResource(Res.string.selected_count, selectedLogicalCount.toString()),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                if (editorSnapshot.selecting && !choosingTarget) {
+                    val menuDescription = stringResource(Res.string.selection_actions)
+                    Box {
+                        IconButton(onClick = { selectionMenu = true }, enabled = !editorSnapshot.isBusy && canChooseImage) {
+                            Icon(MoreVertIcon, contentDescription = menuDescription)
+                        }
+                        DropdownMenu(expanded = selectionMenu, onDismissRequest = { selectionMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.swap)) },
-                                enabled = !editorSnapshot.isBusy,
-                                onClick = { selectionMenu = false; swapping = selectedImage },
+                                text = { Text(stringResource(Res.string.remove)) },
+                                enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any { (it.x to it.y) in cells },
+                                onClick = {
+                                    selectionMenu = false
+                                    val points =
+                                        editorSnapshot.selectedCells.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
+                                    removingSelection = points to table.detached()
+                                },
                             )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.bulk_cell_settings)) },
+                                enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any { (it.x to it.y) in cells },
+                                onClick = {
+                                    selectionMenu = false
+                                    val points =
+                                        editorSnapshot.selectedCells.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
+                                    bulkEditing = points to table.detached()
+                                },
+                            )
+                            if (preferences != null) DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.reset_cell_settings)) },
+                                enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any { (it.x to it.y) in cells },
+                                onClick = { selectionMenu = false; requestResetCells(editorSnapshot.selectedCells) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.merge)) },
+                                enabled = !editorSnapshot.isBusy && selectedLogicalCount >= 2,
+                                onClick = { selectionMenu = false; requestMerge() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.move)) },
+                                enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.isNotEmpty(),
+                                onClick = { selectionMenu = false; moving = editorSnapshot.selectedCells.toSet() },
+                            )
+                            if (selectedImage != null && cells.size > 1) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.swap)) },
+                                    enabled = !editorSnapshot.isBusy,
+                                    onClick = { selectionMenu = false; swapping = selectedImage },
+                                )
+                            }
                         }
                     }
                 }
-            }
-            if (choosingTarget) {
-                IconButton(onClick = { moving = null; swapping = null }, enabled = !editorSnapshot.isBusy) {
-                    Icon(CloseIcon, contentDescription = stringResource(Res.string.cancel))
-                }
-            } else if (!editorSnapshot.selecting) {
-                IconButton(onClick = { state.startSelection() }, enabled = !editorSnapshot.isBusy && canChooseImage) {
-                    Icon(SelectCheckBoxIcon, contentDescription = stringResource(Res.string.select_cells))
-                }
-                if (onResetTable != null) {
+                if (choosingTarget) {
+                    IconButton(onClick = { moving = null; swapping = null }, enabled = !editorSnapshot.isBusy) {
+                        Icon(CloseIcon, contentDescription = stringResource(Res.string.cancel))
+                    }
+                } else if (!editorSnapshot.selecting) {
+                    IconButton(onClick = { state.startSelection() }, enabled = !editorSnapshot.isBusy && canChooseImage) {
+                        Icon(SelectCheckBoxIcon, contentDescription = stringResource(Res.string.select_cells))
+                    }
                     IconButton(
                         onClick = { resetting = table.detached() },
                         enabled = !editorSnapshot.isBusy && canChooseImage && table.cells.isNotEmpty(),
                     ) {
                         Icon(DeleteIcon, contentDescription = stringResource(Res.string.reset_table))
                     }
-                }
-                if (preferences != null && onUpdateCellDefaults != null) {
-                    TextButton(
-                        onClick = {
-                            runCatching { preferences.defaultImageSettings() }.fold(
-                                onSuccess = { editingDefaults = it }, onFailure = { invalidDefaults = true },
-                            )
-                        },
-                        enabled = !editorSnapshot.isBusy && canChooseImage,
-                        modifier = Modifier.weight(1f, fill = false),
-                    ) {
-                        Text(stringResource(Res.string.edit_cell_defaults), textAlign = TextAlign.Center)
+                    if (preferences != null) {
+                        TextButton(
+                            onClick = {
+                                runCatching { preferences.defaultImageSettings() }.fold(
+                                    onSuccess = { editingDefaults = it }, onFailure = { invalidDefaults = true },
+                                )
+                            },
+                            enabled = !editorSnapshot.isBusy && canChooseImage,
+                            modifier = Modifier.weight(1f, fill = false),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = LocalContentColor.current,
+                                disabledContentColor = LocalContentColor.current.copy(alpha = 0.38f),
+                            ),
+                        ) {
+                            Text(stringResource(Res.string.edit_cell_defaults), textAlign = TextAlign.Center)
+                        }
                     }
                 }
             }
         }
         // 選択モードでも四辺の領域を確保し、セルの座標とLazyColumnの項目番号を維持する。
-        val reserveEdges = onChooseImage != null || onMoveCells != null || onSwapImages != null
-        val showEdges = choosingMove || (!choosingSwap && onChooseImage != null && !editorSnapshot.selecting)
+        val showEdges = choosingMove || (!choosingSwap && !editorSnapshot.selecting)
         val tileSize = (100 * tableZoom).dp
         val tilePx = with(density) { tileSize.roundToPx().coerceAtLeast(1) }
-        val edgePx = if (reserveEdges) with(density) { 48.dp.roundToPx() } else 0
+        val edgePx = with(density) { 48.dp.roundToPx() }
         val paddingPx = with(density) { 16.dp.roundToPx() }
         val geometry = tableHorizontalGeometry(table.columns, viewportWidth, tilePx, edgePx, paddingPx)
         val maxOffset = geometry.maxScrollPx
@@ -840,7 +850,7 @@ internal fun TableScreen(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.fillMaxSize().testTag("table-viewport"),
             ) {
-                if (reserveEdges) item {
+                item {
                     Box(Modifier.fillMaxWidth().height(48.dp).clipToBounds()) {
                         if (showEdges) Row(
                             Modifier.offset { IntOffset(firstColumnOffset, 0) }
@@ -854,7 +864,7 @@ internal fun TableScreen(
                                     )
                                 TextButton(
                                     onClick = {
-                                        if (choosingMove) chooseDestination(x, -1) else onChooseImage?.invoke(
+                                        if (choosingMove) chooseDestination(x, -1) else onChooseImage(
                                             x,
                                             -1,
                                         )
@@ -862,11 +872,11 @@ internal fun TableScreen(
                                     modifier = Modifier.width(tileSize).height(48.dp)
                                         .semantics { contentDescription = description }
                                         .then(
-                                            if (!choosingMove && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget?.invoke(
+                                            if (!choosingMove && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget(
                                                 x,
                                                 -1,
                                                 dropHighlightColor,
-                                            ) ?: Modifier else Modifier,
+                                            ) else Modifier,
                                         ),
                                 ) { Icon(if (choosingMove) LocationOnIcon else AddBoxIcon, contentDescription = null) }
                             }
@@ -886,16 +896,16 @@ internal fun TableScreen(
                         )
                     Box(Modifier.fillMaxWidth().height(tileSize).clipToBounds()) {
                         if (showEdges && leftEdgeOffset + edgePx > 0 && leftEdgeOffset < viewportWidth) TextButton(
-                            onClick = { if (choosingMove) chooseDestination(-1, y) else onChooseImage?.invoke(-1, y) },
+                            onClick = { if (choosingMove) chooseDestination(-1, y) else onChooseImage(-1, y) },
                             enabled = canChooseImage && !editorSnapshot.isBusy,
                             modifier = Modifier.offset { IntOffset(leftEdgeOffset, 0) }.width(48.dp).height(tileSize)
                                 .semantics { contentDescription = leftDescription }
                                 .then(
-                                    if (!choosingMove && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget?.invoke(
+                                    if (!choosingMove && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget(
                                         -1,
                                         y,
                                         dropHighlightColor,
-                                    ) ?: Modifier else Modifier,
+                                    ) else Modifier,
                                 ), contentPadding = PaddingValues(0.dp),
                         ) { Icon(if (choosingMove) LocationOnIcon else AddBoxIcon, contentDescription = null) }
                         Row(
@@ -959,19 +969,19 @@ internal fun TableScreen(
                                                 contentDescription = stringResource(Res.string.empty),
                                             )
                                         }
-                                    } else if (onChooseImage != null || onRemoveImage != null || onMoveCells != null || onSwapImages != null) {
-                                        val actionDescription = if (cell == null && onChooseImage != null)
+                                    } else {
+                                        val actionDescription = if (cell == null)
                                             cellDescription + ". " + stringResource(if (sharedImagePending) Res.string.shared_image_place else Res.string.choose_image)
                                         else cellDescription
                                         Box(
                                             Modifier.fillMaxSize().cellFocusIndicator()
                                                 .semantics { contentDescription = actionDescription }
                                                 .then(
-                                                    if (cell == null && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget?.invoke(
+                                                    if (cell == null && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget(
                                                         x,
                                                         y,
                                                         dropHighlightColor,
-                                                    ) ?: Modifier else Modifier,
+                                                    ) else Modifier,
                                                 )
                                                 .cellMenuOnSecondaryClick(canChooseImage && !editorSnapshot.isBusy) {
                                                     selected = x to y
@@ -979,7 +989,7 @@ internal fun TableScreen(
                                                 .combinedClickable(
                                                     enabled = canChooseImage && !editorSnapshot.isBusy,
                                                     onClick = {
-                                                        if (cell == null) onChooseImage?.invoke(
+                                                        if (cell == null) onChooseImage(
                                                             x,
                                                             y,
                                                         ) else selected = x to y
@@ -997,12 +1007,6 @@ internal fun TableScreen(
                                                 ),
                                             )
                                         }
-                                    } else {
-                                        Text(
-                                            if (cell == null) stringResource(Res.string.empty) else
-                                                stringResource(if (cell.warnings.isEmpty()) Res.string.image else Res.string.image_with_warning),
-                                            modifier = Modifier.padding(8.dp),
-                                        )
                                     }
                                 }
                             }
@@ -1012,22 +1016,22 @@ internal fun TableScreen(
                                 if (choosingMove) chooseDestination(
                                     table.columns,
                                     y,
-                                ) else onChooseImage?.invoke(table.columns, y)
+                                ) else onChooseImage(table.columns, y)
                             },
                             enabled = canChooseImage && !editorSnapshot.isBusy,
                             modifier = Modifier.offset { IntOffset(afterLastOffset, 0) }.width(48.dp).height(tileSize)
                                 .semantics { contentDescription = rightDescription }
                                 .then(
-                                    if (!choosingMove && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget?.invoke(
+                                    if (!choosingMove && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget(
                                         table.columns,
                                         y,
                                         dropHighlightColor,
-                                    ) ?: Modifier else Modifier,
+                                    ) else Modifier,
                                 ), contentPadding = PaddingValues(0.dp),
                         ) { Icon(if (choosingMove) LocationOnIcon else AddBoxIcon, contentDescription = null) }
                     }
                 }
-                if (reserveEdges) item {
+                item {
                     Box(Modifier.fillMaxWidth().height(48.dp).clipToBounds()) {
                         if (showEdges) Row(
                             Modifier.offset { IntOffset(firstColumnOffset, 0) }
@@ -1044,16 +1048,16 @@ internal fun TableScreen(
                                         if (choosingMove) chooseDestination(
                                             x,
                                             table.rows,
-                                        ) else onChooseImage?.invoke(x, table.rows)
+                                        ) else onChooseImage(x, table.rows)
                                     }, enabled = canChooseImage && !editorSnapshot.isBusy,
                                     modifier = Modifier.width(tileSize).height(48.dp)
                                         .semantics { contentDescription = description }
                                         .then(
-                                            if (!choosingMove && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget?.invoke(
+                                            if (!choosingMove && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget(
                                                 x,
                                                 table.rows,
                                                 dropHighlightColor,
-                                            ) ?: Modifier else Modifier,
+                                            ) else Modifier,
                                         ),
                                 ) { Icon(if (choosingMove) LocationOnIcon else AddBoxIcon, contentDescription = null) }
                             }
@@ -1064,7 +1068,7 @@ internal fun TableScreen(
             // LazyColumnの実測行座標から結合領域の可視矩形を求める。
             // 代表行が画面外でも、可視部分は単一の操作対象として残る。
             if (table.merges.isNotEmpty()) {
-                val leadingItems = if (reserveEdges) 1 else 0
+                val leadingItems = 1
                 val rowGeometry by remember(vertical, leadingItems, table.rows, tilePx) {
                     derivedStateOf {
                         val layout = vertical.layoutInfo
@@ -1087,7 +1091,7 @@ internal fun TableScreen(
                             val cell = cells[merge.left to merge.top]
                             val enabled = canChooseImage && !editorSnapshot.isBusy
                             val normalClick: () -> Unit = {
-                                if (cell == null) onChooseImage?.invoke(point.x, point.y) else selected =
+                                if (cell == null) onChooseImage(point.x, point.y) else selected =
                                     point.x to point.y
                             }
                             val openMenu = { selected = point.x to point.y }
@@ -1101,13 +1105,10 @@ internal fun TableScreen(
                                 swapping = choosingSwap,
                                 targetAllowed = !choosingSwap || swapTargetAllowed(point.x, point.y),
                                 enabled = enabled,
-                                interactive = onChooseImage != null || onRemoveImage != null || onMoveCells != null || onSwapImages != null,
-                                canPick = onChooseImage != null,
                                 sharedImagePending = sharedImagePending,
                                 onLoadThumbnail = onLoadThumbnail,
                                 dropTarget = if (!choosingTarget && !editorSnapshot.selecting && enabled && cell == null)
-                                    onImageDropTarget?.invoke(point.x, point.y, dropHighlightColor)
-                                        ?: Modifier else Modifier,
+                                    onImageDropTarget(point.x, point.y, dropHighlightColor) else Modifier,
                                 wheelScroll = Modifier.scrollable(
                                     vertical,
                                     Orientation.Vertical,
@@ -1187,7 +1188,7 @@ private fun Modifier.cellFocusIndicator(): Modifier {
 }
 
 @Composable
-private fun CellThumbnail(cell: ProjectTable.Cell, loader: ((String) -> ImageBitmap?)?) {
+private fun CellThumbnail(cell: ProjectTable.Cell, loader: (String) -> ImageBitmap?) {
     val bitmap = rememberThumbnail(cell.imageFile, loader)
     Box(modifier = Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
         val label = stringResource(if (cell.warnings.isEmpty()) Res.string.image else Res.string.image_with_warning)
@@ -1213,10 +1214,10 @@ private fun CellThumbnail(cell: ProjectTable.Cell, loader: ((String) -> ImageBit
 }
 
 @Composable
-private fun rememberThumbnail(imageFile: String, loader: ((String) -> ImageBitmap?)?): ImageBitmap? {
+private fun rememberThumbnail(imageFile: String, loader: (String) -> ImageBitmap?): ImageBitmap? {
     val currentLoader by rememberUpdatedState(loader)
     val bitmap by produceState<ImageBitmap?>(null, imageFile) {
-        value = withContext(Dispatchers.IO) { loadThumbnailSafely(load = { currentLoader?.invoke(imageFile) }) }
+        value = withContext(Dispatchers.IO) { loadThumbnailSafely(load = { currentLoader(imageFile) }) }
     }
     return bitmap
 }
@@ -1233,10 +1234,8 @@ private fun MergedTableCell(
     swapping: Boolean,
     targetAllowed: Boolean,
     enabled: Boolean,
-    interactive: Boolean,
-    canPick: Boolean,
     sharedImagePending: Boolean,
-    onLoadThumbnail: ((String) -> ImageBitmap?)?,
+    onLoadThumbnail: (String) -> ImageBitmap?,
     dropTarget: Modifier,
     wheelScroll: Modifier,
     onClick: () -> Unit,
@@ -1261,7 +1260,7 @@ private fun MergedTableCell(
     val actionDescription = when {
         moving && targetAllowed -> description + ". " + stringResource(if (swapping) Res.string.swap_here else Res.string.move_here)
         moving -> description
-        !selecting && cell == null && canPick -> description + ". " +
+        !selecting && cell == null -> description + ". " +
             stringResource(if (sharedImagePending) Res.string.shared_image_place else Res.string.choose_image)
 
         else -> description
@@ -1276,10 +1275,8 @@ private fun MergedTableCell(
         selecting -> Modifier.cellFocusIndicator()
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
 
-        interactive -> Modifier.cellFocusIndicator().then(dropTarget).cellMenuOnSecondaryClick(enabled, onLongClick)
+        else -> Modifier.cellFocusIndicator().then(dropTarget).cellMenuOnSecondaryClick(enabled, onLongClick)
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
-
-        else -> Modifier
     }
     Box(
         Modifier.offset { IntOffset(visible.left, visible.top) }
@@ -1341,8 +1338,7 @@ private fun MergedTableCell(
                 moving -> if (targetAllowed) LocationOnIcon else null
                 cell != null -> null
                 selecting -> CellMergeIcon
-                interactive -> AddBoxIcon
-                else -> null
+                else -> AddBoxIcon
             }
             icon?.let {
                 Icon(

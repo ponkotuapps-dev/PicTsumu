@@ -59,6 +59,9 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.archive_confirm
+import dev.ponkotuapps.picTsumu.common.resources.importing_archive
+import dev.ponkotuapps.picTsumu.common.resources.exporting_archive
+import dev.ponkotuapps.picTsumu.common.resources.saving_image
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.close
 import dev.ponkotuapps.picTsumu.common.resources.copy_saved_file
@@ -69,7 +72,6 @@ import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.resources.open_saved_image
 import dev.ponkotuapps.picTsumu.common.resources.open_settings
 import dev.ponkotuapps.picTsumu.common.resources.process_log
-import dev.ponkotuapps.picTsumu.common.resources.processing
 import dev.ponkotuapps.picTsumu.common.resources.project_load_failed
 import dev.ponkotuapps.picTsumu.common.resources.save
 import dev.ponkotuapps.picTsumu.common.resources.save_permission_denied
@@ -77,11 +79,11 @@ import dev.ponkotuapps.picTsumu.common.resources.saved_image_actions
 import dev.ponkotuapps.picTsumu.common.resources.settings
 import dev.ponkotuapps.picTsumu.common.resources.share_saved_image
 import dev.ponkotuapps.picTsumu.common.resources.shared_image_select_cell
-import dev.ponkotuapps.picTsumu.common.resources.stop
 import dev.ponkotuapps.picTsumu.common.resources.table
 import dev.ponkotuapps.picTsumu.common.ui.advanced.DeveloperScreen
 import dev.ponkotuapps.picTsumu.common.ui.dialog.FailureHistoryDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.ImageImportDialog
+import dev.ponkotuapps.picTsumu.common.ui.dialog.WindowProgressDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.OssInfoDialog
 import dev.ponkotuapps.picTsumu.common.ui.icon.DownloadIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.GridOnIcon
@@ -119,48 +121,53 @@ fun PicTsumuApp(
     state: PicTsumuUiState = remember { PicTsumuUiState() },
     preferences: AppPref? = null,
     previewScreenSize: IntSize = IntSize(4096, 4096),
-    onChooseImage: ((Int, Int) -> Unit)? = null,
-    onImageDropTarget: (@Composable (Int, Int, Color) -> Modifier)? = null,
-    onRemoveImage: ((Int, Int) -> Unit)? = null,
-    onRemoveSelectedImages: ((Set<ProjectTable.Point>, ProjectTable) -> Unit)? = null,
-    onResetTable: ((ProjectTable) -> Unit)? = null,
-    onCellSettings: ((Int, Int, ProjectTable.ImageSettings, ProjectTable) -> Unit)? = null,
-    onResetCellSettings: ((Set<ProjectTable.Point>, ProjectTable.ImageSettings, ProjectTable) -> Unit)? = null,
-    onPatchCellSettings: ((Set<ProjectTable.Point>, ImageSettingsPatch, ProjectTable) -> Unit)? = null,
-    onUpdateCellDefaults: ((ProjectTable.ImageSettings, ProjectTable.ImageSettings, Boolean, ProjectTable) -> Unit)? = null,
-    platformSettings: (@Composable (Boolean) -> Unit)? = null,
-    appearanceSettings: (@Composable (Boolean) -> Unit)? = null,
-    loadOssInfo: (suspend () -> List<String>)? = null,
-    onEditGrid: ((GridEdit, Int, ProjectTable) -> Unit)? = null,
-    onMoveCells: ((Set<ProjectTable.Point>, ProjectTable.Point, ProjectTable) -> Unit)? = null,
-    onSwapImages: ((ProjectTable.Point, ProjectTable.Point, ProjectTable) -> Unit)? = null,
-    onMergeCells: ((Set<ProjectTable.Point>, ProjectTable) -> Unit)? = null,
-    onUnmergeCell: ((Int, Int, ProjectTable) -> Unit)? = null,
-    onLoadThumbnail: ((String) -> ImageBitmap?)? = null,
-    onCheckSource: ((String) -> Boolean)? = null,
-    onWorkSpaceBytes: (() -> Long)? = null,
+    onChooseImage: (Int, Int) -> Unit,
+    onImageDropTarget: @Composable (Int, Int, Color) -> Modifier = { _, _, _ -> Modifier },
+    onRemoveImage: (Int, Int) -> Unit,
+    onRemoveSelectedImages: (Set<ProjectTable.Point>, ProjectTable) -> Unit,
+    onResetTable: (ProjectTable) -> Unit,
+    onCellSettings: (Int, Int, ProjectTable.ImageSettings, ProjectTable) -> Unit,
+    onResetCellSettings: (Set<ProjectTable.Point>, ProjectTable.ImageSettings, ProjectTable) -> Unit,
+    onPatchCellSettings: (Set<ProjectTable.Point>, ImageSettingsPatch, ProjectTable) -> Unit,
+    onUpdateCellDefaults: (ProjectTable.ImageSettings, ProjectTable.ImageSettings, Boolean, ProjectTable) -> Unit,
+    platformSettings: @Composable (Boolean) -> Unit = {},
+    appearanceSettings: @Composable (Boolean) -> Unit = {},
+    loadOssInfo: suspend () -> List<String>,
+    onEditGrid: (GridEdit, Int, ProjectTable) -> Unit,
+    onMoveCells: (Set<ProjectTable.Point>, ProjectTable.Point, ProjectTable) -> Unit,
+    onSwapImages: (ProjectTable.Point, ProjectTable.Point, ProjectTable) -> Unit,
+    onMergeCells: (Set<ProjectTable.Point>, ProjectTable) -> Unit,
+    onUnmergeCell: (Int, Int, ProjectTable) -> Unit,
+    onLoadThumbnail: (String) -> ImageBitmap?,
+    onCheckSource: (String) -> Boolean,
+    onWorkSpaceBytes: () -> Long,
     temporaryWorkBytes: Long? = null,
-    onRefreshTemporaryWork: (() -> Unit)? = null,
-    onClearTemporaryWork: (() -> Unit)? = null,
+    onRefreshTemporaryWork: () -> Unit,
+    onClearTemporaryWork: () -> Unit,
     desktopOutputDirectory: String? = null,
-    onChooseDesktopOutputDirectory: (() -> Unit)? = null,
-    onDestinationSpaceBytes: ((String) -> Long)? = null,
-    onDestinationNameExists: ((String, String) -> Boolean)? = null,
+    showDesktopOutputFolder: Boolean = false,
+    showAndroidOutputFolder: Boolean = false,
+    onChooseDesktopOutputDirectory: () -> Unit = {},
+    onDestinationSpaceBytes: (String) -> Long,
+    onDestinationNameExists: (String, String) -> Boolean = { _, _ -> false },
     canChooseImage: Boolean = true,
     sharedImagePending: Boolean = false,
     onCancelSharedImage: () -> Unit = {},
     canEditOutputName: Boolean = true,
-    onOutputNameChange: ((String) -> Unit)? = null,
-    onOutputFolderChange: ((String) -> Unit)? = null,
-    onOutputSettingsChange: ((ProjectTable.OutputSettings) -> Unit)? = null,
-    onSave: (() -> Unit)? = null,
-    onPreview: ((Int, Int) -> Unit)? = null,
+    onOutputNameChange: (String) -> Unit,
+    onOutputFolderChange: (String) -> Unit = {},
+    onOutputSettingsChange: (ProjectTable.OutputSettings) -> Unit,
+    onSave: () -> Unit,
+    onPreview: (Int, Int) -> Unit,
+    previewEnabled: Boolean = true,
     previewImage: ImageBitmap? = null,
     previewLoading: Boolean = false,
     previewError: String? = null,
-    onCancel: (() -> Unit)? = null,
+    onCancel: () -> Unit = {},
+    cancelEnabled: Boolean = false,
     importCopiedBytes: Long? = null,
-    onCancelImport: (() -> Unit)? = null,
+    onCancelImport: () -> Unit = {},
+    importCancelEnabled: Boolean = false,
     importGeneratingThumbnail: Boolean = false,
     importThumbnailProgress: Pair<Long, Long>? = null,
     saving: Boolean = false,
@@ -172,10 +179,12 @@ fun PicTsumuApp(
     errorMessage: String? = null,
     saveMessage: String? = null,
     onDismissSaveMessage: () -> Unit = {},
-    onOpenSavedImage: (() -> Unit)? = null,
+    onOpenSavedImage: () -> Unit = {},
+    showOpenSavedImage: Boolean = false,
     savedImageMessage: String? = null,
     onDismissSavedImage: () -> Unit = {},
-    onShareSavedImage: (() -> Unit)? = null,
+    onShareSavedImage: () -> Unit = {},
+    showShareSavedImage: Boolean = false,
     savedImageShareByClipboard: Boolean = false,
     onDarkThemeChanged: (Boolean) -> Unit = {},
     failureDatabase: FailureDatabase? = null,
@@ -183,8 +192,8 @@ fun PicTsumuApp(
     openFailureHistory: Boolean = false,
     onFailureHistoryOpened: () -> Unit = {},
     onDismissError: () -> Unit = {},
-    onExportArchive: (() -> Unit)? = null,
-    onChooseArchive: (() -> Unit)? = null,
+    onExportArchive: () -> Unit,
+    onChooseArchive: () -> Unit,
     archiveConfirmationPending: Boolean = false,
     onConfirmArchive: () -> Unit = {},
     onDismissArchive: () -> Unit = {},
@@ -206,7 +215,8 @@ fun PicTsumuApp(
     val openImageLabel = stringResource(Res.string.open_saved_image)
     val savedActionsLabel = stringResource(Res.string.saved_image_actions)
     val openSavedImage by rememberUpdatedState(onOpenSavedImage)
-    val shareSavedImage by rememberUpdatedState(onShareSavedImage)
+    val shareSavedImageAvailable by rememberUpdatedState(showShareSavedImage)
+    val openSavedImageAvailable by rememberUpdatedState(showOpenSavedImage)
     var desktopSavedMessage by remember { mutableStateOf<String?>(null) }
     var desktopActionMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(archiveMessage) {
@@ -224,14 +234,14 @@ fun PicTsumuApp(
             val snackbarMessage = shortSnackbarMessage(saveMessage)
             val result = snackbar.showSnackbar(
                 snackbarMessage,
-                actionLabel = if (showHistory) historyLabel else if (shareSavedImage != null) savedActionsLabel else if (openSavedImage != null) openImageLabel else null,
+                actionLabel = if (showHistory) historyLabel else if (shareSavedImageAvailable) savedActionsLabel else if (openSavedImageAvailable) openImageLabel else null,
                 withDismissAction = true,
                 duration = SnackbarDuration.Long,
             )
             if (result == SnackbarResult.ActionPerformed) {
                 if (showHistory) showingFailureHistory = true
-                else if (shareSavedImage != null) desktopSavedMessage = saveMessage
-                else openSavedImage?.invoke()
+                else if (shareSavedImageAvailable) desktopSavedMessage = saveMessage
+                else if (openSavedImageAvailable) openSavedImage()
             }
             onDismissSaveMessage()
         }
@@ -270,10 +280,10 @@ fun PicTsumuApp(
                 },
                 confirmButton = {
                     FlowRow {
-                        if (onOpenSavedImage != null) TextButton(onClick = { onOpenSavedImage() }) {
+                        if (showOpenSavedImage) TextButton(onClick = { onOpenSavedImage() }) {
                             Text(stringResource(Res.string.open_saved_image))
                         }
-                        if (onShareSavedImage != null) TextButton(
+                        if (showShareSavedImage) TextButton(
                             onClick = {
                                 desktopActionMessage = null; onShareSavedImage()
                             },
@@ -292,52 +302,6 @@ fun PicTsumuApp(
                 confirmButton = { TextButton(onClick = onOpenAppSettings) { Text(stringResource(Res.string.open_settings)) } },
                 dismissButton = { TextButton(onClick = onDismissPermission) { Text(stringResource(Res.string.cancel)) } },
             )
-        }
-        if (saving) {
-            val logScroll = rememberScrollState()
-            LaunchedEffect(processLog) { logScroll.scrollTo(logScroll.maxValue) }
-            AlertDialog(
-                onDismissRequest = {},
-                title = { Text(stringResource(Res.string.processing)) },
-                text = {
-                    Column {
-                        if (progress != null && progress.second > 0) {
-                            Text(renderProgressText(progress))
-                            if (isPostProcessing(
-                                    progress.first,
-                                    progress.second,
-                                )
-                            ) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            else LinearProgressIndicator(
-                                progress = {
-                                    (progress.first.toFloat() / progress.second.toFloat()).coerceIn(
-                                        0f,
-                                        1f,
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        } else CircularProgressIndicator()
-                        if (!processLog.isNullOrBlank()) {
-                            Spacer(Modifier.height(12.dp))
-                            Text(stringResource(Res.string.process_log), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                processLog,
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(logScroll),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { onCancel?.invoke() }, enabled = onCancel != null) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                },
-            )
-        }
-        if (importCopiedBytes != null) {
-            ImageImportDialog(importCopiedBytes, onCancelImport, importGeneratingThumbnail, importThumbnailProgress)
         }
         if (errorMessage != null && !showingFailureHistory) {
             AlertDialog(
@@ -360,7 +324,10 @@ fun PicTsumuApp(
                 },
             )
         }
-        if (archiveConfirmationPending) {
+        val windowProgress = saving || importCopiedBytes != null || editorSnapshot.busyReason in setOf(
+            BusyReason.SAVING, BusyReason.IMPORTING_IMAGE, BusyReason.IMPORTING_ARCHIVE, BusyReason.EXPORTING_ARCHIVE,
+        )
+        if (archiveConfirmationPending && !windowProgress) {
             AlertDialog(
                 onDismissRequest = onDismissArchive,
                 text = { Text(stringResource(Res.string.archive_confirm)) },
@@ -368,7 +335,7 @@ fun PicTsumuApp(
                 dismissButton = { TextButton(onClick = onDismissArchive) { Text(stringResource(Res.string.cancel)) } },
             )
         }
-        if (showingOssInfo && loadOssInfo != null) OssInfoDialog(loadOssInfo) { showingOssInfo = false }
+        if (showingOssInfo) OssInfoDialog(loadOssInfo) { showingOssInfo = false }
         Surface(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -384,7 +351,8 @@ fun PicTsumuApp(
                         screens.forEach { (screen, label, icon) ->
                             Tab(
                                 selected = editorSnapshot.screen == screen,
-                                onClick = { state.select(screen) },
+                                enabled = !windowProgress,
+                                onClick = { if (!windowProgress) state.select(screen) },
                                 icon = { Icon(icon, contentDescription = stringResource(label)) },
                             )
                         }
@@ -415,79 +383,79 @@ fun PicTsumuApp(
                         }
                     }
                     val showBusy = editorSnapshot.isBusy && editorSnapshot.busyReason != BusyReason.PICKING_IMAGE &&
-                        editorSnapshot.busyReason != BusyReason.PICKING_DESTINATION && !saving
+                        editorSnapshot.busyReason != BusyReason.PICKING_DESTINATION && !windowProgress
                     val busyProgress =
                         if (editorSnapshot.busyReason == BusyReason.PREVIEW) editorSnapshot.previewProgress else progress
-                    // 表の表示位置を変えず、保存タブのプレビュー内の進捗とも重複させない。
-                    if (showBusy && editorSnapshot.screen != Screen.Table &&
-                        !(editorSnapshot.screen == Screen.Save && editorSnapshot.busyReason == BusyReason.PREVIEW)
-                    ) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (busyProgress != null) renderProgressText(busyProgress) else stringResource(Res.string.processing))
-                            if (onCancel != null) TextButton(onClick = onCancel) { Text(stringResource(Res.string.stop)) }
-                        }
-                    }
-                    when (editorSnapshot.screen) {
-                        Screen.Settings -> SettingsScreen(
-                            preferences,
-                            !editorSnapshot.isBusy,
-                            if (failureDatabase != null) ({ showingFailureHistory = true }) else null,
-                            temporaryWorkBytes,
-                            onRefreshTemporaryWork,
-                            onClearTemporaryWork,
-                            platformSettings,
-                            appearanceSettings,
-                            if (loadOssInfo != null) ({ showingOssInfo = true }) else null,
-                        )
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (editorSnapshot.screen) {
+                            Screen.Settings -> SettingsScreen(
+                                preferences,
+                                !editorSnapshot.isBusy,
+                                { showingFailureHistory = true },
+                                temporaryWorkBytes,
+                                onRefreshTemporaryWork,
+                                onClearTemporaryWork,
+                                platformSettings,
+                                appearanceSettings,
+                                { showingOssInfo = true },
+                                showFailureHistory = failureDatabase != null,
+                            )
 
-                        Screen.Table -> Box(Modifier.weight(1f).fillMaxWidth()) {
-                            TableScreen(
+                            Screen.Table -> {
+                                TableScreen(
+                                    state,
+                                    preferences,
+                                    onChooseImage,
+                                    onRemoveImage,
+                                    onRemoveSelectedImages,
+                                    onResetTable,
+                                    onCellSettings,
+                                    onResetCellSettings,
+                                    onUpdateCellDefaults,
+                                    onPatchCellSettings,
+                                    onEditGrid,
+                                    onMoveCells,
+                                    onSwapImages,
+                                    onMergeCells,
+                                    onUnmergeCell,
+                                    onLoadThumbnail,
+                                    canChooseImage,
+                                    sharedImagePending,
+                                    onImageDropTarget,
+                                )
+                            }
+
+                            Screen.Save -> SaveScreen(
                                 state,
                                 preferences,
-                                onChooseImage,
-                                onRemoveImage,
-                                onRemoveSelectedImages,
-                                onResetTable,
-                                onCellSettings,
-                                onResetCellSettings,
-                                onUpdateCellDefaults,
-                                onPatchCellSettings,
-                                onEditGrid,
-                                onMoveCells,
-                                onSwapImages,
-                                onMergeCells,
-                                onUnmergeCell,
-                                onLoadThumbnail,
-                                canChooseImage,
-                                sharedImagePending,
-                                onImageDropTarget,
+                                previewScreenSize,
+                                canEditOutputName,
+                                onOutputNameChange,
+                                onOutputFolderChange,
+                                onOutputSettingsChange,
+                                onSave,
+                                onPreview,
+                                previewImage,
+                                previewLoading,
+                                previewError,
+                                processLog,
+                                onCheckSource,
+                                onWorkSpaceBytes,
+                                desktopOutputDirectory,
+                                onChooseDesktopOutputDirectory,
+                                onDestinationSpaceBytes,
+                                onDestinationNameExists,
+                                showDesktopOutputFolder = showDesktopOutputFolder,
+                                showAndroidOutputFolder = showAndroidOutputFolder,
+                                previewEnabled = previewEnabled,
                             )
-                            if (showBusy) TableBusyOverlay(busyProgress, onCancel)
+
+                            Screen.Developer -> DeveloperScreen(!editorSnapshot.isBusy, onExportArchive, onChooseArchive)
                         }
-
-                        Screen.Save -> SaveScreen(
-                            state,
-                            preferences,
-                            previewScreenSize,
-                            canEditOutputName,
-                            onOutputNameChange,
-                            onOutputFolderChange,
-                            onOutputSettingsChange,
-                            onSave,
-                            onPreview,
-                            previewImage,
-                            previewLoading,
-                            previewError,
-                            processLog,
-                            onCheckSource,
-                            onWorkSpaceBytes,
-                            desktopOutputDirectory,
-                            onChooseDesktopOutputDirectory,
-                            onDestinationSpaceBytes,
-                            onDestinationNameExists,
-                        )
-
-                        Screen.Developer -> DeveloperScreen(!editorSnapshot.isBusy, onExportArchive, onChooseArchive)
+                        // プレビューは保存タブ内の進捗を利用し、他のタブでは内容だけを覆う。
+                        if (showBusy && !(editorSnapshot.screen == Screen.Save && editorSnapshot.busyReason == BusyReason.PREVIEW)) {
+                            TableBusyOverlay(busyProgress, onCancel, showCancel = cancelEnabled)
+                        }
                     }
                 }
                 SnackbarHost(
@@ -496,6 +464,45 @@ fun PicTsumuApp(
                 )
             }
         }
+        // 受付直後から完了まで、進捗データがまだない場合も含めて全画面をモーダルに覆う。
+        when {
+            saving || editorSnapshot.busyReason == BusyReason.SAVING -> {
+                val logScroll = rememberScrollState()
+                LaunchedEffect(processLog) { logScroll.scrollTo(logScroll.maxValue) }
+                WindowProgressDialog(
+                    title = stringResource(Res.string.saving_image),
+                    onCancel = onCancel,
+                    showCancel = saving,
+                    cancelEnabled = cancelEnabled,
+                ) {
+                    if (progress != null && progress.second > 0) {
+                        Text(renderProgressText(progress))
+                        if (isPostProcessing(progress.first, progress.second)) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { (progress.first.toFloat() / progress.second.toFloat()).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else CircularProgressIndicator()
+                    if (!processLog.isNullOrBlank()) {
+                        Text(stringResource(Res.string.process_log), style = MaterialTheme.typography.titleSmall)
+                        Text(processLog, Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(logScroll),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            importCopiedBytes != null || editorSnapshot.busyReason == BusyReason.IMPORTING_IMAGE ->
+                ImageImportDialog(importCopiedBytes, onCancelImport, importGeneratingThumbnail, importThumbnailProgress,
+                    cancelEnabled = importCancelEnabled)
+            editorSnapshot.busyReason == BusyReason.IMPORTING_ARCHIVE ||
+                editorSnapshot.busyReason == BusyReason.EXPORTING_ARCHIVE -> WindowProgressDialog(
+                    title = stringResource(if (editorSnapshot.busyReason == BusyReason.IMPORTING_ARCHIVE)
+                        Res.string.importing_archive else Res.string.exporting_archive),
+                ) { CircularProgressIndicator() }
+        }
+
     }
 }
 

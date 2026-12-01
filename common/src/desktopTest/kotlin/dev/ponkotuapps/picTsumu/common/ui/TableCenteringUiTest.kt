@@ -32,7 +32,7 @@ class TableCenteringUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(400.dp, 500.dp).testTag("table-root")) {
-                        PicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val root = onNodeWithTag("table-root").fetchSemanticsNode().boundsInRoot
@@ -68,7 +68,7 @@ class TableCenteringUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(400.dp, 500.dp)) {
-                        PicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val list = onNodeWithTag("table-viewport")
@@ -115,7 +115,7 @@ class TableCenteringUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(400.dp, 500.dp)) {
-                        PicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val list = onNodeWithTag("table-viewport")
@@ -150,7 +150,7 @@ class TableCenteringUiTest : FreeSpec({
         try {
             state.startSelection()
             runComposeUiTest {
-                setContent { PicTsumuApp(state = state, onChooseImage = { _, _ -> }) }
+                setContent { TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }) }
                 val merged = getString(Res.string.merged)
                 onNodeWithText(merged).assertDoesNotExist()
                 onNodeWithContentDescription(getString(Res.string.cell_merged_range, "1", "1", "2", "3"), substring = true).assertIsDisplayed().performClick()

@@ -6,6 +6,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
+import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
@@ -33,7 +36,6 @@ internal fun OutputLayoutDialog(
         output.outerFrameArgb.toString(16).uppercase().padStart(8, '0'), output.innerFrameArgb.toString(16).uppercase().padStart(8, '0')) }
     var mode by remember(output) { mutableStateOf(output.sizeLimit.mode) }
     var limit by remember(output) { mutableStateOf(output.sizeLimit.value?.toString() ?: "") }
-    var menu by remember { mutableStateOf(false) }
     val numbers = dimensions.map { it.toLongOrNull() }
     val argbs = colors.map { value -> value.takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }?.toLongOrNull(16) }
     val limitValue = limit.toLongOrNull()
@@ -45,27 +47,20 @@ internal fun OutputLayoutDialog(
                 val dimensionLabels = listOf(Res.string.output_frame_left, Res.string.output_frame_top, Res.string.output_frame_right, Res.string.output_frame_bottom)
                 @Composable fun Dimension(index: Int, label: String) {
                     val invalid = numbers[index] == null || numbers[index]!! < 0
-                    OutlinedTextField(dimensions[index], { dimensions[index] = it }, label = { Text(label) },
-                        enabled = enabled, isError = invalid, supportingText = { if (invalid) Text(stringResource(Res.string.nonnegative_integer_required)) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    NumericPreferenceField(dimensions[index], { dimensions[index] = it }, label, enabled,
+                        isError = invalid, errorText = stringResource(Res.string.nonnegative_integer_required))
                 }
                 @Composable fun ColorField(index: Int, label: String) {
-                    OutlinedTextField(colors[index], { colors[index] = it }, label = { Text(label) }, enabled = enabled, isError = argbs[index] == null,
-                        supportingText = { if (argbs[index] == null) Text(stringResource(Res.string.cell_color_invalid)) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    ArgbPreferenceField(colors[index], { colors[index] = it }, label, enabled)
                 }
                 if (emptyColumnWidth != null && emptyRowHeight != null) {
-                    OutlinedTextField(widthDraft, { widthDraft = it },
-                        label = { Text(stringResource(Res.string.pref_empty_column_width)) },
-                        enabled = enabled, isError = !validWidth,
-                        supportingText = { if (!validWidth) Text(stringResource(Res.string.nonnegative_integer_required)) },
-                        modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-width"), singleLine = true)
-                    OutlinedTextField(heightDraft, { heightDraft = it },
-                        label = { Text(stringResource(Res.string.pref_empty_row_height)) },
-                        enabled = enabled, isError = !validHeight,
-                        supportingText = { if (!validHeight) Text(stringResource(Res.string.nonnegative_integer_required))
-                            else Text(stringResource(Res.string.pref_empty_size_desc)) },
-                        modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-height"), singleLine = true)
+                    NumericPreferenceField(widthDraft, { widthDraft = it }, stringResource(Res.string.pref_empty_column_width), enabled,
+                        isError = !validWidth, errorText = stringResource(Res.string.nonnegative_integer_required),
+                        modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-width"))
+                    NumericPreferenceField(heightDraft, { heightDraft = it }, stringResource(Res.string.pref_empty_row_height), enabled,
+                        isError = !validHeight, errorText = stringResource(Res.string.nonnegative_integer_required),
+                        modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-height"),
+                        help = stringResource(Res.string.pref_empty_size_desc))
                     Spacer(Modifier.height(8.dp))
                 }
                 ColorField(0, stringResource(Res.string.output_background_argb))
@@ -79,18 +74,11 @@ internal fun OutputLayoutDialog(
                 Dimension(9, stringResource(Res.string.output_vertical_gap))
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(Res.string.output_size_limit), style = MaterialTheme.typography.titleSmall)
-                Box {
-                    TextButton(onClick = { menu = true }, enabled = enabled) { Text(limitModeName(mode)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        ProjectTable.LimitMode.entries.forEach { option ->
-                            DropdownMenuItem(text = { Text(limitModeName(option)) }, enabled = enabled, onClick = { mode = option; menu = false })
-                        }
-                    }
-                }
-                if (mode != ProjectTable.LimitMode.NONE) OutlinedTextField(limit, { limit = it },
-                    label = { Text(stringResource(Res.string.output_size_limit_value)) }, enabled = enabled, isError = limitValue == null || limitValue <= 0,
-                    supportingText = { if (limitValue == null || limitValue <= 0) Text(stringResource(Res.string.positive_integer_required)) },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                SizeLimitModePreference(mode, { mode = it }, enabled)
+                if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(limit, { limit = it },
+                    stringResource(Res.string.output_size_limit_value), enabled,
+                    isError = limitValue == null || limitValue <= 0,
+                    errorText = stringResource(Res.string.positive_integer_required))
             }
         },
         confirmButton = { TextButton(enabled = valid && enabled, onClick = {

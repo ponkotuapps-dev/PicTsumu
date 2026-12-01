@@ -38,7 +38,7 @@ class DragScrollUiTest : FreeSpec({
                     Box(Modifier.size(320.dp, 250.dp)) {
                         val bitmap = remember { ImageBitmap(240, 200) }
                         val snapshot by state.snapshot.collectAsState()
-                        PicTsumuApp(state = state, onPreview = { width, height ->
+                        TestPicTsumuApp(state = state, previewEnabled = true, onPreview = { width, height ->
                             state.enqueuePreview(state.table, width, height) { state.previewImage = bitmap }
                         }, previewImage = snapshot.previewImage, previewLoading = snapshot.previewLoading,
                             platformSettings = { repeat(20) { Text("Setting $it", Modifier.height(40.dp)) } })

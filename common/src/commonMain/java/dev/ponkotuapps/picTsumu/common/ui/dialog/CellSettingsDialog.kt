@@ -17,6 +17,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
+import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
 import dev.ponkotuapps.picTsumu.common.resources.*
@@ -41,7 +44,6 @@ internal fun CellSettingsDialog(
     var background by remember(cell) { mutableStateOf(initial.backgroundArgb.toString(16).uppercase().padStart(8, '0')) }
     var mode by remember(cell) { mutableStateOf(initial.sizeLimit.mode) }
     var limit by remember(cell) { mutableStateOf(initial.sizeLimit.value?.toString() ?: "") }
-    var menu by remember { mutableStateOf(false) }
     var zoom by remember(cell) { mutableFloatStateOf(1f) }
     val padding = listOf(left, top, right, bottom).map { it.toLongOrNull() }
     val color = background.takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }?.toLongOrNull(16)
@@ -75,33 +77,21 @@ internal fun CellSettingsDialog(
                 if (!showImage) Text(stringResource(Res.string.pref_cell_defaults_desc), style = MaterialTheme.typography.bodyMedium)
                 cell.warnings.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 @Composable fun PaddingField(value: String, update: (String) -> Unit, label: String) {
-                    OutlinedTextField(value, update, enabled = enabled, label = { Text(label) }, singleLine = true,
+                    NumericPreferenceField(value, update, label, enabled,
                         isError = value.toLongOrNull()?.let { it < 0 } != false,
-                        supportingText = { if (value.toLongOrNull()?.let { it >= 0 } != true) Text(stringResource(Res.string.nonnegative_integer_required)) },
-                        modifier = Modifier.fillMaxWidth())
+                        errorText = stringResource(Res.string.nonnegative_integer_required))
                 }
                 PaddingField(top, { top = it }, stringResource(Res.string.pref_cell_padding_top))
                 PaddingField(bottom, { bottom = it }, stringResource(Res.string.pref_cell_padding_bottom))
                 PaddingField(left, { left = it }, stringResource(Res.string.pref_cell_padding_left))
                 PaddingField(right, { right = it }, stringResource(Res.string.pref_cell_padding_right))
-                OutlinedTextField(background, { background = it }, enabled = enabled, label = { Text(stringResource(Res.string.cell_background_argb)) },
-                    isError = color == null, supportingText = { if (color == null) Text(stringResource(Res.string.cell_color_invalid)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                ArgbPreferenceField(background, { background = it }, stringResource(Res.string.cell_background_argb), enabled)
                 Spacer(Modifier.height(8.dp))
-                Text(stringResource(Res.string.pref_cell_size_limit_mode))
-                Box {
-                    TextButton(onClick = { menu = true }, enabled = enabled) { Text(limitModeName(mode)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        ProjectTable.LimitMode.entries.forEach { option ->
-                            DropdownMenuItem(text = { Text(limitModeName(option)) }, enabled = enabled, onClick = { mode = option; menu = false })
-                        }
-                    }
-                }
-                if (mode != ProjectTable.LimitMode.NONE) OutlinedTextField(limit, { limit = it }, enabled = enabled,
-                    label = { Text(stringResource(Res.string.pref_cell_size_limit_value)) },
+                SizeLimitModePreference(mode, { mode = it }, enabled)
+                if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(limit, { limit = it },
+                    stringResource(Res.string.pref_cell_size_limit_value), enabled,
                     isError = limitValue == null || limitValue <= 0,
-                    supportingText = { if (limitValue == null || limitValue <= 0) Text(stringResource(Res.string.positive_integer_required)) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                    errorText = stringResource(Res.string.positive_integer_required))
                 if (showImage) {
                     Spacer(Modifier.height(8.dp))
                     val source = cell.sourceSize

@@ -43,8 +43,8 @@ class SaveToolbarUiTest : FreeSpec({
                     setContent {
                         val snapshot by state.snapshot.collectAsState()
                         Box(Modifier.size(width, 380.dp)) {
-                            PicTsumuApp(state = state, preferences = pref,
-                                onPreview = { w, h ->
+                            TestPicTsumuApp(state = state, preferences = pref,
+                                previewEnabled = true, onPreview = { w, h ->
                                     state.enqueuePreview(state.table, w, h, pref.layoutOptions()) {
                                         state.previewImage = ImageBitmap(20, 20)
                                     }
@@ -64,6 +64,11 @@ class SaveToolbarUiTest : FreeSpec({
                     val layoutBounds = layout.fetchSemanticsNode().boundsInRoot
                     val saveBounds = save.fetchSemanticsNode().boundsInRoot
                     val scrollBounds = scroll.fetchSemanticsNode().boundsInRoot
+                    val contentBounds = onNodeWithTag("save-content").fetchSemanticsNode().boundsInRoot
+                    val previewBounds = preview.fetchSemanticsNode().boundsInRoot
+                    (abs(contentBounds.width - minOf(scrollBounds.width, 500f)) <= 1f) shouldBe true
+                    (abs(contentBounds.center.x - scrollBounds.center.x) <= 1f) shouldBe true
+                    (abs(previewBounds.width - (scrollBounds.width - 32f)) <= 1f) shouldBe true
                     (abs((layoutBounds.left + saveBounds.right) / 2f - toolbarBounds.center.x) <= 1f) shouldBe true
                     (toolbarBounds.bottom <= preview.fetchSemanticsNode().boundsInRoot.top) shouldBe true
                     toolbarBounds.bottom shouldBe scrollBounds.top
@@ -84,6 +89,7 @@ class SaveToolbarUiTest : FreeSpec({
                     onNode(isDialog()).assertIsDisplayed()
                     onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
                     save.performClick()
+                    waitUntil(timeoutMillis = 10_000) { saved == 1 }
                     runOnIdle { saved shouldBe 1 }
                 }
             } finally { runBlocking { state.closeQueue() } }
@@ -96,11 +102,11 @@ class SaveToolbarUiTest : FreeSpec({
                 state.select(Screen.Save)
                 runComposeUiTest {
                     setContent {
-                        PicTsumuApp(state = state, onWorkSpaceBytes = { 1L shl 30 },
+                        TestPicTsumuApp(state = state, onWorkSpaceBytes = { 1L shl 30 },
                             onDestinationSpaceBytes = { 2L shl 30 },
-                            onOutputFolderChange = if (desktop) null else state::updateOutputFolder,
+                            showAndroidOutputFolder = !desktop, onOutputFolderChange = state::updateOutputFolder,
                             desktopOutputDirectory = if (desktop) "/test/output" else null,
-                            onChooseDesktopOutputDirectory = if (desktop) ({}) else null)
+                            showDesktopOutputFolder = desktop, onChooseDesktopOutputDirectory = {})
                     }
                     val work = onNodeWithText(getString(Res.string.workspace_available, "1 GiB"))
                     val destination = onNodeWithText(getString(Res.string.destination_available, "2 GiB"))

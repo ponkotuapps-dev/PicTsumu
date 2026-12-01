@@ -22,7 +22,7 @@ class TableImageSwapUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    PicTsumuApp(state = state, onChooseImage = { _, _ -> }, onMoveCells = { points, target, expected ->
+                    TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onMoveCells = { points, target, expected ->
                         result = expected.prepareMove(points, target).apply()
                     })
                 }
@@ -49,7 +49,7 @@ class TableImageSwapUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    PicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { first, second, expected ->
+                    TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { first, second, expected ->
                         state.replaceTable(expected.swapImages(first, second)); swaps++
                     })
                 }

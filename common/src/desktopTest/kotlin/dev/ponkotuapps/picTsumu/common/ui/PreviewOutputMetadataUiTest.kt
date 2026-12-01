@@ -34,15 +34,15 @@ class PreviewOutputMetadataUiTest : FreeSpec({
                 setContent {
                     val snapshot by state.snapshot.collectAsState()
                     Box(Modifier.size(600.dp, 500.dp)) {
-                        PicTsumuApp(state = state, onPreview = { w, h ->
+                        TestPicTsumuApp(state = state, previewEnabled = true, onPreview = { w, h ->
                             state.enqueuePreview(state.table, w, h) {
                                 release.await()
                                 state.previewImage = ImageBitmap(20, 20)
                             }.also { if (it) requests++ }
                         }, previewImage = snapshot.previewImage, previewLoading = snapshot.previewLoading,
-                            onOutputNameChange = state::updateOutputName, onOutputFolderChange = state::updateOutputFolder,
+                            onOutputNameChange = state::updateOutputName, showAndroidOutputFolder = true, onOutputFolderChange = state::updateOutputFolder,
                             onOutputSettingsChange = state::updateOutputSettings,
-                            desktopOutputDirectory = "/output", onChooseDesktopOutputDirectory = { desktopFolderClicks++ },
+                            desktopOutputDirectory = "/output", showDesktopOutputFolder = true, onChooseDesktopOutputDirectory = { desktopFolderClicks++ },
                             onSave = {})
                     }
                 }
@@ -50,16 +50,19 @@ class PreviewOutputMetadataUiTest : FreeSpec({
                 onNodeWithTag("save-output").assertIsNotEnabled()
                 onNodeWithText(getString(Res.string.output_layout)).assertIsNotEnabled()
                 suspend fun editField(label: String, text: String) {
-                    onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsEnabled().performClick()
+                    onNodeWithText(label).performScrollTo().assertIsEnabled().performClick()
                     onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement(text)
                     onNode(hasText(getString(Res.string.ok)) and hasAnyAncestor(isDialog())).assertIsEnabled().performClick()
                 }
                 editField(getString(Res.string.output_folder), "subfolder")
-                onNode(hasText(getString(Res.string.desktop_output_folder)) and hasClickAction())
+                onNodeWithText(getString(Res.string.desktop_output_folder))
                     .performScrollTo().assertIsEnabled().performClick()
                 editField(getString(Res.string.file_name), "new-name")
-                onNodeWithText("JPEG").performScrollTo().assertIsEnabled().performClick()
+                onNodeWithText(getString(Res.string.pref_output_format)).performScrollTo().assertIsEnabled().performClick()
+                onNode(hasText("JPEG") and hasClickAction() and hasAnyAncestor(isPopup())).performClick()
+                editField(getString(Res.string.pref_jpeg_quality), "75")
                 runOnIdle {
+                    state.table.output.jpegQuality shouldBe 75
                     state.outputFolder shouldBe "subfolder"
                     state.outputName shouldBe "new-name"
                     state.table.output.format shouldBe ProjectTable.OutputFormat.JPEG
@@ -70,7 +73,7 @@ class PreviewOutputMetadataUiTest : FreeSpec({
                 release.complete(Unit)
                 waitUntil(timeoutMillis = 10_000) { !state.isBusy }
                 onNodeWithContentDescription(getString(Res.string.preview)).performScrollTo().assertIsDisplayed()
-                onNodeWithTag("save-output").assertIsEnabled()
+                waitUntil(timeoutMillis = 10_000) { runCatching { onNodeWithTag("save-output").assertIsEnabled() }.isSuccess }
                 runOnIdle { requests shouldBe 1 }
             }
         } finally {

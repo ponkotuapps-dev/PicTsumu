@@ -3,6 +3,8 @@ package dev.ponkotuapps.picTsumu.appAndroid
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -71,6 +73,17 @@ class CellDefaultsUiTest : PlatformFreeSpec() {
                         ok.performClick()
                     }
                     awaitState { it.loadedUiState?.let { state -> !state.isBusy && state.table == original } == true }
+                    // 色選択を確定しても親の既定値編集を取り消せば永続化しない。
+                    click("Edit defaults for new images", "新しい画像の既定値を編集")
+                    compose.onNode(hasTestTag("argb-select")).performScrollTo().performClick()
+                    val hex = hasTestTag("argb-hex")
+                    val colorDialog = isDialog() and hasAnyDescendant(hex)
+                    compose.onNode(hex).performScrollTo().performTextReplacement("80402010")
+                    compose.onNode(hasText("OK") and hasAnyAncestor(colorDialog)).performClick()
+                    compose.onNode(hasTestTag("argb-sample") and hasContentDescription("#80402010")).assertExists()
+                    dialogClick("Cancel", "キャンセル")
+                    compose.waitUntil(15_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+                    check(pref.defaultImageSettings() == base && store.load() == original)
                     edit("12", checkBusy = true)
                     dialogClick("Cancel", "キャンセル")
                     compose.waitUntil(15_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }

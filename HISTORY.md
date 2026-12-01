@@ -2658,3 +2658,125 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 ## 2026-12-01 設定UIライブラリの比較
 
 - 既存のAppPref/PrefStoreとMaterial 3を維持する前提で alorma/Compose-Settings と zhanghai/ComposePreference を比較。後者2.2.0は値・変更コールバックだけのAPIに加え選択リスト（ドロップダウン・ダイアログ）、ラジオ、スイッチ、カテゴリ、入力を備え、現行Material3 1.9.0と同じ依存バージョンのため第一試作候補。前者はUI専用モジュールが利点だがドロップダウンの専用部品は公開一覧になく、確認できた3.4.0のCompose依存に1.13.0-beta01が含まれる。最新版の依存解決・実画面は未検証。候補選定のみで依存追加・実装変更なし。
+
+## 2026-12-01 ComposePreference移行計画
+
+- 現在のUI・レンダラー進捗通知・パッケージ整理を基準コミット `6154217` に確定。設定保持を維持し、設定→保存→設定ダイアログの順でComposePreferenceへ移行する計画を `docs/decisions/0005-compose-preference-ui.md` とPLAN.mdに記載。カラーピッカーはComposePreferenceに含まれないためskydoves/colorpicker-composeを独立した候補とした。計画のみで依存追加・実装・ビルドは未実施。
+
+- ユーザー指摘のMFlisar/ComposePreferencesのPreferenceColorを調査。外部の値・変更コールバック、アルファ、RGBA直接編集をサポートする。現行mainのCompose/Kotlin/Material3のバージョン記載も本プロジェクトと一致するため、第一試作候補をMFlisarに変更し、zhanghaiを比較候補とした。公開リリースの推移依存、ドロップダウンと既存スクロールとの互換性は未検証。計画文書を更新のみ。
+
+- 移行計画に特殊タブを追加。設定タブと同じ設定行・カテゴリ・最大500dp中央配置を共通化し、アーカイブ操作の既存コールバック、確認、排他条件を維持する方針とした。
+
+## 2026-12-01 ComposePreferences UI移行実装
+
+- MFlisar/ComposePreferences 3.0.0を採用し、core・bool・button・list・colorと明示的色ダイアログのComposeDialogs 4.0.0をcommonMainへ追加。Kotlin 2.4.21、Compose 1.12.2、Material3 1.9.0を維持し、KotPreferences・設定保存・モデル・Rustには変更なし。
+- 設定・特殊を共通PreferencePanel／カテゴリ・最大500dp中央配置に統一。言語・表示倍率・保存形式・サイズ制限をSpinner、テーマをラジオ選択、利用統計をスイッチ、OSS情報・履歴・アーカイブ・保存先・ファイル名を設定操作行へ移行。設定ダイアログの数値右揃え・数値キーボードとColorピッカーを共通化し、既定値編集・一括設定・全体レイアウトのARGB直接入力と確定・取消を維持した。Android・Desktop・CLIのGradle OSS情報を再生成（POMライセンス未取得0件）。
+- 共通Desktop全203件、Desktopホスト112件、Androidホスト37件、Android計測試験コンパイル、Kotlin宣言順298ファイル、Linuxローカルdeploy成功。Android 17 Pixel 7aで関連9件、色選択の親ダイアログ取消を追加したCellDefaultsUiTestを再実行し1件成功。日本語ライト800×600・英語ダーク360×640の隔離Xvfb実画面（`test-reports/composepreferences/`）を確認し、所有プロセス・実機試験の終了を確認。Windows実機と一部のプラットフォーム固有の読み上げ・キーボード操作は未検証。IDEA・PLAN・実装計画・アプリ仕様・デザインガイド・README更新。
+
+## 2026-12-01 anyColorPickerへの色入力変更
+
+- MFlisarの色モジュールを削除し、anyColorPicker Material3 2.0.0へ差し替え。その他のComposePreferencesモジュールと設定値・モデル・Rustは維持。セル設定・新規画像既定値・一括編集・全体レイアウトの色入力行を項目名／透過色見本／選択／クリアに統一し、狭い幅では折り返す。選択ダイアログでRGB、Okhsl、OkLCh、HSV、CMYK、アルファ、8桁ARGBの直接入力、元の色への復元を利用できる。クリアは00000000、確定値は従来の8bit sRGB ARGB。親の確定・取消、処理中無効を維持。
+- Desktop共通203件、Desktopホスト112件、Androidホスト37件、Android計測試験コンパイル、Kotlin宣言順299ファイル、Linuxローカルdeploy成功。Pixel 7a（Android 17）CellDefaultsUiTest 1件成功。OSSライセンス情報を3ターゲットで再生成（POMライセンス未取得0件）。日本語ライト800×600の隔離Xvfbで設定行・RGB/Okhslダイアログを目視確認（`test-reports/any-color-picker/`）。所有Desktopプロセスの正常終了、Android試験プロセスの終了を確認。Windows実機・読み上げ操作・全色空間の実機スライダー操作は未検証。IDEA・PLAN・アプリ仕様・設計判断・デザインガイド・READMEを更新。
+
+## 2026-12-01 保存品質の設定行・編集ダイアログ化
+
+- PNG圧縮レベル・JPEG/WebP品質をComposePreferencesのBasePreferenceで名前・説明・右寄せ現在値の設定行に変更し、タップで数値編集ダイアログを開く。入力途中の状態はローカルに保持し、形式別範囲外・非整数ではOKを無効化、空欄の確定は既定値、取消は無変更。プレビュー生成中の編集可否と保存時の設定値再確認は維持。新規依存なし。複数項目のフォームは従来通り直接入力。
+- Desktop共通203件、Desktopホスト112件、Androidホスト37件、Android計測試験コンパイル、Kotlin宣言順300ファイル、Linuxローカルdeploy成功。Pixel 7a（Android 17）のOutputQualityUiTest 1件成功。日本語ライト800×600と英語ダーク360×640の設定行・入力ダイアログを隔離Xvfbで目視確認（`test-reports/quality-dialog/`）。両Desktop試験プロセスの正常終了とAndroid試験プロセス消失を確認。Windows実機は未検証。IDEA・PLAN・関連仕様・READMEを更新。
+
+## 2026-12-01 テーマ選択の統一
+
+- テーマのPreferenceListをDialogからSpinnerへ変更し、言語・表示倍率・保存形式と同じドロップダウンに統一。選択肢・永続化・有効条件は変更なし。IDEA・アプリ仕様・移行計画を更新。
+- SettingsSectionsUiTest（800px・320px幅）とKotlin宣言順300ファイル、Linuxローカルdeploy成功。日本語ライト800×600の実画面でドロップダウンを確認（`test-reports/theme-spinner/japanese-light-theme.png`）、試験所有プロセスの正常終了を確認。Android・Windows実機は今回未検証。
+
+## 2026-12-01 保存タブの設定領域の最大幅
+
+- 保存タブのプレビュー下の寸法・容量・保存先・名前・形式・品質・処理ログを左右16dp余白込み最大500dpの中央カラムに集約。プレビューと固定ツールバーの幅、画面全幅のドラッグスクロールと右端のインジケーターは維持。プレビューがない場合も同じ中央配置を使用。IDEA・アプリ仕様・デザインガイドを更新。
+- Desktop回帰試験8件成功（320px・800pxでのカラム幅・中央寄せ・プレビュー幅・固定ツールバー・ドラッグスクロールを含む）、Kotlin宣言順300ファイル、Linuxローカルdeploy成功。日本語ライト800×600の画像入り実アプリで通常・スクロール後を目視確認（`test-reports/save-centered/`）。所有アプリとレンダラーの終了を確認。Android・Windows実機は今回未検証。
+
+## 2026-12-01 アーカイブ操作の個別説明
+
+- 特殊タブの共通説明行を削除し、エクスポート・インポートそれぞれの操作行にサブタイトルを設定。日本語・英語で ZIP に含める表・元画像・レイアウト設定、復元による現在の表の置き換えを説明。操作の有効条件・確認処理は維持。アプリ仕様・デザインガイドを更新。
+- Desktop回帰試験5件、Kotlin宣言順300ファイル、Linuxローカルdeploy成功。日本語ライト800×600の実画面で説明の配置を目視確認（`test-reports/archive-subtitles/japanese-light-advanced.png`）、試験アプリの正常終了を確認。Android・Windows実機は今回未検証。
+
+## 2026-12-01 テーブルツールバーの前景色統一
+
+- 3種類のツールバー内をCompositionLocalProvider(LocalContentColor)で統一。通常はprimary、セル選択はonPrimaryContainer、対象選択はonTertiaryContainer。Material3のTextButtonは既定色がprimary固定のため明示的にLocalContentColorを参照し、無効時もIconButtonと同様のalpha 0.38を使用する。背景・配置・操作条件・表本体は変更なし。IDEA・デザインガイド更新。
+- Desktop回帰試験3件（ライト／ダークの全モードの描画色、通常時テキスト・アイコン、無効アイコンを含む）、Kotlin宣言順300ファイル、Linuxローカルdeploy成功。日本語ライト800×600の通常・選択時実画面を目視確認（`test-reports/toolbar-tint/`）、試験プロセス正常終了確認。Android・Windows実機は今回未検証。
+
+## 2026-12-01 設定操作行と情報行の見た目の区別
+
+- 読取り専用の情報行は従来の平坦なsurfaceを維持し、ComposePreferences操作ボタンに共通のPreferenceActionを導入。角丸surfaceContainerHigh背景・primaryタイトル・内外余白でボタンであることを示す。OSS情報、更新、削除、履歴、Android権限操作、特殊タブのアーカイブ、保存先・ファイル名に適用。選択リスト・スイッチ・情報行・各操作の有効条件は維持。IDEA・アプリ仕様・デザインガイドを更新。
+- Desktop回帰試験10件成功（ライト／ダークの情報行と操作行の背景・クリック可否、狭幅・他タブの操作・スクロール）、Kotlin宣言順300ファイル、Linuxローカルdeploy成功。日本語ライト800×600の実画面を確認（`test-reports/action-affordance/`）、試験プロセス正常終了確認。Android・Windows実機は今回未検証。
+
+## 2026-12-01 操作行のleading iconへの変更
+
+- ユーザー指示により操作行の角丸トーナル背景とprimaryラベルを取り消し、他のComposePreferences設定行と同じ体裁に復元。PreferenceActionのleading iconに指定されたGoogle Material Symbols Outlined play_arrow（24dp）を追加。取得した公開ベクターをicon/PlayArrowIcon.ktへ収録し、既存のApache 2.0ライセンス表記を適用。アイコンは装飾とし、操作の有効条件・説明文は維持。IDEA・アプリ仕様・デザインガイド更新。
+- Desktop回帰試験10件（ライト／ダークで通常背景と操作行のみアイコン、各タブの操作・スクロール）、Kotlin宣言順301ファイル、Linuxローカルdeploy成功。日本語ライト800×600の設定・特殊・保存タブを実画面確認（`test-reports/action-play-arrow/`）、試験プロセス正常終了確認。Android・Windows実機は今回未検証。
+
+## 2026-12-01 一時作業データの容量行から更新
+
+- メンテナンスの独立した説明・更新ボタンを削除し、容量行に既存説明と「ここをタップすると更新。」、インラインRefresh図柄を表示。容量行全体のタップで従来の更新処理を呼び出し、確認中も一時作業データの名称を表示する。日本語・英語対応、処理中の無効条件と削除の確認条件を維持。公式Material Symbols Outlined refreshを共通アイコンに追加。IDEA・アプリ仕様・デザインガイド更新。
+- Desktop回帰試験6件（タップで更新コールバック、説明・インラインアイコン、ライト／ダークと狭幅、スクロール）、Kotlin宣言順302ファイル、Linuxローカルdeploy成功。日本語ライト800×600で目視確認（`test-reports/temp-refresh-row/japanese-light-bottom.png`）、試験プロセス正常終了確認。Android・Windows実機は今回未検証。
+
+## 2026-12-01 取込み・アーカイブ・画像出力の全画面進捗表示
+
+- 画像取込み、ZIPアーカイブの検証・復元・出力、画像保存は受付直後から終了までタブストリップを含む全ウィンドウを覆う非取消可能なモーダル進捗レイヤーに変更。操作の中止ボタン（利用可能な場合）、コピー量・サムネイル行数・画像出力行数、後処理、ログは維持。アーカイブ用BusyReasonを分離し、検証完了後の確認はモーダル終了後に表示。プレビュー生成中は従来どおり表の内容オーバーレイ・保存タブ内の進捗・タブ移動を維持し、タブストリップ下の独立した処理中テキスト行を廃止。IDEA・アプリ仕様・デザインガイド・README更新。
+- Desktop共通206件、Desktopホスト112件、Androidホスト37件、Android計測試験コンパイル、Kotlin宣言順304ファイル、Linuxローカルdeploy成功。Pixel 7a（Android 17）のMainActivityImportTest 22件、SaveProcessLogUiTest 1件成功。日本語ライト800×600で実画像4608×3584を隔離した一時出力先へ保存し、ウィンドウ全体の進捗・行数・ログ・中止ボタンを目視確認（`test-reports/window-progress/japanese-light-saving.png`）、出力成功と所有プロセス・レンダラーの終了を確認。Windows実機未検証。
+
+## 2026-12-01 一時作業データ説明文のリソース統合
+
+- 一時作業データの説明・更新案内を日英それぞれのtemporary_work_descriptionに統合し、XML内の\nで改行を指定。Kotlin側の翻訳文字列連結と不要になったtemporary_work_refresh_hintを削除。インラインRefresh図柄は維持。
+- SettingsSectionsUiTest 2件成功（リソースの改行文字と表示を確認）、Kotlin宣言順304ファイル、Linuxローカルdeploy成功。Android・Windows実機は今回未検証。
+
+## 2026-12-01 Compose コールバックの非Nullable化
+
+- AGENTS.mdに必須イベントの非Nullable・呼出し側必須指定、単一項目の表示／有効条件はBoolean、複数項目はComposableスロット、試験用スタブはテスト専用という設計規則を追記。PicTsumuApp、TableScreen、SaveScreen、SettingsScreen、DeveloperScreen、進捗ダイアログを整理し、必須操作をコールバックのnullで隠さない。保存先選択、キャンセル、保存後の操作は表示・有効フラグを独立させ、プラットフォームの設定／外観設定とドロップ処理は非Nullableのスロットで接続。サムネイル取得は関数自体は非Nullable、結果のみNullable。保存前の読取り・容量検査の提供関数も必須化。Desktop／Androidの呼出し側を更新。
+- TestPicTsumuAppにテスト専用のスタブを集約し、通常のボタンが常に表示されること、プレビュー有無と両OSの保存先選択を明示するよう試験を更新。全共通UIのNullableな関数型引数が残っていないことを確認。設計判断文書を更新。
+- Desktop共通206件、Desktopホスト112件、Androidホスト37件、Android計測試験コンパイル、Kotlin宣言順305ファイル、Linuxローカルdeploy成功。Pixel 7a（Android 17）MainActivityImportTest・CellDefaultsUiTest・OutputQualityUiTest・FileNameMacroUiTest・SaveProcessLogUiTestの26件成功。隔離したDesktop実アプリで4608×3584の出力成功を確認（`test-reports/callback-contract/`）、試験所有プロセス・レンダラーとAndroid試験プロセスの終了を確認。Windows実機未検証。
+
+## 2026-12-01 保存ファイル名のsubtitle統合
+
+- FileNameFieldの現在値・展開例／エラーを別Textではなく改行付きAnnotatedStringのsubtitleとして統合。rememberのキーに値・詳細・エラー状態・テーマ色を指定し、エラーの範囲だけSpanStyle(error色)を適用。OutputFolderFieldの不正パス表示も同じ方式とし、PreferenceActionに非NullableのsubtitleRendererを追加。アプリ仕様更新。
+- Desktop回帰試験5件成功（同一設定行、クリック可能、エラー色の範囲、保存関連操作）、Kotlin宣言順306ファイル、Linuxローカルdeploy成功。日本語ライト800×600で設定行を目視確認（`test-reports/filename-subtitle/japanese-light-save.png`）、試験プロセス正常終了確認。Android・Windows実機は今回未検証。
+
+## 2026-12-01 Desktop終了停止の診断ログ
+
+- appJvmには既にJvmLogPrinter（stderr、日時・レベル・カテゴリ・例外）が存在する。終了停止の切分けのため、LogTagをPicTsumuタグに設定し、DesktopLifecycle／DesktopControllerでPID、終了要求、レンダラー回収、設定書込み待ち（5秒ごとの警告）、IO終了、アーカイブ・入力ロック回収、exitApplication呼出し、Window/Compose破棄、JVM shutdown hookを出力する。通常終了の順序は変更しない。READMEにログ採取とjcmdによるダンプ取得手順を記載。
+- JvmLogPrinterTest・DesktopControllerTest、Kotlin宣言順306ファイル、Linuxローカルdeploy成功。隔離Xvfbで起動・終了8回と4608×3584の実出力後の終了1回がすべてexit 0、停止は再現せず。ログは `test-reports/shutdown-trace/`。全試験でJVM shutdown hookまで到達した。Compose Desktop 1.12.2のapplication()は既定でexitProcess(0)を呼ぶため、正常終了ではmainのfinally（共有キュー・Telemetryのクローズ）に到達しないことも確認。停止との因果関係は未確認なので本件では終了順序を変更していない。実環境での停止時はPIDに対するスレッドダンプを取得する。試験所有プロセス・レンダラーの消失確認。
+
+## 2026-12-01 残留Desktop JVMの調査（PID 2415041）
+
+- ユーザー指定の実プロセス（18:13開始）の生存を確認。jcmd Thread.print -lは10.5秒でAttachNotSupportedException、gdbはYama ptrace_scope=1等により接続拒否。実行環境のno_new_privsによりsudo不可、/procのthread stackも読取拒否。対象JVMには64スレッドが残り、main・AWT・Skiko・Signal Dispatcher等のwchanはfutex_do_wait。子レンダラープロセスと入力ロックFDは見当たらず、GPU・Room DBのFDは残存。ユーザーの元端末pts/1へSIGQUITを送りHotSpotのスレッドダンプを要求したが、出力は端末側にしか出ないため未取得。対象を終了・強制停止せず、Java/ネイティブの具体的な待機箇所は未特定。追加調査には元端末のダンプ、またはユーザー権限でのデバッガ取得が必要。
+- SIGQUIT送信直後は生存を確認したが、その後PIDが消失した。終了理由・端末のダンプ出力有無は未確認。こちらからTERM/KILLは送信していない。
+
+## 2026-12-01 Desktop初期化・後始末のコンソールログ
+
+- DI前からJvmLogPrinterでPID・バージョン、UI倍率設定、データ領域、Koin、言語、Telemetry DB／計測、Compose・Controller・Failure DB・プロジェクト読込み、入力リース・一時領域復旧の進捗をstderrへ出力。Composeのapplication(exitProcessOnExit=false)を使用し、mainのfinallyで共有UIキューとTelemetryをクローズしてから明示的にexitProcess(0)を呼ぶ。JVM shutdown hookも診断ログを出す。README・アプリ仕様更新。
+- Desktopホスト全112件、Kotlin宣言順306ファイル、Linuxローカルdeploy成功。--versionの出力維持を確認。隔離Xvfbの実画像出力後、およびGDB配下の起動終了4回は正常終了。別の隔離通常起動1回で終了停止を再現し、Window／Compose破棄・共有UIキュー・Telemetryのクローズ・exitProcess要求・JVM shutdown hookまで到達した後停止したことをログで確認。jcmdダンプ採取もタイムアウトしたため試験所有JVMのみTERM→KILLで回収。GDB下では停止が再現せず、nativeの具体的な停止箇所は未特定。ログは `test-reports/lifecycle-console/`。所有試験プロセス・レンダラー・デバッガの消失確認。Windows実機未検証。
+
+## 2026-12-01 設定値のフォントサイズ
+
+- ComposePreferences 3.0.0の右側コンテンツがlabelMedium（12sp）を使用しているため、共通PreferencePanel内だけMaterialThemeのlabelMediumをbodyLarge（16sp）に置き換え、選択値・保存品質の現在値を項目名と同じサイズに統一。アプリ全体のタイポグラフィ、入力検証、説明文のサイズは変更しない。
+- Spinnerの項目名と現在値のフォントサイズ一致、およびPNG・JPEG・WebPの品質値16spをTextLayoutResultで検証。Desktop関連UI試験4件、Kotlin宣言順306ファイル、Linuxローカルdeploy成功。日本語ライト800×600、英語ダーク360×640の実アプリで保存タブを目視確認（`test-reports/preference-value-font/`）。両試験所有JVMはexit 0で終了。Android・Windows実機は今回未検証。
+
+## 2026-12-01 プレビュー画素数上限の設定行・数値ダイアログ
+
+- 設定タブの直接入力欄を現在値付きComposePreferences設定行に変更し、タップで右揃えの整数入力ダイアログを開く。保存品質のダイアログとNumericPreferenceDialogを共通化。正のLong整数のみOKで確定し、空欄・0・負数・不正文字・オーバーフローは確定不可。取消時は設定・プレビュー生成条件を変更しない。
+- 一覧では完全に割り切れる最大のSI/IEC単位（K/M/G、Ki/Mi/Gi）を選び、既定16777216は16Mi、1000000は1Mと表示する。割り切れない値はそのまま表示し、丸めない。編集ダイアログには実際の整数を表示。アプリ仕様・デザインガイド・README更新。
+- Desktop回帰試験6件成功（略記、入力検証・取消・確定、プレビュー再生成、320dp画面、保存品質）、Kotlin宣言順309ファイル、Linuxローカルdeploy成功。800×600日本語ライト、360×640英語ダークの一覧と日本語編集ダイアログを実アプリで目視確認（`test-reports/preview-pixel-limit/`）。一覧確認の2プロセスは正常終了。ダイアログ確認の1プロセスは以前からのJVM終了停止を再現し、終了要求・shutdown hookまでのログを確認した後、試験スクリプトが所有JVMのみ回収した。3つの試験PIDの消失を確認。Android・Windows実機未検証（sandbox内adbアクセス不可）。
+
+## 2026-12-01 Spinnerの現在値に応じた幅
+
+- ComposePreferences 3.0.0のSpinnerは右側幅96dp固定、値は最大2行・超過時省略だったため、日本語の「システムに合わせる」が切れていた。共通PreferenceSpinnerで現在値を実フォントで測定し、矢印分を加えた幅を設定する。パネルの実幅の55%を上限として項目名の領域も確保し、狭幅では省略せず折り返す。言語・UI倍率・テーマ・保存形式・サイズ制限の全Spinnerに適用。デザインガイド・README更新。
+- Desktop関連試験9件成功（日本語の長い現在値の非省略、広幅1行、狭幅・値切替、既存画面回帰）、Kotlin宣言順310ファイル、Linuxローカルdeploy成功。日本語ダーク・200%（1600×1200）および狭幅360×640の実アプリで「システムに合わせる」が省略されず表示されることを確認（`test-reports/spinner-width/`）。200%の試験は正常終了、狭幅試験は既知のJVM終了停止を再現し、shutdown hookまで到達後に試験所有JVMを回収。試験PIDの消失確認。Android・Windows実機未検証。
+
+## 2026-12-01 標準Preference入力コンポーネントへの移行
+
+- ComposePreferences公式デモ、3.0.0配布ソース、ComposeDialogs 4.0.0ソースを確認し、screen-inputとComposeDialogs coreを追加。プレビュー画素数上限はPreferenceInputNumber<Long>（formatterで16Mi等の略記）、保存品質はPreferenceInputText（空欄を既定値に変換可能）へ移行。dialogスロットに標準DialogInputNumber/DialogInputを指定し、数値キーボード、右揃え、範囲検証、説明、翻訳済みOK／取消を維持。独自NumericPreferenceDialogは廃止。標準コンポーネントのセマンティクスでUI試験を更新。設計判断・PLAN・デザインガイド更新。
+- Desktop関連試験8件成功（全保存形式の初期値・範囲検証・取消・空欄の既定値、プレビュー上限の検証・確定・再生成、狭幅、略記、設定部品）、Android計測試験コンパイル成功、Kotlin宣言順310ファイル、OSS情報3製品再生成（Android236・Desktop166・CLI174件、ライセンス欠落0）、Linuxローカルdeploy成功。800×600日本語ライトで画素数・品質の標準ダイアログ、360×640英語ダークで品質ダイアログを目視確認（`test-reports/standard-input/`）。2試験JVMはexit 0、試験PIDの消失確認。Android・Windows実機未検証。
+
+## 2026-12-01 設定UI移行・操作改善のコミット前総合確認
+
+- 直前コミット（6154217）以降の変更をまとめる。設定系画面はComposePreferences 3.0.0を採用し、標準入力ダイアログ・anyColorPicker 2.0.0・可変幅Spinner・現在値16sp・操作アイコンによる区別へ統一。保存設定領域の幅、ファイル名の説明とエラー、アーカイブ操作の説明、一時作業データ更新、ツールバー色、ウィンドウ全体の処理中表示を改善。UIの必須コールバックを非Nullable化し、Desktopの初期化・終了診断ログを追加。関連仕様・設計判断・OSS情報を更新した。
+- 総合確認: `xvfb-run -a -s '-screen 0 1280x900x24' ./gradlew --offline --no-daemon :common:desktopTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin :cliJvm:test checkKotlinDeclarationOrder` が成功。共通210件、Desktop112件、Androidホスト37件、CLI6件、計365件すべて合格（失敗・スキップなし）。Android計測試験コンパイル成功、Kotlin宣言順310ファイル、差分の空白エラーなし。直近の実画面確認とローカルdeploy結果は各作業記録を参照。
+- 残課題: 直近の標準入力コンポーネントのAndroid実機・Windows実機での動作確認。Desktopの偶発的なJVM終了停止はshutdown hookまで到達するが具体的なnative停止箇所は未特定であり、今後も追加診断が必要。最新の実アプリ確認2回は正常終了。調査用JVMアタッチファイル（.attach_pid*）はGit管理対象外とした。

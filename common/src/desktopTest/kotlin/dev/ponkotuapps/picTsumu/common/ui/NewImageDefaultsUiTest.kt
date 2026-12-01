@@ -26,7 +26,7 @@ class NewImageDefaultsUiTest : FreeSpec({
             try {
                 runSkikoComposeUiTest(size = Size(640f, 640f)) {
                     setContent {
-                        PicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> },
+                        TestPicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> },
                             onResetTable = {}, onUpdateCellDefaults = { new, previous, apply, snapshot ->
                                 previous shouldBe pref.defaultImageSettings()
                                 snapshot shouldBe state.table.detached()

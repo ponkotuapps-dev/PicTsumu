@@ -1,11 +1,15 @@
 package dev.ponkotuapps.picTsumu.common.ui.save
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
+import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.dialog.FileNameDialog
@@ -22,15 +26,17 @@ internal fun FileNameField(
     onChange: (String) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    OutlinedCard(onClick = { editing = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(Res.string.file_name), style = MaterialTheme.typography.labelLarge)
-            Text(name.ifEmpty { stringResource(Res.string.output_name_empty) }, style = MaterialTheme.typography.bodyLarge)
-            result.fold(
-                onSuccess = { Text(stringResource(Res.string.output_name_example, it), style = MaterialTheme.typography.bodySmall) },
-                onFailure = { Text(stringResource(Res.string.output_name_invalid, it.message ?: ""), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) },
-            )
-        }
+    val displayName = name.ifEmpty { stringResource(Res.string.output_name_empty) }
+    val detail = if (result.isSuccess) stringResource(Res.string.output_name_example, result.getOrThrow())
+        else stringResource(Res.string.output_name_invalid, result.exceptionOrNull()?.message ?: "")
+    val subtitle = rememberStatusSubtitle(displayName, detail, result.isFailure)
+    PreferencePanel {
+        PreferenceAction(
+            title = stringResource(Res.string.file_name),
+            subtitle = subtitle.text,
+            subtitleRenderer = { Text(subtitle) },
+            enabled = enabled.preferenceEnabled(), onClick = { editing = true },
+        )
     }
     if (editing) FileNameDialog(name, validate, enabled, onDismiss = { editing = false }) {
         onChange(it)
@@ -42,15 +48,36 @@ internal fun FileNameField(
 @Composable
 internal fun OutputFolderField(folder: String, enabled: Boolean, onChange: (String) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    OutlinedCard(onClick = { editing = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(Res.string.output_folder), style = MaterialTheme.typography.labelLarge)
-            Text(folder.ifEmpty { stringResource(Res.string.output_folder_root) }, style = MaterialTheme.typography.bodyLarge)
-            if (!validAndroidOutputFolder(folder)) Text(stringResource(Res.string.output_folder_invalid), color = MaterialTheme.colorScheme.error)
-        }
+    val displayFolder = folder.ifEmpty { stringResource(Res.string.output_folder_root) }
+    val invalid = !validAndroidOutputFolder(folder)
+    val detail = if (invalid) stringResource(Res.string.output_folder_invalid) else null
+    val subtitle = rememberStatusSubtitle(displayFolder, detail, invalid)
+    PreferencePanel {
+        PreferenceAction(
+            title = stringResource(Res.string.output_folder),
+            subtitle = subtitle.text,
+            subtitleRenderer = { Text(subtitle) },
+            enabled = enabled.preferenceEnabled(), onClick = { editing = true },
+        )
     }
     if (editing) OutputFolderDialog(folder, enabled, onDismiss = { editing = false }) {
         onChange(it)
         editing = false
+    }
+}
+
+/** 値と検証結果を一つの字幕にまとめ、エラー行にだけテーマのerror色を適用する。 */
+@Composable
+private fun rememberStatusSubtitle(value: String, detail: String?, isError: Boolean): AnnotatedString {
+    val errorColor = MaterialTheme.colorScheme.error
+    return remember(value, detail, isError, errorColor) {
+        buildAnnotatedString {
+            append(value)
+            if (detail != null) {
+                append('\n')
+                if (isError) withStyle(SpanStyle(color = errorColor)) { append(detail) }
+                else append(detail)
+            }
+        }
     }
 }

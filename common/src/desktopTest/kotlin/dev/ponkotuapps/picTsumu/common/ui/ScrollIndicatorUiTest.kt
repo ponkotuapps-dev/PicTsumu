@@ -87,7 +87,7 @@ class ScrollIndicatorUiTest : FreeSpec({
                 runComposeUiTest {
                     setContent {
                         Box(Modifier.size(400.dp, 500.dp)) {
-                            PicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> })
+                            TestPicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> })
                         }
                     }
                     val viewport = onNodeWithTag("table-scroll-indicators")

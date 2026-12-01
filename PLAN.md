@@ -108,6 +108,12 @@
 - Rustの処理ログは翻訳しない
 - 製品名は翻訳しない
 
+## P4.1 設定系 UI の ComposePreferences 移行（実装済み）
+
+- 基準コミット `6154217` から開始。既存のAppPref・PrefStore・保存設定・描画ロジックは維持し、UIだけを移行する。
+- MFlisar/ComposePreferences 3.0.0 のSpinner・スイッチ・ARGBカラーピッカーの試作と依存解決が合格したため採用。設定・特殊タブ（共通スタイル）、保存タブ、レイアウト・セル設定ダイアログを移行。既存の数値入力・設定保持・確定条件を維持。保存品質はPreferenceInputText、プレビュー画素数上限はPreferenceInputNumber<Long>の現在値付き設定行から、ComposeDialogsの検証付き標準ダイアログで編集する。色入力はユーザーの評価によりanyColorPicker 2.0.0へ差し替え、RGB／Okhsl／OkLCh／HSV／CMYKとアルファ・直接ARGB入力を提供する。
+- 具体的な部品選定、移行範囲、不変条件、受入試験は [ComposePreference UI移行計画](docs/decisions/0005-compose-preference-ui.md) を参照。Linux Desktop・Android 17 Pixel 7aで検証済み。Windows実機は未検証。
+
 ## P5 利用状況・例外の計測
 
 - 例外メッセージやスタックトレースに含まれるファイル名・パスなどを、例外の発生・送信箇所ごとにレビューし、検証時・リリース後に必要に応じて減らす。

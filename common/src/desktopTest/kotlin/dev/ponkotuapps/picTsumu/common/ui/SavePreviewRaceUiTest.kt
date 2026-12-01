@@ -36,9 +36,9 @@ class SavePreviewRaceUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     val snapshot by state.snapshot.collectAsState()
-                    PicTsumuApp(
+                    TestPicTsumuApp(
                         state = state,
-                        onPreview = { width, height -> state.enqueuePreview(state.table, width, height) { state.previewImage = ImageBitmap(20, 20) } },
+                        previewEnabled = true, onPreview = { width, height -> state.enqueuePreview(state.table, width, height) { state.previewImage = ImageBitmap(20, 20) } },
                         previewImage = snapshot.previewImage,
                         previewLoading = snapshot.previewLoading,
                         previewError = snapshot.previewError,
@@ -65,7 +65,8 @@ class SavePreviewRaceUiTest : FreeSpec({
                     armed.set(true)
                 }
                 try {
-                    save.assertIsEnabled().performClick()
+                    waitUntil(timeoutMillis = 10_000) { runCatching { save.assertIsEnabled() }.isSuccess }
+                    save.performClick()
                     waitUntil(timeoutMillis = 10_000) { checking.count == 0L }
                     runOnIdle { state.previewError = "preview failed during source check" }
                     save.assertIsNotEnabled()

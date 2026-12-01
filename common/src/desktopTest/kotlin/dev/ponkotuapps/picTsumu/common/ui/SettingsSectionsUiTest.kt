@@ -2,12 +2,19 @@ package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.AppVersion
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.pref.AppLanguage
+import dev.ponkotuapps.picTsumu.common.pref.AppTheme
+import dev.ponkotuapps.picTsumu.common.pref.DesktopUiScale
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.settings.DesktopAppearanceSettings
@@ -24,10 +31,14 @@ class SettingsSectionsUiTest : FreeSpec({
         val headings = listOf(Res.string.settings_about, Res.string.settings_ui, Res.string.settings_performance,
             Res.string.settings_maintenance, Res.string.settings_usage_statistics).map { getString(it) }
         val labels = listOf(Res.string.oss_title, Res.string.pref_language, Res.string.pref_ui_scale, Res.string.pref_theme,
-            Res.string.pref_preview_max_pixels, Res.string.pref_temporary_data, Res.string.failure_history).map { getString(it) }
+            Res.string.pref_preview_max_pixels).map { getString(it) } +
+            listOf(getString(Res.string.temporary_work_size, "1234 B"), getString(Res.string.failure_history))
         val version = getString(Res.string.settings_version, AppVersion.versionName)
         val stats = getString(Res.string.pref_usage_statistics)
         for (size in listOf(Size(800f, 1200f), Size(320f, 480f))) {
+            pref.language.set(AppLanguage.System)
+            pref.theme.set(AppTheme.System)
+            pref.desktopUiScale.set(DesktopUiScale.entries.first { it.percent == null })
             var oss = 0
             var history = 0
             var refreshed = 0
@@ -53,10 +64,29 @@ class SettingsSectionsUiTest : FreeSpec({
                     val positions = order.map { onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
                     positions.zipWithNext().all { (a, b) -> a < b } shouldBe true
                 }
+                // 画面に表示済みの現在値ではなく、Spinnerの項目から選択する。
+                onNodeWithText(labels[1]).performScrollTo().performClick()
+                onNode(hasText(getString(Res.string.pref_language_japanese)) and hasAnyAncestor(isPopup())).performClick()
+                runOnIdle { pref.language.value shouldBe AppLanguage.Japanese }
+                onNodeWithText(labels[2]).performScrollTo().performClick()
+                onNode(hasText("200%") and hasAnyAncestor(isPopup())).performClick()
+                runOnIdle { pref.desktopUiScale.value.percent shouldBe 200 }
+                onNodeWithText(labels[3]).performScrollTo().performClick()
+                onNode(hasText(getString(Res.string.pref_theme_dark)) and hasAnyAncestor(isPopup())).performClick()
+                runOnIdle { pref.theme.value shouldBe AppTheme.Dark }
                 onNodeWithText(version).performScrollTo().assertIsDisplayed()
                 onNodeWithText(labels[0]).performScrollTo().performClick()
                 onNodeWithText(labels[6]).performScrollTo().performClick()
-                val send = onNodeWithContentDescription(stats)
+                // 一時作業データ行自身をタップすると容量を更新する。
+                val temporaryTitle = onNodeWithText(labels[5]).performScrollTo()
+                val beforeRefresh = runOnIdle { refreshed }
+                temporaryTitle.performClick()
+                runOnIdle { refreshed shouldBe beforeRefresh + 1 }
+                val description = getString(Res.string.temporary_work_description)
+                description.contains('\n') shouldBe true
+                onNodeWithText(description, substring = true).assertExists()
+                onNodeWithTag("temporary-work-refresh-icon", useUnmergedTree = true).assertExists()
+                val send = onNodeWithText(stats)
                 send.performScrollTo().assertIsDisplayed()
                 val before = pref.sendUsageStatistics.value
                 send.performClick()
@@ -69,4 +99,57 @@ class SettingsSectionsUiTest : FreeSpec({
             }
         }
     }
+    "画素数上限は幅320dpでも設定行から編集でき、端数は省略しない" {
+        val pref = AppPref(PrefStoreMock())
+        runSkikoComposeUiTest(size = Size(320f, 600f)) {
+            setContent {
+                MaterialTheme {
+                    SettingsScreen(pref, enabled = true, onFailureHistory = {}, temporaryWorkBytes = 0,
+                        onRefreshTemporaryWork = {}, onClearTemporaryWork = {},
+                        platformSettings = {}, appearanceSettings = {}, onOssInfo = {})
+                }
+            }
+            val row = onNodeWithText(getString(Res.string.pref_preview_max_pixels)).performScrollTo()
+            onNodeWithText("16Mi", useUnmergedTree = true).assertIsDisplayed()
+            row.performClick()
+            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("16777217")
+            onNode(hasText(getString(Res.string.ok)) and hasAnyAncestor(isDialog())).performClick()
+            onNodeWithText("16777217", useUnmergedTree = true).assertIsDisplayed()
+            runOnIdle { pref.previewMaxPixels.value shouldBe 16_777_217L }
+        }
+    }
+    "情報行と操作行はライト・ダークで同じ背景を持ち、操作ボタンに先頭アイコン、更新行にインラインアイコンがある" {
+        for (scheme in listOf(lightColorScheme(), darkColorScheme())) {
+            runSkikoComposeUiTest(size = Size(800f, 900f)) {
+                setContent {
+                    MaterialTheme(colorScheme = scheme) {
+                        SettingsScreen(null, enabled = true, onFailureHistory = {}, temporaryWorkBytes = 1234,
+                            onRefreshTemporaryWork = {}, onClearTemporaryWork = {},
+                            platformSettings = {}, appearanceSettings = {}, onOssInfo = {})
+                    }
+                }
+                fun assertBackground(label: String, expected: Color) {
+                    val node = onNodeWithText(label).performScrollTo()
+                    val pixels = node.captureToImage().toPixelMap()
+                    val actual = pixels[pixels.width - 6, pixels.height / 2]
+                    (abs(actual.red - expected.red) < .02f &&
+                        abs(actual.green - expected.green) < .02f &&
+                        abs(actual.blue - expected.blue) < .02f) shouldBe true
+                }
+                onAllNodesWithTag("preference-action-icon", useUnmergedTree = true).assertCountEquals(3)
+                val version = getString(Res.string.settings_version, AppVersion.versionName)
+                val temporary = getString(Res.string.temporary_work_size, "1234 B")
+                for (label in listOf(version)) {
+                    onNodeWithText(label).assert(!hasClickAction() and !hasAnyAncestor(hasClickAction()))
+                    assertBackground(label, scheme.surface)
+                }
+                for (label in listOf(Res.string.oss_title,
+                    Res.string.temporary_work_clear, Res.string.failure_history).map { getString(it) } + temporary) {
+                    onNodeWithText(label).assert(hasClickAction() or hasAnyAncestor(hasClickAction()))
+                    assertBackground(label, scheme.surface)
+                }
+            }
+        }
+    }
+
 })

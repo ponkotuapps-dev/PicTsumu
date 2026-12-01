@@ -49,7 +49,7 @@ class TableMoveDestinationUiTest : FreeSpec({
             try {
                 runComposeUiTest {
                     setContent {
-                        PicTsumuApp(state = state, onChooseImage = { _, _ -> },
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> },
                             onMoveCells = { points, destination, snapshot ->
                                 snapshot.prepareMove(points, destination).apply()
                                 received = destination
@@ -82,7 +82,7 @@ class TableMoveDestinationUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    PicTsumuApp(state = state, preferences = AppPref(PrefStoreMock()).also { it.theme.set(AppTheme.Light) }, onChooseImage = { _, _ -> }, onLoadThumbnail = { bitmap },
+                    TestPicTsumuApp(state = state, preferences = AppPref(PrefStoreMock()).also { it.theme.set(AppTheme.Light) }, onChooseImage = { _, _ -> }, onLoadThumbnail = { bitmap },
                         onMoveCells = { _, _, _ -> moved = true })
                 }
                 onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()

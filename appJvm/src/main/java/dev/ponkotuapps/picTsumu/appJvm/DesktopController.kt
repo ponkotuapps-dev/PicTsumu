@@ -42,6 +42,7 @@ import java.nio.file.Path
 import java.util.concurrent.Executors
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
@@ -227,12 +228,14 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
     }
 
     fun load() {
+        log.i("Startup: project load requested")
         uiState.beginLoading()
         uiState.enqueue(QueueItemType.LOAD) {
             try {
                 val (table, warning) = withContext(ioDispatcher) {
                     var recovered: ProjectTable? = null
                     var inputRecoveryWarning: Throwable? = null
+                    log.i("Startup: acquiring input lease and loading project")
                     if (inputLease == null) inputLease = DesktopInputLease.acquire(root) {
                         val loaded = repository.load()
                         inputRecoveryWarning = runCatching {
@@ -241,6 +244,7 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
                         recovered = loaded
                     }
                     val table = recovered ?: repository.load()
+                    log.i("Startup: project loaded; recovering temporary work")
                     val warning = runCatching { recoverTemporaryWork() }.exceptionOrNull()
                     val warnings = listOfNotNull(inputRecoveryWarning, warning, repository.takeCleanupWarning()?.let { IOException(it) })
                     table to warnings.takeIf { it.isNotEmpty() }?.let { failures ->
@@ -249,11 +253,13 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
                     }
                 }
                 uiState.completeLoading(table)
+                log.i("Startup: project ready")
                 if (warning != null) {
                     reportFailure(warning)
                     error = message(Res.string.recovery_failed, warning.message ?: warning.toString())
                 }
             } catch (failure: Throwable) {
+                log.w("Startup: project load failed")
                 reportFailure(failure)
                 uiState.failLoading()
             }
@@ -409,8 +415,8 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
                 directory?.toFile()?.deleteRecursively()
             }
         }
-        val accepted = if (fromPicker) state.enqueueBusyFrom(QueueItemType.IMPORT, BusyReason.PICKING_IMAGE, BusyReason.EDITING_TABLE, block = task)
-            else state.enqueueBusy(QueueItemType.IMPORT, BusyReason.EDITING_TABLE, block = task)
+        val accepted = if (fromPicker) state.enqueueBusyFrom(QueueItemType.IMPORT, BusyReason.PICKING_IMAGE, BusyReason.IMPORTING_ARCHIVE, block = task)
+            else state.enqueueBusy(QueueItemType.IMPORT, BusyReason.IMPORTING_ARCHIVE, block = task)
         if (fromPicker && !accepted) state.clearBusyReason(BusyReason.PICKING_IMAGE)
     }
 
@@ -425,18 +431,18 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
     fun confirmArchive() {
         val state = editor ?: return
         val pending = uiState.archive.value.pending ?: return
-        val accepted = state.enqueueBusy(QueueItemType.IMPORT, BusyReason.EDITING_TABLE,
+        val accepted = state.enqueueBusy(QueueItemType.IMPORT, BusyReason.IMPORTING_ARCHIVE,
             onDiscard = { Path.of(pending.directory).toFile().deleteRecursively() }) {
             try {
                 val table = withContext(ioDispatcher) { repository.restoreArchive(Path.of(pending.directory), pending.manifest, pending.expected) { empty ->
-                        state.replaceTableWhileBusy(empty, BusyReason.EDITING_TABLE)
+                        state.replaceTableWhileBusy(empty, BusyReason.IMPORTING_ARCHIVE)
                     } }
-                state.replaceTableWhileBusy(table, BusyReason.EDITING_TABLE)
+                state.replaceTableWhileBusy(table, BusyReason.IMPORTING_ARCHIVE)
             } catch (failure: Throwable) {
                 reportFailure(failure)
                 try {
                     val table = withContext(ioDispatcher) { repository.load() }
-                    state.replaceTableWhileBusy(table, BusyReason.EDITING_TABLE)
+                    state.replaceTableWhileBusy(table, BusyReason.IMPORTING_ARCHIVE)
                 } catch (loadFailure: Throwable) { failure.addSuppressed(loadFailure) }
                 error = message(Res.string.message_with_detail, message(Res.string.archive_failed), failure.message.toString())
             } finally {
@@ -451,7 +457,7 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
     /** 表と設定をダウンロードフォルダーに ZIP として保存する。 */
     fun exportArchive(resolveDownloads: () -> Path) {
         val state = editor ?: return
-        state.enqueueBusy(QueueItemType.OTHER, BusyReason.EDITING_TABLE) {
+        state.enqueueBusy(QueueItemType.OTHER, BusyReason.EXPORTING_ARCHIVE) {
             try {
                 val table = state.table.detached()
                 val target = withContext(ioDispatcher) {
@@ -678,33 +684,62 @@ internal class DesktopController(private val root: Path, cli: Path, private val 
     fun cancel() { if (saving) { cancelRequested.set(true); job?.cancel() } }
 
     fun close(after: () -> Unit) {
-        if (closing) return
+        if (closing) {
+            log.d("Close request ignored: shutdown already in progress")
+            return
+        }
         closing = true
         shutdownInProgress = true
+        log.i("Close requested: busy=${uiState.busyReason}, saving=$saving, importActive=${importControl != null}")
         if (saving) cancelRequested.set(true)
         cleanupTimer.shutdownNow()
         importControl?.cancel()
+        log.i("Shutdown: cancellation requested")
         thread(name = "desktop-shutdown", isDaemon = true) {
+            log.i("Shutdown: closing renderer")
             while (true) {
                 try {
                     renderer.close()
                     break
                 } catch (failure: Exception) {
+                    log.w("Shutdown: renderer close failed; retrying")
                     reportFailure(failure)
                     SwingUtilities.invokeLater { error = message(Res.string.message_with_detail, message(Res.string.waiting_for_processing), failure.message.toString()) }
                     Thread.sleep(1000)
                 }
             }
-            lastSettingsWrite?.get()
+            log.i("Shutdown: renderer closed; waiting for accepted settings writes")
+            lastSettingsWrite?.let { pending ->
+                while (true) {
+                    try {
+                        pending.get(5, TimeUnit.SECONDS)
+                        break
+                    } catch (_: TimeoutException) {
+                        log.w("Shutdown: still waiting for settings write")
+                    }
+                }
+            }
+            log.i("Shutdown: settings writes complete; shutting down IO executor")
             io.shutdown()
-            if (!io.awaitTermination(5, TimeUnit.SECONDS)) io.shutdownNow()
+            if (!io.awaitTermination(5, TimeUnit.SECONDS)) {
+                log.w("Shutdown: IO executor did not terminate within 5s; interrupting remaining tasks")
+                io.shutdownNow()
+            }
             while (!io.awaitTermination(5, TimeUnit.SECONDS)) {
+                log.w("Shutdown: still waiting for IO executor termination")
                 SwingUtilities.invokeLater { error = message(Res.string.waiting_for_processing) }
             }
+            log.i("Shutdown: IO executor terminated; cleaning pending archive")
             uiState.archive.value.pending?.directory?.let { Path.of(it).toFile().deleteRecursively() }
             uiState.archive.update { it.copy(pending = null) }
+            log.i("Shutdown: releasing input lease")
             inputLease?.close()
-            SwingUtilities.invokeLater(after)
+            log.i("Shutdown: resources released; dispatching exitApplication")
+            SwingUtilities.invokeLater {
+                log.i("Shutdown: calling exitApplication on EDT")
+                after()
+                log.i("Shutdown: exitApplication callback returned")
+            }
         }
     }
 }

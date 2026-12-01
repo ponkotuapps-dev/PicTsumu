@@ -185,3 +185,5 @@ wheels/
 /cache/oss-poms/
 __pycache__/
 *.pyc
+
+.attach_pid*
