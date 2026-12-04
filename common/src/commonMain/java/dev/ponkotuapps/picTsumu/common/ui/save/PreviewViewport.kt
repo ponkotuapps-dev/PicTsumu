@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerType
@@ -40,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
 
 internal data class PreviewTransform(val zoom: Float = 1f, val pan: Offset = Offset.Zero)
@@ -92,13 +92,14 @@ internal fun PreviewViewport(image: ImageBitmap) {
     fun zoomBy(factor: Float) {
         transform = transform.adjust(viewport, sourceSize, Offset(viewport.width / 2f, viewport.height / 2f), factor, Offset.Zero)
     }
+    val colors = appColors()
     Box(Modifier.fillMaxSize().clipToBounds().drawBehind {
         val edge = 12.dp.toPx()
-        drawRect(Color(0xffeeeeee))
+        drawRect(colors.bgPreviewTile1)
         val columns = kotlin.math.ceil(size.width / edge).toInt()
         val rows = kotlin.math.ceil(size.height / edge).toInt()
         for (row in 0 until rows) for (column in 0 until columns) {
-            if ((row + column) % 2 == 0) drawRect(Color(0xffaaaaaa),
+            if ((row + column) % 2 == 0) drawRect(colors.bgPreviewTile2,
                 topLeft = Offset(column * edge, row * edge), size = Size(edge, edge))
         }
     }.onSizeChanged {
@@ -153,7 +154,7 @@ internal fun PreviewViewport(image: ImageBitmap) {
             translationX = transform.pan.x; translationY = transform.pan.y
         }, contentScale = ContentScale.Fit)
         Surface(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp), shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = .92f)) {
+            color = appColors().bgMain.copy(alpha = .92f)) {
             Row {
                 IconButton(onClick = { zoomBy(1f / 1.5f) }, enabled = transform.zoom > 1f,
                     modifier = Modifier.semantics { contentDescription = zoomOut }) { Text("−") }

@@ -2,7 +2,7 @@
 
 use super::{invalid, Builder, ImageLike, TileCachedImage};
 mod sampler;
-pub(crate) use sampler::RowSampler;
+pub(crate) use sampler::{RowSampler, RowSamplerPool};
 use std::{io, path::Path};
 
 /// 出力ピクセルの中心で Lanczos 3 を評価し、画像をリサイズする。

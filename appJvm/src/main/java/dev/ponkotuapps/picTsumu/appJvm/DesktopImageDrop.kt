@@ -24,23 +24,23 @@ import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 
 /** セルへのファイルドロップを受け付けられなかった理由。 */
-internal enum class DropFailure { COPY_REQUIRED, SINGLE_IMAGE_REQUIRED, TRANSFER_FAILED }
+internal enum class DropFailure { COPY_REQUIRED, FILES_REQUIRED, TRANSFER_FAILED }
 
 /** 転送データを取得した結果。 */
 internal sealed interface DroppedFileResult {
-    data class Accepted(val path: Path) : DroppedFileResult
+    data class Accepted(val paths: List<Path>) : DroppedFileResult
     data object Invalid : DroppedFileResult
     data object TransferFailed : DroppedFileResult
 }
 
-/** Accept one file only; never tell the source that its file was moved. */
-internal fun singleDroppedFile(data: () -> Transferable, report: (Throwable) -> Unit = ::reportDropFailure): DroppedFileResult = try {
+/** Accept a bounded ordered file list; never tell the source that its file was moved. */
+internal fun droppedFiles(data: () -> Transferable, report: (Throwable) -> Unit = ::reportDropFailure): DroppedFileResult = try {
     val transferable = data()
-    val path = if (!transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) null else {
+    val paths = if (!transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) null else {
         val files = transferable.getTransferData(DataFlavor.javaFileListFlavor) as? List<*>
-        if (files?.size == 1) (files.single() as? File)?.toPath() else null
+        if (files != null && files.size in 1..1000 && files.all { it is File }) files.map { (it as File).toPath() } else null
     }
-    if (path == null) DroppedFileResult.Invalid else DroppedFileResult.Accepted(path)
+    if (paths == null) DroppedFileResult.Invalid else DroppedFileResult.Accepted(paths)
 } catch (failure: Exception) {
     runCatching { report(failure) }
     DroppedFileResult.TransferFailed
@@ -65,7 +65,7 @@ internal fun isCopyDrop(action: DragAndDropTransferAction?): Boolean = action ==
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun rememberImageDropTarget(x: Int, y: Int, color: Color, onDrop: (Path, Int, Int) -> Unit,
+internal fun rememberImageDropTarget(x: Int, y: Int, color: Color, onDrop: (List<Path>, Int, Int) -> Unit,
     onRejected: (DropFailure) -> Unit): Modifier {
     val callback by rememberUpdatedState(onDrop)
     val reject by rememberUpdatedState(onRejected)
@@ -79,12 +79,12 @@ internal fun rememberImageDropTarget(x: Int, y: Int, color: Color, onDrop: (Path
             override fun onDrop(event: DragAndDropEvent): Boolean {
                 hovering = false
                 if (!isCopyDrop(event.action)) { reject(DropFailure.COPY_REQUIRED); return false }
-                val path = when (val result = singleDroppedFile({ event.awtTransferable })) {
-                    is DroppedFileResult.Accepted -> result.path
-                    DroppedFileResult.Invalid -> { reject(DropFailure.SINGLE_IMAGE_REQUIRED); return false }
+                val paths = when (val result = droppedFiles({ event.awtTransferable })) {
+                    is DroppedFileResult.Accepted -> result.paths
+                    DroppedFileResult.Invalid -> { reject(DropFailure.FILES_REQUIRED); return false }
                     DroppedFileResult.TransferFailed -> { reject(DropFailure.TRANSFER_FAILED); return false }
                 }
-                callback(path, x, y)
+                callback(paths, x, y)
                 return true
             }
         }

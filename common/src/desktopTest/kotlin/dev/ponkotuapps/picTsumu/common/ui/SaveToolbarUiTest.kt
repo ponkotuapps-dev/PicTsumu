@@ -2,14 +2,11 @@ package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -20,6 +17,7 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
@@ -43,15 +41,20 @@ class SaveToolbarUiTest : FreeSpec({
                     setContent {
                         val snapshot by state.snapshot.collectAsState()
                         Box(Modifier.size(width, 380.dp)) {
-                            TestPicTsumuApp(state = state, preferences = pref,
-                                previewEnabled = true, onPreview = { w, h ->
+                            TestPicTsumuApp(
+                                state = state,
+                                preferences = pref,
+                                previewEnabled = true,
+                                onPreview = { w, h ->
                                     state.enqueuePreview(state.table, w, h, pref.layoutOptions()) {
                                         state.previewImage = ImageBitmap(20, 20)
                                     }
                                 },
-                                previewImage = snapshot.previewImage, previewLoading = snapshot.previewLoading,
+                                previewImage = snapshot.previewImage,
+                                previewLoading = snapshot.previewLoading,
                                 onOutputSettingsChange = state::updateOutputSettings,
-                                onSave = { saved++ })
+                                onSave = { saved++ },
+                            )
                         }
                     }
                     val toolbar = onNodeWithTag("save-toolbar")
@@ -73,7 +76,7 @@ class SaveToolbarUiTest : FreeSpec({
                     (toolbarBounds.bottom <= preview.fetchSemanticsNode().boundsInRoot.top) shouldBe true
                     toolbarBounds.bottom shouldBe scrollBounds.top
                     toolbarBounds.width shouldBe scrollBounds.width
-                    val expected = Color.Gray.copy(alpha = .3f).compositeOver(lightColorScheme().surface)
+                    val expected = AppColorsLight.bgToolbarNormal
                     val actual = toolbar.captureToImage().toPixelMap()[1, 1]
                     (abs(actual.red - expected.red) < .02f && abs(actual.green - expected.green) < .02f &&
                         abs(actual.blue - expected.blue) < .02f) shouldBe true

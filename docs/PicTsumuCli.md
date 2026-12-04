@@ -21,4 +21,24 @@ CLI は画像生成の成功と、引数解析後の検証・描画などで捕�
 
 この CLI は、描画処理を直接呼び出す [Rust renderer CLI](protocol/cli-jni.md) とは別のプログラムである。
 
-パッケージ配布やシステムへのインストールは未定。
+Gradle Applicationプラグインの開発用thin distributionは `./gradlew :cliJvm:distTar :cliJvm:distZip :cliJvm:installDist` で生成できる。同名の依存JARは座標付きのファイル名に変更して両方収録し、Linux・Windowsの起動スクリプトも同じ名前を参照する。rendererは別途指定する。正式なパッケージ配布やシステムへのインストールは未定。
+
+## プレビュー生成とプロファイリング
+
+`--previewWidth` と `--previewHeight` を両方指定すると、Desktopと同じ `TableLayout.previewPlan` で描画する。単位は物理画素。正の画面寸法を指定し、生成画像の各辺は4096px以下に制限する。`--previewMaxPixels` は1〜16,777,216の整数で、省略時は1,500,000（1.5 MP）。出力はWebP（品質90固定）に限り、`--quality`・`--pngCompression` は併用不可。
+
+`--timing` は描画プロセスのPIDと所要時間（ミリ秒）をstderrの `RENDERER_PID`・`RENDERER_TIME_MS` 行に出力する。ZIP展開・入力画像の寸法取得・JVMの初期化時間は含まない。
+
+Linuxでは外部プロファイラーを利用できる。 `--profile callgrind` はValgrind Callgrind、`--profile perf` はLinux perf record（DWARFコールグラフ）を使用する。両者とも `--profileOut` に存在しないファイルを指定する。通常のrenderer引数の前にプロファイラー引数を付与し、シェルを経由せず起動する。ZIP展開、KMPレイアウト、寸法取得のためのサムネイル生成は計測しない。Callgrindは命令数を測るため通常実行より大幅に遅くなる。perfにはOSの計測許可が必要。
+
+```sh
+CARGO_PROFILE_RELEASE_DEBUG=1 cargo build --manifest-path renderer/Cargo.toml --release -p pictsumu-renderer-cli
+./gradlew :cliJvm:fatJar
+java -jar cliJvm/build/libs/picTsumuCli-fat.jar --optOut \
+  --inZip PicTsumu-20261201-191847.zip --previewWidth 3840 --previewHeight 2160 --previewMaxPixels 16777216 \
+  --renderer renderer/target/release/pictsumu-renderer-cli --timing \
+  --profile callgrind --profileOut /tmp/preview.callgrind /tmp/preview.webp
+callgrind_annotate --inclusive=yes --threshold=95 /tmp/preview.callgrind
+```
+
+通常実行の所要時間は `--profile` と `--profileOut` を外して計測する。最適化ビルド同士を同じ入力・上限で比較し、出力の一致も確認する。開発用ビルドはopt-level=1（デバッグ情報・検査あり）で、releaseは別の比較対象とする。従来のopt-level=0の開発版との比較が必要なら `CARGO_PROFILE_DEV_OPT_LEVEL=0 cargo build --manifest-path renderer/Cargo.toml -p pictsumu-renderer-cli` を使う。

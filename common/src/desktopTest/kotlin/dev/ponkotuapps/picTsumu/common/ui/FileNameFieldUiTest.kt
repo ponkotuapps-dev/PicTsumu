@@ -1,8 +1,6 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +11,9 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.save.FileNameField
 import dev.ponkotuapps.picTsumu.common.ui.save.OutputFolderField
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
+import dev.ponkotuapps.picTsumu.common.ui.theme.materialColorScheme
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.resources.getString
@@ -23,10 +24,11 @@ class FileNameFieldUiTest : FreeSpec({
         var name by mutableStateOf("PicTsumu")
         var result by mutableStateOf(Result.success("PicTsumu.png"))
         var folder by mutableStateOf("images")
-        val scheme = lightColorScheme()
+        val colors = AppColorsLight
+        val scheme = colors.materialColorScheme()
         runSkikoComposeUiTest(size = Size(400f, 600f)) {
             setContent {
-                MaterialTheme(colorScheme = scheme) {
+                AppTheme(colors) {
                     Column {
                         FileNameField(name, result, true, { Result.success(it) }, { name = it })
                         OutputFolderField(folder, true, { folder = it })

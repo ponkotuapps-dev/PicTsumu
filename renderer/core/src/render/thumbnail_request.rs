@@ -8,9 +8,22 @@ use std::{io, path::Path};
 pub struct ThumbnailRequest {
     pub in_file: String,
     pub out_file: String,
+    #[serde(default = "thumbnail_max_edge")]
     pub max_width: u32,
+    #[serde(default = "thumbnail_max_edge")]
     pub max_height: u32,
+    /// 省略時は既定の1,500,000画素を適用する。
+    #[serde(default)]
+    pub max_pixels: Option<u64>,
 }
+/// GPUテクスチャ寸法を考慮したサムネイルの絶対上限。
+pub(super) const MAX_THUMBNAIL_EDGE: u32 = 4096;
+
+/// 寸法指定のない要求の既定値。
+fn thumbnail_max_edge() -> u32 {
+    MAX_THUMBNAIL_EDGE
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ThumbnailResult {

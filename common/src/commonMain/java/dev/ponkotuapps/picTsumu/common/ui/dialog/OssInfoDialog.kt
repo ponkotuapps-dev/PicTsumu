@@ -49,6 +49,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
 
 @Serializable
@@ -73,7 +74,12 @@ internal fun parseOssCatalog(json: String): List<OssDependency> =
     ossJson.decodeFromString<OssCatalog>(json).dependencies
 
 @Composable
-internal fun OssInfoDialog(load: suspend () -> List<String>, onDismiss: () -> Unit) {
+internal fun OssInfoDialog(
+    load: suspend () -> List<String>,
+    visible: Boolean = true,
+    onDismiss: () -> Unit,
+) {
+    if (!visible) return
     val uriHandler = LocalUriHandler.current
     var dependencies by remember { mutableStateOf<List<OssDependency>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -86,7 +92,7 @@ internal fun OssInfoDialog(load: suspend () -> List<String>, onDismiss: () -> Un
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp).fillMaxHeight(0.88f), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+        Surface(Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp).fillMaxHeight(0.88f), shape = MaterialTheme.shapes.extraLarge, color = appColors().bgDialog, contentColor = appColors().fgMain) {
             Column(Modifier.padding(20.dp)) {
                 Text(stringResource(Res.string.oss_title), style = MaterialTheme.typography.headlineSmall)
                 val current = dependencies

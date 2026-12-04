@@ -70,6 +70,67 @@ fn three_encoders_write_pixels_and_validate_rows() {
     fs::remove_dir_all(dir).unwrap();
 }
 
+/// すべてのPNG圧縮レベルで透明画素の隠れRGBを含め、全画素を保持する。
+#[test]
+fn png_all_compression_levels_preserve_rgba() {
+    let dir = std::env::temp_dir().join(format!("pictsumu-png-levels-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let token = CancelToken::new();
+    let row_at = |y: u8| -> Vec<u8> {
+        (0u8..64)
+            .flat_map(|x| {
+                [
+                    x.wrapping_mul(7),
+                    y.wrapping_mul(11),
+                    x ^ y,
+                    x.wrapping_mul(17),
+                ]
+            })
+            .collect()
+    };
+    for level in 0..=9 {
+        let path = dir.join(format!("{level}.png"));
+        let file = fs::File::create(&path).unwrap();
+        let mut encoder = ImageEncoder::new(
+            &file,
+            64,
+            32,
+            OutputFormat::Png {
+                compression_level: Some(level),
+            },
+            &token,
+        )
+        .unwrap();
+        for y in 0..32 {
+            encoder.write_row(&row_at(y)).unwrap();
+        }
+        encoder.finish().unwrap();
+        drop(file);
+        let file = fs::File::open(path).unwrap();
+        let mut image = load_any_image(&file, &dir, 65536, 256, None).unwrap();
+        let mut actual = vec![0; 64 * 4];
+        for y in 0..32 {
+            image
+                .get_range(
+                    Rect {
+                        left: 0,
+                        top: y,
+                        right: 64,
+                        bottom: y + 1,
+                    },
+                    &mut actual,
+                )
+                .unwrap();
+            assert_eq!(
+                actual,
+                row_at(y as u8),
+                "compression level {level}, row {y}"
+            );
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
 /// Test case: Invalid options incomplete and cancelled are errors.
 #[test]
 fn invalid_options_incomplete_and_cancelled_are_errors() {
@@ -222,7 +283,7 @@ fn jpeg_composites_against_the_requested_background() {
     let token = CancelToken::new();
     let mut encoder = ImageEncoder::new(
         &file,
-        16,
+        48,
         16,
         OutputFormat::Jpeg {
             quality: 100,
@@ -231,28 +292,36 @@ fn jpeg_composites_against_the_requested_background() {
         &token,
     )
     .unwrap();
-    let row: Vec<_> = (0..16).flat_map(|_| [210, 120, 30, 128]).collect();
+    let row: Vec<_> = (0..48)
+        .flat_map(|x| [210, 120, 30, [0, 128, 255][x / 16]])
+        .collect();
     for _ in 0..16 {
         encoder.write_row(&row).unwrap();
     }
     encoder.finish().unwrap();
     drop(file);
     let file = fs::File::open(path).unwrap();
-    let mut image = load_any_image(&file, &dir, 16384, 64, None).unwrap();
-    let mut pixel = [0; 4];
-    image
-        .get_range(
-            Rect {
-                left: 8,
-                top: 8,
-                right: 9,
-                bottom: 9,
-            },
-            &mut pixel,
-        )
-        .unwrap();
-    for (actual, expected) in pixel.into_iter().zip([110, 70, 30, 255]) {
-        assert!((i16::from(actual) - expected).abs() <= 3, "pixel {pixel:?}");
+    let mut image = load_any_image(&file, &dir, 65536, 256, None).unwrap();
+    for (x, expected) in [
+        (8, [10, 20, 30, 255]),
+        (24, [110, 70, 30, 255]),
+        (40, [210, 120, 30, 255]),
+    ] {
+        let mut pixel = [0; 4];
+        image
+            .get_range(
+                Rect {
+                    left: x,
+                    top: 8,
+                    right: x + 1,
+                    bottom: 9,
+                },
+                &mut pixel,
+            )
+            .unwrap();
+        for (actual, expected) in pixel.into_iter().zip(expected) {
+            assert!((i16::from(actual) - expected).abs() <= 3, "pixel {pixel:?}");
+        }
     }
     drop(image);
     fs::remove_dir_all(dir).unwrap();

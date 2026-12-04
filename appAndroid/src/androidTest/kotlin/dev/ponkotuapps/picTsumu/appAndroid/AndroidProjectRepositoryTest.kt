@@ -22,6 +22,35 @@ class AndroidProjectRepositoryTest : FreeSpec({
     }
     afterEach { directory.deleteRecursively() shouldBe true }
 
+    "サムネイルは固定256pxではなく現在のプレビュー画素数上限で生成する" {
+        val bitmap = android.graphics.Bitmap.createBitmap(512, 256, android.graphics.Bitmap.Config.ARGB_8888)
+        val png = java.io.ByteArrayOutputStream()
+        try { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png)) }
+        finally { bitmap.recycle() }
+        val preferences = AppPref(PrefStoreMock())
+        val repository = AndroidProjectRepository(directory, preferences)
+        fun dimensions(cell: ProjectTable.Cell): Pair<Int, Int> {
+            val thumbnail = checkNotNull(loadAndroidThumbnail(cell.imageFile))
+            return thumbnail.width to thumbnail.height
+        }
+        val first = repository.importAt(ByteArrayInputStream(png.toByteArray()), 1_000_000, 0, 0).cells.single()
+        dimensions(first) shouldBe (512 to 256)
+        preferences.previewMaxPixels.set(8192)
+        val second = repository.importAt(ByteArrayInputStream(png.toByteArray()), 1_000_000, 1, 0).cells.last()
+        dimensions(second) shouldBe (128 to 64)
+        second.sourceSize shouldBe ProjectTable.SourceSize(512, 256)
+        preferences.previewMaxPixels.set(16_777_216)
+        for ((index, size) in listOf(8192 to 128, 128 to 8192).withIndex()) {
+            val large = android.graphics.Bitmap.createBitmap(size.first, size.second, android.graphics.Bitmap.Config.ARGB_8888)
+            val bytes = java.io.ByteArrayOutputStream()
+            try { check(large.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes)) }
+            finally { large.recycle() }
+            val cell = repository.importAt(ByteArrayInputStream(bytes.toByteArray()), 1_000_000, index + 2, 0).cells.last()
+            dimensions(cell) shouldBe (size.first / 2 to size.second / 2)
+            cell.sourceSize shouldBe ProjectTable.SourceSize(size.first.toLong(), size.second.toLong())
+        }
+    }
+
     "画像ディレクトリがリンクの場合はリンク先を回収しない" {
         val external = File(directory, "external").apply { check(mkdir()) }
         val original = File(external, ".import-example.tmp").apply { writeText("keep") }
@@ -236,12 +265,34 @@ class AndroidProjectRepositoryTest : FreeSpec({
         val initial = repository.updateCellSettings(0, 0, ProjectTable.ImageSettings(backgroundArgb = 0xff123456), imported)
         val a = initial.cells.first()
         val b = initial.cells.last()
-        val exchanged = repository.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0), initial)
+        val exchanged = repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
         exchanged.cells shouldBe listOf(a.copy(imageFile = b.imageFile, sourceSize = b.sourceSize, warnings = b.warnings),
             b.copy(imageFile = a.imageFile, sourceSize = a.sourceSize, warnings = a.warnings))
         AndroidProjectRepository(directory).load() shouldBe exchanged
         initial.references().all { File(it).exists() && File(it + ".thum").exists() } shouldBe true
-        shouldThrow<IllegalStateException> { repository.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0), initial) }
+        shouldThrow<IllegalStateException> { repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial) }
+    }
+    "複数セル画像交換は参照と設定を維持して保存する" {
+        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input.png").use { it.readBytes() }
+        val repository = AndroidProjectRepository(directory)
+        var table = repository.importFirst(ByteArrayInputStream(bytes), 10000)
+        for (i in 1..3) table = repository.importAt(ByteArrayInputStream(bytes), 10000, i, 0)
+        val initial = repository.updateCellSettings(0, 0, ProjectTable.ImageSettings(backgroundArgb = 0xff123456), table)
+        val selected = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
+        val saved = repository.swapImages(selected, ProjectTable.Point(2, 0), initial)
+        saved.cells shouldBe initial.cells.mapIndexed { i, cell ->
+            val other = initial.cells[i xor 2]
+            cell.copy(imageFile = other.imageFile, sourceSize = other.sourceSize, warnings = other.warnings)
+        }
+        AndroidProjectRepository(directory).load() shouldBe saved
+        initial.references().all { File(it).exists() && File(it + ".thum").exists() } shouldBe true
+        shouldThrow<IllegalStateException> { repository.swapImages(selected, ProjectTable.Point(2, 0), initial) }
+        val expanded = repository.swapImages(selected, ProjectTable.Point(3, 0), saved)
+        expanded.columns shouldBe 5
+        expanded.cells.associate { it.x to it.imageFile } shouldBe mapOf(
+            0 to initial.cells[1].imageFile, 2 to initial.cells[0].imageFile, 3 to initial.cells[2].imageFile, 4 to initial.cells[3].imageFile)
+        AndroidProjectRepository(directory).load() shouldBe expanded
+        initial.references().all { File(it).exists() && File(it + ".thum").exists() } shouldBe true
     }
     "セルの連結と解除を保存する" {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input.png").use { it.readBytes() }

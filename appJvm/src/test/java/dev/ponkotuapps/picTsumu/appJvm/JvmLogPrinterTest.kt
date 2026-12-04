@@ -20,9 +20,9 @@ class JvmLogPrinterTest : FreeSpec({
         printer.log("app", "category", LogTag.LogLv.Error, IllegalStateException("bad"))
         val lines = bytes.toString(Charsets.UTF_8).lines()
         listOf('E', 'W', 'I', 'D', 'V').forEachIndexed { index, level ->
-            lines[index] shouldBe "2026-01-02T03:04:05Z $level app/category: hello"
+            lines[index] shouldBe "2026-01-02T03:04:05.000Z $level app/category: hello"
         }
-        lines[5] shouldBe "2026-01-02T03:04:05Z E app/category"
+        lines[5] shouldBe "2026-01-02T03:04:05.000Z E app/category"
         lines[6].contains("IllegalStateException: bad") shouldBe true
         lines.any { it.contains("JvmLogPrinterTest") } shouldBe true
     }

@@ -61,7 +61,10 @@ class PreviewTransparencyUiTest : FreeSpec({
                         val color = screenshot.getPixel(x, y)
                         if (Color.red(color) == Color.green(color) && Color.green(color) == Color.blue(color)) colors.add(Color.red(color))
                     }
-                    check(colors.any { it in 160..180 } && colors.any { it in 228..245 }) { "checker colors: $colors" }
+                    val lightTiles = setOf(0xD0, 0x8B)
+                    val darkTiles = setOf(0x34, 0x71)
+                    val chicTiles = setOf(0x37, 0x77)
+                    check(colors.containsAll(lightTiles) || colors.containsAll(darkTiles) || colors.containsAll(chicTiles)) { "checker colors: $colors" }
                 } finally { screenshot.recycle() }
                 var beforeJpeg: androidx.compose.ui.graphics.ImageBitmap? = null
                 scenario.onActivity { beforeJpeg = it.viewModel.uiState.previewImage; it.viewModel.editOutputSettings(it.loadedUiState!!.table.output.copy(format = ProjectTable.OutputFormat.JPEG)) }

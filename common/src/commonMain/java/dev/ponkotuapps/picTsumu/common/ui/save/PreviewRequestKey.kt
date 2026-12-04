@@ -2,6 +2,8 @@ package dev.ponkotuapps.picTsumu.common.ui.save
 
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
+import dev.ponkotuapps.picTsumu.common.model.MAX_DISPLAY_IMAGE_EDGE
+import dev.ponkotuapps.picTsumu.common.model.MAX_PREVIEW_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 
 /** 画面寸法・画素数上限とプレビューの画素に影響する入力を識別する。タブ切替や保存名は含めない。 */
@@ -20,7 +22,7 @@ data class PreviewRequestKey private constructor(
                 table.copy(revision = 0, pendingCellDefaults = null, output = table.output.copy(
                     nameTemplate = "PicTsumu", androidRelativeFolder = "", format = ProjectTable.OutputFormat.PNG,
                     jpegQuality = 92, webpQuality = 90, pngCompressionLevel = null,
-                )), width, height, options, maxPixels,
+                )), width.coerceAtMost(MAX_DISPLAY_IMAGE_EDGE), height.coerceAtMost(MAX_DISPLAY_IMAGE_EDGE), options, maxPixels.coerceAtMost(MAX_PREVIEW_PIXELS),
             )
     }
 }

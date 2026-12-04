@@ -643,10 +643,12 @@ class DesktopControllerTest : FreeSpec({
             emptyRowHeight.set(8)
         }
         val opened = java.util.concurrent.LinkedBlockingQueue<java.nio.file.Path>()
+        val copied = java.util.concurrent.LinkedBlockingQueue<java.nio.file.Path>()
+        val copiedPath = java.util.concurrent.LinkedBlockingQueue<java.nio.file.Path>()
         val controller = DesktopController(storage, cli, preferences, openImage = { path ->
             opened.put(path)
             throw java.io.IOException("viewer unavailable")
-        })
+        }, copyImage = { copied.put(it) }, copyImagePath = { copiedPath.put(it) })
         fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
         fun until(condition: () -> Boolean) {
             val end = System.nanoTime() + 15_000_000_000L
@@ -671,13 +673,34 @@ class DesktopControllerTest : FreeSpec({
                 controller.save(output)
             }
             until { controller.editor?.isBusy == false }
-            ui { controller.saveMessage!!.contains(output.toString()) shouldBe true }
+            ui {
+                controller.saveMessage shouldBe null
+                controller.savedImageMessage!!.contains(output.toString()) shouldBe true
+            }
             val saved = output.resolve("sample.png")
             Files.exists(saved) shouldBe true
             ui { controller.savedImage shouldBe saved.toAbsolutePath(); controller.openSavedImage() }
             opened.poll(10, TimeUnit.SECONDS) shouldBe saved.toAbsolutePath()
             until { controller.error != null }
-            ui { controller.error!!.contains("viewer unavailable") shouldBe true }
+            ui {
+                controller.error!!.contains("viewer unavailable") shouldBe true
+                controller.savedImageMessage!!.contains(output.toString()) shouldBe true
+                controller.dismissError()
+                controller.copySavedImage()
+            }
+            copied.poll(10, TimeUnit.SECONDS) shouldBe saved.toAbsolutePath()
+            until { controller.savedImageActionMessage != null }
+            val fileCopyMessage = controller.savedImageActionMessage
+            ui { controller.copySavedImagePath() }
+            copiedPath.poll(10, TimeUnit.SECONDS) shouldBe saved.toAbsolutePath()
+            until { controller.savedImageActionMessage != null && controller.savedImageActionMessage != fileCopyMessage }
+            ui {
+                controller.saveMessage shouldBe null
+                controller.dismissSavedImage()
+                controller.savedImageMessage shouldBe null
+                controller.savedImageActionMessage shouldBe null
+                controller.savedImage shouldBe saved.toAbsolutePath()
+            }
             val result = ImageIO.read(saved.toFile())
             result.width shouldBe 10
             result.height shouldBe 8

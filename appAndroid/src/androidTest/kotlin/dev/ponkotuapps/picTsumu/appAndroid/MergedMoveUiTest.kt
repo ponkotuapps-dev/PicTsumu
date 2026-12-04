@@ -22,7 +22,7 @@ class MergedMoveUiTest : PlatformFreeSpec() {
     val compose = createEmptyComposeRule()
 
     init {
-        "結合セル全体を移動し上書きを確認する" {
+        "結合セルの画像だけを移動し上書き先の隣を保持する" {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val directory = File(context.cacheDir, "move-ui-${System.nanoTime()}").apply { check(mkdir()) }
             val images = File(directory, "images").apply { check(mkdir()) }
@@ -70,11 +70,11 @@ class MergedMoveUiTest : PlatformFreeSpec() {
                     dialogClick("Move", "移動")
                     awaitState { it.loadedUiState?.let { state -> state.table.revision > original.revision && !state.isBusy } == true }
                     val saved = AndroidProjectRepository(directory).load()
-                    check(saved.columns == 2 && saved.rows == 1)
-                    check(saved.cells.single().let { it.imageFile == red.absolutePath && it.x == 0 && it.y == 0 })
-                    check(saved.merges.single() == ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0)))
-                    check(red.isFile && !green.exists() && !magenta.exists())
-                    check(!File(green.path + ".thum").exists() && !File(magenta.path + ".thum").exists())
+                    check(saved.columns == 2 && saved.rows == 2)
+                    check(saved.cells.toSet() == setOf(cell(0, 1, red), cell(1, 1, magenta)))
+                    check(saved.merges.single() == ProjectTable.Merge(0, 0, 1, 0, null))
+                    check(red.isFile && !green.exists() && magenta.isFile)
+                    check(!File(green.path + ".thum").exists() && File(magenta.path + ".thum").isFile)
                     scenario.recreate()
                     awaitState { it.loadedUiState?.table == saved }
                 }

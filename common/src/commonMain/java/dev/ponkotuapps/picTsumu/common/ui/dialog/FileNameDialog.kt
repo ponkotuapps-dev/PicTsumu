@@ -25,6 +25,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
 
 /** 選択範囲をマクロで置き換え、挿入直後にカーソルを移す。 */
@@ -81,7 +82,7 @@ internal fun FileNameDialog(name: String, validate: (String) -> Result<String>, 
                                 }
                             }
                         }) {
-                        val color = MaterialTheme.colorScheme.onSurfaceVariant
+                        val color = appColors().fgMuted
                         Canvas(Modifier.size(24.dp)) {
                             for (y in listOf(5f, 12f, 19f)) {
                                 val yy = size.height * y / 24f

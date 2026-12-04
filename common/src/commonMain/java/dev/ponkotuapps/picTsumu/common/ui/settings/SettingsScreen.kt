@@ -38,6 +38,7 @@ import dev.ponkotuapps.picTsumu.common.resources.failure_history
 import dev.ponkotuapps.picTsumu.common.resources.oss_title
 import dev.ponkotuapps.picTsumu.common.resources.pref_system
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme
+import dev.ponkotuapps.picTsumu.common.resources.pref_theme_chic
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme_dark
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme_light
 import dev.ponkotuapps.picTsumu.common.resources.pref_usage_statistics
@@ -109,6 +110,7 @@ internal fun SettingsScreen(
                             AppTheme.System -> Res.string.pref_system
                             AppTheme.Light -> Res.string.pref_theme_light
                             AppTheme.Dark -> Res.string.pref_theme_dark
+                            AppTheme.Chic -> Res.string.pref_theme_chic
                         })
                     },
                 )

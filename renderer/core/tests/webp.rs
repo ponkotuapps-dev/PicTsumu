@@ -171,6 +171,7 @@ fn webp_exif_reaches_thumbnail_and_positioned_render() {
             out_file: thumbnail_path.to_str().unwrap().into(),
             max_width: 65,
             max_height: 67,
+            max_pixels: None,
         },
         &CancelToken::new(),
         |_| {},

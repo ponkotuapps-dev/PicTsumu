@@ -5,8 +5,10 @@ import dev.ponkotuapps.picTsumu.common.archive.ArchiveManifest
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import dev.ponkotuapps.picTsumu.common.model.OutputName
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.insertImage
+import dev.ponkotuapps.picTsumu.common.model.TableDropPlacement
 import dev.ponkotuapps.picTsumu.common.model.removeImage
 import dev.ponkotuapps.picTsumu.common.model.removeImages
 import dev.ponkotuapps.picTsumu.common.model.resetImageSettings
@@ -16,7 +18,7 @@ import dev.ponkotuapps.picTsumu.common.model.patchImageSettings
 import dev.ponkotuapps.picTsumu.common.model.changedImageDefaults
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
-import dev.ponkotuapps.picTsumu.common.model.swapImages
+import dev.ponkotuapps.picTsumu.common.model.prepareSwap
 import dev.ponkotuapps.picTsumu.common.model.prepareMerge
 import dev.ponkotuapps.picTsumu.common.model.unmergeAt
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
@@ -162,10 +164,10 @@ internal class DesktopProjectRepository(private val root: Path, private val rend
     }
 
     /** 画像だけを交換する。参照集合は変化しないため回収は不要。 */
-    @Synchronized fun swapImages(first: ProjectTable.Point, second: ProjectTable.Point, expected: ProjectTable): ProjectTable {
+    @Synchronized fun swapImages(selected: Set<ProjectTable.Point>, target: ProjectTable.Point, expected: ProjectTable): ProjectTable {
         val before = load()
         ensureSameContent(before, expected)
-        val updated = before.swapImages(first, second)
+        val updated = before.prepareSwap(selected, target).apply()
         save(updated)
         return updated.detached()
     }
@@ -196,18 +198,83 @@ internal class DesktopProjectRepository(private val root: Path, private val rend
         onBytesCopied: (Long) -> Unit = {}, isCancelled: () -> Boolean = { false },
         control: DesktopImportControl? = null, onThumbnailProgress: (DesktopRender.Progress) -> Unit = {},
         onCopyFinished: (Long) -> Unit = {}): ProjectTable {
+        val before = load()
+        before.insertImage(x, y, images.resolve("placement-validation").toString())
+        val settings = preferences?.defaultImageSettings() ?: ProjectTable.ImageSettings()
+        val image = stageImport(input, settings, maxBytes, onBytesCopied, isCancelled, control, onThumbnailProgress, onCopyFinished)
+        var committing = false
+        try {
+            val updated = before.insertImage(x, y, image.imageFile, settings).let { table ->
+                table.copy(cells = table.cells.map { if (it.imageFile == image.imageFile) image.copy(x = it.x, y = it.y) else it })
+            }
+            updated.validate()
+            control?.beginCommit()
+            committing = true
+            save(updated)
+            return updated.detached()
+        } finally {
+            if (!committing) discardStaged(image)
+        }
+    }
+
+    /** Sequentially prepare files; on interruption commit only the completed prefix. */
+    @Synchronized fun importDropped(paths: List<Path>, plan: TableDropPlacement, control: DesktopImportControl,
+        onBytesCopied: (Long) -> Unit = {}, onThumbnailProgress: (DesktopRender.Progress) -> Unit = {},
+        onCopyFinished: (Long) -> Unit = {}, onFileStarted: () -> Unit = {}): ProjectTable {
+        val before = load()
+        ensureSameContent(before, plan.source)
+        require(paths.size == plan.targets.size && before.revision < Long.MAX_VALUE)
+        val settings = preferences?.defaultImageSettings() ?: ProjectTable.ImageSettings()
+        val staged = mutableListOf<ProjectTable.Cell>()
+        var committing = false
+        try {
+            try {
+                for (path in paths) {
+                    control.checkCancelled()
+                    onFileStarted()
+                    require(Files.isRegularFile(path)) { "Dropped item is not a regular file" }
+                    Files.newInputStream(path).use { input ->
+                        staged += stageImport(input, settings, MAX_IMPORT_BYTES, onBytesCopied, { false }, control, onThumbnailProgress, onCopyFinished)
+                    }
+                }
+                control.beginCommit()
+            } catch (interrupted: DesktopImportCancelledException) {
+                // 中断済みのため追加の中止要求は受理されない。完成済み画像だけを確定する。
+                if (staged.isEmpty()) throw interrupted
+            }
+            val updated = plan.apply(staged).copy(output = before.output, pendingCellDefaults = before.pendingCellDefaults, revision = before.revision + 1)
+            updated.validate()
+            committing = true
+            save(updated)
+            cleanupUnreferenced(before, updated)
+            return updated.detached()
+        } finally {
+            if (!committing) staged.forEach(::discardStaged)
+        }
+    }
+
+    /** Remove only a managed copy which has not been committed. */
+    private fun discardStaged(image: ProjectTable.Cell) {
+        val path = Path.of(image.imageFile)
+        for (candidate in listOf(path.resolveSibling(path.fileName.toString() + ".thum"), path)) {
+            try { Files.deleteIfExists(candidate) }
+            catch (failure: IOException) { recordCleanupFailure(candidate, failure) }
+        }
+    }
+
+    /** Copy and generate a thumbnail without changing the persisted table. */
+    private fun stageImport(input: InputStream, imageSettings: ProjectTable.ImageSettings, maxBytes: Long,
+        onBytesCopied: (Long) -> Unit, isCancelled: () -> Boolean, control: DesktopImportControl?,
+        onThumbnailProgress: (DesktopRender.Progress) -> Unit, onCopyFinished: (Long) -> Unit): ProjectTable.Cell {
         require(maxBytes > 0)
         fun checkCancelled() {
             if (Thread.currentThread().isInterrupted || isCancelled()) throw DesktopImportCancelledException()
             control?.checkCancelled()
         }
-        val before = load()
-        val imageSettings = preferences?.defaultImageSettings() ?: ProjectTable.ImageSettings()
-        before.insertImage(x, y, images.resolve("placement-validation").toString())
         Files.createDirectories(images)
         val temp = Files.createTempFile(images, ".import-", ".tmp")
         var owned: Path? = null
-        var committing = false
+        var staged = false
         try {
             var count = 0L
             Files.newOutputStream(temp).use { out ->
@@ -245,7 +312,7 @@ internal class DesktopProjectRepository(private val root: Path, private val rend
             val snapshot = run {
                 val spec = buildJsonObject {
                     put("inFile", file.toString()); put("outFile", thumbnail.toString())
-                    put("maxWidth", 256); put("maxHeight", 256)
+                    put("maxPixels", preferences?.previewMaxPixels?.value?.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS)
                 }
                 checkCancelled()
                 val job = renderer.startThumbnailJson(spec.toString(), onThumbnailProgress)
@@ -261,20 +328,13 @@ internal class DesktopProjectRepository(private val root: Path, private val rend
             }
             val result = requireNotNull(snapshot.thumbnail)
             checkCancelled()
-            val updated = before.insertImage(x, y, file.toString(), imageSettings).let { table ->
-                table.copy(cells = table.cells.map { cell ->
-                    if (cell.imageFile == file.toString()) cell.copy(sourceSize = ProjectTable.SourceSize(result.sourceWidth, result.sourceHeight), warnings = snapshot.warnings.toList()) else cell
-                })
-            }
-            updated.validate()
-            // A failed commit may be ambiguous: keep the copy to protect a possibly referenced image.
-            control?.beginCommit()
-            committing = true
-            save(updated)
-            return updated.detached()
+            val cell = ProjectTable.Cell(0, 0, file.toString(), imageSettings,
+                ProjectTable.SourceSize(result.sourceWidth, result.sourceHeight), snapshot.warnings.toList())
+            staged = true
+            return cell
         } finally {
             Files.deleteIfExists(temp)
-            if (!committing && owned != null) {
+            if (!staged && owned != null) {
                 Files.deleteIfExists(owned.resolveSibling(owned.fileName.toString() + ".thum"))
                 Files.deleteIfExists(owned)
             }
@@ -356,7 +416,7 @@ internal class DesktopProjectRepository(private val root: Path, private val rend
                 val thumbnail = target.resolveSibling(target.fileName.toString() + ".thum")
                 val request = buildJsonObject {
                     put("inFile", target.toString()); put("outFile", thumbnail.toString())
-                    put("maxWidth", 256); put("maxHeight", 256)
+                    put("maxPixels", pref.previewMaxPixels.value.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS)
                 }
                 val result = renderer.startThumbnailJson(request.toString()).await()
                 if (result.exitCode != 0 || result.protocolError != null || result.thumbnail == null)

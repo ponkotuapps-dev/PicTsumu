@@ -61,6 +61,18 @@ class WindowProgressUiTest : FreeSpec({
                         overlay.assertDoesNotExist()
                         settingsTab.assertIsEnabled()
                     }
+                    // 複数の通知が一時的に重なっても保存→取込み→アーカイブの優先順を保つ。
+                    runOnIdle { state.updateBusyReason(BusyReason.IMPORTING_ARCHIVE); bytes = 1; saving = true }
+                    onAllNodesWithTag("window-progress-overlay").assertCountEquals(1)
+                    onNodeWithText(getString(Res.string.saving_image)).assertIsDisplayed()
+                    runOnIdle { saving = false }
+                    onAllNodesWithTag("window-progress-overlay").assertCountEquals(1)
+                    onNodeWithText(getString(Res.string.importing_image)).assertIsDisplayed()
+                    runOnIdle { bytes = null }
+                    onAllNodesWithTag("window-progress-overlay").assertCountEquals(1)
+                    onNodeWithText(getString(Res.string.importing_archive)).assertIsDisplayed()
+                    runOnIdle { state.clearBusyReason(BusyReason.IMPORTING_ARCHIVE) }
+                    overlay.assertDoesNotExist()
                     runOnIdle { cancels shouldBe 2 }
                     settingsTab.performClick()
                     runOnIdle { state.snapshot.value.screen shouldBe Screen.Settings }

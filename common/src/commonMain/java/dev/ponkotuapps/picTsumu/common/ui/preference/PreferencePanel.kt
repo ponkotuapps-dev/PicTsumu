@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +37,7 @@ import com.michaelflisar.composepreferences.core.scopes.PreferenceSectionScope
 import com.michaelflisar.composepreferences.core.styles.DefaultStyle
 import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
 import dev.ponkotuapps.picTsumu.common.ui.icon.PlayArrowIcon
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 
 /** 設定行の実際の利用可能幅を、内部のスピナーへ伝える。 */
 internal val LocalPreferencePanelWidth = compositionLocalOf { Dp.Infinity }
@@ -44,6 +46,7 @@ internal val LocalPreferencePanelWidth = compositionLocalOf { Dp.Infinity }
 @Composable
 internal fun PreferencePanel(
     modifier: Modifier = Modifier.fillMaxWidth(),
+    backgroundColor: Color = appColors().bgMain,
     content: @Composable PreferenceGroupScope.() -> Unit,
 ) {
     // ComposePreferences 3.0.0 uses labelMedium for trailing values.
@@ -61,10 +64,10 @@ internal fun PreferencePanel(
                         maxLinesValue = Int.MAX_VALUE,
                         animationSpec = null,
                         style = DefaultStyle.create(
-                            backgroundColor = MaterialTheme.colorScheme.surface,
-                            foregroundColor = MaterialTheme.colorScheme.onSurface,
-                            sectionBackgroundColor = MaterialTheme.colorScheme.surface,
-                            sectionForegroundColor = MaterialTheme.colorScheme.onSurface,
+                            backgroundColor = backgroundColor,
+                            foregroundColor = appColors().fgMain,
+                            sectionBackgroundColor = backgroundColor,
+                            sectionForegroundColor = appColors().fgMain,
                             innerPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                             outerPadding = PaddingValues(0.dp),
                             titleTextStyle = MaterialTheme.typography.bodyLarge,
@@ -91,7 +94,7 @@ internal fun PreferenceTab(
     ) {
         PreferencePanel(
             Modifier.widthIn(max = 500.dp).fillMaxWidth().testTag(contentTag).padding(16.dp),
-            content,
+            content = content,
         )
     }
 }

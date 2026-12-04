@@ -2,8 +2,6 @@ package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.geometry.Size
@@ -13,12 +11,17 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.AppVersion
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppLanguage
-import dev.ponkotuapps.picTsumu.common.pref.AppTheme
+import dev.ponkotuapps.picTsumu.common.pref.AppTheme as AppThemePreference
 import dev.ponkotuapps.picTsumu.common.pref.DesktopUiScale
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.settings.DesktopAppearanceSettings
 import dev.ponkotuapps.picTsumu.common.ui.settings.SettingsScreen
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
+import dev.ponkotuapps.picTsumu.common.ui.theme.materialColorScheme
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.resources.getString
@@ -37,7 +40,7 @@ class SettingsSectionsUiTest : FreeSpec({
         val stats = getString(Res.string.pref_usage_statistics)
         for (size in listOf(Size(800f, 1200f), Size(320f, 480f))) {
             pref.language.set(AppLanguage.System)
-            pref.theme.set(AppTheme.System)
+            pref.theme.set(AppThemePreference.System)
             pref.desktopUiScale.set(DesktopUiScale.entries.first { it.percent == null })
             var oss = 0
             var history = 0
@@ -73,7 +76,10 @@ class SettingsSectionsUiTest : FreeSpec({
                 runOnIdle { pref.desktopUiScale.value.percent shouldBe 200 }
                 onNodeWithText(labels[3]).performScrollTo().performClick()
                 onNode(hasText(getString(Res.string.pref_theme_dark)) and hasAnyAncestor(isPopup())).performClick()
-                runOnIdle { pref.theme.value shouldBe AppTheme.Dark }
+                runOnIdle { pref.theme.value shouldBe AppThemePreference.Dark }
+                onNodeWithText(labels[3]).performScrollTo().performClick()
+                onNode(hasText(getString(Res.string.pref_theme_chic)) and hasAnyAncestor(isPopup())).performClick()
+                runOnIdle { pref.theme.value shouldBe AppThemePreference.Chic }
                 onNodeWithText(version).performScrollTo().assertIsDisplayed()
                 onNodeWithText(labels[0]).performScrollTo().performClick()
                 onNodeWithText(labels[6]).performScrollTo().performClick()
@@ -110,19 +116,29 @@ class SettingsSectionsUiTest : FreeSpec({
                 }
             }
             val row = onNodeWithText(getString(Res.string.pref_preview_max_pixels)).performScrollTo()
-            onNodeWithText("16Mi", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithText("1.5M", useUnmergedTree = true).assertIsDisplayed()
             row.performClick()
-            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("16777217")
-            onNode(hasText(getString(Res.string.ok)) and hasAnyAncestor(isDialog())).performClick()
-            onNodeWithText("16777217", useUnmergedTree = true).assertIsDisplayed()
-            runOnIdle { pref.previewMaxPixels.value shouldBe 16_777_217L }
+            val input = onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+            val ok = onNode(hasText(getString(Res.string.ok)) and hasAnyAncestor(isDialog()))
+            input.performTextReplacement("16777217")
+            ok.assertIsNotEnabled()
+            input.performTextReplacement("16777215")
+            ok.assertIsEnabled().performClick()
+            onNodeWithText("16777215", useUnmergedTree = true).assertIsDisplayed()
+            runOnIdle { pref.previewMaxPixels.value shouldBe 16_777_215L }
+            row.performClick()
+            input.performTextReplacement("16777216")
+            ok.assertIsEnabled().performClick()
+            onNodeWithText("16Mi", useUnmergedTree = true).assertIsDisplayed()
+            runOnIdle { pref.previewMaxPixels.value shouldBe 16_777_216L }
         }
     }
     "情報行と操作行はライト・ダークで同じ背景を持ち、操作ボタンに先頭アイコン、更新行にインラインアイコンがある" {
-        for (scheme in listOf(lightColorScheme(), darkColorScheme())) {
+        for (colors in listOf(AppColorsLight, AppColorsDark, AppColorsChic)) {
+            val scheme = colors.materialColorScheme()
             runSkikoComposeUiTest(size = Size(800f, 900f)) {
                 setContent {
-                    MaterialTheme(colorScheme = scheme) {
+                    AppTheme(colors) {
                         SettingsScreen(null, enabled = true, onFailureHistory = {}, temporaryWorkBytes = 1234,
                             onRefreshTemporaryWork = {}, onClearTemporaryWork = {},
                             platformSettings = {}, appearanceSettings = {}, onOssInfo = {})

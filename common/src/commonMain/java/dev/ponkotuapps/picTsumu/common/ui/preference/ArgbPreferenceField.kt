@@ -22,6 +22,8 @@ import codes.side.colorpicker.foundation.ProvideColorPickerStrings
 import codes.side.color.ColorChannel
 import codes.side.colorpicker.material3.ColorSwatch
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColors
 import org.jetbrains.compose.resources.stringResource
 
 private val pickerSpaces = listOf(Srgb, Okhsl, Oklch, Hsv, Cmyk)
@@ -39,7 +41,7 @@ internal fun ArgbPreferenceField(
     modifier: Modifier = Modifier.fillMaxWidth(), validate: Boolean = true,
 ) {
     val parsed = parseArgb(draft)
-    val color = parsed ?: Color.Transparent
+    val color = parsed ?: appColors().transparent
     var picking by remember { mutableStateOf(false) }
     Column(modifier) {
         // 狭い画面でも操作ボタンを切り詰めず、必要なときだけ見出しと操作を折り返す。
@@ -59,7 +61,7 @@ internal fun ArgbPreferenceField(
             }
         }
         if (validate && parsed == null) {
-            Text(stringResource(Res.string.cell_color_invalid), color = MaterialTheme.colorScheme.error)
+            Text(stringResource(Res.string.cell_color_invalid), color = appColors().fgError)
         }
     }
     if (picking && enabled) {

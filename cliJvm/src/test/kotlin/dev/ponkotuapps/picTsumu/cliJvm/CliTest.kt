@@ -32,6 +32,25 @@ class CliTest : FreeSpec({
         shouldThrowAny { runCli(command) }
         parseArgs(arrayOf("--inDir", "missing", "invalid.ext")).optOut shouldBe false
     }
+    "プロファイラーの引数はシェルを経由せず、他のファイルを上書きしない" {
+        val root = Files.createTempDirectory("pictsumu-profile-test-")
+        try {
+            val out = root.resolve("preview.webp")
+            val result = root.resolve("callgrind profile.out")
+            val args = listOf("renderer path", "render", "request path")
+            RendererProfile.fromOptions(null, null, out, null, null) shouldBe null
+            RendererProfile.fromOptions("callgrind", result.toString(), out, null, null)!!.wrap(args) shouldBe
+                listOf("valgrind", "--tool=callgrind", "--callgrind-out-file=$result") + args
+            RendererProfile.fromOptions("perf", result.toString(), out, null, null)!!.wrap(args) shouldBe
+                listOf("perf", "record", "--call-graph", "dwarf", "-o", result.toString(), "--") + args
+            shouldThrowAny { RendererProfile.fromOptions("callgrind", null, out, null, null) }
+            shouldThrowAny { RendererProfile.fromOptions("callgrind", out.toString(), out, null, null) }
+            shouldThrowAny { RendererProfile.fromOptions("callgrind", result.toString(), out, root, null) }
+            Files.writeString(result, "old")
+            shouldThrowAny { RendererProfile.fromOptions("callgrind", result.toString(), out, null, null) }
+            Files.readString(result) shouldBe "old"
+        } finally { root.toFile().deleteRecursively() }
+    }
     "ZIP とディレクトリから同じ PNG を作り入力を保持する" {
         val root = Files.createTempDirectory("pictsumu-cli-test-").toFile()
         try {
@@ -64,6 +83,19 @@ class CliTest : FreeSpec({
             val webp = root.resolve("output.webp")
             runArgs(arrayOf("--inDir", dir.path, "--quality", "73", jpeg.path))
             runArgs(arrayOf("--inZip", zip.path, "--quality", "80", webp.path))
+            val preview = root.resolve("preview.webp")
+            runArgs(arrayOf("--inZip", zip.path, "--previewWidth", "3840", "--previewHeight", "2160", "--previewMaxPixels", "1", preview.path))
+            // VP8キーフレームの寸法を確認する。
+            val bytes = preview.readBytes()
+            val chunk = bytes.toString(Charsets.ISO_8859_1).indexOf("VP8 ")
+            check(chunk >= 0)
+            val w = (bytes[chunk + 14].toInt() and 255) or ((bytes[chunk + 15].toInt() and 63) shl 8)
+            val h = (bytes[chunk + 16].toInt() and 255) or ((bytes[chunk + 17].toInt() and 63) shl 8)
+            w shouldBe 1
+            h shouldBe 1
+            shouldThrowAny { runArgs(arrayOf("--inZip", zip.path, "--previewWidth", "1", preview.path)) }
+            shouldThrowAny { runArgs(arrayOf("--inZip", zip.path, "--previewWidth", "1", "--previewHeight", "1", "--quality", "90", preview.path)) }
+            shouldThrowAny { runArgs(arrayOf("--inZip", zip.path, "--previewWidth", "7680", "--previewHeight", "4320", "--previewMaxPixels", "16777217", preview.path)) }
             jpeg.readBytes().take(2) shouldBe listOf(0xff.toByte(), 0xd8.toByte())
             webp.readBytes().slice(8..11).toByteArray().toString(Charsets.US_ASCII) shouldBe "WEBP"
             shouldThrowAny { runArgs(arrayOf("--inDir", dir.path, dir.resolve("modified.png").path)) }

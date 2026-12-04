@@ -1,4 +1,4 @@
-/* Decode the non-interlaced stress-test PNG to PPM using one row of memory. */
+/* Decode a non-interlaced stress-test PNG to PPM or RGBA using one row of memory. */
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,8 @@
 
 int main(int argc, char **argv) {
     int opaque = argc == 3 && !strcmp(argv[2], "--opaque");
-    if (argc != 2 && !opaque) return 2;
+    int rgba = argc == 3 && !strcmp(argv[2], "--rgba");
+    if (argc != 2 && !opaque && !rgba) return 2;
 #ifdef _WIN32
     if (_setmode(_fileno(stdout), _O_BINARY) < 0) { perror("_setmode"); return 1; }
 #endif
@@ -31,13 +32,14 @@ int main(int argc, char **argv) {
         fprintf(stderr, "unsupported PNG format for stress-test verification\n"); goto done;
     }
     int check_alpha = opaque && color == PNG_COLOR_TYPE_RGBA;
-    if (color == PNG_COLOR_TYPE_RGBA && !check_alpha) png_set_strip_alpha(png);
+    if (rgba && color != PNG_COLOR_TYPE_RGBA) goto done;
+    if (color == PNG_COLOR_TYPE_RGBA && !check_alpha && !rgba) png_set_strip_alpha(png);
     png_read_update_info(png, info);
     size_t row_bytes = png_get_rowbytes(png, info);
-    if (row_bytes != (size_t)width * (check_alpha ? 4 : 3)) goto done;
+    if (row_bytes != (size_t)width * (check_alpha || rgba ? 4 : 3)) goto done;
     row = malloc(row_bytes);
     if (!row) goto done;
-    if (printf("P6\n%u %u\n255\n", width, height) < 0) goto done;
+    if (printf(rgba ? "RGBA8\n%u %u\n" : "P6\n%u %u\n255\n", width, height) < 0) goto done;
     for (png_uint_32 y = 0; y < height; ++y) {
         png_read_row(png, row, NULL);
         if (check_alpha) {
@@ -47,7 +49,7 @@ int main(int argc, char **argv) {
                 memmove(row + dst, row + src, 3);
             }
         }
-        size_t rgb_bytes = (size_t)width * 3;
+        size_t rgb_bytes = (size_t)width * (rgba ? 4 : 3);
         if (fwrite(row, 1, rgb_bytes, stdout) != rgb_bytes) goto done;
     }
     png_read_end(png, info);

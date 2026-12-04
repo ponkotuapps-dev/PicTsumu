@@ -70,8 +70,15 @@ int pictsumu_jpeg_encoder_row(struct jpeg_output *out, const unsigned char *rgba
     if (setjmp(out->jump)) return 1;
     for (unsigned x = 0; x < out->width; ++x) {
         unsigned a = rgba[4*x+3];
-        for (unsigned c = 0; c < 3; ++c)
-            out->rgb[3*x+c] = (unsigned char)((rgba[4*x+c] * a + out->background[c] * (255-a) + 127) / 255);
+        // Opaque and transparent pixels need no background interpolation.
+        if (a == 255) {
+            for (unsigned c = 0; c < 3; ++c) out->rgb[3*x+c] = rgba[4*x+c];
+        } else if (a == 0) {
+            for (unsigned c = 0; c < 3; ++c) out->rgb[3*x+c] = out->background[c];
+        } else {
+            for (unsigned c = 0; c < 3; ++c)
+                out->rgb[3*x+c] = (unsigned char)((rgba[4*x+c] * a + out->background[c] * (255-a) + 127) / 255);
+        }
     }
     JSAMPROW row = out->rgb;
     return jpeg_write_scanlines(&out->encoder, &row, 1) != 1;

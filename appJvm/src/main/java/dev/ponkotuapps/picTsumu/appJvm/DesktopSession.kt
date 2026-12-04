@@ -10,6 +10,7 @@ class DesktopSession(
 ) : AutoCloseable {
 
     data class State(val table: ProjectTable, val processing: Boolean, val render: DesktopRender.Snapshot?)
+
     private val lock = Any()
     private var table = initial.detached().also { it.validate() }
     private var current: DesktopRender.Job? = null

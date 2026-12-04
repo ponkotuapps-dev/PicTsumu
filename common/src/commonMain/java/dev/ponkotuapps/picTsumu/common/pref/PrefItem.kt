@@ -129,9 +129,19 @@ class PrefItemLong(
     override val defaultValue: Long,
     override val titleId: StringResource,
     override val descId: StringResource?,
+    private val range: LongRange? = null,
 ) : PrefItem<Long>() {
-    override fun encode(src: Long) = src.toString()
-    override fun decode(src: String?) = src?.toLongOrNull() ?: defaultValue
+    override fun encode(src: Long): String {
+        require(range == null || src in range) { "Preference $key is outside its valid range" }
+        return src.toString()
+    }
+
+    override fun decode(src: String?): Long {
+        val value = src?.toLongOrNull() ?: defaultValue
+        val bounds = range ?: return value
+        // 旧バージョンで許容されていた上限超過値は有効最大値として復元する。
+        return if (value < bounds.first) defaultValue else value.coerceAtMost(bounds.last)
+    }
 }
 
 /**
@@ -433,7 +443,8 @@ fun PrefStore.longPref(
     defaultValue: Long = 0L,
     titleId: StringResource,
     descId: StringResource? = null,
-) = PrefItemLong(this, key, defaultValue, titleId, descId)
+    range: LongRange? = null,
+) = PrefItemLong(this, key, defaultValue, titleId, descId, range)
 
 fun PrefStore.nullableLongPref(
     key: String,

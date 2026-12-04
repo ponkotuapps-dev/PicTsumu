@@ -46,8 +46,12 @@
     <string name="move_image_below">Move below, column %1$s</string>
     <string name="move_image_left">Move left, row %1$s</string>
     <string name="move_image_right">Move right, row %1$s</string>
+    <string name="swap_image_above">Exchange above, column %1$s</string>
+    <string name="swap_image_below">Exchange below, column %1$s</string>
+    <string name="swap_image_left">Exchange left, row %1$s</string>
+    <string name="swap_image_right">Exchange right, row %1$s</string>
     <string name="move_here">Move here</string>
-    <string name="choose_move_target">Select target</string>
+    <string name="choose_move_target">Select top-left of destination</string>
     <string name="move_overwrite_confirmation">Images at the destination will be removed from the table. Move anyway?</string>
     <string name="move_invalid">The selection cannot be moved there. Check the table boundary and merged cells.</string>
     <string name="move_failed">Could not move cells</string>
@@ -69,7 +73,7 @@
     <string name="output_folder_invalid">Enter a relative folder path without empty, . or .. components.</string>
     <string name="save_permission_denied">Permission is required to save. You can change it in app settings, then press Save again.</string>
     <string name="open_settings">Open settings</string>
-    <string name="failure_history">Save failure history</string>
+    <string name="failure_history">Failure History</string>
     <string name="cleanup_deferred">Some unused images are still in use by another process. They will be removed when it finishes.</string>
     <string name="failure_history_empty">There are no saved failures.</string>
     <string name="failure_history_error">Could not load failure history: %1$s</string>
@@ -85,7 +89,14 @@
     <string name="shared_image_invalid">The shared image could not be opened.</string>
     <string name="shared_image_busy">Finish the current operation or shared image before sharing another image.</string>
     <string name="drop_copy_required">Hold Ctrl while dropping to copy the image.</string>
-    <string name="drop_single_image_required">Drop one image file at a time.</string>
+    <string name="drop_files_required">Drop 1 to 1000 image files.</string>
+    <string name="drop_unmerge_confirm">Merged cells in the destination will be unmerged. Continue?</string>
+    <string name="drop_destination_invalid">Invalid image placement</string>
+    <string name="drop_wrap_title">Add multiple images: wrap columns</string>
+    <string name="drop_wrap_columns">Wrap columns</string>
+    <string name="drop_wrap_result">%1$s images: %2$s columns × %3$s rows</string>
+    <string name="drop_wrap_invalid">Enter a number from 1 to %1$s.</string>
+    <string name="drop_overwrite_confirm">Replace %1$s existing images. Continue?</string>
     <string name="drop_transfer_failed">Could not read the dropped file. Try again.</string>
     <string name="processing_postprocess">Post-processing…</string>
     <string name="processing_progress">Processing %1$s / %2$s</string>
@@ -104,6 +115,7 @@
     <string name="bulk_cell_settings">Edit selected cells</string>
     <string name="bulk_cell_settings_desc">Only checked settings change for the %1$s selected images.</string>
     <string name="edit_cell_defaults">Edit defaults for new images</string>
+    <string name="cell_defaults_title">Defaults for new images</string>
     <string name="cell_defaults_confirmation">Apply changed settings to the %1$s images already in the table? Any individual values for these settings will be replaced.</string>
     <string name="apply_to_existing">Apply to existing images</string>
     <string name="defaults_only">Change defaults only</string>
@@ -206,6 +218,9 @@
     <string name="copy_saved_file">Copy file</string>
     <string name="saved_file_copied">File copied. Paste it into another app to share.</string>
     <string name="copy_saved_file_failed">Could not copy the saved file: %1$s</string>
+    <string name="copy_saved_file_path">Copy file path</string>
+    <string name="saved_file_path_copied">File path copied.</string>
+    <string name="copy_saved_file_path_failed">Could not copy the saved file path: %1$s</string>
     <string name="share_saved_image_failed">Could not share the saved image: %1$s</string>
     <string name="open_saved_image_failed">Could not open the saved image: %1$s</string>
     <string name="save_failed">Could not save</string>
@@ -253,6 +268,7 @@
     <string name="pref_language_japanese">日本語</string>
     <string name="pref_theme_light">Light</string>
     <string name="pref_theme_dark">Dark</string>
+    <string name="pref_theme_chic">Chic</string>
     <string name="pref_limit_none">No limit</string>
     <string name="pref_limit_long_within">Long edge within</string>
     <string name="pref_limit_long_fixed">Long edge fixed</string>
@@ -280,8 +296,12 @@
     <string name="oss_load_failed">Could not load open-source information.</string>
     <string name="oss_no_license">License information unavailable</string>
     <string name="pref_preview_max_pixels">Preview pixel limit</string>
-    <string name="pref_preview_max_pixels_desc">Maximum pixel count of the generated preview image.</string>
+    <string name="preview_pixel_limit_invalid">Enter an integer from 1 to %1$s.</string>
+    <string name="pref_preview_max_pixels_desc">Maximum pixel count of generated previews and thumbnails. Default: 1.5 MP. Maximum: 16 Mi pixels (4096 × 4096).</string>
     <string name="swap">Exchange</string>
     <string name="swap_here">Exchange image here</string>
     <string name="swap_failed">Could not exchange images</string>
+    <string name="pref_drag_control">Table drag mode</string>
+    <string name="drag_control_pan">Pan (drag to scroll)</string>
+    <string name="drag_control_rect">Rectangle selection</string>
 </resources>

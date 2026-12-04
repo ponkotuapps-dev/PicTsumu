@@ -417,3 +417,53 @@ fn filtered_rows_are_scoped_to_input_identity() {
         assert!(sampler.filtered.tags.len() <= MAX_ROW_CACHE_ROWS);
     }
 }
+
+/// 同時描画する複数画像の係数と処理済み行を保ち、単一サンプラーより範囲読出しを削減する。
+#[test]
+fn sampler_pool_reuses_rows_across_interleaved_images() {
+    let mut pool = RowSamplerPool::default();
+    let mut single = RowSampler::default();
+    let mut pooled = [TestImage::new(41, 33, 0), TestImage::new(37, 31, 2)];
+    let mut uncached = [TestImage::new(41, 33, 0), TestImage::new(37, 31, 2)];
+    let bounds = [(0.0, 0.0, 20.0, 16.0), (20.0, 0.0, 39.0, 16.0)];
+    for y in 0..16 {
+        for (id, (x, right)) in [(0, 20), (20, 39)].into_iter().enumerate() {
+            let mut actual = Vec::new();
+            pool.select(id)
+                .sample_row(&mut pooled[id], bounds[id], x..right, y, None, |_, p| {
+                    actual.push(p)
+                })
+                .unwrap();
+            let mut expected = Vec::new();
+            single.select_source(id);
+            single
+                .sample_row(&mut uncached[id], bounds[id], x..right, y, None, |_, p| {
+                    expected.push(p)
+                })
+                .unwrap();
+            assert_eq!(actual, expected);
+        }
+    }
+    assert!(
+        pooled.iter().map(|s| s.reads).sum::<u64>() < uncached.iter().map(|s| s.reads).sum::<u64>()
+    );
+    // 新しい画像が多数あっても固定上限で古いキャッシュが追い出される。
+    for id in 2..MAX_RENDER_SAMPLERS + 2 {
+        pool.select(id);
+    }
+    assert_eq!(pool.entries.len(), MAX_RENDER_SAMPLERS);
+    assert!(!pool.entries.iter().any(|entry| entry.0 == 0));
+    let mut actual = Vec::new();
+    let mut new_image = TestImage::new(41, 33, 1);
+    pool.select(0)
+        .sample_row(&mut new_image, bounds[0], 0..20, 3, None, |_, p| {
+            actual.push(p)
+        })
+        .unwrap();
+    for x in 0..20 {
+        assert_eq!(
+            actual[x as usize],
+            scalar_reference(&mut new_image, bounds[0], x, 3, None).unwrap()
+        );
+    }
+}

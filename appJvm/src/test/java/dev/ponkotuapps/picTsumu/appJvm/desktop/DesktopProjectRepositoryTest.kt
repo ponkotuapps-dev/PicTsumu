@@ -188,11 +188,39 @@ class DesktopProjectRepositoryTest : FreeSpec({
                 val b = ProjectTable.Cell(1, 0, second.toString(), ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4)))
                 val initial = ProjectTable(0, 2, 1, listOf(a, b), emptyList())
                 repository.save(initial)
-                val swapped = repository.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0), initial)
+                val swapped = repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
                 swapped.cells shouldBe listOf(a.copy(imageFile = b.imageFile), b.copy(imageFile = a.imageFile))
                 repository.load() shouldBe swapped
                 listOf(first, second, thumbnail).all(Files::exists) shouldBe true
-                shouldThrow<IllegalStateException> { repository.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0), initial) }
+                shouldThrow<IllegalStateException> { repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial) }
+            }
+        } finally { root.toFile().deleteRecursively() }
+    }
+    "range image exchange persists atomically without removing managed files" {
+        val root = Files.createTempDirectory("pictsumu-range-swap-")
+        try {
+            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+                val repository = DesktopProjectRepository(root, renderer)
+                val images = Files.createDirectory(root.resolve("images"))
+                val files = List(4) { i -> Files.writeString(images.resolve("image-$i"), "image $i") }
+                val thumbnails = files.map { Files.writeString(it.resolveSibling(it.fileName.toString() + ".thum"), "thumbnail") }
+                val cells = files.mapIndexed { i, file -> ProjectTable.Cell(i, 0, file.toString(),
+                    ProjectTable.ImageSettings(backgroundArgb = i.toLong())) }
+                val initial = ProjectTable(0, 4, 1, cells, emptyList())
+                repository.save(initial)
+                val selected = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
+                val swapped = repository.swapImages(selected, ProjectTable.Point(2, 0), initial)
+                swapped.cells shouldBe cells.mapIndexed { i, c -> c.copy(imageFile = cells[i xor 2].imageFile) }
+                repository.load() shouldBe swapped
+                (files + thumbnails).all(Files::exists) shouldBe true
+                files.map(Files::readString) shouldBe List(4) { "image $it" }
+                shouldThrow<IllegalStateException> { repository.swapImages(selected, ProjectTable.Point(2, 0), initial) }
+                val expanded = repository.swapImages(selected, ProjectTable.Point(3, 0), swapped)
+                expanded.columns shouldBe 5
+                expanded.cells.associate { it.x to it.imageFile } shouldBe mapOf(
+                    0 to cells[1].imageFile, 2 to cells[0].imageFile, 3 to cells[2].imageFile, 4 to cells[3].imageFile)
+                repository.load() shouldBe expanded
+                (files + thumbnails).all(Files::exists) shouldBe true
             }
         } finally { root.toFile().deleteRecursively() }
     }

@@ -9,14 +9,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.WindowState
+import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.room.Room
+import dev.ponkotuapps.picTsumu.common.model.MAX_THUMBNAIL_EDGE
+import dev.ponkotuapps.picTsumu.common.model.MAX_THUMBNAIL_FILE_BYTES
 import dev.ponkotuapps.picTsumu.common.AppVersion
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.db.TelemetryDatabase
@@ -24,11 +34,15 @@ import dev.ponkotuapps.picTsumu.common.db.buildFailureDatabase
 import dev.ponkotuapps.picTsumu.common.db.buildTelemetryDatabase
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreFactory
+import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.pref.appPref
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.archive_exported
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
 import dev.ponkotuapps.picTsumu.common.resources.choose_output_folder
+import dev.ponkotuapps.picTsumu.common.resources.copy_saved_file
+import dev.ponkotuapps.picTsumu.common.resources.copy_saved_file_path
+import dev.ponkotuapps.picTsumu.common.resources.open_saved_image
 import dev.ponkotuapps.picTsumu.common.resources.image_file_filter
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.Telemetry
@@ -41,10 +55,16 @@ import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.ProjectLoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.ui.dialog.ShutdownDialog
+import dev.ponkotuapps.picTsumu.common.ui.dialog.SavedImageActionButton
+import dev.ponkotuapps.picTsumu.common.ui.dialog.BatchDropDialogs
 import dev.ponkotuapps.picTsumu.common.util.DispatcherProvider
 import dev.ponkotuapps.picTsumu.common.util.DispatcherProviderImpl
 import dev.ponkotuapps.picTsumu.common.util.koin
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
+import dev.ponkotuapps.picTsumu.common.ui.theme.selectedAppColors
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.startKoin
@@ -56,6 +76,7 @@ import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
 import kotlin.system.exitProcess
+import kotlin.math.roundToInt
 
 private val lifecycleLog = LogTag("DesktopLifecycle")
 
@@ -109,14 +130,18 @@ internal fun defaultRendererExecutable(workingDirectory: Path, executable: Strin
         ?: current.resolve("renderer").resolve("target").resolve("debug").resolve(executable)
 }
 
-private fun loadThumbnail(imageFile: String): ImageBitmap? {
+internal fun loadThumbnail(imageFile: String): ImageBitmap? {
     val path = Path.of("$imageFile.thum")
     if (!Files.isRegularFile(path)) return null
-    if (Files.size(path) !in 1..8L * 1024 * 1024) throw java.io.IOException("Invalid thumbnail size: $path")
-    val bytes = Files.newInputStream(path).use { it.readNBytes(8 * 1024 * 1024 + 1) }
-    if (bytes.size > 8 * 1024 * 1024) throw java.io.IOException("Thumbnail too large: $path")
+    val size = Files.size(path)
+    if (size !in 1..MAX_THUMBNAIL_FILE_BYTES) throw java.io.IOException("Invalid thumbnail size: $path")
+    val bytes = Files.newInputStream(path).use { it.readNBytes(size.toInt() + 1) }
+    if (bytes.size.toLong() != size) throw java.io.IOException("Thumbnail size changed: $path")
     val image = org.jetbrains.skia.Image.makeFromEncoded(bytes)
-    if (image.width !in 1..256 || image.height !in 1..256) throw java.io.IOException("Invalid thumbnail dimensions: $path")
+    if (image.width !in 1..MAX_THUMBNAIL_EDGE || image.height !in 1..MAX_THUMBNAIL_EDGE) {
+        image.close()
+        throw java.io.IOException("Invalid thumbnail dimensions: $path")
+    }
     return image.toComposeImageBitmap()
 }
 
@@ -138,15 +163,51 @@ internal fun desktopPrefModule(root: Path, printer: LogTag.Printer = JvmLogPrint
     single<DispatcherProvider> { DispatcherProviderImpl() }
 }
 
+/** 確定した論理座標を取得する。PlatformDefaultなどの未確定位置は記録しない。 */
+private fun WindowState.desktopBounds(): DesktopWindowBounds? {
+    if (!position.isSpecified || !size.isSpecified) return null
+    val values = listOf(position.x.value, position.y.value, size.width.value, size.height.value)
+    if (values.any { !it.isFinite() }) return null
+    return DesktopWindowBounds(values[0].roundToInt(), values[1].roundToInt(), values[2].roundToInt(), values[3].roundToInt())
+}
+
 /** 言語変更時にウィンドウ・コントローラーを保持し、内部のComposeコンテンツを新しいロケールで再構成する。 */
+@OptIn(FlowPreview::class)
 @Composable
 private fun ApplicationScope.LocalizedWindow(
     systemLocale: Locale,
+    windowPreferences: DesktopWindowPreferences,
     onCloseRequest: () -> Unit,
     title: String,
     content: @Composable FrameWindowScope.() -> Unit,
 ) {
-    Window(onCloseRequest = onCloseRequest, title = title) {
+    val initial = remember { windowPreferences.geometry }
+    val windowState = rememberWindowState(
+        position = WindowPosition(initial.bounds.x.dp, initial.bounds.y.dp),
+        size = DpSize(initial.bounds.width.dp, initial.bounds.height.dp),
+        placement = if (initial.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
+    )
+    fun recordWindow() {
+        runCatching { windowPreferences.record(windowState.desktopBounds(), windowState.placement, windowState.isMinimized) }
+            .onFailure { lifecycleLog.e(it, "Window preferences could not be updated") }
+    }
+    LaunchedEffect(windowState) {
+        // ドラッグ中のイベントをすべてディスクへ書かず、位置・サイズ確定後に記録する。
+        snapshotFlow { Triple(windowState.desktopBounds(), windowState.placement, windowState.isMinimized) }
+            .debounce(250)
+            .collect { (bounds, placement, minimized) ->
+                runCatching { windowPreferences.record(bounds, placement, minimized) }
+                    .onFailure { lifecycleLog.e(it, "Window preferences could not be updated") }
+            }
+    }
+    Window(
+        state = windowState,
+        onCloseRequest = {
+            recordWindow()
+            onCloseRequest()
+        },
+        title = title,
+    ) {
         DisposableEffect(Unit) {
             lifecycleLog.i("Window composed")
             onDispose { lifecycleLog.i("Window composition disposed") }
@@ -210,6 +271,10 @@ fun main(args: Array<String>) {
     }
     lifecycleLog.i("Startup: Koin initialized; loading locale preference")
     Locale.setDefault(appPref.language.value.desktopLocale(systemLocale))
+    val windowStore = runCatching { koin.get<PrefStoreFactory>().prefStore(DesktopWindowPreferences.STORE_NAME) }
+        .onFailure { lifecycleLog.e(it, "Window preferences could not be loaded") }
+        .getOrElse { PrefStoreMock() }
+    val windowPreferences = DesktopWindowPreferences(windowStore, desktopWorkAreas())
     lifecycleLog.i("Startup: locale applied; initializing telemetry")
     // Start the sender and restore a saved uncaught exception even if no new event is logged.
     runCatching { koin.get<Telemetry>() }
@@ -236,7 +301,7 @@ fun main(args: Array<String>) {
                 ).also { lifecycleLog.i("Startup: DesktopController initialized") }
             }
             LaunchedEffect(controller) { controller.load() }
-            LocalizedWindow(systemLocale, onCloseRequest = { controller.close(::exitApplication) }, title = "PicTsumu") {
+            LocalizedWindow(systemLocale, windowPreferences, onCloseRequest = { controller.close(::exitApplication) }, title = "PicTsumu") {
                 val outputDirectoryName by appPref.desktopOutputFolder.flow.collectAsState(appPref.desktopOutputFolder.value)
                 val outputDirectory =
                     remember(outputDirectoryName) { outputDirectoryName?.let { runCatching { Path.of(it) }.getOrNull() } }
@@ -250,15 +315,17 @@ fun main(args: Array<String>) {
                 val archiveState by controller.uiState.archive.collectAsState()
                 val state =
                     controller.uiState.takeIf { editorSnapshot.loadStatus == dev.ponkotuapps.picTsumu.common.ui.LoadStatus.READY }
+                val colors = selectedAppColors(appPref)
                 when {
-                    editorSnapshot.loadStatus == dev.ponkotuapps.picTsumu.common.ui.LoadStatus.FAILED -> ProjectLoadStatus(
-                        failed = true,
-                    )
+                    editorSnapshot.loadStatus == dev.ponkotuapps.picTsumu.common.ui.LoadStatus.FAILED -> AppTheme(colors) {
+                        ProjectLoadStatus(failed = true)
+                    }
 
-                    state == null -> ProjectLoadStatus(failed = false)
+                    state == null -> AppTheme(colors) { ProjectLoadStatus(failed = false) }
                     else -> PicTsumuApp(
                         state = state,
                         preferences = appPref,
+                        colors = colors,
                         previewScreenSize = window.graphicsConfiguration.device.displayMode.let { IntSize(it.width, it.height) },
                         appearanceSettings = { enabled -> DesktopAppearanceSettings(appPref, enabled) },
                         loadOssInfo = {
@@ -327,16 +394,28 @@ fun main(args: Array<String>) {
                         onDismissArchive = controller::dismissArchive,
                         archiveMessage = archiveState.message?.let { stringResource(Res.string.archive_exported, it) },
                         onDismissArchiveMessage = { controller.uiState.archive.update { it.copy(message = null) } },
+                        platformDialogs = {
+                            val pendingDrop = controller.pendingDrop
+                            BatchDropDialogs(
+                                imageCount = pendingDrop?.takeIf { it.plan == null }?.paths?.size,
+                                overwrittenCount = pendingDrop?.plan?.overwrittenCount,
+                                confirmUnmerge = pendingDrop?.requiresUnmergeConfirmation == true,
+                                onColumns = controller::chooseDropColumns,
+                                onConfirmUnmerge = controller::confirmDropUnmerge,
+                                onConfirm = controller::confirmDropReplacement,
+                                onDismiss = controller::dismissDrop,
+                            )
+                        },
                         onImageDropTarget = { x, y, color ->
                             rememberImageDropTarget(
                                 x,
                                 y,
                                 color,
-                                controller::importImage,
+                                controller::requestDrop,
                                 controller::rejectDrop,
                             )
                         },
-                        canChooseImage = !editorSnapshot.isBusy,
+                        canChooseImage = !editorSnapshot.isBusy && controller.pendingDrop == null,
                         onRemoveImage = controller::removeImage,
                         onRemoveSelectedImages = controller::removeSelectedImages,
                         onResetTable = controller::resetTable,
@@ -388,11 +467,16 @@ fun main(args: Array<String>) {
                         failureHistoryAvailable = saveState is SaveState.Failed,
                         saveMessage = controller.saveMessage,
                         onDismissSaveMessage = controller::dismissSaveMessage,
-                        onOpenSavedImage = controller::openSavedImage,
-                        showOpenSavedImage = controller.savedImage != null,
-                        onShareSavedImage = controller::copySavedImage,
-                        showShareSavedImage = controller.savedImage != null,
-                        savedImageShareByClipboard = true,
+                        savedImageMessage = controller.savedImageMessage,
+                        savedImageActionMessage = controller.savedImageActionMessage,
+                        onDismissSavedImage = controller::dismissSavedImage,
+                        savedImageActions = {
+                            if (controller.savedImage != null) {
+                                SavedImageActionButton(stringResource(Res.string.open_saved_image), controller::openSavedImage)
+                                SavedImageActionButton(stringResource(Res.string.copy_saved_file), controller::copySavedImage)
+                                SavedImageActionButton(stringResource(Res.string.copy_saved_file_path), controller::copySavedImagePath)
+                            }
+                        },
                         onSave = { outputDirectory?.let(controller::save) },
                         saving = saveState is SaveState.Running,
                         onCancel = controller::cancel,
@@ -409,12 +493,13 @@ fun main(args: Array<String>) {
                     )
                 }
                 if (controller.shutdownInProgress) {
-                    ShutdownDialog(appPref)
+                    ShutdownDialog(colors)
                 }
             }
         }
     } finally {
-        lifecycleLog.i("Compose application returned: closing UI queue")
+        lifecycleLog.i("Compose application returned: saving window geometry and closing UI queue")
+        runCatching { windowPreferences.flush() }.onFailure { lifecycleLog.e(it, "Window preferences could not be saved") }
         runBlocking { koin.get<PicTsumuUiState>().closeQueue() }
         lifecycleLog.i("UI queue closed: closing telemetry")
         runCatching { telemetry.close() }.onFailure { lifecycleLog.e(it, "Telemetry close failed") }

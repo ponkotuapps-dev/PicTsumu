@@ -46,8 +46,12 @@
     <string name="move_image_below">下へ移動（%1$s 列目）</string>
     <string name="move_image_left">左へ移動（%1$s 行目）</string>
     <string name="move_image_right">右へ移動（%1$s 行目）</string>
+    <string name="swap_image_above">上と交換（%1$s 列目）</string>
+    <string name="swap_image_below">下と交換（%1$s 列目）</string>
+    <string name="swap_image_left">左と交換（%1$s 行目）</string>
+    <string name="swap_image_right">右と交換（%1$s 行目）</string>
     <string name="move_here">ここへ移動</string>
-    <string name="choose_move_target">対象を選択</string>
+    <string name="choose_move_target">目的地の左上を選択</string>
     <string name="move_overwrite_confirmation">移動先の画像は表から除去されます。移動しますか？</string>
     <string name="move_invalid">ここには移動できません。表の範囲と結合セルを確認してください。</string>
     <string name="move_failed">セルを移動できませんでした</string>
@@ -69,7 +73,7 @@
     <string name="output_folder_invalid">空の要素や .、.. を含まない相対パスを入力してください。</string>
     <string name="save_permission_denied">保存には権限が必要です。アプリの設定で許可した後、もう一度保存を押してください。</string>
     <string name="open_settings">設定を開く</string>
-    <string name="failure_history">保存失敗履歴</string>
+    <string name="failure_history">失敗履歴</string>
     <string name="cleanup_deferred">不要になった画像を別のプロセスが使用中です。処理が終わった後に削除します。</string>
     <string name="failure_history_empty">保存の失敗履歴はありません。</string>
     <string name="failure_history_error">失敗履歴を読み込めませんでした: %1$s</string>
@@ -85,7 +89,14 @@
     <string name="shared_image_invalid">共有された画像を開けませんでした。</string>
     <string name="shared_image_busy">現在の操作または共有画像の配置を終えてから、もう一度共有してください。</string>
     <string name="drop_copy_required">Ctrl キーを押しながらドロップして画像をコピーしてください。</string>
-    <string name="drop_single_image_required">画像ファイルを１枚ずつドロップしてください。</string>
+    <string name="drop_files_required">1〜1000個の画像ファイルをドロップしてください。</string>
+    <string name="drop_unmerge_confirm">セット先の結合セルは解除されます。よろしいですか？</string>
+    <string name="drop_destination_invalid">画像のセット先が不正です</string>
+    <string name="drop_wrap_title">まとめて追加：折返し列数</string>
+    <string name="drop_wrap_columns">折返し列数</string>
+    <string name="drop_wrap_result">%1$s枚：%2$s列%3$s行</string>
+    <string name="drop_wrap_invalid">1〜%1$sの数字を入力してください。</string>
+    <string name="drop_overwrite_confirm">既存の画像%1$s個を置き換えます。よろしいですか？</string>
     <string name="drop_transfer_failed">ドロップされたファイルを読み取れませんでした。もう一度お試しください。</string>
     <string name="processing_postprocess">後処理中です</string>
     <string name="processing_progress">処理中 %1$s / %2$s</string>
@@ -104,6 +115,7 @@
     <string name="bulk_cell_settings">選択したセルを一括設定</string>
     <string name="bulk_cell_settings_desc">選択した画像 %1$s 件のうち、チェックした項目だけを変更します。</string>
     <string name="edit_cell_defaults">新しい画像の既定値を編集</string>
+    <string name="cell_defaults_title">新しい画像の既定値</string>
     <string name="cell_defaults_confirmation">変更した項目を表内の画像 %1$s 件にも適用しますか？ この項目の個別設定は上書きされます。</string>
     <string name="apply_to_existing">既存の画像にも適用</string>
     <string name="defaults_only">既定値だけ変更</string>
@@ -206,6 +218,9 @@
     <string name="copy_saved_file">ファイルをコピー</string>
     <string name="saved_file_copied">ファイルをコピーしました。別のアプリに貼り付けて共有できます。</string>
     <string name="copy_saved_file_failed">保存したファイルをコピーできませんでした: %1$s</string>
+    <string name="copy_saved_file_path">ファイルパスをコピー</string>
+    <string name="saved_file_path_copied">ファイルパスをコピーしました。</string>
+    <string name="copy_saved_file_path_failed">保存したファイルのパスをコピーできませんでした: %1$s</string>
     <string name="share_saved_image_failed">保存した画像を共有できませんでした: %1$s</string>
     <string name="open_saved_image_failed">保存した画像を開けませんでした: %1$s</string>
     <string name="save_failed">保存できませんでした</string>
@@ -253,6 +268,7 @@
     <string name="pref_language_japanese">日本語</string>
     <string name="pref_theme_light">ライト</string>
     <string name="pref_theme_dark">ダーク</string>
+    <string name="pref_theme_chic">シック</string>
     <string name="pref_limit_none">制限なし</string>
     <string name="pref_limit_long_within">長辺以内</string>
     <string name="pref_limit_long_fixed">長辺固定</string>
@@ -280,8 +296,12 @@
     <string name="oss_load_failed">OSS 情報を読み込めませんでした。</string>
     <string name="oss_no_license">ライセンス情報なし</string>
     <string name="pref_preview_max_pixels">プレビュー画素数上限</string>
-    <string name="pref_preview_max_pixels_desc">生成するプレビュー画像の最大画素数。</string>
+    <string name="preview_pixel_limit_invalid">1以上%1$s以下の整数を入力してください。</string>
+    <string name="pref_preview_max_pixels_desc">生成するプレビュー画像とサムネイルの最大画素数。デフォルトは150万画素、最大は4096×4096画素。</string>
     <string name="swap">交換</string>
     <string name="swap_here">ここで画像を交換</string>
     <string name="swap_failed">画像を交換できませんでした</string>
+    <string name="pref_drag_control">表のドラッグ操作</string>
+    <string name="drag_control_pan">パン（ドラッグでスクロール）</string>
+    <string name="drag_control_rect">矩形選択</string>
 </resources>

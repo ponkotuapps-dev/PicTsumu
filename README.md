@@ -61,9 +61,13 @@ ComposePreferencesの選択・anyColorPickerの5色空間切替・色入力（�
 
 保存ツールバーの固定表示・中央寄せ・操作は `./gradlew :common:desktopTest --tests "*SaveToolbarUiTest"` で検証する。
 
+ライト・ダークの共通配色、テーマ変更時の Material 3 配色および市松模様、ツールバーとスクロールインジケーターの描画は `./gradlew :common:desktopTest --tests "*AppColorsTest" --tests "*TableToolbarUiTest" --tests "*SaveToolbarUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
+
 表ツールバーのモード別背景・初期化操作は `./gradlew :common:desktopTest --tests "*TableToolbarUiTest"` で検証する。
 
-単一画像の結合先移動と画像交換は `./gradlew :common:desktopTest --tests "*TableMovementTest" --tests "*TableImageSwapUiTest" :appJvm:test --tests "*DesktopProjectRepositoryTest"` で検証する。
+単一画像の結合先移動、複数セルの目的地からの拡張移動・交換は `./gradlew :common:desktopTest --tests "*TableMovementTest" --tests "*TableImageSwapTest" --tests "*TableImageSwapUiTest" --tests "*TableMoveDestinationUiTest" :appJvm:test --tests "*DesktopProjectRepositoryTest"` で検証する。
+
+表の矩形選択とPan/Rect切替は `./gradlew :common:desktopTest --tests "*TableRectangleSelectionUiTest" --tests "*PicTsumuUiStateTest" --tests "*TableCenteringUiTest" --tests "*MergedTableCellUiTest" --tests "*TableMoveDestinationUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
 
 結合セルの単一操作領域、全座標選択、代表座標の移動先指定は `./gradlew :common:desktopTest --tests "*MergedTableCellUiTest" --tests "*PicTsumuUiStateTest"` で検証する。
 
@@ -72,6 +76,8 @@ ComposePreferencesの選択・anyColorPickerの5色空間切替・色入力（�
 設定ダイアログのドラッグと表・設定系UIの非操作型スクロールインジケーターは `./gradlew :common:desktopTest --tests "*ScrollIndicatorUiTest"` で検証する。
 
 設定・保存・特殊タブのマウスドラッグとプレビューのパン残量・ピンチ操作は `./gradlew :common:desktopTest --tests "*DragScrollUiTest" --tests "*PreviewViewportTest"` で検証する。
+
+Desktop の複数画像ドロップ・折返し・結合セル・空セル交換のテストは `./gradlew :common:desktopTest --tests "*TableDropPlacementTest" --tests "*TableImageSwapUiTest" --tests "*BatchDropDialogUiTest" :appJvm:test --tests "*DesktopBatchDropTest" --tests "*DesktopImageDropTest"`。Linuxの実際のウィンドウ間ドロップは `./gradlew deploy` 後に `xvfb-run -a -s '-screen 0 1280x1024x24' python3 tests/integration/desktop_drag_drop.py` で検証する（Java 17以上、Xvfb、libXtst、ImageMagick、Pillowが必要）。
 
 プレビューの解像度選択・画素数上限・ウィンドウリサイズでの再利用は `./gradlew :common:desktopTest --tests "*PreviewPlanTest" --tests "*PreviewReuseUiTest" --tests "*PreviewViewportTest" --tests "*AppPrefTest"` で検証する。
 
@@ -94,6 +100,8 @@ cargo test --manifest-path renderer/Cargo.toml --workspace --locked
 cargo doc --manifest-path renderer/Cargo.toml --workspace --no-deps --document-private-items --locked
 ```
 
+サムネイルの画素数上限・固定256px上限の廃止は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --lib respects_thumbnail_pixel_limit --locked`、`./gradlew :appJvm:test --tests "*ImportDefaultsTest" --tests "*DesktopArchiveRestoreTest"` で検証する。Android実機では `AndroidProjectRepositoryTest`、`AndroidArchiveRestoreTest`、`ThumbnailLoaderTest` を実行する。
+
 EXIF方向の合成は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --test orientation --locked` で全64組合せを照合する。
 
 正立済みローダー・色警告の回帰試験は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --test loaded_image --locked`（PNG、Adam7、JPEG、Progressive JPEG、可逆／非可逆WebP、全8方向・両バイト順）。デコーダー内部メタデータ検査は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --lib codecs::inspect --locked`。CLIの描画とサムネイルの方向比較はreleaseビルド後に `python3 tests/integration/orientation_cli.py --renderer renderer/target/release/pictsumu-renderer-cli` を実行する。
@@ -101,6 +109,8 @@ EXIF方向の合成は `cargo test --manifest-path renderer/Cargo.toml -p pictsu
 正立済みタイルの直接書込みは `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --lib image::tile_cached_image::builder::tests --locked` で、全8方向・端数タイル・帯バッファの上限と分割・I/O失敗を検証できる。
 
 最後のコマンドは内部実装の関数も含む Rustdoc を `renderer/target/doc/` に生成する。モジュール・関数のコメントと型ごとの責務の配置は [Rust レンダラー仕様](docs/renderer.md#23-コードの構成とコメント) を参照。
+
+実際のアーカイブを使ったプレビュー計測とCallgrind/perfは [CLIプロファイリング](docs/PicTsumuCli.md#プレビュー生成とプロファイリング) を参照。開発用Rustビルドはデバッグ情報・検査を維持しつつopt-level=1を使用し、ホスト試験のopt-levelは従来と同じ0とする。
 
 リサイズ性能の比較は、ローカルの `samples/` を準備して `cargo bench --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --features sample-benchmarks --bench resize_samples --locked -- --baseline before-resize-optimization` を実行する。最適化前の基準値作成・入力の条件・計測結果は [ベンチマーク記録](docs/ベンチマーク記録.md) を参照。
 
@@ -123,6 +133,8 @@ Linuxでシステムのlibyuvを参考計測する場合は、`mkdir -p test-rep
 Android の前面状態と送信待機は `./gradlew :appAndroid:testDebugUnitTest --tests '*ForegroundComponentsTest'` で確認する。独自送信の Room キューとバッチ制限は `./gradlew :common:desktopTest --tests '*PostHogCaptureApiTest'` で検証する。Android の Room 再読込は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.TelemetryRoomQueueTest` で確認する。
 
 JVM・Android ホストの単体テストでは MockK を利用できる。
+
+Gradle ApplicationプラグインのCLI配布物は `./gradlew :cliJvm:build :cliJvm:installDist` で生成する。Linuxの配布物検証は `python3 tests/integration/cli_distribution.py`（Python 3.12以上）で、Tar・Zip・installDist内の全JARとLinux／Windows両ランチャーのクラスパス、実rendererによる同一PNG出力を確認する。
 
 CLI の DI と送信設定は `./gradlew :cliJvm:test --tests '*CliModuleTest'` で検証する。
 
@@ -180,3 +192,28 @@ Android 17 実機のメモリ制限は、実機では `adb shell am memory-limit
 
 同ハーネスの追加モード：`--width W --height H --columns 1 --rows 1 --rotate` は Exif 6 の単画像、`--adam7` は Adam7 PNG、`--progressive --rotate` は固定グレーの Progressive JPEG、`--webp --columns 1 --rows 1` はホストの release CLI で作った可逆 WebP の再エンコード、`--noise` は座標ノイズ、`--distinct-inputs` は各描画命令に別ファイルを使用する。`--foreground` は未回転 PNG の表を KMP でレイアウトし、Activity と Foreground Service・MediaStore を含む保存経路を計測する。`--report` は新規ディレクトリを指定する。通常の PNG 検証は RGB と不透明度を行単位で照合する。WebP の独立検証は libwebp の全画像デコードを許容する。
 実保存中の回収ハーネスのオプション `--background-seconds 6 --screen-off-seconds 6` は Home と消灯操作で実機状態を切り替え、進捗の増加を確認後に画面を点灯する。
+
+### 最終保存処理のプロファイリング（Linux）
+
+`CARGO_PROFILE_RELEASE_DEBUG=1 cargo build --manifest-path renderer/Cargo.toml --release -p pictsumu-renderer-cli` でシンボル付きrelease rendererを生成し、cliJvmの`--profile callgrind --profileOut <出力先>`と`--timing`を使う。プレビュー用オプションを指定せず、入力ZIPと最終ファイルの拡張子・品質を固定して比較する。例えば指定アーカイブのPNG圧縮6を測る場合：
+
+```sh
+mkdir -p test-reports/save-profile
+./picTsumuCli --optOut --inZip PicTsumu-20261201-191847.zip \
+  --renderer renderer/target/release/pictsumu-renderer-cli \
+  --pngCompression 6 --timing --profile callgrind \
+  --profileOut test-reports/save-profile/png.callgrind test-reports/save-profile/output.png
+callgrind_annotate --inclusive=yes test-reports/save-profile/png.callgrind
+```
+
+実時間比較では`--profile`と`--profileOut`を外し、変更前後のrendererを交互に各3回以上実行する。`--rgba`付きの行デコーダーは寸法と全RGBAの比較用（非インターレースRGBA8 PNG）。JPEG・WebPのファイルSHA-256が一致すればエンコード結果も同一である。
+
+```sh
+cc -O2 tests/stress/png_to_ppm_rows.c -lpng -o /tmp/png-to-rows
+set -o pipefail
+/tmp/png-to-rows before.png --rgba | sha256sum
+/tmp/png-to-rows after.png --rgba | sha256sum
+cargo test --manifest-path renderer/Cargo.toml --workspace
+cargo clippy --manifest-path renderer/Cargo.toml --workspace --all-targets -- -D warnings
+cargo fmt --manifest-path renderer/Cargo.toml --all -- --check
+```

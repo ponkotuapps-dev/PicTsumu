@@ -9,7 +9,6 @@ import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +22,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 
 /** 標準のタッチ・ホイール・nested scrollにマウスドラッグと非操作型スクロールインジケーターを追加する。 */
 @Composable
@@ -45,7 +45,7 @@ internal fun Modifier.dragVerticalScroll(state: ScrollState = rememberScrollStat
 /** コンテンツの可視割合・スクロール位置をビューポート右端（RTLでは左端）に描画する。 */
 @Composable
 private fun Modifier.verticalScrollIndicator(state: ScrollState): Modifier {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val color = appColors().fgMuted.copy(alpha = 0.6f)
     return drawWithContent {
         drawContent()
         val maximum = state.maxValue

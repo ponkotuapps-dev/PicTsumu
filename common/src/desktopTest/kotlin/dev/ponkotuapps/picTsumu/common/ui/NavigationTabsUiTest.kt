@@ -77,4 +77,28 @@ class NavigationTabsUiTest : FreeSpec({
             }
         } finally { runBlocking { state.closeQueue() } }
     }
+    "4タブが48dpずつ収まらない幅では選択タブまで横スクロールする" {
+        val state = PicTsumuUiState()
+        try {
+            runComposeUiTest {
+                setContent {
+                    Box(Modifier.size(160.dp, 600.dp).testTag("navigation-root")) {
+                        TestPicTsumuApp(state = state)
+                    }
+                }
+                val strip = onNodeWithTag("navigation-tabs")
+                val root = onNodeWithTag("navigation-root").fetchSemanticsNode().boundsInRoot
+                strip.fetchSemanticsNode().boundsInRoot.width shouldBe root.width
+                val table = onNodeWithContentDescription(getString(Res.string.table))
+                val advanced = onNodeWithContentDescription(getString(Res.string.developer))
+                table.assertIsDisplayed().assertIsSelected()
+                runOnIdle { state.select(Screen.Developer) }
+                advanced.assertIsDisplayed().assertIsSelected()
+                advanced.performClick()
+                runOnIdle { state.snapshot.value.screen shouldBe Screen.Developer }
+                runOnIdle { state.select(Screen.Table) }
+                table.assertIsDisplayed().assertIsSelected()
+            }
+        } finally { runBlocking { state.closeQueue() } }
+    }
 })

@@ -36,7 +36,7 @@ def main():
         'cells': [{'x': 0, 'y': 0, 'imageFile': str(source), 'sourceSize': {'width': 60, 'height': 40}}],
         'merges': [], 'output': {'nameTemplate': 'Image share', 'format': 'JPEG'}}}))
     prefs = root / 'preferences'; prefs.mkdir()
-    (prefs / 'prefs-YXBw.json').write_text(json.dumps({'desktopOutputFolder': str(output_dir)}))
+    (prefs / 'prefs-YXBw.json').write_text(json.dumps({'desktopOutputFolder': str(output_dir), 'theme': 'Light'}))
     reader, writer = os.pipe(); xvfb = app = display = None; success = False
     try:
         xvfb = subprocess.Popen(['Xvfb', '-displayfd', str(writer), '-screen', '0', '1024x768x24', '-nolisten', 'tcp'],
@@ -69,7 +69,7 @@ def main():
                 top = rgb.crop((325, 160, 570, 230))
                 colors = top.getcolors(top.width * top.height)
                 counts = {color: count for count, color in colors}
-                if counts.get((170, 170, 170), 0) < 300 or counts.get((238, 238, 238), 0) < 300:
+                if counts.get((139, 139, 139), 0) < 300 or counts.get((208, 208, 208), 0) < 300:
                     raise RuntimeError(f'checker missing in transparent image region: {counts}')
                 if rgb.getpixel((350, 290)) != (0, 0, 0): raise RuntimeError('black artwork missing')
                 if rgb.getpixel((540, 290)) != (255, 255, 255): raise RuntimeError('white artwork missing')

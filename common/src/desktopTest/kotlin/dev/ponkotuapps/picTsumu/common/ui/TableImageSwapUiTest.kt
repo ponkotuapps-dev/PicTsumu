@@ -1,11 +1,15 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
-import dev.ponkotuapps.picTsumu.common.model.swapImages
+import dev.ponkotuapps.picTsumu.common.model.prepareSwap
 import dev.ponkotuapps.picTsumu.common.resources.*
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
@@ -40,7 +44,34 @@ class TableImageSwapUiTest : FreeSpec({
             }
         } finally { runBlocking { state.closeQueue() } }
     }
-    "交換先は別の画像入り論理セルだけであり、結合範囲と設定を維持する" {
+    "結合セルの単一画像を空セルへ移動しても隣の画像の上書き確認は出ない" {
+        val a = ProjectTable.Cell(0, 0, "/a")
+        val c = ProjectTable.Cell(3, 0, "/c")
+        val table = ProjectTable(0, 4, 1, listOf(a, c),
+            listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0))))
+        val state = PicTsumuUiState(table)
+        try {
+            runComposeUiTest {
+                setContent {
+                    TestPicTsumuApp(state = state, onMoveCells = { points, target, expected ->
+                        state.replaceTable(expected.prepareMove(points, target).apply())
+                    }, onChooseImage = { _, _ -> })
+                }
+                onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
+                onNodeWithContentDescription(getString(Res.string.cell_merged_range, "1", "1", "1", "2"), substring = true).performClick()
+                onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
+                onNodeWithText(getString(Res.string.move)).performClick()
+                val destination = getString(Res.string.cell_position, "1", "3") + ". " + getString(Res.string.move_here)
+                onNodeWithContentDescription(destination).performClick()
+                onNodeWithText(getString(Res.string.move_overwrite_confirmation)).assertDoesNotExist()
+                runOnIdle {
+                    state.table.cells shouldBe listOf(a.copy(x = 2), c)
+                    state.table.merges shouldBe listOf(table.merges.single().copy(restore = null))
+                }
+            }
+        } finally { runBlocking { state.closeQueue() } }
+    }
+    "交換先は空セルを含む別の論理セルであり、結合範囲と設定を維持する" {
         val a = ProjectTable.Cell(0, 0, "/a", ProjectTable.ImageSettings(backgroundArgb = 0xff123456))
         val b = ProjectTable.Cell(2, 0, "/b", ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4)))
         val table = ProjectTable(0, 4, 1, listOf(a, b), listOf(ProjectTable.Merge(2, 0, 3, 0, ProjectTable.Point(3, 0))))
@@ -50,7 +81,7 @@ class TableImageSwapUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { first, second, expected ->
-                        state.replaceTable(expected.swapImages(first, second)); swaps++
+                        state.replaceTable(expected.prepareSwap(first, second).apply()); swaps++
                     })
                 }
                 val source = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "1"))
@@ -59,7 +90,7 @@ class TableImageSwapUiTest : FreeSpec({
                 val mergeRange = getString(Res.string.cell_merged_range, "1", "1", "3", "4")
                 source.performClick()
                 onNodeWithText(exchange).performClick()
-                onAllNodes(hasContentDescription(targetLabel, substring = true)).fetchSemanticsNodes().size shouldBe 1
+                onAllNodes(hasContentDescription(targetLabel, substring = true)).fetchSemanticsNodes().size shouldBe 2
                 onNodeWithContentDescription(getString(Res.string.add_image_above, "1")).assertDoesNotExist()
                 onNodeWithContentDescription(getString(Res.string.cancel)).performClick()
                 runOnIdle { swaps shouldBe 0 }
@@ -76,5 +107,104 @@ class TableImageSwapUiTest : FreeSpec({
                 }
             }
         } finally { runBlocking { state.closeQueue() } }
+    }
+    "複数選択の交換は飛び地を維持し、有効な候補だけを表示してホバー時に範囲を示す" {
+        val table = ProjectTable(0, 6, 1, List(6) { ProjectTable.Cell(it, 0, "/$it") }, emptyList())
+        val state = PicTsumuUiState(table)
+        var swaps = 0
+        try {
+            runComposeUiTest {
+                setContent {
+                    Box(Modifier.size(800.dp, 500.dp)) {
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { selected, target, expected ->
+                            state.replaceTable(expected.prepareSwap(selected, target).apply()); swaps++
+                        })
+                    }
+                }
+                val positions = (0 until 6).map { getString(Res.string.cell_position, "1", (it + 1).toString()) }
+                val swapHere = getString(Res.string.swap_here)
+                fun position(x: Int) = positions[x]
+                fun candidate(x: Int) = onNodeWithContentDescription(position(x) + ". " + swapHere)
+                onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
+                onNodeWithContentDescription(position(0)).performClick()
+                onNodeWithContentDescription(position(2)).performClick()
+                onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
+                onNodeWithText(getString(Res.string.swap)).performClick()
+                candidate(0).assertDoesNotExist()
+                candidate(2).assertDoesNotExist()
+                candidate(4).assertIsDisplayed()
+                candidate(5).assertIsDisplayed()
+                candidate(1).assertIsDisplayed()
+                candidate(3).assertIsDisplayed()
+                candidate(3).performMouseInput { moveTo(center) }
+                onNodeWithTag("swap-preview-3-0").assertIsDisplayed()
+                onNodeWithTag("swap-preview-5-0").assertIsDisplayed()
+                onNodeWithTag("swap-preview-4-0").assertDoesNotExist()
+                runOnIdle { swaps shouldBe 0 }
+                candidate(3).performClick()
+                runOnIdle {
+                    swaps shouldBe 1
+                    state.table.cells.map { it.imageFile } shouldBe listOf("/3", "/1", "/5", "/0", "/4", "/2")
+                    state.selecting shouldBe false
+                }
+            }
+        } finally { runBlocking { state.closeQueue() } }
+    }
+    "交換で空セルをクリックすると画像だけが移り表を正規化する" {
+        val a = ProjectTable.Cell(0, 0, "/a", ProjectTable.ImageSettings(backgroundArgb = 0xff123456))
+        val b = ProjectTable.Cell(2, 0, "/b")
+        val table = ProjectTable(0, 3, 1, listOf(a, b), emptyList())
+        val state = PicTsumuUiState(table)
+        try {
+            runComposeUiTest {
+                setContent {
+                    TestPicTsumuApp(state = state, onSwapImages = { first, second, expected ->
+                        state.replaceTable(expected.prepareSwap(first, second).apply())
+                    })
+                }
+                onNodeWithContentDescription(getString(Res.string.cell_position, "1", "1")).performClick()
+                onNodeWithText(getString(Res.string.swap)).performClick()
+                val description = getString(Res.string.cell_position, "1", "2") + ". " + getString(Res.string.swap_here)
+                onNodeWithContentDescription(description).performClick()
+                runOnIdle {
+                    state.table.columns shouldBe 2
+                    state.table.cells.toSet() shouldBe setOf(a, b.copy(x = 1))
+                }
+            }
+        } finally { runBlocking { state.closeQueue() } }
+    }
+    "半数を超える範囲を選択して四辺と表内のはみ出す交換先を選べる" {
+        val table = ProjectTable(0, 3, 1, List(3) { ProjectTable.Cell(it, 0, "/$it") }, emptyList())
+        for (edge in listOf(false, true)) {
+            val state = PicTsumuUiState(table)
+            try {
+                runComposeUiTest {
+                    setContent {
+                        Box(Modifier.size(600.dp, 500.dp)) {
+                            TestPicTsumuApp(state = state, onSwapImages = { selected, target, expected ->
+                                state.replaceTable(expected.prepareSwap(selected, target).apply())
+                            })
+                        }
+                    }
+                    onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
+                    for (x in 1..2) onNodeWithContentDescription(getString(Res.string.cell_position,"1",x.toString())).performClick()
+                    onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
+                    onNodeWithText(getString(Res.string.swap)).assertIsEnabled().performClick()
+                    onNodeWithText(getString(Res.string.choose_move_target)).assertIsDisplayed()
+                    val target = if (edge) getString(Res.string.swap_image_right,"1") else
+                        getString(Res.string.cell_position,"1","3") + ". " + getString(Res.string.swap_here)
+                    onNodeWithContentDescription(target).assertIsDisplayed().performClick()
+                    runOnIdle {
+                        state.table.references().toSet() shouldBe table.references().toSet()
+                        if (edge) {
+                            state.table.cells.associate { it.x to it.imageFile } shouldBe mapOf(0 to "/2", 1 to "/0", 2 to "/1")
+                        } else {
+                            state.table.columns shouldBe 4
+                            state.table.cells.associate { it.x to it.imageFile } shouldBe mapOf(0 to "/2", 2 to "/0", 3 to "/1")
+                        }
+                    }
+                }
+            } finally { runBlocking { state.closeQueue() } }
+        }
     }
 })

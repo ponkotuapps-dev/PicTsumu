@@ -1,10 +1,5 @@
 //! Renderer for externally positioned draw commands; this does not do layout.
-use crate::{
-    image::Argb,
-    image::{load_any_image, LoadedImage},
-    render::over,
-    CancelToken,
-};
+use crate::{image::Argb, render::over, CancelToken};
 use std::{
     fs::File,
     io,
@@ -278,27 +273,80 @@ pub fn render_events_with_tracking(
     row.try_reserve_exact(bytes as usize)
         .map_err(|_| io::Error::other("cannot allocate output row"))?;
     row.resize(bytes as usize, 0);
-    let mut active: Vec<Option<(LoadedImage, u64)>> = (0..commands.len()).map(|_| None).collect();
+    let mut active: Vec<super::source_load::ActiveImage> =
+        (0..commands.len()).map(|_| None).collect();
     let mut used = 0_u64;
     cancelled(cancel)?;
     let write = |file: &File| {
         let mut encoder = crate::codecs::ImageEncoder::new(file, width, height, format, cancel)?;
-        let mut sampler = crate::image::RowSampler::default();
+        let mut samplers = crate::image::RowSamplerPool::default();
         let mut progress = super::progress::ProgressThrottle::default();
+        let mut pending = Vec::new();
+        let group_size = super::source_load::worker_limit();
         for y in 0..height {
             cancelled(cancel)?;
+            pending.clear();
+            let mut has_prefetched = false;
             for (i, command) in commands.iter().enumerate() {
                 if i.is_multiple_of(256) {
                     cancelled(cancel)?;
                 }
                 let Some(b) = command.bounds() else { continue };
                 let (top, bottom) = interval(b.top, b.bottom, height);
-                if y < top || y >= bottom {
+                if y >= bottom {
                     if let Some((_, size)) = active[i].take() {
                         used -= size;
                     }
+                } else if y < top {
+                    has_prefetched |= active[i].is_some();
+                } else if active[i].is_none() && matches!(command, Command::Image { .. }) {
+                    let (left, right) = interval(b.left, b.right, width);
+                    if left < right {
+                        pending.push(i);
+                    }
                 }
             }
+            // 最後の組に、次に必要となる小PNGを組み合わせる。
+            // 先読みは組の空き枚数、近い1024行以内。並列組の合計バイト数も制限する。
+            let extra = (group_size - pending.len() % group_size) % group_size;
+            let mut prefetch = Vec::new();
+            if extra > 0 && !has_prefetched {
+                for (i, command) in commands.iter().enumerate() {
+                    if i.is_multiple_of(256) {
+                        cancelled(cancel)?;
+                    }
+                    let Command::Image { bounds: b, .. } = command else {
+                        continue;
+                    };
+                    if active[i].is_some() {
+                        continue;
+                    }
+                    let (top, bottom) = interval(b.top, b.bottom, height);
+                    let (left, right) = interval(b.left, b.right, width);
+                    if top > y && top <= y.saturating_add(1024) && top < bottom && left < right {
+                        let entry = (top, i);
+                        let pos = prefetch.partition_point(|value| *value < entry);
+                        if pos < extra {
+                            prefetch.insert(pos, entry);
+                            prefetch.truncate(extra);
+                        }
+                    }
+                }
+            }
+            let prefetch: Vec<usize> = prefetch.into_iter().map(|(_, i)| i).collect();
+            super::source_load::load_new_sources(
+                commands,
+                &pending,
+                &prefetch,
+                group_size,
+                &mut active,
+                &mut used,
+                work_parent,
+                source_disk_budget,
+                row_budget,
+                cancel,
+                &mut event,
+            )?;
             row.fill(0);
             for (i, command) in commands.iter().enumerate() {
                 if i.is_multiple_of(256) {
@@ -360,34 +408,9 @@ pub fn render_events_with_tracking(
                             }
                         }
                     }
-                    Command::Image { path, .. } => {
-                        if active[i].is_none() {
-                            let remaining = source_disk_budget
-                                .checked_sub(used)
-                                .ok_or_else(|| invalid("source disk budget exceeded"))?;
-                            let input = File::open(path)?;
-                            let image = load_any_image(
-                                &input,
-                                work_parent,
-                                remaining,
-                                row_budget,
-                                Some(cancel),
-                            )?;
-                            for &warning in image.color_warnings() {
-                                event(crate::render::execute::RenderEvent::Warning(warning));
-                                cancelled(cancel)?;
-                            }
-                            let (w, h) = image.dimensions();
-                            let size = crate::image::storage_bytes(w, h)?;
-                            used = used
-                                .checked_add(size)
-                                .filter(|n| *n <= source_disk_budget)
-                                .ok_or_else(|| invalid("source disk budget exceeded"))?;
-                            active[i] = Some((image, size));
-                        }
+                    Command::Image { .. } => {
                         let image = &mut active[i].as_mut().expect("loaded image").0;
-                        sampler.select_source(i);
-                        sampler.sample_row(
+                        samplers.select(i).sample_row(
                             image,
                             (b.left, b.top, b.right, b.bottom),
                             u64::from(left)..u64::from(right),

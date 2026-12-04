@@ -31,7 +31,7 @@ Android は `NativeBridge.thumbnail(requestPath, handle, events)` を同期呼�
 
 - サムネイルの形式は可逆 WebP
 - アルファチャネル維持
-- `maxWidth`・`maxHeight` は正の整数。元画像の縦横比を保ち、拡大せず指定枠内に収める。寸法は `roundToInt` と同様に丸めて少なくとも 1 とする。
+- `maxPixels` は正の整数。UIはプレビュー画素数上限を指定し、Exif正立後の元画像を拡大せず、縦横比を保ちながら縦×横をこの値以下にする。省略時は1,500,000画素。旧CLI要求用の任意の `maxWidth`・`maxHeight` も正の整数として併用でき、指定の有無にかかわらずGPUテクスチャ制限として長辺4096px以下に収める。面積制限に抵触しない場合は従来の丸め、抵触する場合は切り下げと整数積の検査で、各辺1px以上かつ面積上限以内にする。
 - 入力の色空間・HDR メタデータに関する警告は、[単発レンダリングの出力設定](render.md) と同じ検出・通知規則を使う。
 
 ## リクエストJSON例
@@ -41,10 +41,8 @@ Android は `NativeBridge.thumbnail(requestPath, handle, events)` を同期呼�
   "inFile": "...",
   // 出力ファイル(サムネイル画像)
   "outFile": "...",
-  // 幅の最大値
-  "maxWidth":256,
-  // 高さの最大値
-  "maxHeight":256,
+  // UIのプレビュー画素数上限
+  "maxPixels":1500000,
 }
 ```
 # レスポンス例

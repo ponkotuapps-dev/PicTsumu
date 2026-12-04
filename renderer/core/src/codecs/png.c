@@ -42,7 +42,13 @@ static struct png_encoder *png_encoder_start(intptr_t output_fd, uint32_t width,
     if (!w->info) goto fail;
     if (setjmp(png_jmpbuf(w->png))) goto fail;
     png_init_io(w->png, w->output);
-    if (compression >= 0) png_set_compression_level(w->png, compression);
+    if (compression >= 0) {
+        png_set_compression_level(w->png, compression);
+        // Levels 1–6 favor saving time: compare three inexpensive row filters.
+        // Keep all adaptive filters at higher levels, where size takes priority.
+        if (compression >= 1 && compression <= 6)
+            png_set_filter(w->png, PNG_FILTER_TYPE_BASE, PNG_FILTER_NONE | PNG_FILTER_SUB | PNG_FILTER_UP);
+    }
     png_set_IHDR(w->png, w->info, width, height, 8, PNG_COLOR_TYPE_RGBA,
                  PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
     if (srgb) png_set_sRGB(w->png, w->info, PNG_sRGB_INTENT_PERCEPTUAL);

@@ -49,6 +49,55 @@ class TableMovementTest : FreeSpec() {
             result.cells.single() shouldBe ProjectTable.Cell(2, 0, "/a")
             result.merges shouldBe listOf(ProjectTable.Merge(0, 0, 1, 0, null), merged.merges[1])
         }
+        "moving one image from a merge to an empty cell does not overwrite its neighbor" {
+            val a = ProjectTable.Cell(0, 0, "/a", ProjectTable.ImageSettings(backgroundArgb = 123))
+            val c = ProjectTable.Cell(3, 0, "/c")
+            val table = ProjectTable(0, 4, 1, listOf(a, c),
+                listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(1, 0))))
+            val move = table.prepareMove(setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)), ProjectTable.Point(2, 0))
+            move.overwrittenImages shouldBe emptyList()
+            val result = move.apply()
+            result.cells shouldBe listOf(a.copy(x = 2), c)
+            result.merges shouldBe listOf(table.merges.single().copy(restore = null))
+            result.columns shouldBe 4
+            val occupied = table.prepareMove(setOf(ProjectTable.Point(1, 0)), ProjectTable.Point(3, 0))
+            occupied.overwrittenImages shouldBe listOf(c)
+            occupied.apply().cells shouldBe listOf(a.copy(x = 3))
+        }
+        "複数セルを右下へはみ出す目的地に移動すると必要分だけ拡張する" {
+            val a = ProjectTable.Cell(0, 0, "/a")
+            val b = ProjectTable.Cell(1, 0, "/b")
+            val c = ProjectTable.Cell(0, 1, "/c")
+            val d = ProjectTable.Cell(1, 1, "/d")
+            val old = ProjectTable.Cell(2, 2, "/old")
+            val keep = ProjectTable.Cell(0, 2, "/keep")
+            val table = ProjectTable(0, 3, 3, listOf(a,b,c,d,old,keep), emptyList())
+            val move = table.prepareMove(setOf(ProjectTable.Point(0,0), ProjectTable.Point(1,0),
+                ProjectTable.Point(0,1), ProjectTable.Point(1,1)), ProjectTable.Point(2,2))
+            move.overwrittenImages shouldBe listOf(old)
+            val result = move.apply()
+            result.columns shouldBe 4
+            result.rows shouldBe 2
+            result.cells.toSet() shouldBe setOf(a.copy(x=2,y=0), b.copy(x=3,y=0), c.copy(x=2,y=1), d.copy(x=3,y=1), keep.copy(y=0))
+        }
+        "表内のアンカーからはみ出した結合範囲も移動する" {
+            val a = ProjectTable.Cell(0,0,"/a")
+            val b = ProjectTable.Cell(2,0,"/b")
+            val keep = ProjectTable.Cell(0,1,"/keep")
+            val table = ProjectTable(0,3,2,listOf(a,b,keep),listOf(ProjectTable.Merge(0,0,1,0,ProjectTable.Point(1,0))))
+            val result = table.prepareMove(setOf(ProjectTable.Point(0,0),ProjectTable.Point(2,0)), ProjectTable.Point(2,1)).apply()
+            result.columns shouldBe 5
+            result.rows shouldBe 1
+            result.cells.toSet() shouldBe setOf(a.copy(x=2),b.copy(x=4),keep.copy(y=0))
+            result.merges shouldBe listOf(ProjectTable.Merge(2,0,3,0,ProjectTable.Point(3,0)))
+        }
+        "表内目的地からの拡張が寸法上限を超える場合は確認前に拒否する" {
+            val table = ProjectTable(0,1024,2,listOf(ProjectTable.Cell(0,0,"/a"),ProjectTable.Cell(1,0,"/b"),
+                ProjectTable.Cell(0,1,"/keep"),ProjectTable.Cell(1023,1,"/right")),emptyList())
+            shouldThrow<IllegalArgumentException> {
+                table.prepareMove(setOf(ProjectTable.Point(0,0),ProjectTable.Point(1,0)),ProjectTable.Point(1023,0))
+            }
+        }
         "range moves still reject partial overwrite of a merged cell" {
             val table = ProjectTable(0, 5, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b"),
                 ProjectTable.Cell(3, 0, "/c")), listOf(ProjectTable.Merge(3, 0, 4, 0, ProjectTable.Point(3, 0))))
@@ -68,18 +117,20 @@ class TableMovementTest : FreeSpec() {
             exchanged.merges shouldBe table.merges
             exchanged.columns shouldBe table.columns
             exchanged.references().toSet() shouldBe table.references().toSet()
-            shouldThrow<IllegalArgumentException> { table.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)) }
+            val emptySwap = table.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
+            emptySwap.cells.toSet() shouldBe setOf(a, b.copy(x = 1))
+            emptySwap.merges shouldBe listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(2, 0)))
             shouldThrow<IllegalArgumentException> { table.swapImages(ProjectTable.Point(2, 0), ProjectTable.Point(3, 0)) }
         }
-        "moves a selected merge as a unit and preserves its restore position" {
+        "choosing the same merged cell preserves its image and restore position" {
             val table = ProjectTable(0, 5, 1, listOf(
                 ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b"), ProjectTable.Cell(4, 0, "/c"),
             ), listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(2, 0))))
             val move = table.prepareMove(setOf(ProjectTable.Point(2, 0)), ProjectTable.Point(2, 0))
             move.overwrittenImages shouldBe emptyList()
             val result = move.apply()
-            result.merges.single() shouldBe ProjectTable.Merge(2, 0, 3, 0, ProjectTable.Point(3, 0))
-            result.cells.map { it.imageFile to it.x } shouldBe listOf("/a" to 0, "/b" to 2, "/c" to 4)
+            result.merges.single() shouldBe table.merges.single()
+            result.cells.map { it.imageFile to it.x } shouldBe listOf("/a" to 0, "/b" to 1, "/c" to 4)
         }
         "four outside edges expand and normalize without overwriting images" {
             val table = ProjectTable(0, 2, 2, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 1, "/b")), emptyList())
@@ -106,13 +157,13 @@ class TableMovementTest : FreeSpec() {
                 result.cells.map { it.x to it.y } shouldBe listOf(0 to 0, 1 to 0)
             }
         }
-        "external merge remains whole and respects dimension limits" {
+        "single image from a merge moves outside without moving the merge and respects dimension limits" {
             val table = ProjectTable(0, 3, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(2, 0, "/b")),
                 listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(1, 0))))
             val result = table.prepareMove(setOf(ProjectTable.Point(1, 0)), ProjectTable.Point(-1, 0)).apply()
-            result.merges.single() shouldBe ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(1, 0))
+            result.merges.single() shouldBe ProjectTable.Merge(1, 0, 2, 0, null)
             result.cells.first().x shouldBe 0
-            result.cells.last().x shouldBe 4
+            result.cells.last().x shouldBe 3
             val tall = ProjectTable(0, 1, 1024, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(0, 1023, "/b")), emptyList())
             shouldThrow<IllegalArgumentException> { tall.prepareMove(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(0, -1)) }
         }

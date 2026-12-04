@@ -248,8 +248,8 @@ impl FilteredRows {
     }
 }
 
-/// 描画ジョブ内で再利用する行サンプラー。複数画像に対しても1個だけ使用する。
-/// メモリは入力寸法・出力面積・同時に描く画像数によらない固定上限。
+/// 1画像分の水平係数・処理済み行を再利用する行サンプラー。
+/// メモリは入力寸法・出力面積によらない固定上限。
 #[derive(Default)]
 pub(crate) struct RowSampler {
     horizontal: HorizontalCache,
@@ -263,6 +263,33 @@ pub(crate) struct RowSampler {
     vertical: Vec<[f64; 4]>,
     rgba: Vec<u8>,
 }
+/// 並んだ画像を交互に描く場合も係数と水平処理済み行を再利用する。
+/// 8画像に限定するため、同時に描画する画像数に比例してメモリが増えない。
+const MAX_RENDER_SAMPLERS: usize = 8;
+
+/// 描画命令IDごとのサンプラーを固定個数のLRUで保持する。
+#[derive(Default)]
+pub(crate) struct RowSamplerPool {
+    entries: Vec<(usize, RowSampler)>,
+}
+
+impl RowSamplerPool {
+    /// 呼出し側のIDはジョブ内で一意かつ入力画像が不変であること。
+    pub(crate) fn select(&mut self, id: usize) -> &mut RowSampler {
+        let mut sampler = if let Some(index) = self.entries.iter().position(|entry| entry.0 == id) {
+            self.entries.remove(index).1
+        } else if self.entries.len() == MAX_RENDER_SAMPLERS {
+            // 固定上限に到達した場合は古いサンプラーの確保済みバッファを再利用する。
+            self.entries.remove(0).1
+        } else {
+            RowSampler::default()
+        };
+        sampler.select_source(id);
+        self.entries.push((id, sampler));
+        &mut self.entries.last_mut().expect("inserted sampler").1
+    }
+}
+
 impl RowSampler {
     /// ジョブ内で一意な不変入力のIDを選ぶ。別画像へ切り替えた場合は処理済み行を無効化する。
     /// IDを指定しない呼出しは画像内容の行キャッシュを使用しない。
@@ -412,6 +439,7 @@ impl RowSampler {
                         y_axis,
                         kernel,
                         y_kernel,
+                        if cached { Some(weights) } else { None },
                         &mut self.rgba,
                         cancel,
                     )?
@@ -496,6 +524,7 @@ impl RowSampler {
                     y_axis,
                     kernel,
                     y_kernel,
+                    Some(&self.horizontal.weights),
                     &mut self.rgba,
                     cancel,
                 )?
@@ -556,13 +585,16 @@ fn stable_round(value: f64, guard: f64) -> Option<u8> {
 }
 
 /// 丸め境界の画素だけ、従来の y→x 順序・積和の式で再評価する。
-/// 入力の取得だけはブロック化し、巨大な支持範囲でも作業メモリを増やさない。
+/// 入力の取得はブロック化し、巨大な支持範囲でも作業メモリを増やさない。
+/// 水平係数は既存キャッシュがあれば再利用し、元の積和順序は保持する。
+#[allow(clippy::too_many_arguments)]
 fn direct_pixel(
     source: &mut impl ImageLike,
     x_axis: Axis,
     y_axis: Axis,
     x_kernel: Kernel,
     y_kernel: Kernel,
+    weights: Option<&[f64]>,
     rgba: &mut Vec<u8>,
     cancel: Option<&CancelToken>,
 ) -> io::Result<[u8; 4]> {
@@ -585,7 +617,13 @@ fn direct_pixel(
             )?;
             check_cancel(cancel)?;
             for (i, pixel) in rgba.as_chunks::<4>().0.iter().enumerate() {
-                let weight = wy * x_axis.weight(x_kernel, start + i as u64);
+                let wx = match weights {
+                    Some(weights) => {
+                        weights[x_kernel.offset + (start - x_kernel.start) as usize + i]
+                    }
+                    None => x_axis.weight(x_kernel, start + i as u64),
+                };
+                let weight = wy * wx;
                 if weight == 0.0 {
                     continue;
                 }

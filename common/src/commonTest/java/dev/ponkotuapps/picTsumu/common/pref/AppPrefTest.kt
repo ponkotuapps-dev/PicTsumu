@@ -10,6 +10,25 @@ import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
 
 class AppPrefTest : FreeSpec({
+    "表のドラッグ操作を再読込し、欠落・未知の値ではPanを使用する" {
+        val store = PrefStoreMock()
+        val pref = AppPref(store)
+        pref.dragControl.value shouldBe DragControl.Pan
+        pref.dragControl.set(DragControl.Rect)
+        AppPref(store).dragControl.value shouldBe DragControl.Rect
+        pref.dragControl.set(DragControl.Pan)
+        AppPref(store).dragControl.value shouldBe DragControl.Pan
+        store.update { set("dragControl", "unknown") }
+        AppPref(store).dragControl.value shouldBe DragControl.Pan
+    }
+
+    "シックテーマの設定を保存して復元する" {
+        val store = PrefStoreMock()
+        AppPref(store).theme.value shouldBe AppTheme.System
+        AppPref(store).theme.set(AppTheme.Chic)
+        AppPref(store).theme.value shouldBe AppTheme.Chic
+    }
+
     "encoding defaults are explicit for all output formats" {
         val pref = AppPref(PrefStoreMock())
         pref.outImageQuality.value shouldBe 92
@@ -18,12 +37,25 @@ class AppPrefTest : FreeSpec({
         pref.defaultOutputSettings().pngCompressionLevel shouldBe 6
     }
 
-    "preview pixel limit defaults to 4096 squared and persists" {
+    "preview pixel limit defaults to 1.5 million and persists" {
         val store = PrefStoreMock()
         val pref = AppPref(store)
-        pref.previewMaxPixels.value shouldBe 4096L * 4096L
+        pref.previewMaxPixels.value shouldBe 1_500_000L
         pref.previewMaxPixels.set(1_000_000L)
         AppPref(store).previewMaxPixels.value shouldBe 1_000_000L
+    }
+
+    "preview pixel limit is bounded and legacy oversized settings are clamped" {
+        val store = PrefStoreMock()
+        val pref = AppPref(store)
+        pref.previewMaxPixels.set(16_777_216L)
+        pref.previewMaxPixels.value shouldBe 16_777_216L
+        runCatching { pref.previewMaxPixels.set(16_777_217L) }.isFailure shouldBe true
+        runCatching { pref.previewMaxPixels.set(0L) }.isFailure shouldBe true
+        store.update { set("previewMaxPixels", "20000000") }
+        AppPref(store).previewMaxPixels.value shouldBe 16_777_216L
+        store.update { set("previewMaxPixels", "0") }
+        AppPref(store).previewMaxPixels.value shouldBe 1_500_000L
     }
 
     "durable default image settings are written together" {
@@ -90,6 +122,7 @@ class AppPrefTest : FreeSpec({
         val destination = AppPref(PrefStoreMock())
         destination.language.set(AppLanguage.English)
         destination.theme.set(AppTheme.Dark)
+        destination.dragControl.set(DragControl.Rect)
         destination.sendUsageStatistics.set(false)
         destination.cellPaddingTop.set(3)
         destination.outImageFormat.set(ImageFileFormat.WebP)
@@ -98,6 +131,7 @@ class AppPrefTest : FreeSpec({
         destination.restoreArchiveSettingsDurably(source.archiveSettings())
         destination.language.value shouldBe AppLanguage.English
         destination.theme.value shouldBe AppTheme.Dark
+        destination.dragControl.value shouldBe DragControl.Rect
         destination.sendUsageStatistics.value shouldBe false
         destination.emptyRowHeight.value shouldBe 25L
         destination.cellPaddingTop.value shouldBe 3L

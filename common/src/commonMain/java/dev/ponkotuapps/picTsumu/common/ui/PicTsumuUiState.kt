@@ -1,6 +1,7 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntRect
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
@@ -9,6 +10,7 @@ import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.util.EmptyScope
 import dev.ponkotuapps.picTsumu.common.ui.save.PreviewRequestKey
+import dev.ponkotuapps.picTsumu.common.ui.table.rectangleSelectionPoints
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -556,6 +558,18 @@ class PicTsumuUiState(
                 }
             }
             it.copy(selectedCells = selected)
+        }
+    }
+
+    /** 矩形内の選択状態を一括で反転して複数選択モードに入る。 */
+    internal fun toggleRectangleSelection(bounds: IntRect, expectedRevision: Long) {
+        mutableSnapshot.update {
+            if (it.loadStatus != LoadStatus.READY || it.isBusy || it.table.revision != expectedRevision) return@update it
+            val points = it.table.rectangleSelectionPoints(bounds)
+            if (points.isEmpty()) return@update it
+            val selected = it.selectedCells.toMutableSet()
+            for (point in points) if (!selected.add(point)) selected.remove(point)
+            it.copy(selecting = true, selectedCells = selected)
         }
     }
 

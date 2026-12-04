@@ -1,65 +1,176 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
-import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
-import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.bulk_cell_settings
+import dev.ponkotuapps.picTsumu.common.resources.bulk_cell_settings_desc
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_background_argb
+import dev.ponkotuapps.picTsumu.common.resources.nonnegative_integer_required
+import dev.ponkotuapps.picTsumu.common.resources.ok
+import dev.ponkotuapps.picTsumu.common.resources.positive_integer_required
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value
 import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
+import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
+import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
+import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun BulkCellSettingsDialog(count: Int, enabled: Boolean, onDismiss: () -> Unit, onConfirm: (ImageSettingsPatch) -> Unit) {
+internal fun BulkCellSettingsDialog(
+    count: Int,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (ImageSettingsPatch) -> Unit,
+) {
     val checked = remember { mutableStateListOf(false, false, false, false, false, false) }
     val values = remember { mutableStateListOf("0", "0", "0", "0", "00000000", "") }
     var mode by remember { mutableStateOf(ProjectTable.LimitMode.NONE) }
     val padding = values.take(4).map { it.toLongOrNull() }
-    val color = values[4].takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }?.toLongOrNull(16)
+    val color = values[4].takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
+        ?.toLongOrNull(16)
     val limit = values[5].toLongOrNull()
     val valid = checked.any { it } && (0..3).all { !checked[it] || (padding[it] != null && padding[it]!! >= 0) } &&
         (!checked[4] || color != null) && (!checked[5] || mode == ProjectTable.LimitMode.NONE || (limit != null && limit > 0))
-    val labels = listOf(Res.string.pref_cell_padding_left, Res.string.pref_cell_padding_top,
-        Res.string.pref_cell_padding_right, Res.string.pref_cell_padding_bottom, Res.string.cell_background_argb)
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(Res.string.bulk_cell_settings)) },
+    val labels = listOf(
+        Res.string.pref_cell_padding_left,
+        Res.string.pref_cell_padding_top,
+        Res.string.pref_cell_padding_right,
+        Res.string.pref_cell_padding_bottom,
+        Res.string.cell_background_argb,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.bulk_cell_settings)) },
         text = {
-            Column(Modifier.heightIn(max = 480.dp).dragVerticalScroll().testTag("bulk-cell-settings-scroll").padding(end = 8.dp)) {
-                Text(stringResource(Res.string.bulk_cell_settings_desc, count.toString()), style = MaterialTheme.typography.bodyMedium)
+            Column(
+                Modifier
+                    .heightIn(max = 480.dp)
+                    .dragVerticalScroll()
+                    .testTag("bulk-cell-settings-scroll")
+                    .padding(end = 8.dp),
+            ) {
+                Text(
+                    stringResource(
+                        Res.string.bulk_cell_settings_desc,
+                        count.toString(),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 labels.forEachIndexed { index, label ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked[index], enabled = enabled, onCheckedChange = { checked[index] = it })
-                        val invalid = if (index == 4) color == null else padding[index] == null || padding[index]!! < 0
-                        if (index == 4) ArgbPreferenceField(values[index], { values[index] = it }, stringResource(label),
-                            enabled = enabled && checked[index], modifier = Modifier.weight(1f), validate = checked[index])
-                        else NumericPreferenceField(values[index], { values[index] = it }, stringResource(label),
-                            enabled = enabled && checked[index], isError = checked[index] && invalid,
-                            errorText = stringResource(Res.string.nonnegative_integer_required), modifier = Modifier.weight(1f))
+                        Checkbox(
+                            checked = checked[index],
+                            enabled = enabled,
+                            onCheckedChange = { checked[index] = it },
+                        )
+                        val invalid = when (index) {
+                            4 -> color == null
+                            else -> padding[index] == null || padding[index]!! < 0
+                        }
+                        when (index) {
+                            4 -> ArgbPreferenceField(
+                                draft = values[index],
+                                onChange = { values[index] = it },
+                                label = stringResource(label),
+                                enabled = enabled && checked[index],
+                                modifier = Modifier.weight(1f),
+                                validate = checked[index],
+                            )
+
+                            else -> NumericPreferenceField(
+                                value = values[index],
+                                onValueChange = { values[index] = it },
+                                label = stringResource(label),
+                                enabled = enabled && checked[index],
+                                isError = checked[index] && invalid,
+                                errorText = stringResource(Res.string.nonnegative_integer_required),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked[5], enabled = enabled, onCheckedChange = { checked[5] = it })
+                    Checkbox(
+                        checked = checked[5],
+                        enabled = enabled,
+                        onCheckedChange = { checked[5] = it },
+                    )
                     Column {
-                        SizeLimitModePreference(mode, { mode = it }, enabled && checked[5])
-                        if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(values[5], { values[5] = it },
-                            stringResource(Res.string.pref_cell_size_limit_value), enabled && checked[5],
+                        SizeLimitModePreference(
+                            mode = mode,
+                            onChange = { mode = it },
+                            enabled = enabled && checked[5],
+                        )
+                        if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(
+                            value = values[5],
+                            onValueChange = { values[5] = it },
+                            label = stringResource(Res.string.pref_cell_size_limit_value),
+                            enabled = enabled && checked[5],
                             isError = checked[5] && (limit == null || limit <= 0),
-                            errorText = stringResource(Res.string.positive_integer_required))
+                            errorText = stringResource(Res.string.positive_integer_required),
+                        )
                     }
                 }
             }
         },
-        confirmButton = { TextButton(enabled = enabled && valid, onClick = {
-            onConfirm(ImageSettingsPatch(left = padding[0].takeIf { checked[0] }, top = padding[1].takeIf { checked[1] },
-                right = padding[2].takeIf { checked[2] }, bottom = padding[3].takeIf { checked[3] },
-                backgroundArgb = color.takeIf { checked[4] },
-                sizeLimit = if (checked[5]) ProjectTable.SizeLimit(mode, if (mode == ProjectTable.LimitMode.NONE) null else limit) else null))
-        }) { Text(stringResource(Res.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } })
+        confirmButton = {
+            TextButton(
+                enabled = enabled && valid,
+                onClick = {
+                    onConfirm(
+                        ImageSettingsPatch(
+                            left = padding[0].takeIf { checked[0] },
+                            top = padding[1].takeIf { checked[1] },
+                            right = padding[2].takeIf { checked[2] },
+                            bottom = padding[3].takeIf { checked[3] },
+                            backgroundArgb = color.takeIf { checked[4] },
+                            sizeLimit = when {
+                                checked[5] -> ProjectTable.SizeLimit(
+                                    mode,
+                                    when (mode) {
+                                        ProjectTable.LimitMode.NONE -> null
+                                        else -> limit
+                                    },
+                                )
+
+                                else -> null
+                            },
+                        ),
+                    )
+                },
+            ) {
+                Text(stringResource(Res.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.cancel))
+            }
+        },
+    )
 }

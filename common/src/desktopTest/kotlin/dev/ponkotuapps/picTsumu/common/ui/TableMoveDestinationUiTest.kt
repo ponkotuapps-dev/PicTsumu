@@ -82,8 +82,13 @@ class TableMoveDestinationUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, preferences = AppPref(PrefStoreMock()).also { it.theme.set(AppTheme.Light) }, onChooseImage = { _, _ -> }, onLoadThumbnail = { bitmap },
-                        onMoveCells = { _, _, _ -> moved = true })
+                    TestPicTsumuApp(
+                        state = state,
+                        preferences = AppPref(PrefStoreMock()).also { it.theme.set(AppTheme.Light) },
+                        onChooseImage = { _, _ -> },
+                        onLoadThumbnail = { bitmap },
+                        onMoveCells = { _, _, _ -> moved = true },
+                    )
                 }
                 onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
                 onNodeWithContentDescription(first).performClick()
@@ -103,6 +108,36 @@ class TableMoveDestinationUiTest : FreeSpec({
                 onNodeWithText(getString(Res.string.move_overwrite_confirmation)).assertIsDisplayed()
                 onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
                 runOnIdle { moved shouldBe false }
+            }
+        } finally { runBlocking { state.closeQueue() } }
+    }
+    "表内の右端を目的地にすると複数セルを拡張して移動し、上書き確認を維持する" {
+        val table = ProjectTable(0, 4, 1, List(4) { ProjectTable.Cell(it, 0, "/$it") }, emptyList())
+        val state = PicTsumuUiState(table)
+        try {
+            runComposeUiTest {
+                setContent {
+                    TestPicTsumuApp(state = state, onMoveCells = { points, target, expected ->
+                        state.replaceTable(expected.prepareMove(points, target).apply())
+                    })
+                }
+                onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
+                for (x in 1..2) onNodeWithContentDescription(getString(Res.string.cell_position, "1", x.toString())).performClick()
+                onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
+                onNodeWithText(getString(Res.string.move)).performClick()
+                onNodeWithText(getString(Res.string.choose_move_target)).assertIsDisplayed()
+                val target = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "4") + ". " + getString(Res.string.move_here))
+                target.performClick()
+                onNodeWithText(getString(Res.string.move_overwrite_confirmation)).assertIsDisplayed()
+                runOnIdle { state.table shouldBe table }
+                onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
+                runOnIdle { state.table shouldBe table }
+                target.performClick()
+                onNode(hasText(getString(Res.string.move)) and hasAnyAncestor(isDialog())).performClick()
+                runOnIdle {
+                    state.table.columns shouldBe 3
+                    state.table.cells.associate { it.x to it.imageFile } shouldBe mapOf(0 to "/2", 1 to "/0", 2 to "/1")
+                }
             }
         } finally { runBlocking { state.closeQueue() } }
     }

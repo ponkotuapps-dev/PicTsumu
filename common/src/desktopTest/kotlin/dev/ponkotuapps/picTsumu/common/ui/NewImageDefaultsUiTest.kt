@@ -1,5 +1,12 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
@@ -7,6 +14,10 @@ import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -26,13 +37,18 @@ class NewImageDefaultsUiTest : FreeSpec({
             try {
                 runSkikoComposeUiTest(size = Size(640f, 640f)) {
                     setContent {
-                        TestPicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> },
-                            onResetTable = {}, onUpdateCellDefaults = { new, previous, apply, snapshot ->
+                        TestPicTsumuApp(
+                            state = state,
+                            preferences = pref,
+                            onChooseImage = { _, _ -> },
+                            onResetTable = {},
+                            onUpdateCellDefaults = { new, previous, apply, snapshot ->
                                 previous shouldBe pref.defaultImageSettings()
                                 snapshot shouldBe state.table.detached()
                                 calls.add(apply)
                                 pref.writeDefaultImageSettingsDurably(new)
-                            })
+                            },
+                        )
                     }
                     val button = onNode(hasText(getString(Res.string.edit_cell_defaults)) and hasClickAction())
                     button.assertIsDisplayed()
@@ -45,8 +61,12 @@ class NewImageDefaultsUiTest : FreeSpec({
                     val ok = onNodeWithText(getString(Res.string.ok))
                     val cancel = onNodeWithText(getString(Res.string.cancel))
                     val topLabel = getString(Res.string.pref_cell_padding_top)
+                    val dialogTitle = getString(Res.string.cell_defaults_title)
+                    val buttonLabel = getString(Res.string.edit_cell_defaults)
                     fun edit(value: String) {
                         button.performClick()
+                        onNode(hasText(dialogTitle) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+                        onNode(hasText(buttonLabel) and hasAnyAncestor(isDialog())).assertDoesNotExist()
                         onNode(hasSetTextAction() and hasText(topLabel))
                             .performScrollTo().performTextReplacement(value)
                     }
@@ -76,6 +96,26 @@ class NewImageDefaultsUiTest : FreeSpec({
                 }
             } finally {
                 runBlocking { state.closeQueue() }
+            }
+        }
+    }
+    "ダイアログ内のサイズ制限行は親背景を透過し、ライト・ダーク双方の配色を維持する" {
+        for (dark in listOf(false, true)) {
+            val background = if (dark) Color(0xff30343b) else Color(0xffebe4f0)
+            runSkikoComposeUiTest(size = Size(400f, 240f)) {
+                setContent {
+                    AppTheme(if (dark) AppColorsDark else AppColorsLight) {
+                        Box(Modifier.fillMaxWidth().background(background)) {
+                            SizeLimitModePreference(ProjectTable.LimitMode.NONE, {}, true)
+                        }
+                    }
+                }
+                val row = onNodeWithText(getString(Res.string.pref_cell_size_limit_mode))
+                row.assertIsDisplayed()
+                val pixels = onRoot().captureToImage().toPixelMap()
+                // 行の左右端近く、文字や矢印に重ならない位置を比較する。
+                pixels[1, 16].toArgb() shouldBe background.toArgb()
+                pixels[pixels.width - 2, 16].toArgb() shouldBe background.toArgb()
             }
         }
     }

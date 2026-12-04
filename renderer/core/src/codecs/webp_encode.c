@@ -42,6 +42,9 @@ struct webp_output *pictsumu_webp_encoder_start(intptr_t fd, unsigned width, uns
     out->config.quality = quality;
     out->config.lossless = lossless;
     out->config.exact = 1;
+    /* Lossy encoding may overlap filtering/analysis without changing quality.
+       Keep the lossless encoder's existing memory/concurrency behaviour. */
+    out->config.thread_level = !lossless;
     out->cancel = cancel;
     out->context = context;
     if (!out->file || !WebPValidateConfig(&out->config) || !WebPPictureAlloc(&out->picture)) {

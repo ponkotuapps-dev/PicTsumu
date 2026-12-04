@@ -22,7 +22,7 @@ class DesktopArchiveRestoreTest : FreeSpec({
             val projectRoot = root.resolve("project").also(Files::createDirectory)
             val input = root.resolve("input.png")
             Files.copy(Path.of(System.getProperty("pictsumu.test.root"), "appAndroid/src/androidTest/assets/input.png"), input)
-            val prefs = AppPref(PrefStoreMock())
+            val prefs = AppPref(PrefStoreMock()).also { it.previewMaxPixels.set(1) }
             val cli = Path.of(System.getProperty("pictsumu.test.root"), "renderer/target/debug/pictsumu-renderer-cli")
             DesktopRender(cli).use { renderer ->
                 val repository = DesktopProjectRepository(projectRoot, renderer, prefs)
@@ -43,6 +43,8 @@ class DesktopArchiveRestoreTest : FreeSpec({
                 val image = Path.of(result.cells.single().imageFile)
                 Files.exists(image) shouldBe true
                 Files.exists(Path.of("$image.thum")) shouldBe true
+                val thumbnail = org.jetbrains.skia.Image.makeFromEncoded(Files.readAllBytes(Path.of("$image.thum")))
+                try { (thumbnail.width to thumbnail.height) shouldBe (1 to 1) } finally { thumbnail.close() }
                 prefs.emptyRowHeight.value shouldBe 25L
                 repository.load() shouldBe result
             }

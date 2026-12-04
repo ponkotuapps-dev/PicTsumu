@@ -5,6 +5,9 @@ import io.kotest.matchers.shouldBe
 import io.kotest.assertions.throwables.shouldThrow
 
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntRect
+import dev.ponkotuapps.picTsumu.common.ui.table.rectangleCellBounds
 
 class PicTsumuUiStateTest : FreeSpec() {
     init {
@@ -35,6 +38,28 @@ class PicTsumuUiStateTest : FreeSpec() {
             state.toggleSelection(2, 0)
             state.selectedCells shouldBe setOf(ProjectTable.Point(1, 0), ProjectTable.Point(2, 0))
             state.toggleSelection(1, 0)
+            state.selectedCells shouldBe emptySet()
+            state.selecting shouldBe true
+        }
+        "rectangle selection clips to the table and toggles every intersecting logical merge once" {
+            val table = ProjectTable(0, 4, 2, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(3, 1, "/b")),
+                listOf(ProjectTable.Merge(1, 0, 2, 1, null)))
+            val state = PicTsumuUiState(table)
+            val merged = setOf(ProjectTable.Point(1, 0), ProjectTable.Point(2, 0),
+                ProjectTable.Point(1, 1), ProjectTable.Point(2, 1))
+            val ordinary = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(0, 1))
+            val bounds = rectangleCellBounds(Offset(255f, 210f), Offset(75f, 90f), 100, 100, 100, 4, 2)
+            bounds shouldBe IntRect(0, 0, 2, 2)
+            state.toggleRectangleSelection(bounds, table.revision)
+            state.selectedCells shouldBe ordinary + merged
+            // 代表セルに触れずに、結合の右下だけをドラッグして全体を解除。
+            state.toggleRectangleSelection(IntRect(2, 1, 3, 2), table.revision)
+            state.selectedCells shouldBe ordinary
+            state.toggleRectangleSelection(IntRect(0, 0, 3, 2), table.revision)
+            state.selectedCells shouldBe merged
+            state.toggleRectangleSelection(IntRect(2, 0, 2, 2), table.revision)
+            state.selectedCells shouldBe merged
+            state.toggleRectangleSelection(IntRect(1, 0, 3, 2), table.revision)
             state.selectedCells shouldBe emptySet()
             state.selecting shouldBe true
         }

@@ -1,9 +1,9 @@
 package dev.ponkotuapps.picTsumu.appJvm
 
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.io.IOException
 
 /** 独立した回収処理をすべて実行し、失敗を呼び出し側へまとめて返す。 */
 internal fun runDesktopCleanupActions(vararg actions: () -> Unit) {
@@ -27,7 +27,12 @@ internal fun runDesktopCleanupActions(vararg actions: () -> Unit) {
 }
 
 /** 回収失敗を集約し、独立した作業領域の回収を続ける。 */
-internal fun recoverDesktopTemporaryWork(root: Path, recoverRender: (Path) -> Unit, recoverPreview: (Path) -> Unit, inspectOutput: (Path) -> Unit = {}) {
+internal fun recoverDesktopTemporaryWork(
+    root: Path,
+    recoverRender: (Path) -> Unit,
+    recoverPreview: (Path) -> Unit,
+    inspectOutput: (Path) -> Unit = {},
+) {
     if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) return
     val entries = Files.list(root).use { it.toList() }
     val failures = mutableListOf<Pair<Path, Exception>>()
@@ -44,7 +49,9 @@ internal fun recoverDesktopTemporaryWork(root: Path, recoverRender: (Path) -> Un
         }
     }
     if (entries.any { it.fileName.toString().startsWith(".pictsumu-render-") }) attempt(root, recoverRender)
-    if (entries.any { it.fileName.toString().startsWith(".pictsumu-output-record-") && it.fileName.toString().endsWith(".json") }) attempt(root, inspectOutput)
+    if (entries.any {
+            it.fileName.toString().startsWith(".pictsumu-output-record-") && it.fileName.toString().endsWith(".json")
+        }) attempt(root, inspectOutput)
     entries.filter { it.fileName.toString().matches(Regex("\\.preview-[0-9]+")) }
         .filter { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) }
         .forEach { attempt(it, recoverPreview) }
@@ -70,7 +77,8 @@ internal fun desktopTemporaryWorkBytes(root: Path): Long {
                 val iterator = stream.iterator()
                 while (iterator.hasNext()) {
                     val entry = iterator.next()
-                    if (Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) total = Math.addExact(total, Files.size(entry))
+                    if (Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) total =
+                        Math.addExact(total, Files.size(entry))
                 }
             }
         }
@@ -86,13 +94,17 @@ internal fun desktopImportTemporaryFiles(root: Path): List<Path> {
     val result = mutableListOf<Path>()
     Files.newDirectoryStream(images).use { entries ->
         for (entry in entries) if (entry.fileName.toString().matches(Regex("\\.import-.+\\.tmp")) &&
-            Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) result.add(entry)
+            Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)
+        ) result.add(entry)
     }
     return result
 }
 
 /** 排他入力ロックを保持した状態で、取込み途中ファイルを個別に回収する。 */
-internal fun deleteDesktopImportTemporaryFiles(root: Path, delete: (Path) -> Unit = { Files.deleteIfExists(it) }) {
+internal fun deleteDesktopImportTemporaryFiles(
+    root: Path,
+    delete: (Path) -> Unit = { Files.deleteIfExists(it) },
+) {
     val actions = desktopImportTemporaryFiles(root).map { path ->
         {
             try {

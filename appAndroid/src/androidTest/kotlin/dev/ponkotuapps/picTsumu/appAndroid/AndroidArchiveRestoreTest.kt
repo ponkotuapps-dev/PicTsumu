@@ -20,7 +20,7 @@ class AndroidArchiveRestoreTest : FreeSpec({
             val project = File(root, "project").apply { check(mkdir()) }
             val input = File(root, "input.png")
             instrumentation.context.assets.open("input.png").use { source -> input.outputStream().use { source.copyTo(it) } }
-            val prefs = AppPref(PrefStoreMock())
+            val prefs = AppPref(PrefStoreMock()).also { it.previewMaxPixels.set(1) }
             val repository = AndroidProjectRepository(project, prefs)
             val before = ProjectTable(0, 1, 1, emptyList(), emptyList(), ProjectTable.OutputSettings(nameTemplate = "keep", jpegQuality = 40))
             AndroidProjectStore(File(project, "project.json")).save(before)
@@ -35,6 +35,9 @@ class AndroidArchiveRestoreTest : FreeSpec({
             restored.output.jpegQuality shouldBe 40
             restored.cells.single().sourceSize shouldBe ProjectTable.SourceSize(2, 2)
             File(restored.cells.single().imageFile + ".thum").isFile shouldBe true
+            val thumbnail = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(restored.cells.single().imageFile + ".thum", thumbnail)
+            (thumbnail.outWidth to thumbnail.outHeight) shouldBe (1 to 1)
             prefs.emptyRowHeight.value shouldBe 25L
             repository.load() shouldBe restored
         } finally { root.deleteRecursively() }

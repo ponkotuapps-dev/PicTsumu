@@ -5,6 +5,8 @@ pub mod execute;
 mod progress;
 mod request;
 pub(crate) mod resource_limits;
+#[cfg(any(unix, windows))]
+mod source_load;
 pub mod text;
 pub mod text_bounds;
 pub mod thumbnail;

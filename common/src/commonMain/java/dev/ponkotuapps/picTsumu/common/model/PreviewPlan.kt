@@ -4,7 +4,7 @@ import kotlin.math.floor
 import kotlin.math.sqrt
 
 /** プレビューの既定画素数上限。 */
-const val DEFAULT_PREVIEW_MAX_PIXELS = 4096L * 4096L
+const val DEFAULT_PREVIEW_MAX_PIXELS = 1_500_000L
 
 /** Build a bounded preview from the same layout and output limits as final rendering. */
 fun TableLayout.previewPlan(
@@ -16,18 +16,26 @@ fun TableLayout.previewPlan(
     options: LayoutOptions = LayoutOptions(),
     maxPixels: Long = DEFAULT_PREVIEW_MAX_PIXELS,
 ): DrawRequest {
-    require(maxWidth in 1..16_383 && maxHeight in 1..16_383 && maxPixels > 0)
+    require(maxWidth > 0 && maxHeight > 0 && maxPixels > 0)
+    val widthLimit = maxWidth.coerceAtMost(MAX_DISPLAY_IMAGE_EDGE)
+    val heightLimit = maxHeight.coerceAtMost(MAX_DISPLAY_IMAGE_EDGE)
+    val pixelLimit = maxPixels.coerceAtMost(MAX_PREVIEW_PIXELS)
     // 保存形式の寸法上限は最終出力で検査する。縮小プレビューの論理寸法は形式に依存しない。
     val full = plan(table.copy(output = table.output.copy(format = ProjectTable.OutputFormat.PNG)), outputPath, workDir, options)
     val width = full.commands.maxOf { requireNotNull(it.bounds).right }
     val height = full.commands.maxOf { requireNotNull(it.bounds).bottom }
     val (outputWidth, outputHeight) = requireNotNull(full.outputSize())
-    val factor = minOf(1.0, maxWidth.toDouble() / outputWidth, maxHeight.toDouble() / outputHeight,
-        sqrt(maxPixels.toDouble() / (outputWidth.toDouble() * outputHeight)))
-    // 整数画素に切り下げて上限を厳守する。極端に細長い画像でも最低1pxを残す。
-    val targetWidth = floor(outputWidth * factor).toLong().coerceIn(1L, minOf(maxWidth.toLong(), maxPixels))
-    val targetHeight = floor(outputHeight * factor).toLong().coerceIn(1L, minOf(maxHeight.toLong(), maxPixels))
-    check(targetWidth * targetHeight <= maxPixels)
+    val widthFactor = widthLimit.toDouble() / outputWidth
+    val heightFactor = heightLimit.toDouble() / outputHeight
+    val factor = minOf(1.0, widthFactor, heightFactor,
+        sqrt(pixelLimit.toDouble() / (outputWidth.toDouble() * outputHeight)))
+    // 辺の制限が最小倍率なら、その辺は正確な上限値とする（浮動小数点誤差による1px欠落を防ぐ）。
+    // 他の辺は切り下げ、極細画像でも最低1pxを残して総画素数上限を守る。
+    val targetWidth = (if (factor == widthFactor) widthLimit.toLong() else floor(outputWidth * factor).toLong())
+        .coerceIn(1L, minOf(widthLimit.toLong(), pixelLimit))
+    val targetHeight = (if (factor == heightFactor) heightLimit.toLong() else floor(outputHeight * factor).toLong())
+        .coerceIn(1L, minOf(heightLimit.toLong(), pixelLimit / targetWidth))
+    check(targetWidth * targetHeight <= pixelLimit)
     val scaleX = targetWidth.toFloat() / width
     val scaleY = targetHeight.toFloat() / height
     fun bounds(src: DrawBounds) = DrawBounds(src.left * scaleX, src.top * scaleY, src.right * scaleX, src.bottom * scaleY)

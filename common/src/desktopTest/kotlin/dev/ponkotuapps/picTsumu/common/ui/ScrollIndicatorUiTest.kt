@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,13 +20,18 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
-import dev.ponkotuapps.picTsumu.common.pref.AppTheme
+import dev.ponkotuapps.picTsumu.common.pref.AppTheme as AppThemePreference
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import kotlinx.coroutines.runBlocking
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.dialog.BulkCellSettingsDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.CellSettingsDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.OutputLayoutDialog
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
+import dev.ponkotuapps.picTsumu.common.ui.theme.materialColorScheme
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.resources.getString
@@ -38,10 +42,11 @@ class ScrollIndicatorUiTest : FreeSpec({
     "スクロールインジケーターはスクロール量に応じて移動し、収まる内容では表示しない" {
         for (rows in listOf(2, 20)) {
             val state = ScrollState(0)
-            val scheme = lightColorScheme()
+            val colors = AppColorsLight
+            val scheme = colors.materialColorScheme()
             runComposeUiTest {
                 setContent {
-                    MaterialTheme(colorScheme = scheme) {
+                    AppTheme(colors) {
                         Box(Modifier.size(240.dp, 200.dp).background(scheme.surface).testTag("indicator-root")) {
                             Column(Modifier.fillMaxSize().dragVerticalScroll(state).testTag("indicator-scroll")) {
                                 repeat(rows) { Text("Row $it", Modifier.height(40.dp)) }
@@ -78,8 +83,9 @@ class ScrollIndicatorUiTest : FreeSpec({
                 ProjectTable.Cell(columns - 1, rows - 1, "/last"),
             ).distinctBy { it.x to it.y }, emptyList())
             val state = PicTsumuUiState(table)
-            val pref = AppPref(PrefStoreMock()).also { it.theme.set(AppTheme.Light) }
-            val scheme = lightColorScheme()
+            val pref = AppPref(PrefStoreMock()).also { it.theme.set(AppThemePreference.Light) }
+            val colors = AppColorsLight
+            val scheme = colors.materialColorScheme()
             val expected = scheme.onSurfaceVariant.copy(alpha = .6f).compositeOver(scheme.surface)
             fun near(a: Color, b: Color) =
                 abs(a.red - b.red) < .03f && abs(a.green - b.green) < .03f && abs(a.blue - b.blue) < .03f
@@ -87,7 +93,11 @@ class ScrollIndicatorUiTest : FreeSpec({
                 runComposeUiTest {
                     setContent {
                         Box(Modifier.size(400.dp, 500.dp)) {
-                            TestPicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> })
+                            TestPicTsumuApp(
+                                state = state,
+                                preferences = pref,
+                                onChooseImage = { _, _ -> },
+                            )
                         }
                     }
                     val viewport = onNodeWithTag("table-scroll-indicators")
@@ -150,6 +160,40 @@ class ScrollIndicatorUiTest : FreeSpec({
                 }
                 (position() > before) shouldBe true
                 onNodeWithText(getString(Res.string.cancel)).assertIsDisplayed()
+            }
+        }
+    }
+    "セル設定のスクロールインジケーターは入力欄ではなくダイアログの外周に重なる" {
+        for (colors in listOf(AppColorsLight, AppColorsDark, AppColorsChic)) {
+            val scheme = colors.materialColorScheme()
+            runSkikoComposeUiTest(size = Size(600f, 480f)) {
+                setContent {
+                    AppTheme(colors) {
+                        CellSettingsDialog(ProjectTable.Cell(0, 0, "/a"), ImageBitmap(20, 20),
+                            enabled = true, onDismiss = {}, onConfirm = {})
+                    }
+                }
+                val dialog = onNodeWithTag("scrollable-settings-dialog")
+                val scroll = onNodeWithTag("cell-settings-scroll")
+                val surfaceBounds = dialog.fetchSemanticsNode().boundsInRoot
+                val scrollBounds = scroll.fetchSemanticsNode().boundsInRoot
+                scrollBounds.left shouldBe surfaceBounds.left
+                scrollBounds.right shouldBe surfaceBounds.right
+                val thumbY = (scrollBounds.top - surfaceBounds.top).toInt() + 12
+                val background = scheme.surfaceContainerHigh
+                val expected = scheme.onSurfaceVariant.copy(alpha = .6f).compositeOver(background)
+                fun near(a: Color, b: Color) =
+                    abs(a.red - b.red) < .03f && abs(a.green - b.green) < .03f && abs(a.blue - b.blue) < .03f
+                val before = dialog.captureToImage().toPixelMap()
+                near(before[before.width - 4, thumbY], expected) shouldBe true
+                near(before[before.width - 28, thumbY], background) shouldBe true
+                val topField = onNode(hasSetTextAction() and hasText(getString(Res.string.pref_cell_padding_top)))
+                topField.performScrollTo()
+                val fieldBounds = topField.fetchSemanticsNode().boundsInRoot
+                (fieldBounds.left - surfaceBounds.left >= 23f) shouldBe true
+                (surfaceBounds.right - fieldBounds.right >= 23f) shouldBe true
+                onNodeWithText(getString(Res.string.cancel)).assertIsDisplayed()
+                onNodeWithText(getString(Res.string.ok)).assertIsDisplayed()
             }
         }
     }

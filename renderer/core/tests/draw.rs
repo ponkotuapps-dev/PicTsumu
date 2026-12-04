@@ -258,3 +258,156 @@ fn tracked_render_creates_record_during_draw_and_cleans_it_after_completion() {
     assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// 2枚の小PNGが同じ行から始まる場合も、画素・予算・失敗時の後始末を維持する。
+#[test]
+fn paired_png_sources_preserve_pixels_and_disk_budget() {
+    let dir = std::env::temp_dir().join(format!("pictsumu-draw-pair-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let work = dir.join("work");
+    std::fs::create_dir(&work).unwrap();
+    let input_a = dir.join("a.png");
+    let input_b = dir.join("b.png");
+    for (path, pixel) in [(&input_a, [23, 45, 67, 128]), (&input_b, [12, 34, 56, 255])] {
+        let file = std::fs::File::create(path).unwrap();
+        let mut encoder =
+            pictsumu_renderer_core::codecs::PngEncoder::new_srgb(&file, 1, 1).unwrap();
+        encoder.write_row(&pixel).unwrap();
+        encoder.finish().unwrap();
+    }
+    let commands = vec![
+        Command::Image {
+            bounds: rect(0.0, 0.0, 1.0, 1.0),
+            path: input_a,
+        },
+        Command::Image {
+            bounds: rect(1.0, 0.0, 1.0, 1.0),
+            path: input_b.clone(),
+        },
+    ];
+    let out = dir.join("out.png");
+    draw::render_png(
+        &commands,
+        &out,
+        &work,
+        32768,
+        8,
+        &CancelToken::new(),
+        |_, _| {},
+    )
+    .unwrap();
+    let mut image = load_png(&std::fs::File::open(&out).unwrap(), &work, 16384, 8, None).unwrap();
+    let mut pixels = [0; 8];
+    image
+        .get_range(Rect::from_u64(0, 0, 2, 1).unwrap(), &mut pixels)
+        .unwrap();
+    assert_eq!(pixels, [23, 45, 67, 128, 12, 34, 56, 255]);
+    drop(image);
+    assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
+    let failed = dir.join("failed.png");
+    assert!(draw::render_png(
+        &commands,
+        &failed,
+        &work,
+        16384,
+        8,
+        &CancelToken::new(),
+        |_, _| {}
+    )
+    .is_err());
+    assert!(!failed.exists());
+    assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
+    // IHDRは残し、デコーダーで失敗させる。
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&input_b)
+        .unwrap()
+        .set_len(32)
+        .unwrap();
+    assert!(draw::render_png(
+        &commands,
+        &failed,
+        &work,
+        32768,
+        8,
+        &CancelToken::new(),
+        |_, _| {}
+    )
+    .is_err());
+    assert!(!failed.exists());
+    assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// 離れた開始行の先読みは予算内でのみ行い、失敗・中止時に保持済み画像も回収する。
+#[test]
+fn prefetch_respects_budget_and_cleanup() {
+    let dir = std::env::temp_dir().join(format!("pictsumu-prefetch-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let work = dir.join("work");
+    std::fs::create_dir(&work).unwrap();
+    let mut commands = Vec::new();
+    for y in 0..3 {
+        let path = dir.join(format!("{y}.png"));
+        let file = std::fs::File::create(&path).unwrap();
+        let mut encoder =
+            pictsumu_renderer_core::codecs::PngEncoder::new_srgb(&file, 1, 1).unwrap();
+        encoder.write_row(&[y as u8, 23, 45, 255]).unwrap();
+        encoder.finish().unwrap();
+        commands.push(Command::Image {
+            bounds: rect(0.0, y as f64, 1.0, 1.0),
+            path,
+        });
+    }
+    let sequential = dir.join("sequential.png");
+    let prefetched = dir.join("prefetched.png");
+    for (output, budget) in [(&sequential, 16384), (&prefetched, 3 * 16384)] {
+        draw::render_png(
+            &commands,
+            output,
+            &work,
+            budget,
+            4,
+            &CancelToken::new(),
+            |_, _| {},
+        )
+        .unwrap();
+        assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
+    }
+    assert_eq!(
+        std::fs::read(sequential).unwrap(),
+        std::fs::read(prefetched).unwrap()
+    );
+    let failed = dir.join("failed.png");
+    let token = CancelToken::new();
+    assert_eq!(
+        draw::render_png(&commands, &failed, &work, 3 * 16384, 4, &token, |_, _| {
+            token.cancel();
+        })
+        .unwrap_err()
+        .kind(),
+        std::io::ErrorKind::Interrupted
+    );
+    assert!(!failed.exists());
+    assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
+    // 先読み時に失敗する画像は、本来の開始行で再試行してエラーにする。
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(dir.join("1.png"))
+        .unwrap()
+        .set_len(32)
+        .unwrap();
+    assert!(draw::render_png(
+        &commands,
+        &failed,
+        &work,
+        3 * 16384,
+        4,
+        &CancelToken::new(),
+        |_, _| {}
+    )
+    .is_err());
+    assert!(!failed.exists());
+    assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}

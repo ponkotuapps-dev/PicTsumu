@@ -49,12 +49,14 @@ import dev.ponkotuapps.picTsumu.common.resources.merge_failed
 import dev.ponkotuapps.picTsumu.common.resources.message_with_detail
 import dev.ponkotuapps.picTsumu.common.resources.move_failed
 import dev.ponkotuapps.picTsumu.common.resources.swap_failed
+import dev.ponkotuapps.picTsumu.common.resources.open_saved_image
 import dev.ponkotuapps.picTsumu.common.resources.open_saved_image_failed
 import dev.ponkotuapps.picTsumu.common.resources.operation_cancelled
 import dev.ponkotuapps.picTsumu.common.resources.reset_failed
 import dev.ponkotuapps.picTsumu.common.resources.save_failed
 import dev.ponkotuapps.picTsumu.common.resources.save_name_failed
 import dev.ponkotuapps.picTsumu.common.resources.save_succeeded
+import dev.ponkotuapps.picTsumu.common.resources.share_saved_image
 import dev.ponkotuapps.picTsumu.common.resources.share_saved_image_failed
 import dev.ponkotuapps.picTsumu.common.resources.shared_image_busy
 import dev.ponkotuapps.picTsumu.common.resources.shared_image_invalid
@@ -63,6 +65,7 @@ import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.dialog.ImageImportDialog
+import dev.ponkotuapps.picTsumu.common.ui.dialog.SavedImageActionButton
 import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuApp
@@ -70,6 +73,8 @@ import dev.ponkotuapps.picTsumu.common.ui.ProjectLoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.ui.Screen
 import dev.ponkotuapps.picTsumu.common.util.koin
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
+import dev.ponkotuapps.picTsumu.common.ui.theme.selectedAppColors
 import kotlinx.coroutines.flow.update
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
@@ -240,9 +245,16 @@ class MainActivity : ComponentActivity() {
                     viewModel.activityState.update { it.copy(deferredShareError = null) }
                 }
             }
+            val colors = selectedAppColors(appPref)
+            LaunchedEffect(colors) {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !colors.isDark
+                    isAppearanceLightNavigationBars = !colors.isDark
+                }
+            }
             when {
-                editorSnapshot.loadStatus == LoadStatus.FAILED -> ProjectLoadStatus(failed = true)
-                editorState == null -> {
+                editorSnapshot.loadStatus == LoadStatus.FAILED -> AppTheme(colors) { ProjectLoadStatus(failed = true) }
+                editorState == null -> AppTheme(colors) {
                     ProjectLoadStatus(failed = false)
                     imageImport?.let {
                         ImageImportDialog(
@@ -258,6 +270,7 @@ class MainActivity : ComponentActivity() {
                 else -> PicTsumuApp(
                     state = editorState,
                     preferences = appPref,
+                    colors = colors,
                     previewScreenSize = if (Build.VERSION.SDK_INT >= 30) {
                         windowManager.maximumWindowMetrics.bounds.let { IntSize(it.width(), it.height()) }
                     } else {
@@ -267,12 +280,6 @@ class MainActivity : ComponentActivity() {
                     loadOssInfo = {
                         listOf(R.raw.gradle_dependencies, R.raw.rust_dependencies, R.raw.native_dependencies).map { id ->
                             resources.openRawResource(id).bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        }
-                    },
-                    onDarkThemeChanged = { dark ->
-                        WindowCompat.getInsetsController(window, window.decorView).apply {
-                            isAppearanceLightStatusBars = !dark
-                            isAppearanceLightNavigationBars = !dark
                         }
                     },
                     onExportArchive = { viewModel.exportArchive() },
@@ -409,8 +416,8 @@ class MainActivity : ComponentActivity() {
                             repository.moveCells(selected, target, expected)
                         }
                     },
-                    onSwapImages = { first, second, expected ->
-                        viewModel.editTable(OperationError.SWAP) { repository.swapImages(first, second, expected) }
+                    onSwapImages = { selected, target, expected ->
+                        viewModel.editTable(OperationError.SWAP) { repository.swapImages(selected, target, expected) }
                     },
                     onMergeCells = { selected, expected ->
                         // 選択範囲を結合セルにする
@@ -483,10 +490,16 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     onDismissSavedImage = AndroidSaveJob::dismiss,
-                    onOpenSavedImage = { published?.let { launchPublishedImage(it, false, openFailed) } },
-                    showOpenSavedImage = published != null,
-                    onShareSavedImage = { published?.let { launchPublishedImage(it, true, shareFailed) } },
-                    showShareSavedImage = published != null,
+                    savedImageActions = {
+                        published?.let { image ->
+                            SavedImageActionButton(stringResource(Res.string.open_saved_image)) {
+                                launchPublishedImage(image, false, openFailed)
+                            }
+                            SavedImageActionButton(stringResource(Res.string.share_saved_image)) {
+                                launchPublishedImage(image, true, shareFailed)
+                            }
+                        }
+                    },
                     errorMessage = uiState.cleanupWarning?.let {
                         stringResource(
                             Res.string.cleanup_failed,

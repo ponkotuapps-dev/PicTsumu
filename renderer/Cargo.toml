@@ -2,6 +2,14 @@
 members = ["core", "cli", "android", "xtask"]
 resolver = "2"
 
+# Keep debug assertions and symbols, but optimize row sampling and SIMD intrinsics.
+[profile.dev]
+opt-level = 1
+
+# Keep the original unoptimized host unit-test profile.
+[profile.test]
+opt-level = 0
+
 # LUT profile comparison evaluates many colors even in developer builds.
 [profile.dev.package.moxcms]
 opt-level = 2

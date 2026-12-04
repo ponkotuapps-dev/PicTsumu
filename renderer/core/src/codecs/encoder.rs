@@ -34,10 +34,12 @@ impl<'a> Writer<'a> {
         cancel: &'a CancelToken,
     ) -> io::Result<Self> {
         let writer = match format {
-            OutputFormat::Png { compression_level } => Self::Png(match compression_level {
-                Some(level) => PngEncoder::new_srgb_compressed(output, width, height, level)?,
-                None => PngEncoder::new_srgb(output, width, height)?,
-            }),
+            OutputFormat::Png { compression_level } => Self::Png(PngEncoder::new_srgb_compressed(
+                output,
+                width,
+                height,
+                compression_level.unwrap_or(6),
+            )?),
             OutputFormat::Jpeg {
                 quality,
                 background,

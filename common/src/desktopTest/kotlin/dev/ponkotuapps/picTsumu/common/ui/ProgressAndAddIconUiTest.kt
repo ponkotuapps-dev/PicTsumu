@@ -1,6 +1,13 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -9,11 +16,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.pref.AppTheme
+import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsChic
 import dev.ponkotuapps.picTsumu.common.ui.dialog.ImageImportDialog
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
 
 @OptIn(ExperimentalTestApi::class)
 class ProgressAndAddIconUiTest : FreeSpec({
@@ -82,6 +96,56 @@ class ProgressAndAddIconUiTest : FreeSpec({
             }
         } finally {
             runBlocking { state.closeQueue() }
+        }
+    }
+    "通常・選択・対象選択のセルと外周の操作アイコンを全テーマのfgMainで描画する" {
+        for ((theme, colors) in listOf(AppTheme.Light to AppColorsLight, AppTheme.Dark to AppColorsDark, AppTheme.Chic to AppColorsChic)) {
+            val table = ProjectTable(0, 4, 2, listOf(ProjectTable.Cell(0, 0, "/a")),
+                listOf(ProjectTable.Merge(2, 0, 3, 1, null)))
+            val state = PicTsumuUiState(table)
+            val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
+            try {
+                runComposeUiTest {
+                    setContent {
+                        Box(Modifier.size(640.dp, 560.dp)) {
+                            TestPicTsumuApp(state = state, preferences = pref)
+                        }
+                    }
+                    fun SemanticsNodeInteraction.assertGlyphTint() {
+                        val pixels = captureToImage().toPixelMap()
+                        // 枠や背景ではなく、中央24dpの図柄部分を検査する。
+                        val centerX = pixels.width / 2
+                        val centerY = pixels.height / 2
+                        (maxOf(0, centerY - 12) until minOf(pixels.height, centerY + 12)).any { y ->
+                            (maxOf(0, centerX - 12) until minOf(pixels.width, centerX + 12)).any { x ->
+                                val color = pixels[x, y]
+                                abs(color.red - colors.fgMain.red) < .10f &&
+                                    abs(color.green - colors.fgMain.green) < .10f &&
+                                    abs(color.blue - colors.fgMain.blue) < .10f
+                            }
+                        } shouldBe true
+                    }
+                    val empty = getString(Res.string.cell_position, "1", "2")
+                    val merged = getString(Res.string.cell_merged_range, "1", "2", "3", "4")
+                    val first = getString(Res.string.cell_position, "1", "1")
+                    val additions = listOf(Res.string.add_image_above, Res.string.add_image_below,
+                        Res.string.add_image_left, Res.string.add_image_right)
+                    val destinations = listOf(Res.string.move_image_above, Res.string.move_image_below,
+                        Res.string.move_image_left, Res.string.move_image_right)
+                    onNodeWithContentDescription(empty + ". " + getString(Res.string.choose_image)).assertGlyphTint()
+                    onNodeWithContentDescription(merged, substring = true).assertGlyphTint()
+                    for (edge in additions) onNodeWithContentDescription(getString(edge, "1")).assertGlyphTint()
+                    onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
+                    onNodeWithContentDescription(empty, substring = true).assertGlyphTint()
+                    onNodeWithContentDescription(merged, substring = true).assertGlyphTint()
+                    onNodeWithContentDescription(first).performClick()
+                    onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
+                    onNodeWithText(getString(Res.string.move)).performClick()
+                    onNodeWithContentDescription(empty + ". " + getString(Res.string.move_here)).assertGlyphTint()
+                    onNodeWithContentDescription(merged, substring = true).assertGlyphTint()
+                    for (edge in destinations) onNodeWithContentDescription(getString(edge, "1")).assertGlyphTint()
+                }
+            } finally { runBlocking { state.closeQueue() } }
         }
     }
 })

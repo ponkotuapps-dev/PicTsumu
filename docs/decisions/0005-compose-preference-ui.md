@@ -123,3 +123,10 @@ MFlisar採用時は `PreferenceColor` を利用し、親ダイアログのロー
 ### 数値入力コンポーネントの移行
 
 - 公式デモの入力例と3.0.0配布ソースを確認し、`screen-input` を追加する。プレビュー画素数上限は `PreferenceInputNumber<Long>` のformatterで略記し、正の整数を検証する。保存品質は空欄で既定値を適用するため `PreferenceInputText` を選ぶ。両者のdialogスロットではComposeDialogs 4.0.0標準の `DialogInputNumber`／`DialogInput` を使い、右揃え・数値キーボード・説明文・翻訳済みOK／取消を維持する。独自NumericPreferenceDialogは廃止する。
+
+## 2026-12-05 再評価（移行未着手）
+
+- 色入力は既にanyColorPicker 2.0.0へ分離済みで、MFlisarのscreen-colorを採用する理由はなくなった。ComposePreferences 3.0.0とComposeDialogs 4.0.0の同名JAR衝突はCLI配布側で修正済みだが、依存関係の簡素化は引き続き検討価値がある。
+- [zhanghai/ComposePreference 2.2.0](https://github.com/zhanghai/ComposePreference/releases/tag/v2.2.0) を次期候補とする。比較時のGitHub表示は330 Stars対MFlisarの15 Stars。採用数の指標であって、既存の利用環境での互換性・品質を証明するものではない。
+- zhanghaiの公開APIは外部の値とイベントを渡せるため、独自PrefStoreを維持する。右側の現在値・ドロップダウンの体裁、数値確定時の範囲検証・不正時OK無効、1.5M等の略記と生の数値入力、品質の空欄許容は試作で確認し、必要なら共通のPreference部品に閉じ込める。anyColorPickerは現行維持。
+- 今回は現行MFlisar版をそのままコミットする。次回の移行試作・依存解決・両プラットフォームのUI試験結果で採否を決める。設定値・モデル・描画ロジックは移行しない。

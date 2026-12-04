@@ -108,6 +108,7 @@ fn png_color_declarations_are_checked() {
             out_file: thumbnail_path.to_string_lossy().into_owned(),
             max_width: 2,
             max_height: 2,
+            max_pixels: None,
         },
         &crate::CancelToken::new(),
         |event| {
@@ -154,6 +155,7 @@ fn png_color_declarations_are_checked() {
                 out_file: thumbnail_path.to_string_lossy().into_owned(),
                 max_width: 2,
                 max_height: 2,
+                max_pixels: None,
             },
             &crate::CancelToken::new(),
             |event| {

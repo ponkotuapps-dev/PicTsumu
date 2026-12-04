@@ -14,6 +14,7 @@ import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.dialog.FileNameDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.OutputFolderDialog
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
 
 /** 出力名と展開例を表示し、タップで編集ダイアログを開く。 */
@@ -69,7 +70,7 @@ internal fun OutputFolderField(folder: String, enabled: Boolean, onChange: (Stri
 /** 値と検証結果を一つの字幕にまとめ、エラー行にだけテーマのerror色を適用する。 */
 @Composable
 private fun rememberStatusSubtitle(value: String, detail: String?, isError: Boolean): AnnotatedString {
-    val errorColor = MaterialTheme.colorScheme.error
+    val errorColor = appColors().fgError
     return remember(value, detail, isError, errorColor) {
         buildAnnotatedString {
             append(value)

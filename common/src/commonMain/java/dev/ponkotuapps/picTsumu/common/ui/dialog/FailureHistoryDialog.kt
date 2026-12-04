@@ -31,7 +31,12 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
 @Composable
-internal fun FailureHistoryDialog(database: FailureDatabase, onDismiss: () -> Unit) {
+internal fun FailureHistoryDialog(
+    database: FailureDatabase?,
+    visible: Boolean,
+    onDismiss: () -> Unit,
+) {
+    if (!visible || database == null) return
     val scope = rememberCoroutineScope()
     var entries by remember(database) { mutableStateOf<List<SaveFailure>?>(null) }
     var error by remember(database) { mutableStateOf<String?>(null) }

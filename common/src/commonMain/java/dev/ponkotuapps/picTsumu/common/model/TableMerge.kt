@@ -47,13 +47,19 @@ fun ProjectTable.unmergeAt(x: Int, y: Int): ProjectTable {
     validate()
     require(revision < Long.MAX_VALUE)
     val merge = requireNotNull(merges.firstOrNull { x in it.left..it.right && y in it.top..it.bottom }) { "cell is not merged" }
-    val updated = cells.map { cell ->
-        if (cell.x == merge.left && cell.y == merge.top) {
+    return withNormalizedContents(cellsAfterUnmerging(listOf(merge)), merges - merge)
+}
+
+/** 結合解除位置へ画像を戻す。配置計画で使うため、まだ座標正規化は行わない。 */
+internal fun ProjectTable.cellsAfterUnmerging(regions: Collection<ProjectTable.Merge>): List<ProjectTable.Cell> {
+    val restores = regions.associateBy { ProjectTable.Point(it.left, it.top) }
+    return cells.map { cell ->
+        val merge = restores[ProjectTable.Point(cell.x, cell.y)]
+        if (merge != null) {
             val restore = requireNotNull(merge.restore)
             cell.copy(x = restore.x, y = restore.y)
         } else cell
     }
-    return withNormalizedContents(updated, merges - merge)
 }
 
 private fun ProjectTable.withNormalizedContents(newCells: List<ProjectTable.Cell>, newMerges: List<ProjectTable.Merge>): ProjectTable {

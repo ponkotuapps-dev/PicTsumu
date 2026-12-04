@@ -9,11 +9,15 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.versionOption
 import com.github.ajalt.clikt.parameters.types.boolean
 import com.github.ajalt.clikt.parameters.types.int
+import com.github.ajalt.clikt.parameters.types.long
 import com.github.ajalt.clikt.parsers.CommandLineParser
 import com.github.ajalt.clikt.parsers.flatten
 import dev.ponkotuapps.picTsumu.common.AppVersion
 import dev.ponkotuapps.picTsumu.common.archive.ArchiveIO
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
+import dev.ponkotuapps.picTsumu.common.model.MAX_PREVIEW_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.previewPlan
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
@@ -60,6 +64,14 @@ internal class RenderCommand : CliktCommand(name = "picTsumuCli") {
 
     // renderer CLI 実行ファイル
     val renderer by option("--renderer", help = "Renderer executable")
+
+    // Desktopと同じ縮小プレビューを出力するための物理画面寸法。
+    val previewWidth by option("--previewWidth", help = "Preview maximum width").int()
+    val previewHeight by option("--previewHeight", help = "Preview maximum height").int()
+    val previewMaxPixels by option("--previewMaxPixels", help = "Preview pixel limit (default: $DEFAULT_PREVIEW_MAX_PIXELS)").long()
+    val profile by option("--profile", help = "Profile the render subprocess: callgrind or perf")
+    val profileOut by option("--profileOut", help = "Profiler result file (must not already exist)")
+    val timing by option("--timing", help = "Report renderer PID and elapsed time").flag()
 
     val verbose by option("-v", "--verbose", help = "verbose console log")
         .boolean().default(false)
@@ -127,6 +139,19 @@ internal fun runCli(command: RenderCommand) {
     require(compression == null || format == ProjectTable.OutputFormat.PNG) {
         "--pngCompression is only for PNG"
     }
+    val previewWidth = command.previewWidth
+    val previewHeight = command.previewHeight
+    val preview = previewWidth != null || previewHeight != null || command.previewMaxPixels != null
+    val maxPixels = command.previewMaxPixels ?: DEFAULT_PREVIEW_MAX_PIXELS
+    if (preview) {
+        require(previewWidth != null && previewHeight != null &&
+            previewWidth > 0 && previewHeight > 0 && maxPixels in 1L..MAX_PREVIEW_PIXELS) {
+            "Preview requires positive --previewWidth and --previewHeight and a pixel limit in 1..$MAX_PREVIEW_PIXELS"
+        }
+        require(format == ProjectTable.OutputFormat.WEBP && quality == null && compression == null) {
+            "Preview requires WebP output; its quality is fixed at 90"
+        }
+    }
     val outputParent = requireNotNull(output.parent)
     require(Files.isDirectory(outputParent)) {
         "Output directory does not exist"
@@ -136,6 +161,7 @@ internal fun runCli(command: RenderCommand) {
         val realOutput = outputParent.toRealPath().resolve(output.fileName)
         require(!realOutput.startsWith(inputDir)) { "Output cannot be inside the input directory" }
     }
+    val profile = RendererProfile.fromOptions(command.profile, command.profileOut, output, inputDir, inZip?.let { Path.of(it) })
     val scratch = Files.createTempDirectory(outputParent, ".pictsumu-cli-")
     var failure: Throwable? = null
     try {
@@ -197,15 +223,17 @@ internal fun runCli(command: RenderCommand) {
             emptyRowHeight = manifest.settings.emptyRowHeight.toFloat(),
             emptyColumnWidth = manifest.settings.emptyColumnWidth.toFloat(),
         )
-        val request = TableLayout.plan(
-            table = table,
-            outputPath = output.toString(),
-            workDir = scratch.toString(),
-            options = options,
-        )
+        val request = if (preview) {
+            TableLayout.previewPlan(
+                table, output.toString(), scratch.toString(),
+                requireNotNull(previewWidth), requireNotNull(previewHeight), options, maxPixels,
+            )
+        } else {
+            TableLayout.plan(table, output.toString(), scratch.toString(), options)
+        }
         val requestPath = scratch.resolve("request.json")
         Files.writeString(requestPath, request.toJson())
-        runRenderer(executable, "render", requestPath) {
+        runRenderer(executable, "render", requestPath, profile, command.timing || profile != null) {
             if(command.verbose) log.i(it)
         }
     } catch (error: Throwable) {
@@ -219,15 +247,37 @@ internal fun runCli(command: RenderCommand) {
     }
 }
 
-/** renderer の各行を転送し、異常時もプロセス終了を待つ。 */
-private fun runRenderer(executable: String, command: String, request: Path, onLine: (String) -> Unit) {
-    val process = ProcessBuilder(executable, command, request.toString()).redirectErrorStream(true).start()
+/** renderer の各行を転送し、異常時もプロセスとプロファイラーの子を回収する。 */
+private fun runRenderer(
+    executable: String,
+    command: String,
+    request: Path,
+    profile: RendererProfile? = null,
+    timing: Boolean = false,
+    onLine: (String) -> Unit,
+) {
+    val args = listOf(executable, command, request.toString())
+    val started = System.nanoTime()
+    val process = ProcessBuilder(profile?.wrap(args) ?: args).redirectErrorStream(true).start()
+    if (timing) System.err.println("RENDERER_PID ${process.pid()}")
     try {
         process.inputStream.bufferedReader().useLines { lines -> lines.forEach { line -> println(line); onLine(line) } }
         check(process.waitFor() == 0) { "Renderer failed with exit code ${process.exitValue()}" }
     } finally {
         if (process.isAlive) {
-            process.destroyForcibly(); process.waitFor()
+            val descendants = process.descendants().use { it.toList() }
+            descendants.forEach { it.destroy() }
+            process.destroy()
+            if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                descendants.filter { it.isAlive }.forEach { it.destroyForcibly() }
+                process.destroyForcibly()
+                process.waitFor()
+            }
+            descendants.filter { it.isAlive }.forEach {
+                it.destroyForcibly()
+                it.onExit().get(5, java.util.concurrent.TimeUnit.SECONDS)
+            }
         }
+        if (timing) System.err.println("RENDERER_TIME_MS ${(System.nanoTime() - started) / 1_000_000}")
     }
 }

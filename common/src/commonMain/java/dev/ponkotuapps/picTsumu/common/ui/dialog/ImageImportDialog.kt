@@ -16,7 +16,9 @@ fun ImageImportDialog(
     generatingThumbnail: Boolean = false,
     thumbnailProgress: Pair<Long, Long>? = null,
     cancelEnabled: Boolean = true,
+    visible: Boolean = true,
 ) {
+    if (!visible) return
     WindowProgressDialog(
         title = stringResource(Res.string.importing_image),
         onCancel = onCancel,

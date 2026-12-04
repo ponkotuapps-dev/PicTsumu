@@ -16,6 +16,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
 
 /** ウィンドウ全体を覆うモーダル進捗表示。操作の完了まで背面への入力やタブ切替を禁止する。 */
@@ -36,7 +38,7 @@ internal fun WindowProgressDialog(
         ),
     ) {
         Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            Modifier.fillMaxSize().background(appColors().bgMain.copy(alpha = 0.92f))
                 .testTag("window-progress-overlay").safeDrawingPadding(),
             contentAlignment = Alignment.Center,
         ) {
@@ -53,4 +55,25 @@ internal fun WindowProgressDialog(
             }
         }
     }
+}
+
+/** 全画面進捗は同時に一つだけ表示する。ナビゲーションの無効化にも同じ判定を使う。 */
+internal enum class WindowProgressKind {
+    SAVE,
+    IMAGE_IMPORT,
+    ARCHIVE_IMPORT,
+    ARCHIVE_EXPORT,
+}
+
+/** 受付直後のbusyと進捗通知を統合し、従来の優先順で表示対象を決める。 */
+internal fun windowProgressKind(
+    saving: Boolean,
+    importCopiedBytes: Long?,
+    busyReason: BusyReason,
+): WindowProgressKind? = when {
+    saving || busyReason == BusyReason.SAVING -> WindowProgressKind.SAVE
+    importCopiedBytes != null || busyReason == BusyReason.IMPORTING_IMAGE -> WindowProgressKind.IMAGE_IMPORT
+    busyReason == BusyReason.IMPORTING_ARCHIVE -> WindowProgressKind.ARCHIVE_IMPORT
+    busyReason == BusyReason.EXPORTING_ARCHIVE -> WindowProgressKind.ARCHIVE_EXPORT
+    else -> null
 }

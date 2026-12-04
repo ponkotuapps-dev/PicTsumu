@@ -25,4 +25,18 @@ class DesktopFileClipboardTest : FreeSpec({
             value.getTransferData(DataFlavor.javaFileListFlavor) shouldBe listOf(path.toFile())
         } finally { directory.toFile().deleteRecursively() }
     }
+    "保存画像の絶対パスをファイルではなくテキストとしてコピーする" {
+        val directory = Files.createTempDirectory("pictsumu-clipboard-path-")
+        try {
+            val path = Files.writeString(directory.resolve("画像 name.webp"), "fixture")
+            val clipboard = Clipboard("test")
+            copySavedFile(path, clipboard)
+            copySavedFilePath(directory.resolve(".").resolve(path.fileName), clipboard)
+            val value = clipboard.getContents(null)
+            value.isDataFlavorSupported(DataFlavor.stringFlavor) shouldBe true
+            value.isDataFlavorSupported(DataFlavor.javaFileListFlavor) shouldBe false
+            value.getTransferData(DataFlavor.stringFlavor) shouldBe path.toAbsolutePath().normalize().toString()
+            Files.readString(path) shouldBe "fixture"
+        } finally { directory.toFile().deleteRecursively() }
+    }
 })

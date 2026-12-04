@@ -5,6 +5,7 @@ import dev.ponkotuapps.picTsumu.appAndroid.engine.AndroidThumbnail
 import dev.ponkotuapps.picTsumu.appAndroid.engine.NativeBridge
 import dev.ponkotuapps.picTsumu.common.model.GridEdit
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.changedImageDefaults
 import dev.ponkotuapps.picTsumu.common.model.editGrid
@@ -12,7 +13,7 @@ import dev.ponkotuapps.picTsumu.common.model.insertImage
 import dev.ponkotuapps.picTsumu.common.model.patchImageSettings
 import dev.ponkotuapps.picTsumu.common.model.prepareMerge
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
-import dev.ponkotuapps.picTsumu.common.model.swapImages
+import dev.ponkotuapps.picTsumu.common.model.prepareSwap
 import dev.ponkotuapps.picTsumu.common.model.removeImage
 import dev.ponkotuapps.picTsumu.common.model.removeImages
 import dev.ponkotuapps.picTsumu.common.model.resetImageSettings
@@ -205,7 +206,7 @@ internal class AndroidProjectRepository(
                 try {
                     request.writeText(
                         JSONObject().put("inFile", imported.file.absolutePath).put("outFile", output.absolutePath)
-                            .put("maxWidth", 256).put("maxHeight", 256).toString(),
+                            .put("maxPixels", preferences?.previewMaxPixels?.value?.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS).toString(),
                     )
                     val handle = NativeBridge.createCancelHandle()
                     if (handle == 0L) throw IOException("Cannot create cancellation handle")
@@ -350,7 +351,8 @@ internal class AndroidProjectRepository(
                 val request = File.createTempFile("thumbnail-request-", ".json", work)
                 val thumbnail = try {
                     request.writeText(JSONObject().put("inFile", image.file.absolutePath)
-                        .put("outFile", image.file.absolutePath + ".thum").put("maxWidth", 256).put("maxHeight", 256).toString())
+                        .put("outFile", image.file.absolutePath + ".thum")
+                        .put("maxPixels", pref.previewMaxPixels.value.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS).toString())
                     val handle = NativeBridge.createCancelHandle()
                     if (handle == 0L) throw IOException("Cannot create cancellation handle")
                     try {
@@ -451,10 +453,10 @@ internal class AndroidProjectRepository(
 
     /** 画像だけを交換し、参照集合と描画設定を維持する。 */
     @Synchronized
-    fun swapImages(first: ProjectTable.Point, second: ProjectTable.Point, expected: ProjectTable): ProjectTable {
+    fun swapImages(selected: Set<ProjectTable.Point>, target: ProjectTable.Point, expected: ProjectTable): ProjectTable {
         val before = load()
         ensureSameContent(before, expected)
-        val updated = before.swapImages(first, second)
+        val updated = before.prepareSwap(selected, target).apply()
         store.save(updated)
         return updated.detached()
     }

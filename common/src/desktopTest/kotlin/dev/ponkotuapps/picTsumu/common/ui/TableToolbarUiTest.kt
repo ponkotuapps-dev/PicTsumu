@@ -1,7 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
@@ -19,6 +17,9 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -57,17 +58,27 @@ class TableToolbarUiTest : FreeSpec({
                 abs(actual.green - expected.green) < .02f &&
                 abs(actual.blue - expected.blue) < .02f) shouldBe true
         }
-        for (theme in listOf(AppTheme.Light, AppTheme.Dark)) {
+        for (theme in listOf(AppTheme.Light, AppTheme.Dark, AppTheme.Chic)) {
             val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
-            val scheme = if (theme == AppTheme.Light) lightColorScheme() else darkColorScheme()
+            val colors = when (theme) {
+                AppTheme.Light -> AppColorsLight
+                AppTheme.Dark -> AppColorsDark
+                AppTheme.Chic -> AppColorsChic
+                AppTheme.System -> error("Unexpected theme")
+            }
             val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/test/image.png")), emptyList())
             val state = PicTsumuUiState(table)
             var resetCount = 0
             try {
                 runComposeUiTest {
                     setContent {
-                        TestPicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> },
-                            onResetTable = { resetCount++ }, onMoveCells = { _, _, _ -> })
+                        TestPicTsumuApp(
+                            state = state,
+                            preferences = pref,
+                            onChooseImage = { _, _ -> },
+                            onResetTable = { resetCount++ },
+                            onMoveCells = { _, _, _ -> },
+                        )
                     }
                     val toolbar = onNodeWithTag("table-toolbar")
                     val resetIcon = onNodeWithContentDescription(reset)
@@ -90,9 +101,9 @@ class TableToolbarUiTest : FreeSpec({
                     val defaultsButton = onNodeWithText(getString(Res.string.edit_cell_defaults)).assertIsDisplayed()
                     assertCentered(selectButton, defaultsButton,
                         -(buttonSlotWidth - selectButton.fetchSemanticsNode().boundsInRoot.width) / 2f)
-                    assertColor(toolbarPixel(), Color.Gray.copy(alpha = .3f).compositeOver(scheme.surface))
-                    selectButton.assertTint(scheme.primary)
-                    resetIcon.assertTint(scheme.primary)
+                    assertColor(toolbarPixel(), colors.bgToolbarNormal)
+                    selectButton.assertTint(colors.fgMain)
+                    resetIcon.assertTint(colors.fgMain)
                     selectButton.performClick()
                     resetIcon.assertDoesNotExist()
                     onNodeWithContentDescription(cell).performClick()
@@ -100,23 +111,23 @@ class TableToolbarUiTest : FreeSpec({
                     val finishIcon = onNodeWithContentDescription(finish).assertIsDisplayed()
                     onNodeWithText(finish).assertDoesNotExist()
                     (finishIcon.fetchSemanticsNode().boundsInRoot.right <= onNodeWithText(selected).fetchSemanticsNode().boundsInRoot.left) shouldBe true
-                    assertColor(toolbarPixel(), scheme.primaryContainer)
-                    finishIcon.assertTint(scheme.onPrimaryContainer)
-                    onNodeWithText(selected).assertTint(scheme.onPrimaryContainer)
+                    assertColor(toolbarPixel(), colors.bgToolbarMultiSelect)
+                    finishIcon.assertTint(colors.fgMain)
+                    onNodeWithText(selected).assertTint(colors.fgMain)
                     val menuIcon = onNodeWithContentDescription(menu).assertIsDisplayed()
                     onNodeWithText("⋮").assertDoesNotExist()
                     (menuIcon.fetchSemanticsNode().boundsInRoot.left >= onNodeWithText(selected).fetchSemanticsNode().boundsInRoot.right) shouldBe true
-                    menuIcon.assertTint(scheme.onPrimaryContainer)
+                    menuIcon.assertTint(colors.fgMain)
                     assertCentered(finishIcon, menuIcon)
                     menuIcon.performClick()
                     onNodeWithText(move).performClick()
                     onNodeWithText(moveTitle).assertIsDisplayed()
                     resetIcon.assertDoesNotExist()
-                    assertColor(toolbarPixel(), scheme.tertiaryContainer)
+                    assertColor(toolbarPixel(), colors.bgToolbarDestinationSelect)
                     val cancelIcon = onNodeWithContentDescription(cancel).assertIsDisplayed()
                     onNodeWithText(cancel).assertDoesNotExist()
-                    cancelIcon.assertTint(scheme.onTertiaryContainer)
-                    onNodeWithText(moveTitle).assertTint(scheme.onTertiaryContainer)
+                    cancelIcon.assertTint(colors.fgMain)
+                    onNodeWithText(moveTitle).assertTint(colors.fgMain)
                     assertCentered(onNodeWithText(moveTitle), cancelIcon,
                         (buttonSlotWidth - cancelIcon.fetchSemanticsNode().boundsInRoot.width) / 2f)
                     cancelIcon.performClick()
@@ -136,21 +147,31 @@ class TableToolbarUiTest : FreeSpec({
         }
     }
     "通常ツールバーの画像ボタンと既定値テキストボタンは同じ前景色を使用する" {
-        for (theme in listOf(AppTheme.Light, AppTheme.Dark)) {
+        for (theme in listOf(AppTheme.Light, AppTheme.Dark, AppTheme.Chic)) {
             val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
-            val scheme = if (theme == AppTheme.Light) lightColorScheme() else darkColorScheme()
+            val colors = when (theme) {
+                AppTheme.Light -> AppColorsLight
+                AppTheme.Dark -> AppColorsDark
+                AppTheme.Chic -> AppColorsChic
+                AppTheme.System -> error("Unexpected theme")
+            }
             val state = PicTsumuUiState()
             try {
                 runComposeUiTest {
                     setContent {
-                        TestPicTsumuApp(state = state, preferences = pref, onChooseImage = { _, _ -> },
-                            onResetTable = {}, onUpdateCellDefaults = { _, _, _, _ -> })
+                        TestPicTsumuApp(
+                            state = state,
+                            preferences = pref,
+                            onChooseImage = { _, _ -> },
+                            onResetTable = {},
+                            onUpdateCellDefaults = { _, _, _, _ -> },
+                        )
                     }
-                    onNodeWithContentDescription(getString(Res.string.select_cells)).assertTint(scheme.primary)
-                    onNodeWithText(getString(Res.string.edit_cell_defaults)).assertTint(scheme.primary)
-                    val background = Color.Gray.copy(alpha = .3f).compositeOver(scheme.surface)
+                    onNodeWithContentDescription(getString(Res.string.select_cells)).assertTint(colors.fgMain)
+                    onNodeWithText(getString(Res.string.edit_cell_defaults)).assertTint(colors.fgMain)
+                    val background = colors.bgToolbarNormal
                     onNodeWithContentDescription(getString(Res.string.reset_table))
-                        .assertTint(scheme.primary.copy(alpha = .38f).compositeOver(background))
+                        .assertTint(colors.fgMain.copy(alpha = .38f).compositeOver(background))
                 }
             } finally { runBlocking { state.closeQueue() } }
         }

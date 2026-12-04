@@ -42,17 +42,30 @@ class PreviewReuseUiTest : FreeSpec({
                 setContent {
                     val snapshot by state.snapshot.collectAsState()
                     Box(Modifier.size(width.value, height.value)) {
-                        TestPicTsumuApp(state = state, preferences = pref, previewScreenSize = IntSize(1600, 900), onChooseImage = { _, _ -> picked++ },
-                            previewEnabled = true, onPreview = { w, h ->
+                        TestPicTsumuApp(
+                            state = state,
+                            preferences = pref,
+                            previewScreenSize = IntSize(1600, 900),
+                            onChooseImage = { _, _ -> picked++ },
+                            previewEnabled = true,
+                            onPreview = { w, h ->
                                 w shouldBe 1600
                                 h shouldBe 900
-                                state.enqueuePreview(state.table, w, h, pref.layoutOptions(), pref.previewMaxPixels.value) {
+                                state.enqueuePreview(
+                                    state.table,
+                                    w,
+                                    h,
+                                    pref.layoutOptions(),
+                                    pref.previewMaxPixels.value,
+                                ) {
                                     firstPreview.await()
                                     state.previewImage = ImageBitmap(40, 20)
                                 }.also { if (it) requests++ }
                             },
-                            previewImage = snapshot.previewImage, previewLoading = snapshot.previewLoading,
-                            previewError = snapshot.previewError)
+                            previewImage = snapshot.previewImage,
+                            previewLoading = snapshot.previewLoading,
+                            previewError = snapshot.previewError,
+                        )
                     }
                 }
                 val tableTab = onNodeWithContentDescription(getString(Res.string.table))
@@ -138,21 +151,21 @@ class PreviewReuseUiTest : FreeSpec({
                 val ok = onNode(hasText(getString(Res.string.ok)) and hasAnyAncestor(isDialog()))
                 val cancel = onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog()))
                 limitRow.performScrollTo().assertIsEnabled()
-                limitValue("16Mi").assertExists()
+                limitValue("1.5M").assertExists()
                 limitField.assertDoesNotExist()
                 limitRow.performClick()
-                limitField.assertTextContains("16777216")
-                for (invalid in listOf("", "0", "-1", "abc", "9223372036854775808")) {
+                limitField.assertTextContains("1500000")
+                for (invalid in listOf("", "0", "-1", "abc", "16777217", "9223372036854775808")) {
                     limitField.performTextReplacement(invalid)
                     ok.assertIsNotEnabled()
                 }
                 limitField.performTextReplacement("100000")
                 ok.assertIsEnabled()
-                runOnIdle { pref.previewMaxPixels.value shouldBe 4096L * 4096L }
+                runOnIdle { pref.previewMaxPixels.value shouldBe 1_500_000L }
                 cancel.performClick()
-                limitValue("16Mi").assertExists()
+                limitValue("1.5M").assertExists()
                 limitRow.performClick()
-                limitField.assertTextContains("16777216")
+                limitField.assertTextContains("1500000")
                 limitField.performTextReplacement("100000")
                 ok.performClick()
                 limitValue("100K").assertExists()

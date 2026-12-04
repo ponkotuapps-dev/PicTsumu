@@ -2780,3 +2780,244 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 - 直前コミット（6154217）以降の変更をまとめる。設定系画面はComposePreferences 3.0.0を採用し、標準入力ダイアログ・anyColorPicker 2.0.0・可変幅Spinner・現在値16sp・操作アイコンによる区別へ統一。保存設定領域の幅、ファイル名の説明とエラー、アーカイブ操作の説明、一時作業データ更新、ツールバー色、ウィンドウ全体の処理中表示を改善。UIの必須コールバックを非Nullable化し、Desktopの初期化・終了診断ログを追加。関連仕様・設計判断・OSS情報を更新した。
 - 総合確認: `xvfb-run -a -s '-screen 0 1280x900x24' ./gradlew --offline --no-daemon :common:desktopTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin :cliJvm:test checkKotlinDeclarationOrder` が成功。共通210件、Desktop112件、Androidホスト37件、CLI6件、計365件すべて合格（失敗・スキップなし）。Android計測試験コンパイル成功、Kotlin宣言順310ファイル、差分の空白エラーなし。直近の実画面確認とローカルdeploy結果は各作業記録を参照。
 - 残課題: 直近の標準入力コンポーネントのAndroid実機・Windows実機での動作確認。Desktopの偶発的なJVM終了停止はshutdown hookまで到達するが具体的なnative停止箇所は未特定であり、今後も追加診断が必要。最新の実アプリ確認2回は正常終了。調査用JVMアタッチファイル（.attach_pid*）はGit管理対象外とした。
+
+## 2026-12-01 プレビュー性能計測の準備
+
+- cliJvmにDesktopと同じpreviewPlanを使用する画面幅・高さ・画素数上限、外部Callgrind/perf起動、出力先とrenderer時間計測のオプションを追加。WebP品質90固定、プロファイルファイルの上書き防止、引数のシェル非経由、異常時の子プロセス回収を実装。CLI試験・Kotlin宣言順311ファイル・Fat JARビルド成功。CLI仕様書更新。
+- 指定ZIP（PNG14画像、6×6表）を使用し、物理画面3840×2160・既定画素数上限で2861×2160のプレビューを生成。初回renderer所要時間はdebug 6.797秒、シンボル付きrelease 1.633秒。2出力のSHA-256一致。Callgrind関数別計測を開始。perfはOSのperf_event_paranoid=4により利用不可。性能改善はこれから継続する。
+
+## 2026-12-01 プレビュー生成のボトルネック改善・終了判定
+
+- 指定ZIPのCallgrindで、単一サンプラーの画像切替による水平係数の再計算と水平処理済み行の無効化が主因と判明。最大8個の有界LRUサンプラー、透明背景への合成省略、非可逆WebPの標準スレッド設定、小PNGの予算付き並列デコードと近接行先読みを採用。並列は実CPU数以下、Desktop最大8枚/タイル・圧縮入力各64MiB、Android最大4枚/36MiB・32MiB。対象外デコーダーは逐次、ディスク予算・中止・警告・失敗回収を維持。開発用Rustをopt-level=1（デバッグ情報・検査あり）、ホスト試験は0に維持した。
+- 同一アーカイブ・画面3840×2160・出力2861×2160の交互3回測定（中央値）で、開発用6.662秒→0.585秒（11.39倍）、release 1.560秒→0.483秒（3.23倍）。全12回WebPバイト一致。native最大RSS中央値は開発91,692→96,580KiB、release88,700→96,248KiB。release Callgrind命令数23,623,469,928→11,394,878,598。残りはPNGロード36.83%、WebPエンコード36.50%、リサイズ18.84%。16並列・追加AVX2試作に改善なし、現在の品質・資源制約を保つ範囲で追加の大幅改善が見込めないと判断。比較の原本、採否、再現方法は `docs/ベンチマーク記録.md` と `test-reports/preview-profile/`。
+- Rust workspace 227件成功（既存opt-in4件は未実行）、Clippy・fmt、CLI7件、Kotlin宣言順311ファイル、Android両ABI最適化ビルド、Linux deploy成功。既存出力ジャーナル試験の並列実行時失敗は単独・逐次成功を切り分け、従来のopt-level=0ホスト試験で全件成功を再確認（具体的な原因は未特定）。Pixel 7a/Android 17のJNI・プレビュー・診断36件成功。別PNG16枚の4096×4096描画は512MB指定、全画素照合成功、1.33秒、ピークPSS 99,779KiB、RSS HWM 252,208KiB。cgroup直接値・制限閾値イベントは未観測。試験プロセス・作業領域回収。デプロイ済みCLIの既定rendererで指定ZIPを再生成し基準ハッシュ一致。Windows実機未検証。
+
+- 最終確認としてデプロイ済みrendererを `PICTSUMU_ENGINE_CLI` で指定し、`:cliJvm:test --rerun` を実行。CLI全7件とKotlin宣言順検査が成功。
+
+## 2026-12-01 サムネイルのプレビュー画素数上限
+
+- Desktop・Androidの通常取込みとアーカイブ復元で現在のpreviewMaxPixelsをrenderer要求のmaxPixelsとして渡す。既存コードの固定256×256指定を廃止。RustはExif正立後の元寸法を基準に拡大せず縦横比を維持して面積を制限し、極細画像・1画素上限・整数丸めでも縦×横が上限を超えない。WebP最大辺16383、任意の旧maxWidth/maxHeight要求との互換性を維持し、maxPixels省略時は既定4096×4096。既存サムネイルは設定変更時に再生成しない。
+- 実際のUI読込み側にもあった256px・8MiB固定制限を廃止し、WebPの寸法と最大RGBAサイズに基づく共通の構造上限へ変更。元画像のsourceSize情報は縮小されない。IDEA・プロトコル・アプリ/renderer仕様・README更新。
+- Rust workspace・Clippy・fmt成功（面積上限、極端な縦横比、従来丸めの試験追加）。Desktop取込み・アーカイブ復元5件成功、Android両ABIビルド、宣言順312ファイル、ローカルdeploy成功。Pixel 7a（Android 17）のAndroidProjectRepositoryTest・AndroidArchiveRestoreTest・ThumbnailLoaderTest計24件成功。512×256元画像が既定設定で縮小されずUIローダーで読めること、8192画素設定で128×64、復元時1画素設定で1×1になることを両OSで確認。Android試験プロセス回収。Windows実機・巨大サムネイルのUI資源消費は今回未検証。
+
+## 2026-12-01 プレビュー画素数上限の既定値を1.5 MPに変更
+
+- 共通DEFAULT_PREVIEW_MAX_PIXELSを1,500,000（SI単位の1.5 MP）に変更。Desktop・Androidのプレビュー、サムネイル、CLIの省略時、Rustのサムネイル要求の省略時に同じ既定値を使用する。保存済みのユーザー設定値は上書きしない。設定一覧では正確な小数1桁も略記できるようにし、既定値を1.5Mと表示する。設定説明・仕様を更新し、旧ベンチマーク再現には明示的に16,777,216を指定する。
+- Desktop共通関連17件、Desktop取込み2件、CLI7件、Rust面積上限試験、Kotlin宣言順312ファイル、Linuxローカルdeploy成功。指定ZIPをCLIの新既定値・3840×2160上限で生成し、1409×1064（1,499,176画素）、renderer332ms、正常終了を確認（`test-reports/preview-default-1point5mp/`）。Android・Windows実機は今回未検証。
+
+## 2026-12-01 サムネイルのGPUテクスチャ寸法上限4096px
+
+- rendererのサムネイル最大辺を4096pxに固定。任意のmaxWidth/maxHeightが4096より大きくても上書きできない。Exif正立後の元寸法に同一縮小倍率を適用し、長辺4096px以下に収めた上でmaxPixelsがさらに厳しければ縮小する。元画像・保存プレビューの寸法計算・最終出力の制限は変更しない。Desktop/AndroidのUI読込み側も共通の4096px上限に統一。既存ファイルは書き換えない（上限超過の既存サムネイルは読込み時に拒否）。IDEA・プロトコル・renderer/app仕様更新。
+- Rustの長辺制限・面積制限2件、Clippy・fmt、Desktop取り込み/復元5件、Android両ABIビルド、宣言順312ファイル、Linux deploy成功。Pixel 7a / Android 17の取込み・復元・読込み24件成功。両OSで画素数上限20,000,000を指定し、8192×128→4096×64、128×8192→64×4096となり、元寸法を保持しUIローダーで読み込めることを確認。試験所有プロセス終了。Windows実機未検証。
+
+## 2026-12-01 プレビューのGPU寸法・設定値上限
+
+- サムネイルと同じ表示画像の各辺4096px上限をKMPのpreviewPlan、SaveScreen、PreviewRequestKeyに適用。物理画面寸法・元出力寸法・面積上限と同一縮小倍率を使い、辺の制限が最小の場合の浮動小数点誤差による1px欠落も回避。最終保存出力は制限しない。
+- プレビュー画素数設定を1〜16,777,216（4096×4096）に制限し、標準入力ダイアログの範囲エラーを日本語・英語で表示。PrefItemLongの任意範囲指定を利用し、上限超過の旧保存値は有効最大値、非正の旧値は既定値として復元する。CLIにも同じ入力検証を適用。IDEA・アプリ/CLI仕様・デザインガイドを更新。
+- Desktop共通関連18件、CLI7件、Desktop取り込み2件、Android計測試験コンパイル、Kotlin宣言順312ファイル、Linuxローカルdeploy成功。実アーカイブを8K画面・面積上限16,777,216で生成し、長辺4096pxの制限を確認（`test-reports/preview-edge-4096/`）。試験プロセス正常終了。Android・Windows実機は今回未検証。
+
+## 2026-12-01 画素数上限1の境界確認
+
+- プレビュー計画・Rustサムネイル寸法で、画面/辺上限を別途1にせず、面積上限だけ1にした場合に正方形・横長・縦長・極端に細長い画像が1×1になる回帰試験を追加。CLI試験も3840×2160画面指定で面積上限1を検証するよう変更。
+- 共通PreviewPlanTest、CLI CliTest、Rustサムネイル試験、Kotlin宣言順成功。デプロイ済みCLIで指定ZIPを3840×2160・maxPixels=1で生成し、同ZIPのPNG（1199×1312）をrendererにmaxPixels=1のみ指定してサムネイル生成。両WebPの実寸法1×1と正常終了、サムネイル元寸法保持を確認（`test-reports/one-pixel-limit/`）。既存サムネイルの自動再生成は行わない。
+
+## 2026-12-02 最終保存処理のプロファイリングと速度改善
+
+- 指定ZIPの9423×7114出力をCallgrindで分析。PNGは行エンコード包含84.75%、JPEGは背景合成の自己コスト17.84%、WebPはエンコード包含67.56%。PNG圧縮1〜6でフィルタNone/Sub/Upのみ比較、7〜9は従来どおり。省略時6を明示。JPEGの完全不透明/透明の背景合成を簡略化し、Lanczosの正確な再評価に既存水平係数を使用、source-overをインライン化。追加の全画像バッファなし。
+- Linux releaseの各3回中央値でPNG 6011→4876ms（18.9%短縮、容量3.9%増）、JPEG 797→627ms（21.3%短縮）、WebP 2935→2807ms（4.4%短縮）。PNG全RGBA一致、JPEG/WebPファイルSHA-256一致。WebPの67MPでのピークRSS約906MiBは既存の課題。比較ログ・詳細はdocs/ベンチマーク記録.mdとtest-reports/save-profile/。
+- Rust workspace試験・Clippy・fmt、Android最適化ビルド成功。Pixel 7a / Android 17で512MB指定の4096×4096 PNGのJNI保存・全画素照合成功（16独立入力、1.28秒、PSS 99,818 KiB、RSS HWM 251,208 KiB）。Windows実機・Androidの67MP WebPは未検証。READMEに再現手順、renderer仕様にPNGフィルタ方針を追記。
+- Android実機JNI回帰36件も成功。試験プロセス回収確認済み。Rust workspaceは230件合格、4件は既存のopt-in。
+
+## 2026-12-02 Linuxローカルデプロイ
+
+- 現在の作業ツリーで `CARGO_NET_OFFLINE=true ./gradlew --offline --no-daemon deploy checkKotlinDeclarationOrder` 成功。Desktop JARとrendererを更新、CLI JARは内容同一。3成果物のビルド元との内容一致、rendererの実行権限、Kotlin宣言順312ファイルを確認。
+
+## 2026-12-02 Desktop保存成功時の操作ダイアログ直接表示
+
+- DesktopControllerで保存成功のダイアログ用状態と失敗・中止通知を分離。保存進捗モーダルが終了したら、共通の保存結果ダイアログを直接表示する。開く・ファイルコピー・閉じるを維持し、コピー成功はダイアログ内に表示。閉じた後の遅延コピー完了ではダイアログを再表示しない。外部連携失敗時は保存結果を維持する。Androidの既存の保存結果・通知経路は変更しない。
+- DesktopControllerTest 16件、SavedImageDialogUiTest・WindowProgressUiTest・SnackbarMessageTest計4件、Kotlin宣言順313ファイル、AndroidデバッグAPKビルド、Linux deploy成功。隔離Xvfbでデプロイ済みappJvmの実保存を実行し、追加操作なしで日本語の保存完了ダイアログが表示されるスクリーンショットを確認（test-reports/save-dialog/desktop-after.png）。試験アプリ正常終了、既存プロジェクトに影響なし。Android実機でのUI操作は今回未実施。
+
+## 2026-12-02 PicTsumuAppのダイアログ分離
+
+- PicTsumuApp内の保存成功、保存権限拒否、エラー、アーカイブ確認、画像保存進捗、アーカイブ進捗の6ダイアログをui/dialog配下の個別Composableファイルに分離。表示条件・状態遷移・コールバック・文字列リソース・レイアウトは維持し、PicTsumuAppには呼出しと画面全体の状態管理を残した。既に分離済みのダイアログは変更なし。
+- SavedImageDialogUiTest・WindowProgressUiTest・SnackbarMessageTest計4件、Desktop/AndroidのKotlinコンパイル、Kotlin宣言順319ファイル成功。リファクタリングのみのため実機操作・デプロイは今回未実施。
+
+## 2026-12-02 保存完了ダイアログのプラットフォーム操作と縦配置
+
+- SavedImageDialogとPicTsumuAppに非nullableの`@Composable ColumnScope.() -> Unit`操作スロットを設け、従来の開く・共有・コピー用の個別コールバックと表示フラグ・クリップボードフラグを廃止。appJvmは開く・ファイルをコピー、appAndroidは開く・共有のComposableを指定する。共通側は結果、操作結果、閉じるを担当し、共通SavedImageActionButtonで全幅・縦並びに統一する。新規依存なし。
+- SavedImageDialogUiTest 2件（800×600、320×480の任意操作・長いパス・縦配置・コールバック）とWindowProgressUiTest 1件、Desktop/Android Kotlinコンパイル、宣言順319ファイル成功。Linux deploy成功。隔離Xvfbで実保存・日本語の縦並びダイアログを目視確認（test-reports/saved-image-actions/desktop-after.png）、試験アプリ正常終了。Android実機UIは未検証。
+
+## 2026-12-02 Desktop保存後のファイルパスコピー
+
+- appJvm固有の保存操作に「ファイルパスをコピー」を追加。従来のファイルコピーはjavaFileListFlavorを維持し、新操作は保存した実ファイルの正規化済み絶対パスをStringSelectionでコピーする。日本語・英語のボタン、成功・失敗メッセージを追加。コピー処理の結果通知は共通化し、Androidの操作は変更なし。
+- DesktopFileClipboardTest 2件、DesktopControllerTest 16件、SavedImageDialogUiTest 2件、Kotlin宣言順319ファイル、Linux deploy成功。隔離Xvfbで実保存後にパスコピーをクリックし、xclipでクリップボードの実際の絶対パスとの完全一致、4ボタンの縦配置と成功メッセージを確認（test-reports/copy-saved-path/desktop-copied.png）。試験アプリ正常終了、Windows実機は未検証。
+
+## 2026-12-02 Material 3タブAPIの非推奨警告解消
+
+- PicTsumuAppの旧TabRow/ScrollableTabRowをSecondaryTabRow/SecondaryScrollableTabRowへ置換。旧APIと同じ全幅選択インジケーターとprimary系のコンテナ・コンテンツ色を明示し、500dp上限、狭幅時の横スクロール、タブ順序・選択状態を維持する。
+- NavigationTabsUiTest 3件（160dpのスクロール分岐を追加、320dpと800dpを維持）とWindowProgressUiTest 1件成功。Desktop・Android Kotlinコンパイル、宣言順319ファイル成功。対象の非推奨警告が出ないことを確認。実機操作・デプロイは今回未実施。
+
+## 2026-12-02 保存失敗履歴の自動記録確認
+
+- ErrorDialogの「保存失敗履歴」は閲覧の導線であり、保存操作の失敗はDesktopControllerのcatchとAndroidSaveServiceのrecordSaveFailureで画面通知以前にRoom DBへ自動登録されることを確認。ユーザー中止は履歴登録対象外。保存以外のエラーは保存失敗履歴の対象外。実装変更なし。
+- DesktopFailureHistoryTest・DesktopSaveFailureRaceTest・DesktopSaveCancelTest計4件、AndroidSaveJobStateTest・AndroidSaveFailureLoggingTest計12件のホスト試験成功。Android実機は今回未実施。
+
+## 2026-12-02 失敗履歴の表示ラベル変更
+
+- 共通のfailure_historyリソースを英語「Failure History」、日本語「失敗履歴」に変更。履歴を保存する操作との誤解を避ける。記録対象（保存処理の失敗）・自動登録・DBスキーマは変更なし。両言語のXML構文とリソース値を確認。
+- LinuxローカルdeployとAndroid Kotlinコンパイル成功。
+
+- SaveState.Failedは直前の保存失敗結果でありbusyとは別。DesktopのsaveとAndroidSaveJob.startはFailedを拒否せず、他の開始条件を満たせばRunningへ遷移できる。failureHistoryAvailableは直前の失敗通知に履歴への導線を出す条件で、DBの記録や設定タブからの閲覧可否を表さないことをコードで確認。
+
+## 2026-12-02 ErrorDialog引数名の変更
+
+- ErrorDialogのshowFailureHistoryをisSaveErrorにリネームし、呼出し側を更新。判定・表示の挙動とSettingsScreenのshowFailureHistoryは変更しない。
+- 共通Desktop・Androidコンパイル、Kotlin宣言順319ファイル成功。
+
+## 2026-12-02 ダイアログの表示条件を各Composableへ移動
+
+- PicTsumuAppで個別ダイアログを囲んでいたif/whenを廃止し、保存結果・権限拒否・エラー・履歴・アーカイブ確認・OSS情報・各進捗ダイアログが引数から自身の表示可否を判断し、非表示の場合に早期returnする形に整理。横断状態とイベントはアプリ側が保持し、進捗はWindowProgressKindで従来どおり保存→画像取込み→アーカイブの排他優先順位を決定、タブ無効化と共有する。非表示時にロードやrememberを開始しない。
+- 表示・非表示・OSS再読込・複数進捗の優先順位の試験を追加/更新。Desktop/Androidコンパイル、宣言順320ファイル成功。既存の操作・レイアウトは変更せず、実機・デプロイは今回未実施。
+
+## 2026-12-02 Desktopウィンドウ位置・サイズの記憶と安全な復元
+
+- appJvmのDesktopWindowPreferencesを追加。専用設定ストアdesktop-windowに位置・通常時サイズ・最大化状態をAWT/Compose論理画面座標で保存する。WindowStateを監視し250ms間引きで記録、通常終了時に最後の状態を永続化。最小化時の座標を無視し、最大化時に通常時のサイズを上書きしない。
+- 起動時に画面ごとのタスクバー等を除く作業領域を取得し、保存矩形との重なりが最大の画面を選び、幅・高さ・位置を補正して全体を収める。重なりがない場合は主画面中央、不正または欠損値は800×600を作業領域内で中央配置。負座標のモニターも対応。
+- DesktopWindowPreferencesTest 6件、DesktopPrefStoreTest 4件、Kotlin宣言順322ファイル、Linux deploy成功。隔離Xvfbで実ウィンドウ移動・変更中の永続化・終了直前のサイズ変更・同一画面での再起動・640×480への解像度縮小・完全画面外座標・200% UI倍率（1280×900物理、640×450論理）を確認、全5試験プロセス正常終了。最大化状態・複数モニターとタスクバーの境界は自動試験で確認し、ウィンドウマネージャー付き実環境・Windows実機では未検証。
+
+## 2026-12-02 新しい画像の既定値ダイアログの体裁
+
+- ツールバーボタン文言は維持し、ダイアログ専用タイトル「新しい画像の既定値」/「Defaults for new images」を追加。画像サイズ制限の設定行をダイアログに埋め込む際のPreferencePanel背景をTransparentにして親背景と統一。通常の設定タブの背景は従来どおり。共通サイズ制限部品を使う他のダイアログも同じ背景統一のみを適用。
+- NewImageDefaultsUiTest・ScrollIndicatorUiTest・SettingsSectionsUiTest計8件成功（ライト/ダークの背景画素照合含む）、Desktop/Androidコンパイル、宣言順322ファイル、Linux deploy成功。隔離Xvfbのライト・ダーク画面を目視確認。初回のXvfb GLコンテキストエラー環境で終了待機がタイムアウトし試験所有プロセスを回収、ソフトウェア描画での再試行は両方正常終了。Android実機UIは今回未検証。
+
+## 2026-12-02 セル設定ダイアログの外周スクロールインジケーター
+
+- セル設定と新しい画像の既定値で共通のScrollableSettingsDialogを使用。Material 3のBasicAlertDialogと標準配色・形状・文字体裁を維持し、本文スクロール領域をダイアログ全幅、入力欄の左右余白をコンテンツ内24dpとした。非操作型縦インジケーターを外周から2dp内側に重ねる。タイトルとOK/キャンセルは固定。その他のダイアログは変更しない。
+- ScrollIndicatorUiTest 4件、NewImageDefaultsUiTest 2件成功（ライト/ダークで外周の描画画素、本文の幅・余白、固定ボタン、既存ドラッグを確認）、Desktop/Androidコンパイル、宣言順323ファイル、Linux deploy成功。隔離Xvfbで画像入りセルを操作し、ダークテーマで実表示を目視確認（test-reports/cell-dialog-scrollbar/desktop-settings.png）。試験プロセス正常終了。Android実機UIは未検証。
+
+## 2026-12-04 空セル交換とDesktopの複数画像ドロップ
+
+- 表UIの交換先を空セルにも拡張。画像入りセル同士では画像・元寸法・警告だけを交換し、設定・結合範囲を維持する。空セルには個別設定が存在しないため移動元画像の設定を引き継ぎ、結合の解除位置と表の最小矩形を正規化する。表外の交換先は追加しない。
+- Desktop D&Dを1〜1000ファイルの順序付きコピーに拡張。2〜5枚は横一列、6枚以上は折返し列数を入力（既定5、1〜枚数）。入力に応じた列・行数を表示し、複数画像のセット先矩形に結合セルがあればコピー前に拒否。単一画像は結合セルの代表位置への配置・置換が可能。実際に置換する画像数を確認し、空セルは確認不要。既存セル設定を維持、新規セルは既定値。日本語・英語リソースと仕様更新。
+- TableDropPlacementで画像数・表寸法・結合・セット先を事前検査。既存取込みの逐次コピー・サムネイル生成処理を共通化し、全ファイルの準備後に表を一括拡張・置換して1リビジョンで確定。失敗・中止前の表と既存画像を保持し、未確定管理コピーを回収。元ファイルは変更しない。
+- 関連自動試験59件、Android Kotlinコンパイル、Kotlin宣言順328ファイル、Linux deploy成功。Xvfbの別ウィンドウで3枚横配置、10枚3列4行の順序、単一置換取消、複数置換確認、結合矩形拒否、画像入り/空結合セルへの単一コピー、移動・転送失敗・処理中拒否、右辺追加、終了時中止を確認（test-reports/batch-drop/xvfb-complete.log）。四辺追加はモデル試験で確認。Windows実機・Ubuntuの実ファイルマネージャーは未検証。
+- 最終デプロイでも同じXvfb試験を再実行し、終了中止後に管理ファイル集合が確定済み画像とそのサムネイルだけに一致することを確認（test-reports/batch-drop/xvfb-final.log）。試験プロセス正常終了・回収済み。
+
+## 2026-12-04 複数画像ドロップの中断時の確定
+
+- ユーザー指示により、中断はロールバックではなく完了済み画像の保持に変更。コピー・サムネイルが完成した先頭画像だけを当初の配置計画に従って一括確定する。未処理セルの既存画像、元ファイルを保持し、処理途中の管理ファイルのみ回収。表は完成分に必要な最小矩形へ正規化し、通常の取込み失敗は従来どおり表を保持する。
+- TableDropPlacementTest・DesktopBatchDropTest・DesktopControllerTest と Kotlin 宣言順検査が成功。初回の試験では削除済み管理ファイル名の再利用を考慮していない検査が失敗したため、直前の置換対象パスを検査するよう訂正して再試験した。実画面での複数画像の途中中断と再デプロイは未実施。
+- 中断仕様のLinux配布物を再デプロイし、隔離Xvfbのウィンドウ間D&D試験を更新・再実行。10枚の折返し、上書き確認と結合セル、右辺追加に加え、2枚ドロップの2枚目サムネイル処理を停止してアプリを通常終了。1枚目のみ表へ確定し、既存セルと元画像を保持、未確定コピーを回収することを確認（test-reports/batch-drop/xvfb-interruption.log）。アプリ・子プロセス終了を確認。WindowsおよびUbuntu実ファイルマネージャーは未検証。
+
+## 2026-12-05 結合セルからの単一画像移動
+
+- 単一画像入り論理セルの移動を結合範囲の平行移動から分離し、通常セル・結合セル・表外の指定座標だけに画像を置く。元の結合は空の結合として残し、移動先の結合も維持。上書き確認対象は指定先画像のみ。複数論理セルの範囲移動は従来どおり。
+- 空セルBに移動したとき右隣Cを保持して確認ダイアログを出さない共通モデル・Desktop Compose UI回帰試験を追加。Android MergedMoveUiTestも指定先だけの上書きに更新。モデル12、Compose UI6、Desktop repository17試験成功、Android計測試験コンパイル、Kotlin宣言順328ファイル、Linux deploy成功。Android実機の画面試験は未実施。
+
+## 2026-12-05 表のPan/Rect操作切替
+
+- 共通表UIの右下（スクロール領域外側のオーバーレイ）に48dp×2のフロートバーを追加。DragControl.Pan/Rectのenumで排他的に選択し、Material Symbols Outlinedのpan_tool・select図柄を使用。背景alpha 0.3、アイコンalpha 1、選択中はprimaryと輪郭、翻訳された読み上げ名・選択状態を指定。Panは従来のドラッグ／長押し／ピンチを維持。移動・交換先選択中は一時Panでバーを無効化。
+- Rectはマウス左ボタン・単指のドラッグを初期パスで取得し、スクロールや長押しによる誤操作を抑止。ドラッグ中は矩形を描画、終了時は実測LazyColumn座標と横スクロール・セル倍率からセル矩形を取得。通常セルおよび矩形に完全に含む結合セルだけを一括反転して複数選択状態に入り、部分的な結合セルは既存の選択を維持する。対象なし・中断・複数指では確定しない。
+- 関連26試験成功（マウス・タッチ独立試験、結合セル部分/全体、反転・解除、長押し抑制、既存Pan・中央寄せ・スクロール表示）。初回は同一Composeテストでマウスからタッチへ切り替えた際の入力注入例外が発生したため独立ケースに分離。Android Kotlinコンパイル、Kotlin宣言順333ファイル、Linux deploy成功。Xvfbで800×600英語ライトと440×520日本語ダークの実ウィンドウを撮影し、バー・ドラッグ矩形・2セル選択を目視確認（test-reports/rect-control/）。試験アプリ正常終了、残留なし。Android実機でのジェスチャー未検証。
+
+## 2026-12-05 矩形選択の結合セル交差判定
+
+- 結合セルも通常セルと同じ論理セルとして扱い、矩形が一部にかかるだけで全構成座標を一括選択・反転するよう変更。代表セルに触れない場合も対象とし、複数座標に交差しても一度だけ反転する。空矩形は無視する。
+- 共通モデルとマウス・タッチのCompose試験で部分交差から選択・解除、通常セルとの混在、論理セル選択数を検証。関連16試験、Androidコンパイル、Kotlin宣言順333ファイル、Linux deploy成功。Xvfbの実ウィンドウ英語ライト・日本語ダークで2通常セルと結合セルの計3個選択を目視確認（test-reports/rect-intersection/）。正常終了・残留なし。Android実機未検証。
+
+## 2026-12-05 複数画像ドロップ時の結合解除確認
+
+- 配置矩形と重なる結合セルがある場合の無条件エラーを解除確認（「セット先の結合セルは解除されます。よろしいですか？」）へ変更。折返し指定→結合解除確認→実際の置換画像数の確認の順で、どちらかを取消すると表・画像を変更しない。
+- 通常の結合解除と同じ復元位置への画像移動を正規化前に行い、置換対象を正確に算出する。復元位置がセット先外なら画像を保持し、既存セル設定も維持。全件完了時は確認済み矩形の結合を解除し、中断時は完成済み配置先に重なる結合のみ解除して未処理の結合・画像を保持。単一画像は従来どおり結合を維持する。
+- 関連自動試験27件、Androidコンパイル、Kotlin宣言順333ファイル、Linux deploy成功。Xvfbで実ウィンドウ間ドロップ（解除確認取消、解除承認後の置換確認取消、6枚3列2行の折返し入力、結合解除と5枚上書き、無関係な結合と元画像保持、終了中断）を検証。初回は確認ダイアログの幅に合わせていないクリック座標で失敗し、修正して再試験成功（test-reports/batch-drop/xvfb-unmerge-rerun.log）。正常終了・試験プロセス残留なし。Windows実機および実ファイルマネージャー未検証。
+
+## 2026-12-05 選択範囲の画像交換（計画検討）
+
+- 現行の単一画像交換を調査。複数選択のmoreメニューから、選択したセルの相対配置を保つ同形の対象範囲との画像交換に拡張する案を検討。飛び地、空セルの設定、重複範囲、結合形状、表外と候補表示、両プラットフォームの一括永続化が主要な仕様判断。変更・試験はまだ行わず、提案として扱う。
+
+## 2026-12-05 複数セルの画像交換
+
+- 選択中ツールバーのmoreメニューに単一・複数論理セルの「交換」を用意。選択範囲の外接矩形左上を基準に相対座標を維持して交換し、飛び地の隙間は対象外。実セル集合が重複する候補、表外、結合の位置・形状不一致は拒否（単一論理セルは従来どおり異形結合も可）。空セルを含む交換、画像入りセルの固定設定、空セルへの設定引継ぎ、結合解除位置を維持する。
+- TableSwapSelectionで結合の索引と候補キャッシュを共有し、候補のlocation_onだけを表示。ホバー／タッチ押下中に実際の交換先の論理セルをtertiaryで強調し、クリックで即座に交換。モデルのprepareSwapで元スナップショットから同時交換し、Desktop／Android repositoryで一括保存。画像・サムネイルのコピー・削除は行わない。
+- モデル、Compose UI、Desktop repositoryおよび既存の関連51試験成功。Android本体・計測試験コンパイル、Kotlin宣言順335ファイル、Linux deploy成功。Xvfb実ウィンドウのmoreメニュー、有効候補のみ表示、飛び地のホバー範囲、交換結果、表永続化と全管理ファイル保持を確認（test-reports/range-swap/、test-reports/range-swap-visual.log）。試験正常終了・残留なし。Android実機試験は未実施。
+
+## 2026-12-05 共通画面配色 AppColors
+
+- ユーザーが定義したAppColorsLight／AppColorsDarkの色値を保持し、Material 3の全ColorScheme役割と独自UIの色参照を同じファイルに集約。LocalAppColorsとappColors()を定義し、PicTsumuAppはAppColorsを必須引数に受け取って供給する。Desktop・Androidの入口で設定／OSテーマから配色を選択し、読込み中・終了待機、Androidシステムバーの前景にも反映。
+- 表・保存ツールバー、選択枠・移動先・フォーカス、ドラッグ切替、プレビュー市松模様、スクロールインジケーター、エラー・ダイアログ、設定行などの独自色を共通定義に移行。固定ベクターのマスクと透明定数も同ファイルに置く。入力ARGB・画像の画素・ランチャー素材はテーマとは独立させる。
+- Desktop関連UI試験61件成功（両テーマのツールバーの背景・前景、スクロールインジケーター、動的テーマ切替と市松模様を含む）。初回は保存ツールバーの試験に旧色の期待値が残っていたため修正して再試験。Android本体・計測試験コンパイル、Kotlin宣言順337ファイル、Linux deploy成功。Android・Desktopの既存透明プレビュー試験の期待色も更新（Android実機と既存Desktop統合スクリプト自体は未実行）。
+- 最終デプロイの隔離Xvfbで英語ライト800×600、日本語ダーク440×520の実ウィンドウを目視確認。通常・選択・矩形ドラッグ、保存プレビュー、設定、OSSダイアログを撮影し、透明部に指定された両テーマの市松色がそれぞれ描画されることを画素検査した（test-reports/app-colors/、test-reports/app-colors-visual-final.log）。試験アプリ正常終了・残留なし。
+
+## 2026-12-05 Material Symbols の素材定義を復元
+
+- ユーザー指示により、iconサブパッケージの17アイコンのAppColors参照を除去し、元のSolidColor(Color.Black)とimportを復元。追跡済み15ファイルに差分がないことを確認し、新規PanToolIcon・SelectIconも同様に復元。使用側のtintと画面配色は維持する。AppColorsの不要なiconPathColorを削除し、scrimには従来と同じ黒を直接指定。デザインガイドへ素材定義を維持する方針を記載。
+- 関連Desktop UI試験、Androidコンパイル、Kotlin宣言順337ファイルの検査成功。表示色・図柄は変化しないため実画面の再撮影・再デプロイは行わない。
+
+## 2026-12-05 透明色の参照をAppColorsへ移動
+
+- トップレベルのtransparentColorをAppColorsのcompanion objectのtransparentへ移動。参照2箇所を更新し、透明度とテーマ非依存性を維持。関連Desktop UI試験、Android共通コードコンパイル、Kotlin宣言順検査成功。
+
+## 2026-12-05 AppTheme関数の分離
+
+- AppColorsThemeをui/theme/AppTheme.ktへ移動してAppThemeに改名。本番・試験の呼出しを更新し、同名設定enumと共用する試験ではAppThemePreferenceとしてimportする。配色・テーマ適用の挙動は維持。関連Desktop UI試験、Desktop／Androidコンパイル、Kotlin宣言順検査が成功。
+
+## 2026-12-05 アクセント色と選択色の分離
+
+- 通常操作のアクセントをアンバー系（ライト #783C00、ダーク #FFBB73）に変更し、緑系の表セル選択、青系の移動・交換先、赤系のエラーは既存色を維持。Material 3のprimary／secondaryと各container・fixed色も専用のアンバー系に統一。通常文字とメイン背景のコントラスト比はライト8.59、ダーク12.61、通常ツールバー背景では5.57／6.42（sRGB計算）。
+- 関連Desktop UI試験8件、Androidコンパイル、Kotlin宣言順検査、Linux deploy成功。隔離Xvfbの英語ライト・日本語ダーク実画面で選択ツールバーとタブの色が分離したことを目視確認（test-reports/accent-separate/）。試験正常終了・残留なし。Android実画面未検証。
+
+## 2026-12-05 逆背景用アクセント色をテーマごとに独立定義
+
+- AppColorsにfgInverseAccentを追加し、各実装で独立した色値を指定。Material 3のinversePrimaryはレシーバのfgInverseAccentのみを参照し、別のテーマを直接参照しない。既存のライト・ダークの表示色は不変。AppColorsTest、Android共通コードコンパイル、Kotlin宣言順検査成功。
+
+## 2026-12-05 シックテーマ追加
+
+- AppTheme.ChicとAppColorsChicを追加。チャコールの背景、低彩度のゴールド（通常操作）、セージ（選択）、ブルーグレー（対象）、ローズ（エラー）を採用し、通常文字は明るいニュートラル色とする。システム・ライト・ダークの既存の値は維持。日英の設定Spinnerから選択し即時反映・保存し、Androidシステムバーは暗色テーマとして処理する。Material 3のFixed色も各テーマが独立して定義するよう変更し、既存ライト・ダークのFixed値は維持した。
+- 設定選択と復元、3配色のCompositionLocal／Material色／市松模様、ツールバー、スクロールインジケーターを含むDesktop・共通70試験成功。Android本体・計測試験コンパイル、Kotlin宣言順338ファイル、Linux deploy成功。sRGB計算上のシックのメイン文字と背景は12.22:1、アクセント7.77:1、エラー文字と背景5.28:1。Android実画面未検証。
+- 隔離Xvfbで英語800×600・日本語440×520のシック設定から起動し、表選択、保存プレビュー、設定、OSSダイアログを目視確認（test-reports/chic-theme/、test-reports/chic-theme-visual.log）。両試験プロセス正常終了、残留なし。
+
+## 2026-12-05 表内・外周の操作アイコンを中立色に統一
+
+- 表内の空セル・結合セルおよび四辺のadd_box、crop_free、cell_merge、location_onの表示色をテーマのfgMainに統一し、無効時はfgMutedのalpha 0.38。セル選択枠・対象強調、ドラッグモードバー、画像素材と操作は維持。TableScreenとMergedTableCellで共通の色選択関数を使用する。
+- 全3テーマの通常・選択・移動先の図柄中央の画素を確認する回帰試験を追加し、関連15件成功。初回生成リソースのcollector欠落は共通アクセサ再生成で修復し、画素比較はアンチエイリアスによる差を許容した。Androidコンパイル、Kotlin宣言順検査、Linux deploy成功。
+- 隔離Xvfbでライト・ダーク・シックの通常の空セルと四辺、選択中の図柄を目視確認（test-reports/cell-neutral/）。試験正常終了・残留なし。Android実画面未検証。
+
+## 2026-12-05 表のドラッグモードをアプリ設定に保存
+
+- DragControl enumをprefパッケージに移動し、AppPref.dragControl（既定Pan、未知値もPan）として既存のプラットフォーム別設定ストアに追加。PicTsumuAppがFlowを監視し、TableScreenへ値と非nullableの更新コールバックを渡す。タブ切替・次回起動時に復元する。移動・交換先選択中の一時的なPanは設定に書き込まない。アーカイブの復元対象にも含めない。
+- AppPrefの既定・復元・未知値・アーカイブ保持、Composeの選択・タブ切替・一時Pan・再構成、Desktop PrefStoreを含む22試験成功。Android本体・計測試験コンパイル、Kotlin宣言順339ファイル、Linux deploy成功。Android実機未検証。
+- 隔離Xvfbで初回Pan→Rect選択→正常終了→再起動Rect→Pan選択→正常終了→再起動Panの3プロセスを検査し、ボタンの選択色画素と実設定JSONが期待どおりであることを確認。初回スクリプトのPillow import漏れを修正して再実行成功（test-reports/drag-pref/、test-reports/drag-pref-visual-rerun.log）。全試験プロセス回収済み・残留なし。
+
+## 2026-12-05 移動・交換先の表拡張
+
+- 見出しを「目的地の左上を選択」／「Select top-left of destination」に変更。移動・交換とも表内のアンカーから右・下にはみ出す選択範囲を許可し、結果を最小矩形へ正規化。交換も四辺から指定可能にし、外周の上・左は従来の移動と同様に選択範囲全体が表外に接する位置へ置く。
+- 交換の表外部分は空の論理セルとして扱い、画像と設定を持ち出せる。複数選択の結合範囲が完全に新領域に入る場合は同形の結合を追加するが、既存の異形結合・通常セルとの不一致と実セル重複は拒否する。候補キャッシュを四辺へ拡張し、表外を安全に索引し、最小矩形で1024列・行の上限を検証。選択が表の半数を超える場合も交換できる。移動の上書き確認、飛び地、交換時の既存セル描画設定、管理画像の参照保持を維持。
+- 共通モデル・Compose UI39件、Desktop repository18件成功。Android本体・計測試験コンパイル、Kotlin宣言順339ファイル、Linux deploy成功。寸法上限の初回試験は空になった外周が正規化されることを考慮したデータに修正して再試験した。Android実機未検証。
+- 隔離Xvfbで飛び地選択から6列目を選ぶ実交換・移動を検証。交換は8列へ拡張・全管理画像保持、移動は上書き確認後に7列へ正規化・上書き対象だけを回収した。両処理のproject.jsonを検査。移動試験の初回は確認ボタンの座標が誤っていたため実測位置に修正し再実行成功（test-reports/destination-expansion/、test-reports/destination-move/、各visualログ）。最終試験正常終了、全試験プロセス残留なし。
+
+## 2026-12-05 DragControlバーの背景を不透明化
+
+- 表の右下の切替バーは背面画像が透けないよう、通常・選択とも背景alphaを0.3から1へ変更。アイコンはfgMain、選択状態はfgSelectionの枠とbgSelectionの背景で識別する。クリック、長押し・矩形選択、設定保存は変更しない。
+- 3テーマ・4種類の背面色・2選択状態の描画画素を検査し、関連8試験、Androidコンパイル、Kotlin宣言順検査、Linux deploy成功。初回はクリックのリップルを含んだ画素を計測したため、静止時の状態変更に分離して再試験した。
+- 隔離Xvfbの狭幅3テーマで高彩度のチェック画像36枚を配置し、背面画像の上にバーがある状態でPan/Rectを目視確認（test-reports/drag-bar-opaque/）。初回スクリプトの変数名衝突を修正して再実行成功（test-reports/drag-bar-opaque-visual-rerun.log）。試験プロセス回収済み、Android実画面未検証。
+
+## 2026-12-05 目的地見出しの文言補足
+
+- 日本語の移動・交換先選択見出しに、指定どおり括弧内のdestinationを含めて「目的地(destination)の左上を選択」とした。英語は従来のSelect top-left of destinationを維持。関連UI試験、Androidコンパイル、宣言順検査、Linux deploy成功。デプロイ済みJAR内の日英リソースの値も照合。
+
+## 2026-12-05 目的地見出しの日英分離
+
+- ユーザー訂正に従って日本語は「目的地の左上を選択」、英語は「Select top-left of destination」に分離。関連UI試験、Androidコンパイル、宣言順検査、Linux deploy成功。配布物の両リソースを照合。
+
+## 2026-12-05 CLI薄型配布物の依存JAR名衝突を修正
+
+- 現行Gradle 9.9.3で:cliJvm:distTarの失敗を再現。ComposePreferences 3.0.0とComposeDialogs 4.0.0がlist-jvm.jar、input-jvm.jar、core-jvm.jarをそれぞれ別の内容で配布するため、Applicationプラグインがlib/へ平坦にコピーする際に衝突していた。
+- 同名の依存JARだけをコンポーネント座標付きの名前に変更し、Tar・Zip・installDistおよびLinux／WindowsのstartScriptsに同一の名前を適用する。依存をEXCLUDEせず全件保持する。既存Fat JAR、renderer配布方式、Gradle wrapper／依存バージョンは変更しない。
+- :cliJvm:build・installDist・Kotlin宣言順検査成功。衝突した6JARの元ファイルと配布物のSHA-256一致を確認。tests/integration/cli_distribution.pyでTar・Zip・installDistの89 JARずつ、両起動スクリプトの全クラスパス、Linuxでの各--helpと実rendererによる同一PNG出力を検査した（test-reports/cli-distribution.log）。起動したプロセスはすべて正常終了。Windows起動自体は未検証。
+
+## 2026-12-05 作業ツリーの総括とコミット
+
+- 直前コミット72fb35f以降の変更をまとめる。プレビュー・保存のプロファイリングとRust高速化、プレビュー／サムネイルの1.5 MP・各辺4096制限、Desktop保存結果／ウィンドウ復元・ダイアログ分離、複数画像ドロップと中断・結合解除確認、単一／範囲移動・交換と表拡張、Pan/Rect選択と設定保存・不透明バー、AppColorsの共通化とライト／ダーク／シック、CLI薄型配布物の同名JAR衝突修正を収録する。既存のGradle wrapper 9.9.1→9.9.3変更も含める。
+- ComposePreferenceの再選定を調査。zhanghai版2.2.0を次期候補とし、現行の右側値表示・検証付き数値ダイアログなどを維持できることを条件にする（docs/decisions/0005-compose-preference-ui.md）。今回は移行未実施。
+- 最終総合検証：Gradle 9.9.3で `./gradlew --continue :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:build :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin :cliJvm:installDist checkKotlinDeclarationOrder` 成功。共通Desktop256件・共通Androidホスト108件・Desktop122件・CLI7件・Androidホスト37件、計530件合格（失敗・スキップなし）。初回Desktop試験のログ日時の期待値を既存実装のミリ秒付き書式に更新して再試験成功。宣言順339ファイル、Android計測試験コンパイル、CLIのTar・Zip・installDist成功。ログ /tmp/pictsumu-precommit-gradle2.log。
+- Rust workspace `cargo test --manifest-path renderer/Cargo.toml --workspace --locked` 230件合格・失敗なし、既存opt-in4件は未実行。cargo fmt --all --check成功（/tmp/pictsumu-precommit-rust.log）。直近のLinux実画面・性能測定・配布物の確認は個別記録参照。最新のAndroid実機・Windows実機でのUI回帰試験は未実施。

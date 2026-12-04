@@ -4,6 +4,7 @@ import dev.ponkotuapps.picTsumu.common.archive.ArchiveManifest
 import dev.ponkotuapps.picTsumu.common.model.ImageFileFormat
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
+import dev.ponkotuapps.picTsumu.common.model.MAX_PREVIEW_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
@@ -31,6 +32,7 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_output_format
 import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression
 import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_ui_scale
+import dev.ponkotuapps.picTsumu.common.resources.pref_drag_control
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme
 import dev.ponkotuapps.picTsumu.common.resources.pref_usage_statistics
 import dev.ponkotuapps.picTsumu.common.resources.pref_webp_quality
@@ -40,7 +42,7 @@ import dev.ponkotuapps.picTsumu.common.util.koin
 
 /** Language and appearance choices; System follows the device setting. */
 enum class AppLanguage { System, English, Japanese }
-enum class AppTheme { System, Light, Dark }
+enum class AppTheme { System, Light, Dark, Chic }
 
 /** Desktopの絶対UI倍率。SystemはJVMの自動判定・外部指定を維持する。 */
 enum class DesktopUiScale(val percent: Int?) {
@@ -64,6 +66,13 @@ class AppPref(private val store: PrefStore) {
         defaultValue = AppTheme.System,
         titleId = Res.string.pref_theme,
     )
+    /** 表のフロートバーで最後に選択したドラッグ操作。 */
+    val dragControl = store.enumPref(
+        key = "dragControl",
+        defaultValue = DragControl.Pan,
+        titleId = Res.string.pref_drag_control,
+    )
+
     /** JVMの描画倍率。Desktop起動時に適用する。 */
     val desktopUiScale = store.enumPref(
         key = "desktopUiScale",
@@ -97,6 +106,7 @@ class AppPref(private val store: PrefStore) {
         defaultValue = DEFAULT_PREVIEW_MAX_PIXELS,
         titleId = Res.string.pref_preview_max_pixels,
         descId = Res.string.pref_preview_max_pixels_desc,
+        range = 1L..MAX_PREVIEW_PIXELS,
     )
     val sendUsageStatistics = store.booleanPref(
         key = "sendUsageStatistics",
