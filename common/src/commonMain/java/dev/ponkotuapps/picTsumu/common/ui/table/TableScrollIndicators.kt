@@ -15,7 +15,7 @@ internal fun Modifier.tableScrollIndicators(
     vertical: LazyListState, rows: Int, tilePx: Int, edgePx: Int, paddingPx: Int,
     horizontalMaximum: Float, horizontalOffset: () -> Float,
 ): Modifier {
-    val color = appColors().fgMuted.copy(alpha = 0.6f)
+    val color = appColors().fgTextSub.copy(alpha = 0.6f)
     return drawWithContent {
         drawContent()
         val viewport = vertical.layoutInfo.viewportSize.height

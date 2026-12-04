@@ -122,7 +122,7 @@ data class ProjectTable(
     data class OutputSettings(
         val outer: Padding = Padding(), val horizontalGap: Long = 0, val verticalGap: Long = 0,
         val backgroundArgb: Long = 0, val sizeLimit: SizeLimit = SizeLimit(),
-        val format: OutputFormat = OutputFormat.PNG, val jpegQuality: Int = OutputFormat.JPEG.defaultEncodingValue, val nameTemplate: String = "PicTsumu",
+        val format: OutputFormat = OutputFormat.PNG, val jpegQuality: Int = OutputFormat.JPEG.defaultEncodingValue, val nameTemplate: String = "PicTsumu-\${datetime}-\${serial}.\${ext}",
         val webpQuality: Int = OutputFormat.WEBP.defaultEncodingValue, val pngCompressionLevel: Int? = OutputFormat.PNG.defaultEncodingValue,
         val outerFrameArgb: Long = 0,
         val innerFrame: Padding = Padding(),

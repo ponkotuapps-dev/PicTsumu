@@ -19,9 +19,10 @@ import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
 import dev.ponkotuapps.picTsumu.common.ui.dialog.ImageImportDialog
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
@@ -99,7 +100,7 @@ class ProgressAndAddIconUiTest : FreeSpec({
         }
     }
     "通常・選択・対象選択のセルと外周の操作アイコンを全テーマのfgMainで描画する" {
-        for ((theme, colors) in listOf(AppTheme.Light to AppColorsLight, AppTheme.Dark to AppColorsDark, AppTheme.Chic to AppColorsChic)) {
+        for ((theme, colors) in listOf(AppTheme.Light to AppColorsLightHighContrast, AppTheme.Dark to AppColorsDarkHighContrast, AppTheme.Chic to AppColorsDarkChic, AppTheme.LightChic to AppColorsLightChic)) {
             val table = ProjectTable(0, 4, 2, listOf(ProjectTable.Cell(0, 0, "/a")),
                 listOf(ProjectTable.Merge(2, 0, 3, 1, null)))
             val state = PicTsumuUiState(table)

@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,7 +18,10 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
@@ -29,11 +33,16 @@ import kotlin.math.abs
 @OptIn(ExperimentalTestApi::class)
 class SaveToolbarUiTest : FreeSpec({
     "保存ツールバーは狭い画面と広い画面で中央寄せされ、スクロールしても固定される" {
-        for (width in listOf(320.dp, 800.dp)) {
+        for ((theme, colors) in listOf(
+            AppTheme.Light to AppColorsLightHighContrast,
+            AppTheme.Dark to AppColorsDarkHighContrast,
+            AppTheme.LightChic to AppColorsLightChic,
+            AppTheme.Chic to AppColorsDarkChic,
+        )) for (width in listOf(320.dp, 800.dp)) {
             val state = PicTsumuUiState(ProjectTable(0, 1, 1, listOf(
                 ProjectTable.Cell(0, 0, "/test/a.png", sourceSize = ProjectTable.SourceSize(20, 20)),
             ), emptyList()), queueScope = CoroutineScope(Dispatchers.Default))
-            val pref = AppPref(PrefStoreMock()).also { it.theme.set(AppTheme.Light) }
+            val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
             var saved = 0
             try {
                 state.select(Screen.Save)
@@ -76,10 +85,24 @@ class SaveToolbarUiTest : FreeSpec({
                     (toolbarBounds.bottom <= preview.fetchSemanticsNode().boundsInRoot.top) shouldBe true
                     toolbarBounds.bottom shouldBe scrollBounds.top
                     toolbarBounds.width shouldBe scrollBounds.width
-                    val expected = AppColorsLight.bgToolbarNormal
+                    val expected = colors.bgToolbarNormal
                     val actual = toolbar.captureToImage().toPixelMap()[1, 1]
                     (abs(actual.red - expected.red) < .02f && abs(actual.green - expected.green) < .02f &&
                         abs(actual.blue - expected.blue) < .02f) shouldBe true
+                    fun assertTint(node: SemanticsNodeInteraction, expected: Color) {
+                        val pixels = node.captureToImage().toPixelMap()
+                        (0 until pixels.height).any { y ->
+                            (0 until pixels.width).any { x ->
+                                val actual = pixels[x, y]
+                                abs(actual.red - expected.red) < .04f &&
+                                    abs(actual.green - expected.green) < .04f &&
+                                    abs(actual.blue - expected.blue) < .04f
+                            }
+                        } shouldBe true
+                    }
+                    assertTint(layout, colors.fgMain)
+                    assertTint(save, colors.fgAccent)
+                    assertTint(save, colors.bgAccent)
                     scroll.performMouseInput {
                         moveTo(Offset(this.width * .97f, height * .8f)); press()
                         moveTo(Offset(this.width * .97f, height * .2f), delayMillis = 200); release()

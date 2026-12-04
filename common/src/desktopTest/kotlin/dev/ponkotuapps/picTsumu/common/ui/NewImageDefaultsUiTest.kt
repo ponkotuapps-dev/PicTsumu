@@ -15,8 +15,8 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
@@ -80,6 +80,11 @@ class NewImageDefaultsUiTest : FreeSpec({
                     edit("12")
                     ok.performClick()
                     if (hasImage) {
+                        onNodeWithTag("cell-defaults-confirmation-scroll").assertIsDisplayed()
+                        for (label in listOf(Res.string.apply_to_existing, Res.string.defaults_only, Res.string.cancel)) {
+                            onNode(hasText(getString(label)) and hasAnyAncestor(hasTestTag("scrollable-settings-footer")))
+                                .assertIsDisplayed()
+                        }
                         cancel.performClick()
                         runOnIdle { calls.isEmpty() shouldBe true; pref.defaultImageSettings() shouldBe old }
                         edit("12")
@@ -104,7 +109,7 @@ class NewImageDefaultsUiTest : FreeSpec({
             val background = if (dark) Color(0xff30343b) else Color(0xffebe4f0)
             runSkikoComposeUiTest(size = Size(400f, 240f)) {
                 setContent {
-                    AppTheme(if (dark) AppColorsDark else AppColorsLight) {
+                    AppTheme(if (dark) AppColorsDarkHighContrast else AppColorsLightHighContrast) {
                         Box(Modifier.fillMaxWidth().background(background)) {
                             SizeLimitModePreference(ProjectTable.LimitMode.NONE, {}, true)
                         }

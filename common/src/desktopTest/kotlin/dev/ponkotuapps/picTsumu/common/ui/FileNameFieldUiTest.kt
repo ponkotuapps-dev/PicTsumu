@@ -11,7 +11,7 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.save.FileNameField
 import dev.ponkotuapps.picTsumu.common.ui.save.OutputFolderField
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
 import dev.ponkotuapps.picTsumu.common.ui.theme.materialColorScheme
 import io.kotest.core.spec.style.FreeSpec
@@ -24,7 +24,7 @@ class FileNameFieldUiTest : FreeSpec({
         var name by mutableStateOf("PicTsumu")
         var result by mutableStateOf(Result.success("PicTsumu.png"))
         var folder by mutableStateOf("images")
-        val colors = AppColorsLight
+        val colors = AppColorsLightHighContrast
         val scheme = colors.materialColorScheme()
         runSkikoComposeUiTest(size = Size(400f, 600f)) {
             setContent {

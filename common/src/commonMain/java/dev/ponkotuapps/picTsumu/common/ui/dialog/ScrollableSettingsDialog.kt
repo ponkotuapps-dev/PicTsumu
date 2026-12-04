@@ -1,10 +1,10 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,23 +15,24 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
 
-/** Material 3ダイアログの外周にスクロールインジケーターを重ね、タイトルと操作ボタンを固定する。 */
+/** Material 3ダイアログの外周にスクロールインジケーターを重ね、任意のフッターだけを固定する。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScrollableSettingsDialog(
     onDismissRequest: () -> Unit,
-    title: @Composable () -> Unit,
     scrollTag: String,
-    dismissButton: @Composable () -> Unit,
-    confirmButton: @Composable () -> Unit,
+    footer: (@Composable FlowRowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BasicAlertDialog(onDismissRequest = onDismissRequest) {
@@ -42,38 +43,40 @@ internal fun ScrollableSettingsDialog(
             tonalElevation = AlertDialogDefaults.TonalElevation,
         ) {
             Column {
-                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.titleContentColor) {
-                    ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
-                        Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp)) {
-                            title()
-                        }
-                    }
-                }
                 CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
                     ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                        Box(Modifier.weight(1f, fill = false).padding(bottom = 24.dp)) {
-                            // スクロール領域は全幅。コンテンツだけにパディングを付けるため、
-                            // インジケーターはダイアログ右端（RTLでは左端）に描画される。
-                            Column(
-                                Modifier.fillMaxWidth()
-                                    .heightIn(max = 520.dp)
-                                    .dragVerticalScroll()
-                                    .testTag(scrollTag)
-                                    .padding(horizontal = 24.dp),
-                                content = content,
-                            )
-                        }
+                        // 全幅をスクロール領域にし、余白はコンテンツ内に設ける。
+                        Column(
+                            Modifier.weight(1f, fill = false)
+                                .fillMaxWidth()
+                                .heightIn(max = 520.dp)
+                                .dragVerticalScroll()
+                                .testTag(scrollTag)
+                                .padding(24.dp),
+                            content = content,
+                        )
                     }
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                if (footer != null) FlowRow(
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("scrollable-settings-footer")
+                        .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    dismissButton()
-                    confirmButton()
-                }
+                    content = footer,
+                )
             }
         }
     }
+}
+
+/** 呼び出し側がスクロール内容の中に配置するダイアログ見出し。 */
+@Composable
+internal fun SettingsDialogHeading(title: String) {
+    Text(
+        title,
+        modifier = Modifier.padding(bottom = 16.dp).semantics { heading() },
+        color = AlertDialogDefaults.titleContentColor,
+        style = MaterialTheme.typography.headlineSmall,
+    )
 }

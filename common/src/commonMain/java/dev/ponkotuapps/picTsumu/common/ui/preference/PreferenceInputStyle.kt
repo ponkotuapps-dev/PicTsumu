@@ -10,6 +10,7 @@ import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
+import dev.ponkotuapps.picTsumu.common.util.enableAlpha
 import me.zhanghai.compose.preference.Preference
 import org.jetbrains.compose.resources.stringResource
 
@@ -34,7 +35,7 @@ internal fun <T : Any> ValidatedNumericPreference(
         onClick = { draft = inputValue; editing = true },
         widgetContainer = {
             Text(displayValue, Modifier.widthIn(max = LocalPreferencePanelWidth.current * .55f).padding(start = 12.dp, end = 4.dp),
-                color = appColors().fgMuted.let { if (enabled) it else it.copy(alpha = .38f) },
+                color = appColors().fgMain.enableAlpha(enabled),
                 style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
         },
     )

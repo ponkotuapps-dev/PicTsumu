@@ -27,6 +27,8 @@ class AppPrefTest : FreeSpec({
         AppPref(store).theme.value shouldBe AppTheme.System
         AppPref(store).theme.set(AppTheme.Chic)
         AppPref(store).theme.value shouldBe AppTheme.Chic
+        AppPref(store).theme.set(AppTheme.LightChic)
+        AppPref(store).theme.value shouldBe AppTheme.LightChic
     }
 
     "encoding defaults are explicit for all output formats" {

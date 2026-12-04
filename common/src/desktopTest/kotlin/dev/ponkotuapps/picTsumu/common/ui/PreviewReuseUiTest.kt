@@ -2,19 +2,29 @@ package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.ui.save.PreviewViewport
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
@@ -25,6 +35,43 @@ import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
 class PreviewReuseUiTest : FreeSpec({
+    "プレビュー操作アイコンは文字サイズを拡大しても図柄・サイズが変わらない" {
+        val fontScale = mutableStateOf(1f)
+        val image = ImageBitmap(40, 20)
+        runSkikoComposeUiTest(size = Size(320f, 240f)) {
+            setContent {
+                val density = LocalDensity.current.density
+                CompositionLocalProvider(LocalDensity provides Density(density, fontScale.value)) {
+                    AppTheme(AppColorsLightHighContrast) { PreviewViewport(image) }
+                }
+            }
+            val zoomOut = onNodeWithContentDescription(getString(Res.string.preview_zoom_out))
+            val reset = onNodeWithContentDescription(getString(Res.string.preview_reset_zoom))
+            val zoomIn = onNodeWithContentDescription(getString(Res.string.preview_zoom_in))
+            val controls = listOf(zoomOut, reset, zoomIn)
+            zoomOut.assertIsNotEnabled()
+            reset.assertIsNotEnabled()
+            zoomIn.assertIsEnabled()
+            fun pixels(node: SemanticsNodeInteraction): List<Int> {
+                val map = node.captureToImage().toPixelMap()
+                return (0 until map.height).flatMap { y -> (0 until map.width).map { x -> map[x, y].toArgb() } }
+            }
+            val bounds = controls.map { it.fetchSemanticsNode().boundsInRoot }
+            val before = controls.map(::pixels)
+            runOnIdle { fontScale.value = 3f }
+            controls.map { it.fetchSemanticsNode().boundsInRoot } shouldBe bounds
+            controls.map(::pixels) shouldBe before
+            zoomIn.performClick()
+            zoomOut.assertIsEnabled()
+            reset.assertIsEnabled()
+            zoomOut.performClick()
+            reset.assertIsNotEnabled()
+            zoomIn.performClick()
+            reset.performClick()
+            zoomOut.assertIsNotEnabled()
+            reset.assertIsNotEnabled()
+        }
+    }
     "表の処理中オーバーレイは位置を変えず入力を遮断し、保存タブ切替で生成済み画像を再利用する" {
         val table = ProjectTable(0, 3, 1, listOf(
             ProjectTable.Cell(0, 0, "/test/first.png", sourceSize = ProjectTable.SourceSize(20, 20)),

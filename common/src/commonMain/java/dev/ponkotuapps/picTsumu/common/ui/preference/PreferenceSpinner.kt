@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
+import dev.ponkotuapps.picTsumu.common.util.enableAlpha
 import me.zhanghai.compose.preference.Preference
 
 /** 現在値を右側に表示する、外部状態を使うドロップダウン設定行。 */
@@ -34,7 +35,7 @@ internal fun <T> PreferenceSpinner(
             softWrap = false, maxLines = 1).size.width.toDp()
     }
     val trailingWidth = (textWidth + 25.dp).coerceAtMost(LocalPreferencePanelWidth.current * 0.55f)
-    val color = appColors().fgMuted.let { if (enabled) it else it.copy(alpha = 0.38f) }
+    val color = appColors().fgMain.enableAlpha(enabled)
     Preference(
         title = { Text(title, Modifier.fillMaxWidth()) }, summary = subtitle?.let { { Text(it) } },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

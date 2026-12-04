@@ -41,6 +41,7 @@ import dev.ponkotuapps.picTsumu.common.resources.oss_title
 import dev.ponkotuapps.picTsumu.common.resources.pref_system
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme_chic
+import dev.ponkotuapps.picTsumu.common.resources.pref_theme_light_chic
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme_dark
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme_light
 import dev.ponkotuapps.picTsumu.common.resources.pref_usage_statistics
@@ -103,18 +104,21 @@ internal fun SettingsScreen(
             PreferenceHeading(stringResource(Res.string.settings_ui)) {
                 appearanceSettings(enabled)
                 val theme by preferences.theme.flow.collectAsState(preferences.theme.value)
+                val themeLabels = AppTheme.entries.associateWith { option ->
+                    stringResource(when (option) {
+                        AppTheme.System -> Res.string.pref_system
+                        AppTheme.Light -> Res.string.pref_theme_light
+                        AppTheme.Dark -> Res.string.pref_theme_dark
+                        AppTheme.Chic -> Res.string.pref_theme_chic
+                        AppTheme.LightChic -> Res.string.pref_theme_light_chic
+                    })
+                }
                 PreferenceSpinner(
                     value = theme, onValueChange = preferences.theme::set,
-                    items = AppTheme.entries, title = stringResource(Res.string.pref_theme),
+                    items = AppTheme.entries.sortedBy { themeLabels.getValue(it) },
+                    title = stringResource(Res.string.pref_theme),
                     enabled = enabled,
-                    itemTextProvider = { option ->
-                        stringResource(when (option) {
-                            AppTheme.System -> Res.string.pref_system
-                            AppTheme.Light -> Res.string.pref_theme_light
-                            AppTheme.Dark -> Res.string.pref_theme_dark
-                            AppTheme.Chic -> Res.string.pref_theme_chic
-                        })
-                    },
+                    itemTextProvider = { themeLabels.getValue(it) },
                 )
             }
         }

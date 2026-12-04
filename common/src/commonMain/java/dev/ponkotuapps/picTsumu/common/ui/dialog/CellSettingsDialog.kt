@@ -94,17 +94,10 @@ internal fun CellSettingsDialog(
     ScrollableSettingsDialog(
         scrollTag = "cell-settings-scroll",
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    when {
-                        showImage -> Res.string.cell_settings
-                        else -> Res.string.cell_defaults_title
-                    },
-                ),
-            )
-        },
         content = {
+            SettingsDialogHeading(stringResource(
+                if (showImage) Res.string.cell_settings else Res.string.cell_defaults_title,
+            ))
             if (showImage) Box(
                 Modifier
                     .fillMaxWidth()
@@ -203,7 +196,8 @@ internal fun CellSettingsDialog(
                 )
             }
         },
-        confirmButton = {
+        footer = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             TextButton(
                 enabled = enabled && valid,
                 onClick = {
@@ -227,11 +221,6 @@ internal fun CellSettingsDialog(
                     )
                 },
             ) { Text(stringResource(Res.string.ok)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
-            }
         },
     )
 }

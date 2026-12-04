@@ -64,7 +64,6 @@
     <string name="save">保存</string>
     <string name="preview_zoom_in">プレビューを拡大</string>
     <string name="preview_zoom_out">プレビューを縮小</string>
-    <string name="preview_fit">全体</string>
     <string name="preview_reset_zoom">プレビューの拡大率を戻す</string>
     <string name="preview">出力プレビュー</string>
     <string name="preview_failed">プレビューを生成できませんでした: %1$s</string>
@@ -266,9 +265,10 @@
     <string name="pref_system">システムに合わせる</string>
     <string name="pref_language_english">English</string>
     <string name="pref_language_japanese">日本語</string>
-    <string name="pref_theme_light">ライト</string>
-    <string name="pref_theme_dark">ダーク</string>
-    <string name="pref_theme_chic">シック</string>
+    <string name="pref_theme_light">明るいハイコントラスト</string>
+    <string name="pref_theme_dark">暗いハイコントラスト</string>
+    <string name="pref_theme_chic">暗いソフト</string>
+    <string name="pref_theme_light_chic">明るいソフト</string>
     <string name="pref_limit_none">制限なし</string>
     <string name="pref_limit_long_within">長辺以内</string>
     <string name="pref_limit_long_fixed">長辺固定</string>
@@ -290,6 +290,8 @@
     <string name="output_folder_root">Pictures 直下</string>
     <string name="macro_serial">連番</string>
     <string name="macro_serial_padded">3 桁にそろえた連番</string>
+    <string name="macro_extension">出力形式の拡張子（小文字）</string>
+    <string name="macro_extension_uppercase">出力形式の拡張子（大文字）</string>
     <string name="output_name_required">ファイル名を入力してください。</string>
     <string name="oss_title">OSS 情報</string>
     <string name="oss_empty">ライブラリが見つかりません。</string>

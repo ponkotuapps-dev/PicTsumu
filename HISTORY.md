@@ -3045,3 +3045,115 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 ## 2026-12-05 zhanghai版の採用
 
 - 移行試作およびCLI同名JAR回避の廃止試験に合格したため、ユーザー指示に従いzhanghaiPreferenceブランチの変更をコミットしmainへ統合する。試作ブランチは統合後に削除する。
+
+## 2026-12-05 スクロール付き設定ダイアログの共通化
+
+- ScrollableSettingsDialogのtitle・dismissButton・confirmButtonを廃止。スクロール内容は呼出し側が見出しを配置し、固定の操作領域はnullableな `footer: (@Composable FlowRowScope.() -> Unit)?` で指定する。nullではFlowRowと固定余白を構成しない。スクロール領域の余白は中身に持たせ、ダイアログ外周のインジケーターを維持する。
+- セル設定・新しい画像の既定値（編集と既存画像への適用確認）・全体レイアウト・一括セル設定を同じ共通ダイアログへ統合。設定値の検証・適用・取消・処理中無効・サムネイルのピンチ操作は維持。
+- Desktop共通関連10件に加え全257件、Androidホスト108件、宣言順340ファイル、Android計測試験コンパイル、Pixel 7a Android 17のCellDefaultsUiTest 1件成功。新規試験で4種類のタイトルの移動・フッター位置不変・外周スクロール領域・footer=null時に固定領域なし・適用確認の3ボタンを確認。
+- Desktop JARを生成し、隔離環境で英語ライト800×650・日本語ダーク380×420の既定値および全体レイアウトダイアログを撮影。スクロール時に見出しが領域外へ移り確定・取消ボタンが下端に固定されることを目視確認。画像はtest-reports/scrollable-settings-dialog/。Desktop試験プロセスは両方通常終了、Androidはホーム画面へ戻り試験プロセスが残っていないことを確認。Windows実機は未検証。
+
+## 2026-12-05 出力ファイル名の拡張子マクロ
+
+- OutputName に `${ext}`（png/jpg/webp）と `${EXT}`（PNG/JPG/WEBP）を追加。末尾に指定した拡張子は重複させず、明示指定の大小文字を保持する。固定拡張子の形式不一致、未知マクロ、ファイル名検証、連番・同名回避の従来動作は維持。既定テンプレートを `PicTsumu-${datetime}-${serial}.${ext}` に変更し、既存プロジェクトの保存済みテンプレートは書き換えない。
+- ファイル名ダイアログのプリセットに両マクロと日英説明を追加。出力形式切替時の既存検証・展開例の再計算を利用する。
+- 共通Desktop・Androidホスト、Desktopアプリ全テスト、Android計測試験コンパイル、宣言順340ファイル成功。最終コードでOutputNameTest 6件、Androidホスト109件、Pixel 7a Android 17 FileNameMacroUiTest 1件成功。3形式・大小文字・連番衝突、既定名、マクロの挿入・置換・永続化を確認（/tmp/pictsumu-ext-test.log、/tmp/pictsumu-ext-android.log）。
+- Desktop JARを生成し、隔離した800×800英語ライト・380×640日本語ダークの画面で既定テンプレート・展開例・両プリセットを目視確認（test-reports/extension-macros/）。試験アプリ2回とも通常終了、Androidはホーム画面に戻りプロセス非残留。Androidでの大文字拡張子の実ファイル出力・Windows実機・旧座標依存のDesktop統合スクリプトは今回未実行。
+
+## 2026-12-05 設定部品UIテストのロケール依存修正
+
+- PreferenceComponentsUiTestの失敗ログを調査。日本語環境でanyColorPickerの取消ラベルが「キャンセル」なのに英語のCancelを検索していた。確定・取消の検索を両方ともCompose Resourcesの実際の翻訳文字列に置換した。製品コードと色設定は変更していない。
+- 日本語JVMロケール（user.language=ja、user.country=JP）で対象2件成功、宣言順340ファイル成功。英語ロケール（en/US）で共通Desktop全テスト成功。ログ /tmp/pictsumu-preference-ja.log、/tmp/pictsumu-preference-en.log。
+
+## 2026-12-05 AppColors の前景色・背景色の命名整理
+
+- AppColors に Material 3 の on* という役割を持ち込まず、fg* を前景・bg* を背景として同じ接尾辞で対にする。fgOnAccent/Destination/Error を bgAccent/Destination/Error、従来の淡い bgAccent/bgError を bgAccentSubtle/bgErrorSubtle、fgOn*Fixed 系を fg*Fixed 系に改名。fgOn* の参照をすべて除去し、Material 3 への役割反転は materialColorScheme() 内に限定。既存のユーザーによる青系アクセント変更を含め、整理前の色定義と ColorScheme の対応は維持。
+- AppColorsTestで3テーマの primary/secondary/tertiary/error と対の色、Fixed系の対応を検査。共通Desktop258件・Androidホスト109件、Desktop/Androidアプリコンパイル、宣言順340ファイル成功（/tmp/pictsumu-appcolors-names.log）。色値の変更を伴わないリファクタリングのため今回実機表示は未試験。
+
+## 2026-12-05 ライト・シックの追加とFixed色の共通化
+
+- ユーザーが整理した高コントラスト・シックの配色名を維持して AppColorsLightChic を追加。温かみのあるオフホワイトに低彩度ゴールド・セージ・ブルーグレー・ローズを組み合わせた。invertColors は両系統で明暗の相互参照を行う。設定にライト・シックを追加し、既存保存値 Chic はダーク・シックのまま扱う。
+- AppColorsのFixed専用8プロパティと全テーマの重複定義を廃止。materialColorSchemeでinvertColorsから同じ系統の明暗ペアを取得し、両テーマで同じFixed値を生成する。既存テーマの通常色値は維持（Fixedの導出値のみ変更）。
+- 共通Desktop全テスト、Androidホスト109件、宣言順340ファイル、Desktop JAR生成、Android計測試験コンパイル成功（/tmp/pictsumu-light-chic.log）。設定選択の確認を追加した最終テストはAppColorsTest/SettingsSectionsUiTest 5件、Pixel 7a Android 17 PreferenceMigrationUiTest 1件成功（/tmp/pictsumu-light-chic-android.log）。明暗ペア、全Fixed役割の同一値、保存・復元、4テーマの共通UI、設定切替を検証。
+- 新ライト・シックの主文字・アクセント・補助文字・選択・目的地・エラーと対応背景の相対輝度コントラストを計算し、検査した組合せで5.07:1以上。隔離Desktopで800×800英語・380×640日本語の表・設定・保存・全体レイアウトを撮影し目視確認（test-reports/light-chic/）。試験プロセス2回通常終了、Androidもホーム画面へ戻り非残留。Windows実機未検証。
+
+## 2026-12-05 全テーマのアクセント色相の統一
+
+- 全4テーマのfgAccent、反転アクセント、淡い強調背景、Fixed色をコバルトブルー系に統一。ハイコントラストの既存fgAccent/fgInverseAccentは保持し、シックは彩度と明度を調整して青系に変更した。対になるbgAccentは無彩色または淡い青系。選択・目的地・エラーなど他の用途の配色は未変更。
+- AppColorsTestに色相（HSV 205〜215度）、fgAccent彩度（0.5以上）、前景と背景のコントラスト、Material 3 SwitchのON/OFFでのアクセント色ピクセルを確認するテストを追加。初回の既知のCompose Resources生成不整合はaccessor再生成で解消。共通Desktop261件、Androidホスト109件、両アプリビルド、宣言順340ファイル成功（/tmp/pictsumu-accent-blue-retry.log）。
+- 隔離Desktopでダーク・シック800×800英語とライト・シック380×640日本語の表・設定・保存・全体レイアウトを撮影し、青系のアクセントと読みやすさを目視確認（test-reports/accent-blue/）。試験プロセス2回とも通常終了。今回Android実機・Windowsは未検証。
+
+## 2026-12-05 Material 3のコンテナ背景5段階を独立
+
+- AppColorsに `bgSurfaceContainers: Array<Color>` を追加し、4テーマそれぞれでLowest〜Highestを明示定義。ライトでは段階が高いほど暗く、ダークでは明るくする。materialColorSchemeで5要素を検査し、順に対応させる。surfaceBright/Dimも明暗に応じた配列の両端、surfaceVariantはHighから取得し、bgDialog・bgToolbarNormalから独立させた。既存のダイアログとツールバーの専用色値は維持。
+- AppColorsTestで5つの異なる不透明色・相対輝度の順序・Material 3の割当・Bright/Dimを全4テーマで検証する。共通Desktop262件、Androidホスト109件、両アプリビルド、宣言順340ファイル成功（/tmp/pictsumu-surface-levels-retry.log）。
+- Desktopの隔離環境でハイコントラスト・ダーク800×800英語とライト・シック380×640日本語の設定・保存・全体レイアウト等を撮影し目視確認（test-reports/surface-levels/）。両試験プロセス通常終了。Android実機・Windowsは今回未検証。
+
+## 2026-12-05 Destination系コンテナの配色整理
+
+- 全4テーマに bgDestinationSubtle を追加。tertiaryContainer はその値、tertiaryFixed は light.bgDestinationSubtle、tertiaryFixedDim は dark.fgDestination とし、Accent系と同じ規則に統一した。ツールバーの専用色は維持し、Material 3 のDestination系背景をそこから独立させた。
+- 全4テーマのFixed/FixedDimの相対輝度順と明暗ペアの対応を検査。共通Desktop262件、Androidホスト109件、両アプリコンパイル、宣言順340ファイル成功（/tmp/pictsumu-tertiary-fixed.log）。既存の表UI固有色を変えない役割整理のため今回は実機目視未実施。
+
+## 2026-12-05 Secondaryアクセントの独立
+
+- 全4配色に fgAccentSecondary / bgAccentSecondary / bgAccentSecondarySubtle を追加し、補助アクセントをオレンジ系にした。Material 3のsecondary・onSecondary・secondaryContainer・Fixed・FixedDim・onFixedを独立定義に接続。Primaryのコバルトブルー、選択・目的地・エラー色は維持。
+- AppColorsTestでSecondary系の色相（HSV 20〜35度）、対になる色・Container・FixedDimのコントラスト、Fixed/FixedDimの明度順、明暗ペアの一致と既存Switchの描画を検証。共通Desktop262件、Androidホスト109件、両アプリコンパイル、宣言順340ファイル成功（/tmp/pictsumu-secondary-orange.log）。今回は実機目視未実施。
+
+## 2026-12-05 Fixed系の前景色をライト側に統一
+
+- onPrimaryFixed/onSecondaryFixed/onTertiaryFixed を light.fgMain に統一し、FixedDim背景の定義とは分離した。既存のonFixedVariantは維持。全4テーマでFixedとFixedDimの両背景に対して4.5:1以上のコントラストを検証した。
+- AppColorsTest、Desktop/Androidアプリコンパイル、宣言順340ファイル成功（/tmp/pictsumu-on-fixed.log）。今回は対象テストのみ実行し、実機目視未実施。
+
+## 2026-12-05 AppColorsFixed の配色見直し
+
+- ユーザーが追加した明暗共有の AppColorsFixed 構造を保持。ハイコントラストは鮮やかな青・オレンジ・紫、シックは彩度を抑えた青・オレンジ・ブルーグレーに変更。FixedDimは同系統のFixedより暗くし、onFixedには白系、Variantには明度を抑えた不透明色を用いる。検査した全Fixed/Dim・on/Variant組合せで4.5:1以上（最小約4.83:1）。
+- AppColorsTestを独立したFixed配色の共有・色相・彩度・明度・コントラスト検証に更新。既存のDragVerticalScroll色変更に合わせ、2件の旧ピクセル期待値もfgBorder alpha 0.5に修正（UI実装は変更しない）。共通Desktop全件・Androidホスト全件・両アプリコンパイル・宣言順341ファイル成功（/tmp/pictsumu-fixed-design-final.log）。Fixed色を直接参照するアプリ画面がないため今回は実機目視未実施。
+
+## 2026-12-05 ファイル名プリセット図柄をMaterial Symbolsに統一
+
+- 指定されたGoogle公式 Material Symbols Outlined list (24dp, weight 400) のKotlinベクターを取得し、icon/ListIcon.ktへ追加。パッケージ・公開識別子・出典コメント以外は取得した図柄コードそのまま。FileNameDialogのCanvasによる自前描画をIconに置換し、色は使用側で指定する。読み上げ名・マクロ挿入・フォーカス処理は維持。
+- 共通DesktopのFileNameFieldUiTest/OutputNameTest、Pixel 7a Android 17 FileNameMacroUiTest 1件、Desktopコンパイル、Kotlin宣言順成功（/tmp/pictsumu-list-symbol-test.log）。Android試験終了後はホーム画面へ戻りプロセス非残留。ベクター定義の照合を実施、今回は別途目視撮影未実施。
+
+## 2026-12-05 プレビュー操作バーの図柄統一
+
+- Google公式 Material Symbols Outlined 24dp・weight 400のremove/select_all/addを取得し、icon/RemoveIcon.kt、SelectAllIcon.kt、AddIcon.ktを追加。図柄コードは取得時のまま、パッケージと識別子のみ合わせ、出典を記載した。PreviewViewportの3個のIconButton内のテキストをIconに置換。使われなくなったpreview_fitリソースを削除し、既存の読み上げ名・ズームの操作と境界・ドラッグ／ピンチを維持。
+- 文字倍率100%→300%で3ボタンの位置・大きさ・描画ピクセルが一致し、縮小／全体表示／拡大が動作するテストを追加。PreviewReuseUiTest、DragScrollUiTest、PreviewViewportTest、AppColorsTest計14件、Desktop JAR生成、Androidコンパイル、宣言順成功（/tmp/pictsumu-preview-icons-retry.log）。取得元ベクターとの一致を照合。
+- 隔離Desktopで800×800英語ライト・380×640日本語ダークの保存画面を撮影し、拡大前／後のバーを確認（test-reports/preview-icons/）。両試験プロセス通常終了。今回はAndroid実機・Windows未試験。
+
+## 2026-12-05 Desktop終了停止の再調査（PID 3887324）
+
+- ユーザーの実プロセスの生存を確認。提示ログではレンダラー・IO・入力リース・Compose Window/Composition・UIキュー・Telemetryの終了後、明示exitProcess(0)からJVM shutdown hookのログまで到達している。
+- Zulu 21.0.13.1実行中のJVMに対して既定のJDK25 jcmdと同版JDK21 jcmdでThread.print -lを試したが双方10.5秒でAttachNotSupportedException（/tmp/pictsumu-hang-3887324-threads.txt、/tmp/pictsumu-hang-3887324-jcmd21.txt）。65スレッドが残り、main・AWT・Skiko等のwchanはfutex_do_wait。入力リースFDは見当たらず、GPU renderD128とTelemetry DBのFDは残存。これだけでは待機原因を特定できない。
+- gdbの読み取りアタッチはYama ptrace_scope=1により拒否、非対話sudoも利用不可。実プロセスを終了させず保存。具体的なネイティブ停止箇所の特定には利用者のsudoでのネイティブバックトレースが必要。製品コードの変更は未実施。
+
+## 2026-12-05 Desktop JVM終了停止のネイティブ原因特定
+
+- ユーザーのsudo gdbで取得した /tmp/pictsumu-hang-3887324-native.txt を解析。メインJavaスレッド(3887329)は JVM_Halt → vm_exit → VMThread::wait_until_executed。VM Thread(3887336)は vm_direct_exit → os::exit → glibc __run_exit_handlers → _dl_fini → libGLX.so.0 → XESetCloseDisplay → libX11のpthread_cond_wait。AWT-XAWT(3887357)は XGetWindowProperty → _XReply → _XError → ToolkitErrorHandler → JNI FindClass → SafepointSynchronize::block。JVMの最終Safepoint中にGLXの終了処理がX11側の待機に入っており、AWT側はSafepoint解除待ちの循環。アプリのKotlin後始末やJavaのshutdown hookの待機ではないことを確認。ロック所有の詳細は非公開Xlib内部関数のため推定だが、停止箇所は確定。
+- 対象はZulu21.0.13.1、libGLX/GLVND 1.7.0、libX11 1.8.7、AMD supplied /opt/amdgpu のlibGLX_mesaおよびGallium 26.0.0-develをロード。特定のドライバ/JDK単独の不具合とは断定しない。
+- 同じ配布JAR、同じJDK21、隔離Xvfbと試験データでSKIKO_RENDER_API=OPENGL／SOFTWARE各2回起動し通常終了を確認（/tmp/pictsumu-shutdown-glx-comparison.log、test-reports/shutdown-glx-comparison/）。OpenGLはAMDGPUのlibGLX_mesaをロード、Softwareは汎用libGLXのみでベンダーGLXをロードしなかった。今回の各2回では停止再現なし。Softwareは有力な回避策だが実デスクトップでの長期検証は未実施、既定描画方式は変更しない。試験4プロセスはexit 0。ユーザーの対象PIDは終了させていない。
+
+## 2026-12-05 テーマの表示名変更
+
+- 日英の表示名を Light high contrast／明るいハイコントラスト、Dark high contrast／暗いハイコントラスト、Light soft／明るいソフト、Dark soft／暗いソフトに変更。既存の保存識別子System/Light/Dark/Chic/LightChicと色値は保持。Androidの表示名検証も更新。
+- Desktop関連15件、Pixel 7a Android 17 PreferenceMigrationUiTest、Desktop JAR生成、宣言順345ファイル成功（/tmp/pictsumu-theme-display-names.log）。隔離Desktopの800×800英語・320×640日本語で長いテーマ名が表示され、省略せず折り返すことを目視確認（test-reports/theme-display-names/）。両試験プロセス通常終了、Androidもホーム画面へ戻り非残留。
+
+## 2026-12-05 ローカルデプロイ
+
+- 最新ワークツリーで `./gradlew deploy` 成功。Linux x64のDesktop/CLI fat JARを更新、rendererは同一内容のため変更なし。Desktop JARの生成物と配置先のSHA-256一致、`./picTsumu --version` が0.1.0で正常終了することを確認（/tmp/pictsumu-deploy-20261205.log）。外部公開・コミットは行っていない。
+
+## 2026-12-05 テーマ選択肢の表示名順
+
+- SettingsScreenのテーマ選択肢を現在の言語の文字列リソースで評価し、表示名の文字列昇順に変更。選択値・保存識別子は従来どおり。表示言語の変更時もラベルから並べ直す。他の選択肢の順序は変更しない。
+- 英語・日本語のドロップダウン表示順と選択状態のUIテストを追加。SettingsSectionsUiTestおよびKotlin宣言順345ファイル検査成功（/tmp/pictsumu-theme-sort.log）。今回はAndroid実機・目視試験・デプロイ未実施。
+
+## 2026-12-05 保存ツールバーの前景色統一
+
+- 保存タブの「画像全体のレイアウト」のTextButtonを表タブと同じfgMain（無効時alpha 0.38）に変更。主操作の「保存」は従来のアクセント色の塗りつぶしボタンを維持。
+- 全4テーマ、320dp・800dpの保存ツールバーについて実描画の前景色・保存ボタン配色と既存操作を検証。SaveToolbarUiTest、TableToolbarUiTest、Desktop JAR生成、宣言順検査成功（/tmp/pictsumu-save-toolbar-tint.log）。
+- 隔離Desktopの800×800英語ダーク・320×640日本語ライトで表／保存タブを撮影して目視確認（test-reports/save-toolbar-tint/）。試験2プロセスは正常終了。Android実機試験・デプロイは未実施。
+
+## 2026-12-05 main コミット前の総合検証
+
+- 前回コミット以降のダイアログ共通化、出力ファイル名拡張子マクロ、テーマ配色・表示名・表示言語別ソート、Material Symbolsとツールバー配色の変更を集約。
+- `./gradlew :common:desktopTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest checkKotlinDeclarationOrder` 成功。共通Desktop 264件、appJvm 122件、cliJvm 7件、Androidホスト37件（合計430件、失敗・スキップなし）、宣言順345ファイル。差分の空白検査も成功（/tmp/pictsumu-commit-20261205.log）。
+- Android実機は上記の個別検証を実施済みだが、今回の総合検証では再実行していない。終了停止問題の実デスクトップ長期検証、および最新のテーマソート・保存ツールバー変更のデプロイは未実施。

@@ -1,31 +1,65 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.file_name
+import dev.ponkotuapps.picTsumu.common.resources.file_name_presets
+import dev.ponkotuapps.picTsumu.common.resources.macro_date
+import dev.ponkotuapps.picTsumu.common.resources.macro_datetime
+import dev.ponkotuapps.picTsumu.common.resources.macro_day
+import dev.ponkotuapps.picTsumu.common.resources.macro_extension
+import dev.ponkotuapps.picTsumu.common.resources.macro_extension_uppercase
+import dev.ponkotuapps.picTsumu.common.resources.macro_hour
+import dev.ponkotuapps.picTsumu.common.resources.macro_minute
+import dev.ponkotuapps.picTsumu.common.resources.macro_month
+import dev.ponkotuapps.picTsumu.common.resources.macro_second
+import dev.ponkotuapps.picTsumu.common.resources.macro_serial
+import dev.ponkotuapps.picTsumu.common.resources.macro_serial_padded
+import dev.ponkotuapps.picTsumu.common.resources.macro_time
+import dev.ponkotuapps.picTsumu.common.resources.macro_year
+import dev.ponkotuapps.picTsumu.common.resources.ok
+import dev.ponkotuapps.picTsumu.common.resources.output_name_example
+import dev.ponkotuapps.picTsumu.common.resources.output_name_invalid
+import dev.ponkotuapps.picTsumu.common.resources.output_name_required
+import dev.ponkotuapps.picTsumu.common.ui.icon.ListIcon
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
+import dev.ponkotuapps.picTsumu.common.util.enableAlpha
 import org.jetbrains.compose.resources.stringResource
 
 /** 選択範囲をマクロで置き換え、挿入直後にカーソルを移す。 */
@@ -39,8 +73,21 @@ internal fun insertFileNameMacro(value: TextFieldValue, macro: String): TextFiel
 
 /** ファイル名を編集し、マクロを現在の選択範囲に挿入する。 */
 @Composable
-internal fun FileNameDialog(name: String, validate: (String) -> Result<String>, enabled: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(name, selection = TextRange(name.length))) }
+internal fun FileNameDialog(
+    name: String,
+    validate: (String) -> Result<String>,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(
+            TextFieldValue(
+                name,
+                selection = TextRange(name.length),
+            ),
+        )
+    }
     var presets by rememberSaveable { mutableStateOf(false) }
     var restoreFocus by remember { mutableStateOf(false) }
     var menuSelection by remember { mutableStateOf<TextRange?>(null) }
@@ -69,49 +116,77 @@ internal fun FileNameDialog(name: String, validate: (String) -> Result<String>, 
                     false
                 }.onFocusChanged {
                     if (it.isFocused && !fieldFocused) menuSelection = null
-                    else if (fieldFocused && !it.isFocused && menuSelection == null) menuSelection = currentValue.selection
+                    else if (fieldFocused && !it.isFocused && menuSelection == null) menuSelection =
+                        currentValue.selection
                     fieldFocused = it.isFocused
                 },
                 trailingIcon = {
-                    IconButton(enabled = enabled, onClick = { if (menuSelection == null) menuSelection = currentValue.selection; presets = true },
-                        modifier = Modifier.semantics { contentDescription = presetsLabel }.pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (event.changes.any { it.pressed }) menuSelection = currentValue.selection
+                    IconButton(
+                        enabled = enabled,
+                        onClick = {
+                            if (menuSelection == null) menuSelection = currentValue.selection
+                            presets = true
+                        },
+                        modifier = Modifier
+                            .semantics { contentDescription = presetsLabel }
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (event.changes.any { it.pressed }) menuSelection = currentValue.selection
+                                    }
                                 }
-                            }
-                        }) {
-                        val color = appColors().fgMuted
-                        Canvas(Modifier.size(24.dp)) {
-                            for (y in listOf(5f, 12f, 19f)) {
-                                val yy = size.height * y / 24f
-                                drawCircle(color, radius = size.width / 20f, center = Offset(size.width / 6f, yy))
-                                drawLine(color, Offset(size.width / 3f, yy), Offset(size.width * 0.9f, yy), strokeWidth = size.width / 12f)
-                            }
-                        }
+                            },
+                    ) {
+                        Icon(
+                            imageVector = ListIcon,
+                            contentDescription = null,
+                            tint = appColors().fgMain.enableAlpha(enabled),
+                        )
                     }
                 },
                 supportingText = {
                     if (value.text.isEmpty()) {
                         Text(stringResource(Res.string.output_name_required))
                     } else {
-                        result.fold(onSuccess = { Text(stringResource(Res.string.output_name_example, it)) },
-                            onFailure = { Text(stringResource(Res.string.output_name_invalid, it.message ?: "")) })
+                        result.fold(
+                            onSuccess = { Text(stringResource(Res.string.output_name_example, it)) },
+                            onFailure = { Text(stringResource(Res.string.output_name_invalid, it.message ?: "")) },
+                        )
                     }
                 },
                 isError = result.isFailure,
             )
         },
-        confirmButton = { TextButton(enabled = enabled && result.isSuccess, onClick = { onConfirm(value.text) }) { Text(stringResource(Res.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        confirmButton = {
+            TextButton(
+                enabled = enabled && result.isSuccess,
+                onClick = { onConfirm(value.text) },
+            ) {
+                Text(stringResource(Res.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.cancel))
+            }
+        },
     )
     if (presets) {
         val macros = listOf(
-            Res.string.macro_date to "date", Res.string.macro_time to "time", Res.string.macro_datetime to "datetime",
-            Res.string.macro_year to "year", Res.string.macro_month to "month", Res.string.macro_day to "day",
-            Res.string.macro_hour to "hour", Res.string.macro_minute to "minute", Res.string.macro_second to "second",
-            Res.string.macro_serial to "serial", Res.string.macro_serial_padded to "serial:3",
+            Res.string.macro_date to "date",
+            Res.string.macro_time to "time",
+            Res.string.macro_datetime to "datetime",
+            Res.string.macro_year to "year",
+            Res.string.macro_month to "month",
+            Res.string.macro_day to "day",
+            Res.string.macro_hour to "hour",
+            Res.string.macro_minute to "minute",
+            Res.string.macro_second to "second",
+            Res.string.macro_serial to "serial",
+            Res.string.macro_serial_padded to "serial:3",
+            Res.string.macro_extension to "ext",
+            Res.string.macro_extension_uppercase to "EXT",
         )
         AlertDialog(
             onDismissRequest = { presets = false; menuSelection = null },
@@ -120,12 +195,19 @@ internal fun FileNameDialog(name: String, validate: (String) -> Result<String>, 
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     macros.forEach { (label, macroName) ->
                         val macro = "\${$macroName}"
-                        TextButton(enabled = enabled, onClick = {
-                            presets = false
-                            insertFileNameMacro(value.copy(selection = menuSelection ?: value.selection), macro)?.let { value = it }
-                            menuSelection = null
-                            restoreFocus = true
-                        }, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            enabled = enabled,
+                            onClick = {
+                                presets = false
+                                insertFileNameMacro(
+                                    value.copy(selection = menuSelection ?: value.selection),
+                                    macro,
+                                )?.let { value = it }
+                                menuSelection = null
+                                restoreFocus = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Column(Modifier.fillMaxWidth()) {
                                 Text(macro, style = MaterialTheme.typography.bodyLarge)
                                 Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
@@ -134,7 +216,13 @@ internal fun FileNameDialog(name: String, validate: (String) -> Result<String>, 
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { presets = false; menuSelection = null }) { Text(stringResource(Res.string.cancel)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        presets = false; menuSelection = null
+                    },
+                ) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 }

@@ -42,7 +42,8 @@ import dev.ponkotuapps.picTsumu.common.util.koin
 
 /** Language and appearance choices; System follows the device setting. */
 enum class AppLanguage { System, English, Japanese }
-enum class AppTheme { System, Light, Dark, Chic }
+// Chic は既存の保存値との互換性のため「暗いソフト」を指す。
+enum class AppTheme { System, Light, Dark, Chic, LightChic }
 
 /** Desktopの絶対UI倍率。SystemはJVMの自動判定・外部指定を維持する。 */
 enum class DesktopUiScale(val percent: Int?) {

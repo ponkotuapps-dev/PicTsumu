@@ -17,15 +17,17 @@ import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.settings.DesktopAppearanceSettings
 import dev.ponkotuapps.picTsumu.common.ui.settings.SettingsScreen
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsChic
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
 import dev.ponkotuapps.picTsumu.common.ui.theme.materialColorScheme
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
+import java.util.Locale
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsSectionsUiTest : FreeSpec({
@@ -80,6 +82,9 @@ class SettingsSectionsUiTest : FreeSpec({
                 onNodeWithText(labels[3]).performScrollTo().performClick()
                 onNode(hasText(getString(Res.string.pref_theme_chic)) and hasAnyAncestor(isPopup())).performClick()
                 runOnIdle { pref.theme.value shouldBe AppThemePreference.Chic }
+                onNodeWithText(labels[3]).performScrollTo().performClick()
+                onNode(hasText(getString(Res.string.pref_theme_light_chic)) and hasAnyAncestor(isPopup())).performClick()
+                runOnIdle { pref.theme.value shouldBe AppThemePreference.LightChic }
                 onNodeWithText(version).performScrollTo().assertIsDisplayed()
                 onNodeWithText(labels[0]).performScrollTo().performClick()
                 onNodeWithText(labels[6]).performScrollTo().performClick()
@@ -103,6 +108,41 @@ class SettingsSectionsUiTest : FreeSpec({
                     pref.sendUsageStatistics.value shouldBe !before
                 }
             }
+        }
+    }
+    "テーマの選択肢は表示言語のラベル順に並ぶ" {
+        val previous = Locale.getDefault()
+        try {
+            for ((locale, language, expected) in listOf(
+                Triple(Locale.ENGLISH, AppLanguage.English,
+                    listOf("Dark high contrast", "Dark soft", "Light high contrast", "Light soft", "System default")),
+                Triple(Locale.JAPANESE, AppLanguage.Japanese,
+                    listOf("システムに合わせる", "明るいソフト", "明るいハイコントラスト", "暗いソフト", "暗いハイコントラスト")),
+            )) {
+                Locale.setDefault(locale)
+                val pref = AppPref(PrefStoreMock())
+                pref.language.set(language)
+                pref.theme.set(AppThemePreference.LightChic)
+                runSkikoComposeUiTest(size = Size(800f, 900f)) {
+                    setContent {
+                        MaterialTheme {
+                            SettingsScreen(pref, enabled = true, onFailureHistory = {}, temporaryWorkBytes = 0,
+                                onRefreshTemporaryWork = {}, onClearTemporaryWork = {},
+                                platformSettings = {}, appearanceSettings = {}, onOssInfo = {})
+                        }
+                    }
+                    onNodeWithText(getString(Res.string.pref_theme)).performClick()
+                    val positions = expected.map { label ->
+                        onNode(hasText(label) and hasAnyAncestor(isPopup())).fetchSemanticsNode().positionInRoot.y
+                    }
+                    positions.zipWithNext().all { (a, b) -> a < b } shouldBe true
+                    onNode(hasText(getString(Res.string.pref_theme_light_chic)) and hasAnyAncestor(isPopup()))
+                        .assertIsSelected().performClick()
+                    runOnIdle { pref.theme.value shouldBe AppThemePreference.LightChic }
+                }
+            }
+        } finally {
+            Locale.setDefault(previous)
         }
     }
     "画素数上限は幅320dpでも設定行から編集でき、端数は省略しない" {
@@ -134,7 +174,7 @@ class SettingsSectionsUiTest : FreeSpec({
         }
     }
     "情報行と操作行はライト・ダークで同じ背景を持ち、操作ボタンに先頭アイコン、更新行にインラインアイコンがある" {
-        for (colors in listOf(AppColorsLight, AppColorsDark, AppColorsChic)) {
+        for (colors in listOf(AppColorsLightHighContrast, AppColorsDarkHighContrast, AppColorsDarkChic, AppColorsLightChic)) {
             val scheme = colors.materialColorScheme()
             runSkikoComposeUiTest(size = Size(800f, 900f)) {
                 setContent {

@@ -92,7 +92,13 @@ internal fun OssInfoDialog(
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp).fillMaxHeight(0.88f), shape = MaterialTheme.shapes.extraLarge, color = appColors().bgDialog, contentColor = appColors().fgMain) {
+        val appColors = appColors()
+        Surface(
+            Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp).fillMaxHeight(0.88f),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = appColors.bgDialog,
+            contentColor = appColors.fgMain,
+        ) {
             Column(Modifier.padding(20.dp)) {
                 Text(stringResource(Res.string.oss_title), style = MaterialTheme.typography.headlineSmall)
                 val current = dependencies

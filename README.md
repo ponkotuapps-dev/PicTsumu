@@ -41,6 +41,9 @@ Windows 実機での結果と、大きな画像を全画素照合する Windows 
 
 Desktopの終了停止を調査する場合は、端末から `./picTsumu 2>&1 | tee /tmp/pictsumu-exit.log` で起動する。LogTagは標準エラーにPID・日時・初期化段階（UI倍率、データ領域、DI、設定、Telemetry、Compose、プロジェクト読込み）と終了段階（レンダラー、設定書込み、IO、入力ロック、Composeの破棄、共有キュー・Telemetryのクローズ、JVM shutdown hook）を記録する。ウィンドウが閉じた後もプロセスが残る場合は、ログのPIDを指定して `jcmd <PID> Thread.print -l > /tmp/pictsumu-threads.txt` を実行しスレッドダンプを取得する。
 
+JVM終了時にjcmdが応答しない場合は、Linuxで対象PIDのネイティブスタックを `sudo gdb -nx -batch -ex 'set pagination off' -ex 'attach <PID>' -ex 'thread apply all bt 30' -ex detach > /tmp/pictsumu-native.txt 2>&1` で取得し、デタッチを確認する。2026-12-05の実停止ではGLXの終了処理がX11待機、AWTがJVM最終Safepoint待機となっていた。UI描画の回避試験は `SKIKO_RENDER_API=SOFTWARE ./picTsumu` で実行可能。Rustによる画像出力処理とは独立しており、Softwareを既定にする変更はまだ行っていない。
+
+
 セルの右クリック・長押し・通常クリックは `./gradlew :common:desktopTest --tests "*TableCellMenuUiTest"` で検証する。
 
 各保存形式の品質・圧縮レベルの設定行、ダイアログ内の検証・取消・確定と空欄の既定値適用は `./gradlew :common:desktopTest --tests "*SaveQualityDefaultsUiTest" --tests "*RenderWireTest" --tests "*AppPrefTest"` で検証する。
@@ -60,9 +63,11 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 
 空セルの最低幅・最低高さの全体レイアウトダイアログでの確定・取消・入力検証は `./gradlew :common:desktopTest --tests "*OutputLayoutMinimumsUiTest"` で検証する。
 
+出力ファイル名の日時・連番・拡張子マクロと形式不一致の検証は `./gradlew :common:desktopTest --tests "*OutputNameTest" --tests "*FileNameFieldUiTest"` で確認する。Androidのプリセット挿入・永続化は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.FileNameMacroUiTest` で確認する。
+
 保存ツールバーの固定表示・中央寄せ・操作は `./gradlew :common:desktopTest --tests "*SaveToolbarUiTest"` で検証する。
 
-ライト・ダークの共通配色、テーマ変更時の Material 3 配色および市松模様、ツールバーとスクロールインジケーターの描画は `./gradlew :common:desktopTest --tests "*AppColorsTest" --tests "*TableToolbarUiTest" --tests "*SaveToolbarUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
+高コントラスト／シックそれぞれのライト・ダークの共通配色、明暗ペアのFixed色、テーマ変更時の Material 3 配色および市松模様、ツールバーとスクロールインジケーターの描画は `./gradlew :common:desktopTest --tests "*AppColorsTest" --tests "*TableToolbarUiTest" --tests "*SaveToolbarUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
 
 表ツールバーのモード別背景・初期化操作は `./gradlew :common:desktopTest --tests "*TableToolbarUiTest"` で検証する。
 
@@ -74,7 +79,7 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 
 表の中央揃えとスクロール余白は `./gradlew :common:desktopTest --tests "*TableCenteringUiTest" --tests "*TableVisibleColumnsTest"` で検証する。
 
-設定ダイアログのドラッグと表・設定系UIの非操作型スクロールインジケーターは `./gradlew :common:desktopTest --tests "*ScrollIndicatorUiTest"` で検証する。
+設定ダイアログのドラッグ・タイトルのスクロール・固定フッター（nullで非表示）と表・設定系UIの非操作型スクロールインジケーターは `./gradlew :common:desktopTest --tests "*ScrollIndicatorUiTest"` で検証する。
 
 設定・保存・特殊タブのマウスドラッグとプレビューのパン残量・ピンチ操作は `./gradlew :common:desktopTest --tests "*DragScrollUiTest" --tests "*PreviewViewportTest"` で検証する。
 

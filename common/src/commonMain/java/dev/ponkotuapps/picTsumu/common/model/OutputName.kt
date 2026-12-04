@@ -22,7 +22,8 @@ object OutputName {
     private fun expand(
         template: String,
         time: LocalDateTime,
-        serial: Int
+        serial: Int,
+        suffix: String,
     ): Pair<String,Boolean> {
         val date = time.year.padStart(4) +
             time.month.number.padStart(2) +
@@ -30,6 +31,7 @@ object OutputName {
         val timeStr = time.hour.padStart(2) +
             time.minute.padStart(2) +
             time.second.padStart(2)
+        val extension = suffix.removePrefix(".").lowercase()
         val values = mapOf(
             "date" to date,
             "time" to timeStr,
@@ -54,6 +56,10 @@ object OutputName {
                     require(width != null && width in 1..9) { "invalid serial width" }
                     hasSerial = true
                     serial.padStart(width)
+                }
+                content == "ext" || content == "EXT" -> {
+                    require(extension in setOf("png", "jpg", "webp")) { "extension macro requires an image output format" }
+                    if (content == "EXT") extension.uppercase() else extension
                 }
                 else -> requireNotNull(values[content]) { $$"unknown macro ${$$content}" }
             }
@@ -87,7 +93,7 @@ object OutputName {
     }
 
     fun candidate(
-        // template of base name. do not include directory separator and extension.
+        // Filename template, optionally including the output extension.
         template: String,
         time: LocalDateTime,
         // such as ".png", ".jpg", or empty string
@@ -96,7 +102,7 @@ object OutputName {
     ): String {
         require(template.isNotEmpty() && template.length <= 1024)
         for (serial in 1..100_000) {
-            val (expanded, hasSerial) = expand(template,time,serial)
+            val (expanded, hasSerial) = expand(template,time,serial,suffix)
             val sanitized = expanded.sanitize()
             val lower = sanitized.lowercase()
             val knownExtension = listOf(".jpeg", ".webp", ".png", ".jpg").firstOrNull { lower.endsWith(it) }
@@ -108,7 +114,14 @@ object OutputName {
                 sanitized.dropLast(knownExtension.length)
             } else sanitized
             validate(baseName)
-            val name = baseName + (if (!hasSerial && serial > 1) " (${serial-1})" else "") + suffix
+            // Preserve the explicitly requested uppercase extension; literal extensions
+            // continue to be normalized as before.
+            val outputSuffix = when {
+                knownExtension != null && template.endsWith("\${EXT}") -> suffix.uppercase()
+                knownExtension != null && template.endsWith("\${ext}") -> suffix.lowercase()
+                else -> suffix
+            }
+            val name = baseName + (if (!hasSerial && serial > 1) " (${serial-1})" else "") + outputSuffix
             validate(name)
             if (!exists(name)) return name
         }

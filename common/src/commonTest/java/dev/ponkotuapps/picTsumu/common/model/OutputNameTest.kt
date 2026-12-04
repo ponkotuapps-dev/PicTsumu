@@ -33,6 +33,22 @@ class OutputNameTest : FreeSpec() {
             shouldThrow<IllegalArgumentException> { OutputName.candidate(".png", time, ".png") { false } }
             OutputName.candidate("photo.png", time, "") { false } shouldBe "photo.png"
         }
+        "extension macros follow the format and preserve case" {
+            for (extension in listOf("png", "jpg", "webp")) {
+                val suffix = ".$extension"
+                val upper = extension.uppercase()
+                OutputName.candidate("photo.\${ext}", time, suffix) { false } shouldBe "photo.$extension"
+                OutputName.candidate("photo.\${EXT}", time, suffix) { false } shouldBe "photo.$upper"
+                OutputName.candidate("photo.\${EXT}", time, suffix) { it == "photo.$upper" } shouldBe "photo (1).$upper"
+                OutputName.candidate("photo-\${EXT}-\${ext}", time, suffix) { false } shouldBe "photo-$upper-$extension.$extension"
+                OutputName.candidate(ProjectTable.OutputSettings().nameTemplate, time, suffix) {
+                    it == "PicTsumu-20240229_235958-1.$extension"
+                } shouldBe "PicTsumu-20240229_235958-2.$extension"
+            }
+            ProjectTable.OutputSettings().nameTemplate shouldBe "PicTsumu-\${datetime}-\${serial}.\${ext}"
+            shouldThrow<IllegalArgumentException> { OutputName.candidate("photo.\${ext}", time) { false } }
+            shouldThrow<IllegalArgumentException> { OutputName.candidate(".\${EXT}", time, png) { false } }
+        }
         "unknownMacroErrorIncludesItsName" {
             val error = shouldThrow<IllegalArgumentException> { OutputName.candidate("\${unknown}", time, png) { false } }
             error.message shouldBe "unknown macro \${unknown}"

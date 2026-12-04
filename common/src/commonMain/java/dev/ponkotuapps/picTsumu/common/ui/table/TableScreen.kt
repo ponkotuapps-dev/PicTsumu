@@ -47,8 +47,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -129,9 +129,9 @@ import dev.ponkotuapps.picTsumu.common.resources.cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
 import dev.ponkotuapps.picTsumu.common.resources.choose_move_target
 import dev.ponkotuapps.picTsumu.common.resources.close
+import dev.ponkotuapps.picTsumu.common.resources.edit_cell_defaults
 import dev.ponkotuapps.picTsumu.common.resources.empty
 import dev.ponkotuapps.picTsumu.common.resources.finish_selection
-import dev.ponkotuapps.picTsumu.common.resources.edit_cell_defaults
 import dev.ponkotuapps.picTsumu.common.resources.grid_insert_above
 import dev.ponkotuapps.picTsumu.common.resources.grid_insert_below
 import dev.ponkotuapps.picTsumu.common.resources.grid_insert_left
@@ -167,7 +167,6 @@ import dev.ponkotuapps.picTsumu.common.resources.reset_table_confirmation
 import dev.ponkotuapps.picTsumu.common.resources.select_cells
 import dev.ponkotuapps.picTsumu.common.resources.selected_count
 import dev.ponkotuapps.picTsumu.common.resources.selection_actions
-import dev.ponkotuapps.picTsumu.common.resources.settings
 import dev.ponkotuapps.picTsumu.common.resources.shared_image_place
 import dev.ponkotuapps.picTsumu.common.resources.stop
 import dev.ponkotuapps.picTsumu.common.resources.swap
@@ -176,10 +175,8 @@ import dev.ponkotuapps.picTsumu.common.resources.swap_image_above
 import dev.ponkotuapps.picTsumu.common.resources.swap_image_below
 import dev.ponkotuapps.picTsumu.common.resources.swap_image_left
 import dev.ponkotuapps.picTsumu.common.resources.swap_image_right
-import dev.ponkotuapps.picTsumu.common.resources.table
 import dev.ponkotuapps.picTsumu.common.resources.unmerge
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
-import dev.ponkotuapps.picTsumu.common.ui.renderProgressText
 import dev.ponkotuapps.picTsumu.common.ui.dialog.BulkCellSettingsDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.CellSettingsDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.NewImageDefaultsDialog
@@ -192,9 +189,10 @@ import dev.ponkotuapps.picTsumu.common.ui.icon.DeleteIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.LocationOnIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.MoreVertIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.SelectCheckBoxIcon
+import dev.ponkotuapps.picTsumu.common.ui.renderProgressText
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
+import dev.ponkotuapps.picTsumu.common.util.enableAlpha
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
@@ -252,8 +250,9 @@ internal fun TableScreen(
     var viewportWidth by remember { mutableStateOf(0) }
     val density = LocalDensity.current
     val table = editorSnapshot.table
-    val dropHighlightColor = appColors().fgAccent
-    val cellIconTint = tableCellIconTint(canChooseImage && !editorSnapshot.isBusy)
+    val appColors = appColors()
+    val dropHighlightColor = appColors.fgAccent
+    val cellIconTint = appColors.fgMain.enableAlpha(canChooseImage && !editorSnapshot.isBusy)
     val cells = remember(table.cells) { table.cells.associateBy { it.x to it.y } }
     // Toolbar counts logical cells; the selection set contains every covered grid coordinate.
     val selectedLogicalCount = editorSnapshot.selectedCells.size - table.merges.sumOf { merge ->
@@ -274,9 +273,11 @@ internal fun TableScreen(
     var previewTarget by remember(swapping) { mutableStateOf<ProjectTable.Point?>(null) }
     fun isSwapPreview(point: ProjectTable.Point) =
         previewTarget?.let { swapSelection?.containsTarget(it, point) } == true
-    val previewColor = appColors().fgDestination
+
+    val previewColor = appColors.fgDestination
     fun swapTargetAllowed(x: Int, y: Int) =
         swapSelection?.isTargetAllowed(ProjectTable.Point(x, y)) == true
+
     fun updateSwapPreview(point: ProjectTable.Point, active: Boolean) {
         if (active) previewTarget = point
         else if (previewTarget == point) previewTarget = null
@@ -346,9 +347,11 @@ internal fun TableScreen(
         onDismissRequest = { invalidDefaults = false },
         text = { Text(stringResource(Res.string.invalid_cell_defaults)) },
         confirmButton = {
-            TextButton(onClick = {
-                invalidDefaults = false
-            }) { Text(stringResource(Res.string.close)) }
+            TextButton(
+                onClick = {
+                    invalidDefaults = false
+                },
+            ) { Text(stringResource(Res.string.close)) }
         },
     )
     resetCells?.let { (points, defaults, snapshot) ->
@@ -632,11 +635,11 @@ internal fun TableScreen(
     }
     Column(modifier = Modifier.fillMaxSize()) {
         val toolbarColor = when {
-            choosingTarget -> appColors().bgToolbarDestinationSelect
-            editorSnapshot.selecting -> appColors().bgToolbarMultiSelect
-            else -> appColors().bgToolbarNormal
+            choosingTarget -> appColors.bgToolbarDestinationSelect
+            editorSnapshot.selecting -> appColors.bgToolbarMultiSelect
+            else -> appColors.bgToolbarNormal
         }
-        val toolbarContentColor = appColors().fgMain
+        val toolbarContentColor = appColors.fgMain
         CompositionLocalProvider(LocalContentColor provides toolbarContentColor) {
             Row(
                 modifier = Modifier.fillMaxWidth().background(toolbarColor).heightIn(min = 48.dp)
@@ -664,7 +667,10 @@ internal fun TableScreen(
                 if (editorSnapshot.selecting && !choosingTarget) {
                     val menuDescription = stringResource(Res.string.selection_actions)
                     Box {
-                        IconButton(onClick = { selectionMenu = true }, enabled = !editorSnapshot.isBusy && canChooseImage) {
+                        IconButton(
+                            onClick = { selectionMenu = true },
+                            enabled = !editorSnapshot.isBusy && canChooseImage,
+                        ) {
                             Icon(MoreVertIcon, contentDescription = menuDescription)
                         }
                         DropdownMenu(expanded = selectionMenu, onDismissRequest = { selectionMenu = false }) {
@@ -716,7 +722,10 @@ internal fun TableScreen(
                         Icon(CloseIcon, contentDescription = stringResource(Res.string.cancel))
                     }
                 } else if (!editorSnapshot.selecting) {
-                    IconButton(onClick = { state.startSelection() }, enabled = !editorSnapshot.isBusy && canChooseImage) {
+                    IconButton(
+                        onClick = { state.startSelection() },
+                        enabled = !editorSnapshot.isBusy && canChooseImage,
+                    ) {
                         Icon(SelectCheckBoxIcon, contentDescription = stringResource(Res.string.select_cells))
                     }
                     IconButton(
@@ -742,7 +751,8 @@ internal fun TableScreen(
                         ) {
                             Text(
                                 stringResource(Res.string.edit_cell_defaults),
-                                textAlign = TextAlign.Center)
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
                 }
@@ -768,25 +778,40 @@ internal fun TableScreen(
         val firstColumnOffset = geometry.firstCellPx + visibleColumns.first * tilePx - scrollPx
         val afterLastOffset = geometry.firstCellPx + table.columns * tilePx - scrollPx
         val leftEdgeOffset = geometry.firstCellPx - edgePx - scrollPx
-        val rectangleColor = appColors().fgSelection
-        val completeRectangle by rememberUpdatedState<(Offset, Offset) -> Unit>({ start, end ->
-            val layout = vertical.layoutInfo
-            val anchor = layout.visibleItemsInfo.firstOrNull { it.index in 1..table.rows }
-            if (anchor != null) {
-                val rowOrigin = anchor.offset - layout.viewportStartOffset - (anchor.index - 1) * tilePx
-                val columnOrigin = geometry.firstCellPx - horizontalOffset.coerceIn(0f, maxOffset).toInt()
-                val bounds = rectangleCellBounds(start, end, columnOrigin, rowOrigin, tilePx, table.columns, table.rows)
-                state.toggleRectangleSelection(bounds, table.revision)
-            }
-        })
+        val rectangleColor = appColors.fgSelection
+        val completeRectangle by rememberUpdatedState<(Offset, Offset) -> Unit>(
+            { start, end ->
+                val layout = vertical.layoutInfo
+                val anchor = layout.visibleItemsInfo.firstOrNull { it.index in 1..table.rows }
+                if (anchor != null) {
+                    val rowOrigin = anchor.offset - layout.viewportStartOffset - (anchor.index - 1) * tilePx
+                    val columnOrigin = geometry.firstCellPx - horizontalOffset.coerceIn(0f, maxOffset).toInt()
+                    val bounds =
+                        rectangleCellBounds(start, end, columnOrigin, rowOrigin, tilePx, table.columns, table.rows)
+                    state.toggleRectangleSelection(bounds, table.revision)
+                }
+            },
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // ジェスチャーを表全体に取り付け、通常セルと結合セルのオーバーレイの両方をスクロール可能にする。
             Box(
                 Modifier.fillMaxSize().clipToBounds().onSizeChanged { viewportWidth = it.width }
-                    .tableScrollIndicators(vertical, table.rows, tilePx, edgePx, paddingPx, maxOffset) { horizontalOffset }
+                    .tableScrollIndicators(
+                        vertical,
+                        table.rows,
+                        tilePx,
+                        edgePx,
+                        paddingPx,
+                        maxOffset,
+                    ) { horizontalOffset }
                     .testTag("table-scroll-indicators")
                     .onFocusChanged { tableFocused = it.isFocused }
-                    .then(if (tableFocused) Modifier.border(2.dp, appColors().fgAccent) else Modifier)
+                    .then(
+                        when {
+                            tableFocused -> Modifier.border(2.dp, appColors.fgAccent)
+                            else -> Modifier
+                        },
+                    )
                     .onKeyEvent { event ->
                         if (editorSnapshot.isBusy || event.type != KeyEventType.KeyDown) false else when (event.key) {
                             Key.DirectionLeft -> {
@@ -838,9 +863,21 @@ internal fun TableScreen(
                                     val oldTilePx = (100.dp * oldZoom).roundToPx().coerceAtLeast(1)
                                     val newTilePx = (100.dp * newZoom).roundToPx().coerceAtLeast(1)
                                     val oldGeometry =
-                                        tableHorizontalGeometry(table.columns, viewportWidth, oldTilePx, edgePx, paddingPx)
+                                        tableHorizontalGeometry(
+                                            table.columns,
+                                            viewportWidth,
+                                            oldTilePx,
+                                            edgePx,
+                                            paddingPx,
+                                        )
                                     val newGeometry =
-                                        tableHorizontalGeometry(table.columns, viewportWidth, newTilePx, edgePx, paddingPx)
+                                        tableHorizontalGeometry(
+                                            table.columns,
+                                            viewportWidth,
+                                            newTilePx,
+                                            edgePx,
+                                            paddingPx,
+                                        )
                                     if (newZoom != oldZoom && centroid.isSpecified) {
                                         horizontalOffset = tableZoomScrollOffset(
                                             horizontalOffset,
@@ -915,7 +952,8 @@ internal fun TableScreen(
                                                 x,
                                                 -1,
                                             )
-                                        }, enabled = canChooseImage && !editorSnapshot.isBusy,
+                                        },
+                                        enabled = canChooseImage && !editorSnapshot.isBusy,
                                         modifier = Modifier.width(tileSize).height(48.dp)
                                             .semantics { contentDescription = description }
                                             .then(
@@ -925,7 +963,13 @@ internal fun TableScreen(
                                                     dropHighlightColor,
                                                 ) else Modifier,
                                             ),
-                                    ) { Icon(if (choosingTarget) LocationOnIcon else AddBoxIcon, contentDescription = null, tint = cellIconTint) }
+                                    ) {
+                                        Icon(
+                                            if (choosingTarget) LocationOnIcon else AddBoxIcon,
+                                            contentDescription = null,
+                                            tint = cellIconTint,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -950,10 +994,15 @@ internal fun TableScreen(
                                 (y + 1).toString(),
                             )
                         Box(Modifier.fillMaxWidth().height(tileSize).clipToBounds()) {
-                            if (showEdgeTarget(-1, y) && leftEdgeOffset + edgePx > 0 && leftEdgeOffset < viewportWidth) TextButton(
+                            if (showEdgeTarget(
+                                    -1,
+                                    y,
+                                ) && leftEdgeOffset + edgePx > 0 && leftEdgeOffset < viewportWidth
+                            ) TextButton(
                                 onClick = { if (choosingTarget) chooseDestination(-1, y) else onChooseImage(-1, y) },
                                 enabled = canChooseImage && !editorSnapshot.isBusy,
-                                modifier = Modifier.offset { IntOffset(leftEdgeOffset, 0) }.width(48.dp).height(tileSize)
+                                modifier = Modifier.offset { IntOffset(leftEdgeOffset, 0) }.width(48.dp)
+                                    .height(tileSize)
                                     .semantics { contentDescription = leftDescription }
                                     .then(
                                         if (!choosingTarget && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget(
@@ -961,8 +1010,15 @@ internal fun TableScreen(
                                             y,
                                             dropHighlightColor,
                                         ) else Modifier,
-                                    ), contentPadding = PaddingValues(0.dp),
-                            ) { Icon(if (choosingTarget) LocationOnIcon else AddBoxIcon, contentDescription = null, tint = cellIconTint) }
+                                    ),
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Icon(
+                                    if (choosingTarget) LocationOnIcon else AddBoxIcon,
+                                    contentDescription = null,
+                                    tint = cellIconTint,
+                                )
+                            }
                             Row(
                                 Modifier.offset { IntOffset(firstColumnOffset, 0) }
                                     .wrapContentWidth(Alignment.Start, unbounded = true),
@@ -975,7 +1031,8 @@ internal fun TableScreen(
                                     }
                                     val cell = cells[x to y]
                                     val point = ProjectTable.Point(x, y)
-                                    val isSelected = point in editorSnapshot.selectedCells || swapSelection?.containsSource(point) == true
+                                    val isSelected =
+                                        point in editorSnapshot.selectedCells || swapSelection?.containsSource(point) == true
                                     val isPreview = isSwapPreview(point)
                                     val selectionDescription =
                                         stringResource(if (isSelected) Res.string.cell_selected else Res.string.cell_not_selected)
@@ -983,12 +1040,15 @@ internal fun TableScreen(
                                         stringResource(Res.string.cell_position, (y + 1).toString(), (x + 1).toString())
                                     val borderColor = when {
                                         isPreview -> previewColor
-                                        isSelected -> appColors().fgSelection
-                                        else -> appColors().fgBorder
+                                        isSelected -> appColors.fgSelection
+                                        else -> appColors.fgBorder
                                     }
                                     Box(
                                         Modifier.size(tileSize)
-                                            .then(if (isPreview) Modifier.background(previewColor.copy(alpha = .18f)).testTag("swap-preview-$x-$y") else Modifier)
+                                            .then(
+                                                if (isPreview) Modifier.background(previewColor.copy(alpha = .18f))
+                                                    .testTag("swap-preview-$x-$y") else Modifier,
+                                            )
                                             .border(if (isSelected || isPreview) 3.dp else 1.dp, borderColor),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -1073,7 +1133,11 @@ internal fun TableScreen(
                                     }
                                 }
                             }
-                            if (showEdgeTarget(table.columns, y) && afterLastOffset + edgePx > 0 && afterLastOffset < viewportWidth) TextButton(
+                            if (showEdgeTarget(
+                                    table.columns,
+                                    y,
+                                ) && afterLastOffset + edgePx > 0 && afterLastOffset < viewportWidth
+                            ) TextButton(
                                 onClick = {
                                     if (choosingTarget) chooseDestination(
                                         table.columns,
@@ -1081,7 +1145,8 @@ internal fun TableScreen(
                                     ) else onChooseImage(table.columns, y)
                                 },
                                 enabled = canChooseImage && !editorSnapshot.isBusy,
-                                modifier = Modifier.offset { IntOffset(afterLastOffset, 0) }.width(48.dp).height(tileSize)
+                                modifier = Modifier.offset { IntOffset(afterLastOffset, 0) }.width(48.dp)
+                                    .height(tileSize)
                                     .semantics { contentDescription = rightDescription }
                                     .then(
                                         if (!choosingTarget && canChooseImage && !editorSnapshot.isBusy) onImageDropTarget(
@@ -1089,8 +1154,15 @@ internal fun TableScreen(
                                             y,
                                             dropHighlightColor,
                                         ) else Modifier,
-                                    ), contentPadding = PaddingValues(0.dp),
-                            ) { Icon(if (choosingTarget) LocationOnIcon else AddBoxIcon, contentDescription = null, tint = cellIconTint) }
+                                    ),
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Icon(
+                                    if (choosingTarget) LocationOnIcon else AddBoxIcon,
+                                    contentDescription = null,
+                                    tint = cellIconTint,
+                                )
+                            }
                         }
                     }
                     item {
@@ -1119,7 +1191,8 @@ internal fun TableScreen(
                                                 x,
                                                 table.rows,
                                             ) else onChooseImage(x, table.rows)
-                                        }, enabled = canChooseImage && !editorSnapshot.isBusy,
+                                        },
+                                        enabled = canChooseImage && !editorSnapshot.isBusy,
                                         modifier = Modifier.width(tileSize).height(48.dp)
                                             .semantics { contentDescription = description }
                                             .then(
@@ -1129,7 +1202,13 @@ internal fun TableScreen(
                                                     dropHighlightColor,
                                                 ) else Modifier,
                                             ),
-                                    ) { Icon(if (choosingTarget) LocationOnIcon else AddBoxIcon, contentDescription = null, tint = cellIconTint) }
+                                    ) {
+                                        Icon(
+                                            if (choosingTarget) LocationOnIcon else AddBoxIcon,
+                                            contentDescription = null,
+                                            tint = cellIconTint,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1169,14 +1248,22 @@ internal fun TableScreen(
                                     merge = merge,
                                     bounds = bounds,
                                     cell = cell,
-                                    isSelected = point in editorSnapshot.selectedCells || swapSelection?.containsSource(point) == true,
+                                    isSelected = point in editorSnapshot.selectedCells || swapSelection?.containsSource(
+                                        point,
+                                    ) == true,
                                     isPreviewTarget = isSwapPreview(point),
                                     selecting = editorSnapshot.selecting,
                                     moving = choosingTarget,
                                     longPressEnabled = !rectangleActive,
                                     swapping = choosingSwap,
                                     targetAllowed = !choosingSwap || swapTargetAllowed(point.x, point.y),
-                                    targetPreview = Modifier.swapTargetPreview(choosingSwap && swapTargetAllowed(point.x, point.y), point, ::updateSwapPreview),
+                                    targetPreview = Modifier.swapTargetPreview(
+                                        choosingSwap && swapTargetAllowed(
+                                            point.x,
+                                            point.y,
+                                        ),
+                                        point, ::updateSwapPreview,
+                                    ),
                                     enabled = enabled,
                                     sharedImagePending = sharedImagePending,
                                     onLoadThumbnail = onLoadThumbnail,
@@ -1331,6 +1418,7 @@ private fun MergedTableCell(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val appColors = appColors()
     val density = LocalDensity.current
     val full = bounds.full
     val visible = bounds.visible
@@ -1360,23 +1448,34 @@ private fun MergedTableCell(
     val imageLabel = if (cell == null) stringResource(Res.string.merged)
     else stringResource(if (cell.warnings.isEmpty()) Res.string.image else Res.string.image_warning_accessible)
     val borderColor = when {
-        isPreviewTarget -> appColors().fgDestination
-        isSelected -> appColors().fgSelection
-        else -> appColors().fgBorder
+        isPreviewTarget -> appColors.fgDestination
+        isSelected -> appColors.fgSelection
+        else -> appColors.fgBorder
     }
     val contentModifier = when {
         moving -> if (targetAllowed) targetPreview.clickable(enabled = enabled, onClick = onClick) else Modifier
         selecting -> Modifier.cellFocusIndicator()
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = { if (longPressEnabled) onLongClick() })
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = { if (longPressEnabled) onLongClick() },
+            )
 
         else -> Modifier.cellFocusIndicator().then(dropTarget).cellMenuOnSecondaryClick(enabled, onLongClick)
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = { if (longPressEnabled) onLongClick() })
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = { if (longPressEnabled) onLongClick() },
+            )
     }
     Box(
         Modifier.offset { IntOffset(visible.left, visible.top) }
             .size(with(density) { visible.width.toDp() }, with(density) { visible.height.toDp() })
             .clipToBounds()
-            .then(if (isPreviewTarget) Modifier.background(borderColor.copy(alpha = .18f)).testTag("swap-preview-${merge.left}-${merge.top}") else Modifier)
+            .then(
+                if (isPreviewTarget) Modifier.background(borderColor.copy(alpha = .18f))
+                    .testTag("swap-preview-${merge.left}-${merge.top}") else Modifier,
+            )
             .drawBehind {
                 val stroke = (if (isSelected || isPreviewTarget) 3.dp else 1.dp).toPx()
                 drawRect(
@@ -1395,7 +1494,14 @@ private fun MergedTableCell(
     ) {
         if (cell != null) {
             val bitmap = rememberThumbnail(cell.imageFile, onLoadThumbnail)
-            Box(Modifier.fillMaxSize().then(if (moving) Modifier.alpha(0.5f) else Modifier).clearAndSetSemantics {}) {
+            Box(
+                modifier = Modifier.fillMaxSize().then(
+                    when {
+                        moving -> Modifier.alpha(0.5f)
+                        else -> Modifier
+                    },
+                ).clearAndSetSemantics {},
+            ) {
                 if (bitmap != null) {
                     Canvas(Modifier.fillMaxSize()) {
                         val padding = 4.dp.toPx()
@@ -1418,7 +1524,7 @@ private fun MergedTableCell(
                         Text(
                             "⚠",
                             Modifier.align(Alignment.TopEnd).padding(4.dp),
-                            color = appColors().fgError,
+                            color = appColors.fgError,
                         )
                 } else if (centerVisible) {
                     Text(
@@ -1438,17 +1544,12 @@ private fun MergedTableCell(
             }
             icon?.let {
                 Icon(
-                    it, contentDescription = null, modifier = Modifier.align(Alignment.Center).offset { centerOffset },
-                    tint = tableCellIconTint(enabled),
+                    it,
+                    contentDescription = null,
+                    modifier = Modifier.align(Alignment.Center).offset { centerOffset },
+                    tint = appColors.fgMain.enableAlpha(enabled),
                 )
             }
         }
     }
-}
-
-/** 表内・外周の操作図柄は中立的な前景色を使用し、選択状態は枠で示す。 */
-@Composable
-private fun tableCellIconTint(enabled: Boolean): Color {
-    val colors = appColors()
-    return if (enabled) colors.fgMain else colors.fgMuted.copy(alpha = 0.38f)
 }

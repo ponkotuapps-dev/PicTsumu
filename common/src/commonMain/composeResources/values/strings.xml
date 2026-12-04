@@ -64,7 +64,6 @@
     <string name="save">Save</string>
     <string name="preview_zoom_in">Zoom in preview</string>
     <string name="preview_zoom_out">Zoom out preview</string>
-    <string name="preview_fit">Fit</string>
     <string name="preview_reset_zoom">Reset preview zoom</string>
     <string name="preview">Output preview</string>
     <string name="preview_failed">Could not generate preview: %1$s</string>
@@ -266,9 +265,10 @@
     <string name="pref_system">System default</string>
     <string name="pref_language_english">English</string>
     <string name="pref_language_japanese">日本語</string>
-    <string name="pref_theme_light">Light</string>
-    <string name="pref_theme_dark">Dark</string>
-    <string name="pref_theme_chic">Chic</string>
+    <string name="pref_theme_light">Light high contrast</string>
+    <string name="pref_theme_dark">Dark high contrast</string>
+    <string name="pref_theme_chic">Dark soft</string>
+    <string name="pref_theme_light_chic">Light soft</string>
     <string name="pref_limit_none">No limit</string>
     <string name="pref_limit_long_within">Long edge within</string>
     <string name="pref_limit_long_fixed">Long edge fixed</string>
@@ -290,6 +290,8 @@
     <string name="output_folder_root">Pictures</string>
     <string name="macro_serial">Sequential number</string>
     <string name="macro_serial_padded">Sequential number, padded to three digits</string>
+    <string name="macro_extension">Output file extension (lowercase)</string>
+    <string name="macro_extension_uppercase">Output file extension (uppercase)</string>
     <string name="output_name_required">Enter a file name.</string>
     <string name="oss_title">Open-source licenses</string>
     <string name="oss_empty">No libraries found.</string>

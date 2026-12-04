@@ -105,11 +105,11 @@ def main():
     def clear_name():
         click(260, 325)
         key("End")
-        for _ in range(32):
+        for _ in range(64):
             key("BackSpace")
 
     def stored_name():
-        return json.loads(project.read_text())["table"]["output"]["nameTemplate"] if project.exists() else "PicTsumu"
+        return json.loads(project.read_text())["table"]["output"]["nameTemplate"] if project.exists() else "PicTsumu-${datetime}-${serial}.${ext}"
 
     env = os.environ.copy()
     env["XDG_DATA_HOME"] = str(work / "data")
@@ -157,12 +157,12 @@ def main():
                 if ImageChops.difference(before.crop(title), after.crop(title)).getbbox() is not None:
                     raise AssertionError("empty-name dialog closed or changed after pressing OK")
             log("EMPTY_CONFIRM_ATTEMPTED")
-            if stored_name() != "PicTsumu":
+            if stored_name() != "PicTsumu-${datetime}-${serial}.${ext}":
                 raise AssertionError("empty name was committed")
             for char in "temporary":
                 key(char)
             click(600, 422)  # Cancel.
-            if stored_name() != "PicTsumu":
+            if stored_name() != "PicTsumu-${datetime}-${serial}.${ext}":
                 raise AssertionError("cancelled name was committed")
             log("CANCEL_PRESERVED_NAME")
             click(200, 310)

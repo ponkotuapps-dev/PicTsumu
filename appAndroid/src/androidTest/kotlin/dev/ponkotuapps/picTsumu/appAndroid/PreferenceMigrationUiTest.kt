@@ -35,9 +35,13 @@ class PreferenceMigrationUiTest : FreeSpec() {
                     }
                     val theme = compose.onNode(hasText("Theme") or hasText("テーマ"))
                     theme.performScrollTo().performClick()
-                    compose.onNode(hasText("Chic") or hasText("シック")).performClick()
+                    compose.onNode(hasText("Dark soft") or hasText("暗いソフト")).performClick()
                     compose.waitUntil(10_000) { pref.theme.value == AppTheme.Chic }
-                    compose.onNode(hasText("Chic") or hasText("シック"), useUnmergedTree = true).assertIsDisplayed()
+                    compose.onNode(hasText("Dark soft") or hasText("暗いソフト"), useUnmergedTree = true).assertIsDisplayed()
+                    theme.performScrollTo().performClick()
+                    compose.onNode(hasText("Light soft") or hasText("明るいソフト")).performClick()
+                    compose.waitUntil(10_000) { pref.theme.value == AppTheme.LightChic }
+                    compose.onNode(hasText("Light soft") or hasText("明るいソフト"), useUnmergedTree = true).assertIsDisplayed()
                     val pixels = compose.onNode(hasText("Preview pixel limit") or hasText("プレビュー画素数上限"))
                     pixels.performScrollTo()
                     compose.onNode(hasText("1.5M"), useUnmergedTree = true).assertIsDisplayed()

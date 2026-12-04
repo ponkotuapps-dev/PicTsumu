@@ -9,9 +9,10 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.ui.table.DragControlBar
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -135,7 +136,7 @@ class TableRectangleSelectionUiTest : FreeSpec({
         } finally { runBlocking { reopenedState.closeQueue() } }
     }
     "ドラッグ操作バーの背景は背後の画像に影響されず、図柄と選択枠を識別できる" {
-        for (colors in listOf(AppColorsLight, AppColorsDark, AppColorsChic)) {
+        for (colors in listOf(AppColorsLightHighContrast, AppColorsDarkHighContrast, AppColorsDarkChic, AppColorsLightChic)) {
             val mode = mutableStateOf(DragControl.Pan)
             val behind = mutableStateOf(Color.Black)
             runSkikoComposeUiTest(size = Size(48f, 96f)) {

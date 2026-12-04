@@ -46,14 +46,15 @@ internal fun PreferencePanel(
 ) {
     BoxWithConstraints(modifier = modifier.background(backgroundColor)) {
         CompositionLocalProvider(LocalPreferencePanelWidth provides maxWidth) {
+            val appColors = appColors()
             ProvidePreferenceTheme(
                 preferenceTheme(
                     padding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                     horizontalSpacing = 8.dp,
                     iconContainerMinWidth = 32.dp,
-                    titleColor = appColors().fgMain,
-                    summaryColor = appColors().fgMuted,
-                    iconColor = appColors().fgMain,
+                    titleColor = appColors.fgMain,
+                    summaryColor = appColors.fgTextSub,
+                    iconColor = appColors.fgMain,
                 ),
             ) {
                 Column(Modifier.fillMaxWidth()) { content() }

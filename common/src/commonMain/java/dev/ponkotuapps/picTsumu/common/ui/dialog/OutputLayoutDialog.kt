@@ -11,7 +11,6 @@ import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
 import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.*
-import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
 import org.jetbrains.compose.resources.stringResource
 
 /** Edit the whole-output background, frames, gaps and size limit as one transaction. */
@@ -41,54 +40,58 @@ internal fun OutputLayoutDialog(
     val limitValue = limit.toLongOrNull()
     val valid = validWidth && validHeight && numbers.all { it != null && it >= 0 } && argbs.all { it != null } &&
         (mode == ProjectTable.LimitMode.NONE || (limitValue != null && limitValue > 0))
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(Res.string.output_layout)) },
-        text = {
-            Column(Modifier.heightIn(max = 480.dp).dragVerticalScroll().testTag("output-layout-scroll").padding(end = 8.dp)) {
-                val dimensionLabels = listOf(Res.string.output_frame_left, Res.string.output_frame_top, Res.string.output_frame_right, Res.string.output_frame_bottom)
-                @Composable fun Dimension(index: Int, label: String) {
-                    val invalid = numbers[index] == null || numbers[index]!! < 0
-                    NumericPreferenceField(dimensions[index], { dimensions[index] = it }, label, enabled,
-                        isError = invalid, errorText = stringResource(Res.string.nonnegative_integer_required))
-                }
-                @Composable fun ColorField(index: Int, label: String) {
-                    ArgbPreferenceField(colors[index], { colors[index] = it }, label, enabled)
-                }
-                if (emptyColumnWidth != null && emptyRowHeight != null) {
-                    NumericPreferenceField(widthDraft, { widthDraft = it }, stringResource(Res.string.pref_empty_column_width), enabled,
-                        isError = !validWidth, errorText = stringResource(Res.string.nonnegative_integer_required),
-                        modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-width"))
-                    NumericPreferenceField(heightDraft, { heightDraft = it }, stringResource(Res.string.pref_empty_row_height), enabled,
-                        isError = !validHeight, errorText = stringResource(Res.string.nonnegative_integer_required),
-                        modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-height"),
-                        help = stringResource(Res.string.pref_empty_size_desc))
-                    Spacer(Modifier.height(8.dp))
-                }
-                ColorField(0, stringResource(Res.string.output_background_argb))
-                Text(stringResource(Res.string.output_outer_frame), style = MaterialTheme.typography.titleSmall)
-                dimensionLabels.forEachIndexed { index, label -> Dimension(index, stringResource(label)) }
-                ColorField(1, stringResource(Res.string.output_frame_color_argb))
-                Text(stringResource(Res.string.output_inner_frame), style = MaterialTheme.typography.titleSmall)
-                dimensionLabels.forEachIndexed { index, label -> Dimension(index + 4, stringResource(label)) }
-                ColorField(2, stringResource(Res.string.output_frame_color_argb))
-                Dimension(8, stringResource(Res.string.output_horizontal_gap))
-                Dimension(9, stringResource(Res.string.output_vertical_gap))
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(Res.string.output_size_limit), style = MaterialTheme.typography.titleSmall)
-                SizeLimitModePreference(mode, { mode = it }, enabled)
-                if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(limit, { limit = it },
-                    stringResource(Res.string.output_size_limit_value), enabled,
-                    isError = limitValue == null || limitValue <= 0,
-                    errorText = stringResource(Res.string.positive_integer_required))
+    ScrollableSettingsDialog(
+        onDismissRequest = onDismiss,
+        scrollTag = "output-layout-scroll",
+        content = {
+            SettingsDialogHeading(stringResource(Res.string.output_layout))
+            val dimensionLabels = listOf(Res.string.output_frame_left, Res.string.output_frame_top, Res.string.output_frame_right, Res.string.output_frame_bottom)
+            @Composable fun Dimension(index: Int, label: String) {
+                val invalid = numbers[index] == null || numbers[index]!! < 0
+                NumericPreferenceField(dimensions[index], { dimensions[index] = it }, label, enabled,
+                    isError = invalid, errorText = stringResource(Res.string.nonnegative_integer_required))
             }
+            @Composable fun ColorField(index: Int, label: String) {
+                ArgbPreferenceField(colors[index], { colors[index] = it }, label, enabled)
+            }
+            if (emptyColumnWidth != null && emptyRowHeight != null) {
+                NumericPreferenceField(widthDraft, { widthDraft = it }, stringResource(Res.string.pref_empty_column_width), enabled,
+                    isError = !validWidth, errorText = stringResource(Res.string.nonnegative_integer_required),
+                    modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-width"))
+                NumericPreferenceField(heightDraft, { heightDraft = it }, stringResource(Res.string.pref_empty_row_height), enabled,
+                    isError = !validHeight, errorText = stringResource(Res.string.nonnegative_integer_required),
+                    modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-height"),
+                    help = stringResource(Res.string.pref_empty_size_desc))
+                Spacer(Modifier.height(8.dp))
+            }
+            ColorField(0, stringResource(Res.string.output_background_argb))
+            Text(stringResource(Res.string.output_outer_frame), style = MaterialTheme.typography.titleSmall)
+            dimensionLabels.forEachIndexed { index, label -> Dimension(index, stringResource(label)) }
+            ColorField(1, stringResource(Res.string.output_frame_color_argb))
+            Text(stringResource(Res.string.output_inner_frame), style = MaterialTheme.typography.titleSmall)
+            dimensionLabels.forEachIndexed { index, label -> Dimension(index + 4, stringResource(label)) }
+            ColorField(2, stringResource(Res.string.output_frame_color_argb))
+            Dimension(8, stringResource(Res.string.output_horizontal_gap))
+            Dimension(9, stringResource(Res.string.output_vertical_gap))
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(Res.string.output_size_limit), style = MaterialTheme.typography.titleSmall)
+            SizeLimitModePreference(mode, { mode = it }, enabled)
+            if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(limit, { limit = it },
+                stringResource(Res.string.output_size_limit_value), enabled,
+                isError = limitValue == null || limitValue <= 0,
+                errorText = stringResource(Res.string.positive_integer_required))
         },
-        confirmButton = { TextButton(enabled = valid && enabled, onClick = {
-            onConfirm(output.copy(
-                outer = ProjectTable.Padding(numbers[0]!!, numbers[1]!!, numbers[2]!!, numbers[3]!!),
-                innerFrame = ProjectTable.Padding(numbers[4]!!, numbers[5]!!, numbers[6]!!, numbers[7]!!),
-                horizontalGap = numbers[8]!!, verticalGap = numbers[9]!!,
-                backgroundArgb = argbs[0]!!, outerFrameArgb = argbs[1]!!, innerFrameArgb = argbs[2]!!,
-                sizeLimit = ProjectTable.SizeLimit(mode, if (mode == ProjectTable.LimitMode.NONE) null else limitValue),
-            ).also { it.validate() }, width!!, height!!)
-        }) { Text(stringResource(Res.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } })
+        footer = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            TextButton(enabled = valid && enabled, onClick = {
+                onConfirm(output.copy(
+                    outer = ProjectTable.Padding(numbers[0]!!, numbers[1]!!, numbers[2]!!, numbers[3]!!),
+                    innerFrame = ProjectTable.Padding(numbers[4]!!, numbers[5]!!, numbers[6]!!, numbers[7]!!),
+                    horizontalGap = numbers[8]!!, verticalGap = numbers[9]!!,
+                    backgroundArgb = argbs[0]!!, outerFrameArgb = argbs[1]!!, innerFrameArgb = argbs[2]!!,
+                    sizeLimit = ProjectTable.SizeLimit(mode, if (mode == ProjectTable.LimitMode.NONE) null else limitValue),
+                ).also { it.validate() }, width!!, height!!)
+            }) { Text(stringResource(Res.string.ok)) }
+        },
+    )
 }

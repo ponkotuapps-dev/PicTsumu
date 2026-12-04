@@ -13,6 +13,8 @@ import androidx.compose.material3.Text
 import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
+import dev.ponkotuapps.picTsumu.common.resources.*
+import org.jetbrains.compose.resources.getString
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 
@@ -83,23 +85,23 @@ class PreferenceComponentsUiTest : FreeSpec({
             onNodeWithTag("argb-select").performClick()
             onNode(isDialog()).assertExists()
             onNodeWithTag("argb-hex").performTextReplacement("123")
-            onNodeWithText("OK").assertIsNotEnabled()
+            onNodeWithText(getString(Res.string.ok)).assertIsNotEnabled()
             onNodeWithTag("argb-hex").performTextReplacement("00123456")
-            onNodeWithText("OK").assertIsEnabled()
+            onNodeWithText(getString(Res.string.ok)).assertIsEnabled()
             runOnIdle { color shouldBe "80402010" }
-            onNodeWithText("Cancel", ignoreCase = true).performClick()
+            onNodeWithText(getString(Res.string.cancel)).performClick()
             runOnIdle { color shouldBe "80402010" }
             for (hex in listOf("00123456", "FFFFFFFF", "FF000000", "80123456")) {
                 onNodeWithTag("argb-select").performClick()
                 onNodeWithTag("argb-hex").performTextReplacement(hex)
-                onNodeWithText("OK", ignoreCase = true).performClick()
+                onNodeWithText(getString(Res.string.ok)).performClick()
                 runOnIdle { color shouldBe hex }
             }
             onNodeWithTag("argb-select").performClick()
             for (space in listOf("Okhsl", "OkLCh", "HSV", "CMYK", "RGB")) {
                 onNodeWithText(space).performClick()
             }
-            onNodeWithText("OK").performClick()
+            onNodeWithText(getString(Res.string.ok)).performClick()
             runOnIdle { color shouldBe "80123456" }
             onNodeWithTag("argb-clear").performClick()
             runOnIdle { color shouldBe "00000000" }

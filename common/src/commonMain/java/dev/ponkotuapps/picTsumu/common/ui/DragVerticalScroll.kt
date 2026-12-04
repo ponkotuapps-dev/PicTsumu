@@ -45,7 +45,7 @@ internal fun Modifier.dragVerticalScroll(state: ScrollState = rememberScrollStat
 /** コンテンツの可視割合・スクロール位置をビューポート右端（RTLでは左端）に描画する。 */
 @Composable
 private fun Modifier.verticalScrollIndicator(state: ScrollState): Modifier {
-    val color = appColors().fgMuted.copy(alpha = 0.6f)
+    val color = appColors().fgBorder.copy(alpha = 0.5f)
     return drawWithContent {
         drawContent()
         val maximum = state.maxValue

@@ -63,7 +63,17 @@ class FileNameMacroUiTest : PlatformFreeSpec() {
                     compose.onNode(field).assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(2, 4)))
                     compose.onNode(hasContentDescription("Insert a macro") or hasContentDescription("マクロを挿入")).performClick()
                     compose.onNode(hasText("\${year}")).performScrollTo().performClick()
-                    val expected = "AB\${year}EF"
+                    compose.onNode(field).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("AB\${year}EF")))
+                    compose.onNode(field).performTextReplacement("AB\${year}EF.")
+                    compose.onNode(field).performTextInputSelection(TextRange("AB\${year}EF.".length))
+                    compose.onNode(hasContentDescription("Insert a macro") or hasContentDescription("マクロを挿入")).performClick()
+                    compose.onNode(hasText("\${ext}")).performScrollTo().performClick()
+                    val lower = "AB\${year}EF.\${ext}"
+                    compose.onNode(field).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString(lower)))
+                    compose.onNode(field).performTextInputSelection(TextRange(lower.length - 6, lower.length))
+                    compose.onNode(hasContentDescription("Insert a macro") or hasContentDescription("マクロを挿入")).performClick()
+                    compose.onNode(hasText("\${EXT}")).performScrollTo().performClick()
+                    val expected = "AB\${year}EF.\${EXT}"
                     compose.onNode(field).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString(expected)))
                     compose.onNode(ok).performClick()
                     compose.waitUntil(15_000) { store.load()?.output?.nameTemplate == expected }

@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,21 +30,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
 import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
-import dev.ponkotuapps.picTsumu.common.model.MAX_DISPLAY_IMAGE_EDGE
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.MAX_DISPLAY_IMAGE_EDGE
 import dev.ponkotuapps.picTsumu.common.model.OutputName
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
@@ -68,16 +61,18 @@ import dev.ponkotuapps.picTsumu.common.resources.process_log
 import dev.ponkotuapps.picTsumu.common.resources.save
 import dev.ponkotuapps.picTsumu.common.resources.source_check_failed
 import dev.ponkotuapps.picTsumu.common.resources.source_check_pending
-import dev.ponkotuapps.picTsumu.common.resources.table
 import dev.ponkotuapps.picTsumu.common.resources.workspace_available
 import dev.ponkotuapps.picTsumu.common.resources.workspace_checking
 import dev.ponkotuapps.picTsumu.common.resources.workspace_full
 import dev.ponkotuapps.picTsumu.common.resources.workspace_unknown
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
+import dev.ponkotuapps.picTsumu.common.ui.dialog.OutputLayoutDialog
 import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
 import dev.ponkotuapps.picTsumu.common.ui.formatStorageSpace
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.renderProgressText
-import dev.ponkotuapps.picTsumu.common.ui.dialog.OutputLayoutDialog
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -112,13 +107,16 @@ internal fun SaveScreen(
     showDesktopOutputFolder: Boolean,
     showAndroidOutputFolder: Boolean,
     previewEnabled: Boolean,
-    appHeight : Dp,
+    appHeight: Dp,
 ) {
     val editorSnapshot by state.snapshot.collectAsState()
-    val emptyRow by (preferences?.emptyRowHeight?.flow ?: kotlinx.coroutines.flow.flowOf(0L)).collectAsState(preferences?.emptyRowHeight?.value ?: 0L)
-    val emptyColumn by (preferences?.emptyColumnWidth?.flow ?: kotlinx.coroutines.flow.flowOf(0L)).collectAsState(preferences?.emptyColumnWidth?.value ?: 0L)
+    val emptyRow by (preferences?.emptyRowHeight?.flow
+        ?: kotlinx.coroutines.flow.flowOf(0L)).collectAsState(preferences?.emptyRowHeight?.value ?: 0L)
+    val emptyColumn by (preferences?.emptyColumnWidth?.flow ?: kotlinx.coroutines.flow.flowOf(0L)).collectAsState(
+        preferences?.emptyColumnWidth?.value ?: 0L,
+    )
     val currentPreview by rememberUpdatedState(onPreview)
-    val previewHeight = (appHeight*0.5f).coerceAtLeast(120.dp)
+    val previewHeight = (appHeight * 0.5f).coerceAtLeast(120.dp)
     val options = LayoutOptions(emptyRow.toFloat(), emptyColumn.toFloat())
     val configuredMaxPixels by (preferences?.previewMaxPixels?.flow ?: kotlinx.coroutines.flow.flowOf(
         DEFAULT_PREVIEW_MAX_PIXELS,
@@ -128,7 +126,10 @@ internal fun SaveScreen(
     // ウィンドウの表示領域ではなく、ディスプレイの画素寸法を上限に使う。
     val previewKey = PreviewRequestKey.create(
         editorSnapshot.table,
-        previewScreenSize.width.coerceIn(1, MAX_DISPLAY_IMAGE_EDGE), previewScreenSize.height.coerceIn(1, MAX_DISPLAY_IMAGE_EDGE), options, maxPixels,
+        previewScreenSize.width.coerceIn(1, MAX_DISPLAY_IMAGE_EDGE),
+        previewScreenSize.height.coerceIn(1, MAX_DISPLAY_IMAGE_EDGE),
+        options,
+        maxPixels,
     )
     val output = editorSnapshot.table.output
     // 最終出力の寸法検査だけは選択された保存形式の上限を適用する。
@@ -267,16 +268,28 @@ internal fun SaveScreen(
         }
     }
     Column(modifier = Modifier.fillMaxSize()) {
+        val appColors = appColors()
         FlowRow(
-            modifier = Modifier.fillMaxWidth().background(appColors().bgToolbarNormal).heightIn(min = 48.dp)
-                .testTag("save-toolbar").padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(appColors.bgToolbarNormal)
+                .heightIn(min = 48.dp)
+                .testTag("save-toolbar")
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(
+                space = 8.dp,
+                alignment = Alignment.CenterHorizontally,
+            ),
             verticalArrangement = Arrangement.Center,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(
                 onClick = { editingLayout = output },
                 enabled = !editorSnapshot.isBusy,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = appColors.fgMain,
+                    disabledContentColor = appColors.fgMain.copy(alpha = 0.38f),
+                ),
             ) {
                 Text(stringResource(Res.string.output_layout))
             }
@@ -327,11 +340,12 @@ internal fun SaveScreen(
                     ))) &&
                     (!destinationNameRequired || destinationName.value != null) && nameResult.isSuccess && dimensions?.isSuccess == true &&
                     (!showAndroidOutputFolder || validAndroidOutputFolder(editorSnapshot.outputFolder)) &&
-                    canSaveWithPreview(previewEnabled,
+                    canSaveWithPreview(
+                        previewEnabled,
                         requested,
                         previewLoading,
                         previewError,
-                        previewImage != null
+                        previewImage != null,
                     ),
             ) { Text(stringResource(Res.string.save)) }
         }
@@ -342,8 +356,9 @@ internal fun SaveScreen(
             val showPreview = previewEnabled && editorSnapshot.table.cells.isNotEmpty()
             if (showPreview) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp).height(previewHeight)
-                        .border(1.dp, appColors().fgBorder),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp)
+                        .height(previewHeight)
+                        .border(1.dp, appColors.fgBorder),
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
@@ -358,7 +373,7 @@ internal fun SaveScreen(
                         previewError != null -> Text(
                             stringResource(Res.string.preview_failed, previewError),
                             modifier = Modifier.padding(16.dp),
-                            color = appColors().fgError,
+                            color = appColors.fgError,
                         )
 
                         previewImage != null -> PreviewViewport(previewImage)
@@ -375,7 +390,7 @@ internal fun SaveScreen(
                     if (sourceCheck.value == null) Text(stringResource(Res.string.source_check_pending))
                     if (sourceCheck.value == false) Text(
                         stringResource(Res.string.source_check_failed),
-                        color = appColors().fgError,
+                        color = appColors.fgError,
                     )
                     when {
                         dimensions == null -> Text(stringResource(Res.string.output_dimensions_pending))
@@ -384,7 +399,7 @@ internal fun SaveScreen(
                                 Res.string.output_dimensions_invalid,
                                 dimensions.exceptionOrNull()?.message ?: "",
                             ),
-                            color = appColors().fgError,
+                            color = appColors.fgError,
                         )
 
                         else -> dimensions.getOrNull()?.let { (width, height) ->
@@ -409,7 +424,7 @@ internal fun SaveScreen(
                         Text(stringResource(Res.string.workspace_available, amount))
                         if (bytes == 0L) Text(
                             stringResource(Res.string.workspace_full),
-                            color = appColors().fgError,
+                            color = appColors.fgError,
                         )
                     }
                 }
@@ -494,17 +509,26 @@ internal fun SaveScreen(
 
 @Composable
 private fun DestinationSpaceIndicator(space: Result<Long>?) {
+    val appColors = appColors()
     when {
         space == null -> Text(stringResource(Res.string.destination_checking))
         space.exceptionOrNull() is IllegalArgumentException -> Text(
             stringResource(Res.string.destination_invalid),
-            color = appColors().fgError,
+            color = appColors.fgError,
         )
 
         space.isFailure -> Text(stringResource(Res.string.destination_unknown))
         else -> space.getOrNull()?.let { bytes ->
-            Text(stringResource(Res.string.destination_available, formatStorageSpace(bytes)))
-            if (bytes == 0L) Text(stringResource(Res.string.destination_full), color = appColors().fgError)
+            Text(
+                stringResource(
+                    Res.string.destination_available,
+                    formatStorageSpace(bytes),
+                ),
+            )
+            if (bytes == 0L) Text(
+                stringResource(Res.string.destination_full),
+                color = appColors.fgError,
+            )
         }
     }
 }

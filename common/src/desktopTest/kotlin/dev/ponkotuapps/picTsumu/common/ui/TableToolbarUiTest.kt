@@ -17,9 +17,10 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.*
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsChic
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDark
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLight
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -58,12 +59,13 @@ class TableToolbarUiTest : FreeSpec({
                 abs(actual.green - expected.green) < .02f &&
                 abs(actual.blue - expected.blue) < .02f) shouldBe true
         }
-        for (theme in listOf(AppTheme.Light, AppTheme.Dark, AppTheme.Chic)) {
+        for (theme in listOf(AppTheme.Light, AppTheme.Dark, AppTheme.Chic, AppTheme.LightChic)) {
             val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
             val colors = when (theme) {
-                AppTheme.Light -> AppColorsLight
-                AppTheme.Dark -> AppColorsDark
-                AppTheme.Chic -> AppColorsChic
+                AppTheme.Light -> AppColorsLightHighContrast
+                AppTheme.Dark -> AppColorsDarkHighContrast
+                AppTheme.Chic -> AppColorsDarkChic
+                AppTheme.LightChic -> AppColorsLightChic
                 AppTheme.System -> error("Unexpected theme")
             }
             val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/test/image.png")), emptyList())
@@ -147,12 +149,13 @@ class TableToolbarUiTest : FreeSpec({
         }
     }
     "通常ツールバーの画像ボタンと既定値テキストボタンは同じ前景色を使用する" {
-        for (theme in listOf(AppTheme.Light, AppTheme.Dark, AppTheme.Chic)) {
+        for (theme in listOf(AppTheme.Light, AppTheme.Dark, AppTheme.Chic, AppTheme.LightChic)) {
             val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
             val colors = when (theme) {
-                AppTheme.Light -> AppColorsLight
-                AppTheme.Dark -> AppColorsDark
-                AppTheme.Chic -> AppColorsChic
+                AppTheme.Light -> AppColorsLightHighContrast
+                AppTheme.Dark -> AppColorsDarkHighContrast
+                AppTheme.Chic -> AppColorsDarkChic
+                AppTheme.LightChic -> AppColorsLightChic
                 AppTheme.System -> error("Unexpected theme")
             }
             val state = PicTsumuUiState()

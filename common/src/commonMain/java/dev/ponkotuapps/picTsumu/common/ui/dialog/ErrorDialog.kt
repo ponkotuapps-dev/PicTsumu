@@ -27,10 +27,11 @@ internal fun ErrorDialog(
     onOpenFailureHistory: () -> Unit,
 ) {
     if (message == null || showingFailureHistory) return
+    val appColors = appColors()
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = appColors().bgError,
-        textContentColor = appColors().fgError,
+        containerColor = appColors.bgErrorSubtle,
+        textContentColor = appColors.fgError,
         confirmButton = {
             Row {
                 if (isSaveError) TextButton(

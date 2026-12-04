@@ -1,8 +1,23 @@
 package dev.ponkotuapps.picTsumu.common.ui.preference
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -10,20 +25,42 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import codes.side.color.Cmyk
+import codes.side.color.ColorChannel
 import codes.side.color.Hsv
 import codes.side.color.Okhsl
 import codes.side.color.Oklch
 import codes.side.color.Srgb
 import codes.side.color.compose.toColorValue
-import codes.side.colorpicker.material3.ColorPickerDialog
-import codes.side.colorpicker.material3.ColorComparison
 import codes.side.colorpicker.foundation.ColorPickerStrings
 import codes.side.colorpicker.foundation.ProvideColorPickerStrings
-import codes.side.color.ColorChannel
+import codes.side.colorpicker.material3.ColorComparison
+import codes.side.colorpicker.material3.ColorPickerDialog
 import codes.side.colorpicker.material3.ColorSwatch
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_color_invalid
+import dev.ponkotuapps.picTsumu.common.resources.choose_argb_color
+import dev.ponkotuapps.picTsumu.common.resources.color_alpha
+import dev.ponkotuapps.picTsumu.common.resources.color_argb_hex
+import dev.ponkotuapps.picTsumu.common.resources.color_blue
+import dev.ponkotuapps.picTsumu.common.resources.color_chroma
+import dev.ponkotuapps.picTsumu.common.resources.color_clear
+import dev.ponkotuapps.picTsumu.common.resources.color_cyan
+import dev.ponkotuapps.picTsumu.common.resources.color_green
+import dev.ponkotuapps.picTsumu.common.resources.color_hue
+import dev.ponkotuapps.picTsumu.common.resources.color_key
+import dev.ponkotuapps.picTsumu.common.resources.color_lightness
+import dev.ponkotuapps.picTsumu.common.resources.color_magenta
+import dev.ponkotuapps.picTsumu.common.resources.color_new
+import dev.ponkotuapps.picTsumu.common.resources.color_original
+import dev.ponkotuapps.picTsumu.common.resources.color_red
+import dev.ponkotuapps.picTsumu.common.resources.color_restore
+import dev.ponkotuapps.picTsumu.common.resources.color_saturation
+import dev.ponkotuapps.picTsumu.common.resources.color_select
+import dev.ponkotuapps.picTsumu.common.resources.color_value
+import dev.ponkotuapps.picTsumu.common.resources.color_yellow
+import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColors
 import org.jetbrains.compose.resources.stringResource
 
 private val pickerSpaces = listOf(Srgb, Okhsl, Oklch, Hsv, Cmyk)
@@ -41,7 +78,8 @@ internal fun ArgbPreferenceField(
     modifier: Modifier = Modifier.fillMaxWidth(), validate: Boolean = true,
 ) {
     val parsed = parseArgb(draft)
-    val color = parsed ?: appColors().transparent
+    val appColors = appColors()
+    val color = parsed ?: appColors.transparent
     var picking by remember { mutableStateOf(false) }
     Column(modifier) {
         // 狭い画面でも操作ボタンを切り詰めず、必要なときだけ見出しと操作を折り返す。
@@ -51,17 +89,32 @@ internal fun ArgbPreferenceField(
         ) {
             Text(label, Modifier.weight(1f).widthIn(min = 90.dp), style = MaterialTheme.typography.bodyMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ColorSwatch(color, Modifier.size(32.dp).testTag("argb-sample"), contentDescription = "#${color.argbHex()}")
-                TextButton(onClick = { picking = true }, enabled = enabled, modifier = Modifier.testTag("argb-select")) {
+                ColorSwatch(
+                    color,
+                    Modifier.size(32.dp).testTag("argb-sample"),
+                    contentDescription = "#${color.argbHex()}",
+                )
+                TextButton(
+                    onClick = { picking = true },
+                    enabled = enabled,
+                    modifier = Modifier.testTag("argb-select"),
+                ) {
                     Text(stringResource(Res.string.color_select))
                 }
-                TextButton(onClick = { onChange("00000000") }, enabled = enabled, modifier = Modifier.testTag("argb-clear")) {
+                TextButton(
+                    onClick = { onChange("00000000") },
+                    enabled = enabled,
+                    modifier = Modifier.testTag("argb-clear"),
+                ) {
                     Text(stringResource(Res.string.color_clear))
                 }
             }
         }
         if (validate && parsed == null) {
-            Text(stringResource(Res.string.cell_color_invalid), color = appColors().fgError)
+            Text(
+                text = stringResource(Res.string.cell_color_invalid),
+                color = appColors.fgError,
+            )
         }
     }
     if (picking && enabled) {
@@ -86,8 +139,11 @@ private fun ArgbPickerDialog(initial: Color, label: String, onConfirm: (String) 
                 val current = state.pickerState.color
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ColorComparison(
-                        original = initial, current = current, onRestoreOriginal = { state.revert(); invalidInput = null },
-                        modifier = Modifier.fillMaxWidth(), enabled = state.isModified || invalidInput != null,
+                        original = initial,
+                        current = current,
+                        onRestoreOriginal = { state.revert(); invalidInput = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = state.isModified || invalidInput != null,
                     )
                     OutlinedTextField(
                         value = invalidInput ?: current.argbHex(),
@@ -98,7 +154,9 @@ private fun ArgbPickerDialog(initial: Color, label: String, onConfirm: (String) 
                         },
                         label = { Text(stringResource(Res.string.color_argb_hex)) },
                         isError = invalidInput != null,
-                        supportingText = if (invalidInput != null) { { Text(stringResource(Res.string.cell_color_invalid)) } } else null,
+                        supportingText = if (invalidInput != null) {
+                            { Text(stringResource(Res.string.cell_color_invalid)) }
+                        } else null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("argb-hex"),
                     )
@@ -106,7 +164,10 @@ private fun ArgbPickerDialog(initial: Color, label: String, onConfirm: (String) 
                 LaunchedEffect(state.pickerState.value) { invalidInput = null }
             },
             confirmButton = {
-                TextButton(enabled = invalidInput == null, onClick = { confirm() }) { Text(stringResource(Res.string.ok)) }
+                TextButton(
+                    enabled = invalidInput == null,
+                    onClick = { confirm() },
+                ) { Text(stringResource(Res.string.ok)) }
             },
             dismissButton = {
                 TextButton(onClick = { dismiss() }) { Text(stringResource(Res.string.cancel)) }
@@ -134,10 +195,16 @@ private object LocalizedPickerStrings : ColorPickerStrings {
         else -> super.channelName(channel)
     }
 
-    @Composable override fun channelSpokenName(channel: ColorChannel) = channelName(channel)
-    @Composable override fun alphaName() = stringResource(Res.string.color_alpha)
-    @Composable override fun dialogTitle() = stringResource(Res.string.color_select)
-    @Composable override fun originalColor() = stringResource(Res.string.color_original)
-    @Composable override fun newColor() = stringResource(Res.string.color_new)
-    @Composable override fun restoreOriginal() = stringResource(Res.string.color_restore)
+    @Composable
+    override fun channelSpokenName(channel: ColorChannel) = channelName(channel)
+    @Composable
+    override fun alphaName() = stringResource(Res.string.color_alpha)
+    @Composable
+    override fun dialogTitle() = stringResource(Res.string.color_select)
+    @Composable
+    override fun originalColor() = stringResource(Res.string.color_original)
+    @Composable
+    override fun newColor() = stringResource(Res.string.color_new)
+    @Composable
+    override fun restoreOriginal() = stringResource(Res.string.color_restore)
 }
