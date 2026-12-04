@@ -5,7 +5,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
-import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import dev.ponkotuapps.picTsumu.common.pref.AppLanguage
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.DesktopUiScale
@@ -28,7 +27,7 @@ fun DesktopAppearanceSettings(preferences: AppPref, enabled: Boolean) {
         PreferenceSpinner(
             value = language, onValueChange = preferences.language::set,
             items = AppLanguage.entries, title = stringResource(Res.string.pref_language),
-            subtitle = stringResource(Res.string.pref_language_desc), enabled = enabled.preferenceEnabled(),
+            subtitle = stringResource(Res.string.pref_language_desc), enabled = enabled,
             itemTextProvider = { option -> stringResource(when (option) {
                 AppLanguage.System -> Res.string.pref_system
                 AppLanguage.English -> Res.string.pref_language_english
@@ -38,7 +37,7 @@ fun DesktopAppearanceSettings(preferences: AppPref, enabled: Boolean) {
         PreferenceSpinner(
             value = scale, onValueChange = preferences.desktopUiScale::set,
             items = DesktopUiScale.entries, title = stringResource(Res.string.pref_ui_scale),
-            subtitle = stringResource(Res.string.pref_ui_scale_restart), enabled = enabled.preferenceEnabled(),
+            subtitle = stringResource(Res.string.pref_ui_scale_restart), enabled = enabled,
             itemTextProvider = { option -> option.percent?.let { "$it%" } ?: stringResource(Res.string.pref_system) },
         )
     }

@@ -3,6 +3,9 @@ package dev.ponkotuapps.picTsumu.common.ui.settings
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -21,14 +24,13 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.em
-import com.michaelflisar.composepreferences.core.PreferenceInfo
-import com.michaelflisar.composepreferences.screen.bool.PreferenceBool
-import com.michaelflisar.composepreferences.screen.button.PreferenceButton
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceInfo
+import me.zhanghai.compose.preference.SwitchPreference
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceButton
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceTab
-import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import dev.ponkotuapps.picTsumu.common.AppVersion
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
@@ -104,7 +106,7 @@ internal fun SettingsScreen(
                 PreferenceSpinner(
                     value = theme, onValueChange = preferences.theme::set,
                     items = AppTheme.entries, title = stringResource(Res.string.pref_theme),
-                    enabled = enabled.preferenceEnabled(),
+                    enabled = enabled,
                     itemTextProvider = { option ->
                         stringResource(when (option) {
                             AppTheme.System -> Res.string.pref_system
@@ -129,7 +131,7 @@ internal fun SettingsScreen(
                 },
                 subtitle = stringResource(Res.string.temporary_work_description),
                 onClick = onRefreshTemporaryWork,
-                enabled = enabled.preferenceEnabled(),
+                enabled = enabled,
                 subtitleRenderer = { text ->
                     Text(
                         buildAnnotatedString {
@@ -148,17 +150,18 @@ internal fun SettingsScreen(
             )
             PreferenceAction(title = stringResource(Res.string.temporary_work_clear),
                 onClick = { confirmingTemporaryWork = true },
-                enabled = (enabled && temporaryWorkBytes != null && temporaryWorkBytes > 0).preferenceEnabled())
+                enabled = (enabled && temporaryWorkBytes != null && temporaryWorkBytes > 0))
             platformSettings(enabled)
         }
         if (showFailureHistory || preferences != null) {
             PreferenceHeading(stringResource(Res.string.settings_usage_statistics)) {
                 if (showFailureHistory) PreferenceAction(title = stringResource(Res.string.failure_history),
-                    onClick = onFailureHistory, enabled = enabled.preferenceEnabled())
+                    onClick = onFailureHistory, enabled = enabled)
                 if (preferences != null) {
                     val sendStatistics by preferences.sendUsageStatistics.flow.collectAsState(preferences.sendUsageStatistics.value)
-                    PreferenceBool(value = sendStatistics, onValueChange = preferences.sendUsageStatistics::set,
-                        title = stringResource(Res.string.pref_usage_statistics), enabled = enabled.preferenceEnabled())
+                    SwitchPreference(value = sendStatistics, onValueChange = preferences.sendUsageStatistics::set,
+                        title = { Text(stringResource(Res.string.pref_usage_statistics)) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled)
                 }
             }
         }

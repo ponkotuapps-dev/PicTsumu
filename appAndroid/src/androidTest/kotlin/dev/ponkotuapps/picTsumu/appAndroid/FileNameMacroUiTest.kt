@@ -45,7 +45,7 @@ class FileNameMacroUiTest : PlatformFreeSpec() {
                         scenario.onActivity { it.loadedUiState?.let { state -> state.select(Screen.Save); opened = true } }
                         opened
                     }
-                    compose.onNode(hasText("ABCDEF")).performClick()
+                    compose.onNode(hasText("ABCDEF", substring = true) and hasClickAction()).performScrollTo().performClick()
                     val field = hasSetTextAction() and hasAnyAncestor(isDialog())
                     val ok = hasText("OK") and hasAnyAncestor(isDialog())
                     compose.onNode(field).performTextReplacement("")

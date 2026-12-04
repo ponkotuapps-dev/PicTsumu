@@ -8,11 +8,11 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import com.michaelflisar.composepreferences.screen.bool.PreferenceBool
+import me.zhanghai.compose.preference.SwitchPreference
+import androidx.compose.material3.Text
 import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
-import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 
@@ -40,7 +40,8 @@ class PreferenceComponentsUiTest : FreeSpec({
                 val longLayout = layout(longValue)
                 longLayout.hasVisualOverflow shouldBe false
                 if (size.width > 400f) longLayout.lineCount shouldBe 1
-                layout("テーマ").hasVisualOverflow shouldBe false
+                val titleLayout = layout("テーマ")
+                titleLayout.hasVisualOverflow shouldBe false
                 onNodeWithText("テーマ").performClick()
                 onNodeWithText("ライト").performClick()
                 val shortLayout = layout("ライト")
@@ -49,7 +50,7 @@ class PreferenceComponentsUiTest : FreeSpec({
             }
         }
     }
-    "MFlisarの外部状態・Spinner・スイッチとanyColorPickerをCompose共通UIで利用できる" {
+    "zhanghaiの外部状態・Spinner・スイッチとanyColorPickerをCompose共通UIで利用できる" {
         var value by mutableStateOf("First")
         var checked by mutableStateOf(false)
         var enabled by mutableStateOf(true)
@@ -60,8 +61,8 @@ class PreferenceComponentsUiTest : FreeSpec({
                     Column {
                         PreferencePanel {
                             PreferenceSpinner( value = value, onValueChange = { value = it },
-                                items = listOf("First", "Second"), title = "Choice", enabled = enabled.preferenceEnabled())
-                            PreferenceBool(value = checked, onValueChange = { checked = it }, title = "Switch", enabled = enabled.preferenceEnabled())
+                                items = listOf("First", "Second"), title = "Choice", enabled = enabled)
+                            SwitchPreference(value = checked, onValueChange = { checked = it }, title = { Text("Switch") }, enabled = enabled)
                         }
                         ArgbPreferenceField(draft = color, onChange = { color = it }, label = "Color", enabled = enabled)
                     }

@@ -1,5 +1,10 @@
 package dev.ponkotuapps.picTsumu.common.ui.preference
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import me.zhanghai.compose.preference.Preference
+import me.zhanghai.compose.preference.ProvidePreferenceTheme
+import me.zhanghai.compose.preference.preferenceTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,16 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.michaelflisar.composepreferences.core.PreferenceInfo
-import com.michaelflisar.composepreferences.screen.button.PreferenceButton
-import com.michaelflisar.composepreferences.core.PreferenceScreen
-import com.michaelflisar.composepreferences.core.PreferenceSection
-import com.michaelflisar.composepreferences.core.classes.Dependency
-import com.michaelflisar.composepreferences.core.scopes.PreferenceScope
-import com.michaelflisar.composepreferences.core.classes.PreferenceSettingsDefaults
-import com.michaelflisar.composepreferences.core.scopes.PreferenceGroupScope
-import com.michaelflisar.composepreferences.core.scopes.PreferenceSectionScope
-import com.michaelflisar.composepreferences.core.styles.DefaultStyle
 import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
 import dev.ponkotuapps.picTsumu.common.ui.icon.PlayArrowIcon
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
@@ -47,35 +42,21 @@ internal val LocalPreferencePanelWidth = compositionLocalOf { Dp.Infinity }
 internal fun PreferencePanel(
     modifier: Modifier = Modifier.fillMaxWidth(),
     backgroundColor: Color = appColors().bgMain,
-    content: @Composable PreferenceGroupScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    // ComposePreferences 3.0.0 uses labelMedium for trailing values.
-    // Match the title size without changing the app-wide Material typography.
-    val typography = MaterialTheme.typography
-    MaterialTheme(typography = typography.copy(labelMedium = typography.bodyLarge)) {
-        BoxWithConstraints(modifier = modifier) {
-            CompositionLocalProvider(LocalPreferencePanelWidth provides maxWidth) {
-                PreferenceScreen(
-                    modifier = Modifier.fillMaxWidth(),
-                    scrollable = false,
-                    handleBackPress = false,
-                    settings = PreferenceSettingsDefaults.settings(
-                        toggleBooleanOnItemClick = true,
-                        maxLinesValue = Int.MAX_VALUE,
-                        animationSpec = null,
-                        style = DefaultStyle.create(
-                            backgroundColor = backgroundColor,
-                            foregroundColor = appColors().fgMain,
-                            sectionBackgroundColor = backgroundColor,
-                            sectionForegroundColor = appColors().fgMain,
-                            innerPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                            outerPadding = PaddingValues(0.dp),
-                            titleTextStyle = MaterialTheme.typography.bodyLarge,
-                            sectionTitleTextStyle = MaterialTheme.typography.titleLarge,
-                        )
-                    ),
-                    content = content,
-                )
+    BoxWithConstraints(modifier = modifier.background(backgroundColor)) {
+        CompositionLocalProvider(LocalPreferencePanelWidth provides maxWidth) {
+            ProvidePreferenceTheme(
+                preferenceTheme(
+                    padding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                    horizontalSpacing = 8.dp,
+                    iconContainerMinWidth = 32.dp,
+                    titleColor = appColors().fgMain,
+                    summaryColor = appColors().fgMuted,
+                    iconColor = appColors().fgMain,
+                ),
+            ) {
+                Column(Modifier.fillMaxWidth()) { content() }
             }
         }
     }
@@ -86,7 +67,7 @@ internal fun PreferencePanel(
 internal fun PreferenceTab(
     scrollTag: String,
     contentTag: String,
-    content: @Composable PreferenceGroupScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().dragVerticalScroll().testTag(scrollTag),
@@ -101,40 +82,50 @@ internal fun PreferenceTab(
 
 /** セクションの読み上げ可能な見出しと区切り線を共通化する。 */
 @Composable
-internal fun PreferenceGroupScope.PreferenceHeading(
+internal fun PreferenceHeading(
     title: String,
-    content: @Composable PreferenceSectionScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    PreferenceSection(
-        title = title,
-        titleRenderer = { text ->
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                HorizontalDivider(Modifier.weight(1f))
-            }
-        },
-        content = content,
-    )
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        HorizontalDivider(Modifier.weight(1f))
+    }
+    content()
 }
 
-internal fun Boolean.preferenceEnabled(): Dependency = if (this) Dependency.Enabled else Dependency.Disabled
+/** 読み取り専用の情報行。 */
+@Composable
+internal fun PreferenceInfo(title: String, subtitle: String? = null) {
+    Preference(title = { Text(title) }, summary = subtitle?.let { { Text(it) } },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
+}
+
+/** アイコンのないクリック可能な設定行。 */
+@Composable
+internal fun PreferenceButton(
+    title: String, subtitle: String, onClick: () -> Unit, enabled: Boolean,
+    subtitleRenderer: @Composable (AnnotatedString) -> Unit,
+) {
+    Preference(title = { Text(title) }, summary = { subtitleRenderer(AnnotatedString(subtitle)) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled, onClick = onClick)
+}
 
 /** 操作項目は通常の設定行と同じ体裁で、先頭のplay_arrowだけで情報行と区別する。 */
 @Composable
-internal fun PreferenceScope.PreferenceAction(
+internal fun PreferenceAction(
     title: String,
     onClick: () -> Unit,
-    enabled: Dependency = Dependency.Enabled,
+    enabled: Boolean = true,
     subtitle: String? = null,
     subtitleRenderer: @Composable (AnnotatedString) -> Unit = { Text(it) },
 ) {
-    PreferenceButton(
-        title = title, subtitle = subtitle, onClick = onClick, enabled = enabled,
-        subtitleRenderer = subtitleRenderer,
+    Preference(
+        title = { Text(title) }, summary = subtitle?.let { { subtitleRenderer(AnnotatedString(it)) } },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = onClick, enabled = enabled,
         icon = { Icon(PlayArrowIcon, contentDescription = null, modifier = Modifier.testTag("preference-action-icon")) },
     )
 }
@@ -151,7 +142,7 @@ fun SettingsInfoRow(title: String, subtitle: String? = null) {
 fun SettingsActionRow(title: String, enabled: Boolean, onClick: () -> Unit) {
     PreferencePanel {
         PreferenceAction(
-            title = title, enabled = enabled.preferenceEnabled(), onClick = onClick,
+            title = title, enabled = enabled, onClick = onClick,
         )
     }
 }

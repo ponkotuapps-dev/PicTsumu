@@ -3021,3 +3021,27 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 - ComposePreferenceの再選定を調査。zhanghai版2.2.0を次期候補とし、現行の右側値表示・検証付き数値ダイアログなどを維持できることを条件にする（docs/decisions/0005-compose-preference-ui.md）。今回は移行未実施。
 - 最終総合検証：Gradle 9.9.3で `./gradlew --continue :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:build :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin :cliJvm:installDist checkKotlinDeclarationOrder` 成功。共通Desktop256件・共通Androidホスト108件・Desktop122件・CLI7件・Androidホスト37件、計530件合格（失敗・スキップなし）。初回Desktop試験のログ日時の期待値を既存実装のミリ秒付き書式に更新して再試験成功。宣言順339ファイル、Android計測試験コンパイル、CLIのTar・Zip・installDist成功。ログ /tmp/pictsumu-precommit-gradle2.log。
 - Rust workspace `cargo test --manifest-path renderer/Cargo.toml --workspace --locked` 230件合格・失敗なし、既存opt-in4件は未実行。cargo fmt --all --check成功（/tmp/pictsumu-precommit-rust.log）。直近のLinux実画面・性能測定・配布物の確認は個別記録参照。最新のAndroid実機・Windows実機でのUI回帰試験は未実施。
+
+## 2026-12-05 zhanghai ComposePreference 移行試作（検証完了）
+
+- `zhanghaiPreference` ブランチで 2.2.0 の公開ソース・Desktop依存解決を確認。既存のKotlin 2.4.21、Compose Resources 1.12.2、Material3 1.9.0を維持できた。
+- 共通設定行とスイッチをzhanghai版に置換し、右側の現在値付きドロップダウンおよび入力検証付き数値編集を共通部品に集約。MFlisarの直接依存を除去し、anyColorPicker・設定モデルは保持。
+- 初回試験はAndroid計測試験コンパイル・Kotlin宣言順339ファイル成功、Desktop関連9件中8件成功。狭幅を含むスピナー検証でタイトルの表示領域に問題があり、改善・再試験中。
+- スピナーのタイトルに利用可能幅を明示して修正後、共通Desktop 256件・Androidホスト108件・Desktopホスト122件・CLI7件・Androidホスト37件の計530件成功。CLI配布とLinuxローカルdeploy成功。
+- OSS情報を再生成（Android 189件・Desktop 134件・CLI 142件、ライセンス欠落0、生成テスト2件成功）。3製品ともzhanghaiを収録し、MFlisar関連を除外。
+- Linux実画面を800×800英語ライト・320×640日本語ダーク・800×700日本語シックで撮影した。設定の説明と右側の現在値の間隔を追加し、再検証する。試験アプリ3回とも通常終了。
+- Android 17 Pixel 7a の初回計測試験は12件中11件成功。ファイル名字幕の全文に対し旧試験が部分文字列を完全一致で検索していたため、その検索を部分一致かつクリック可能な行に修正。残りの試験内容は変更せず再実行中。
+- 再撮影（英語ライト・日本語ダーク・シック）で現在値と説明の間隔、正しい現在値のハイライト、プレビュー画素数ダイアログの右揃え生の値を目視確認。試験アプリ3回とも通常終了。再計測でファイル名試験は成功したが、セル既定値試験のActivity再作成直後の状態待機に1回タイムアウト。
+- OSS依存のバージョン差分を確認し、zhanghaiが使わない独自永続化APIのために要求するLifecycleベータ版を除外。Android既存依存の版変更なし、Desktop/CLIはMFlisar除去に伴うatomicfuの0.33.0→0.28.0のみ。既存Lifecycle 2.9.6を維持できたことを再生成したOSS一覧で確認し、回帰試験中。
+- 最終のLifecycle安定版構成で全ホスト530件、Pixel 7a Android 17計測12件、Kotlin宣言順340ファイルが成功。CLI install/TAR/ZIPはいずれも73個のJARと両OS起動スクリプトが一致し、Linuxで同一PNG出力を確認。ローカルdeploy成功。
+- 最終配布版で320px幅の日本語システムテーマ名の折返し、200%表示の完全な現在値を目視確認。試験用Desktopアプリは全て通常終了。Androidはホーム画面に戻り試験プロセス非残留。懸案事項は解決できたためzhanghai採用を推奨、mainへの統合は未実施。Windows実機・読み上げソフト・キーボード操作網羅は未試験。詳細は設計判断0005を参照。
+
+## 2026-12-05 CLI配布の同名JAR回避処理の廃止試験
+
+- zhanghaiPreferenceブランチで、MFlisar移行前に必要だった座標付きJAR改名、ステージングおよびstartScripts・distributionsの独自設定を除去。Gradle 9.9.3標準のApplication配布に戻した。
+- `./gradlew :cliJvm:clean :cliJvm:build :cliJvm:installDist` 成功。CLI試験7件、標準startScripts・distTar・distZip・installDist成功。配布試験はステージング済みJARではなく、Gradle runtimeClasspathで実際に解決した元JARを直接SHA-256照合する方式に変更した。
+- `python3 tests/integration/cli_distribution.py` 成功。元の名前で73 JARすべて一意（アプリ本体を含む）。install/TAR/ZIPそれぞれで全JARの名前とSHA-256が一致、重複アーカイブエントリーなし、Linux/Windowsのランチャーが全JARを参照。Linuxで3種の起動と実rendererによるPNGの完全一致を検証し、全試験プロセスは終了した。Windows上のランチャー実行は未検証。現行依存では独自改名が不要と判断し、除去を維持する。今後の同名衝突はGradle標準のビルド失敗と配布照合試験で検出し、黙って除外しない。
+
+## 2026-12-05 zhanghai版の採用
+
+- 移行試作およびCLI同名JAR回避の廃止試験に合格したため、ユーザー指示に従いzhanghaiPreferenceブランチの変更をコミットしmainへ統合する。試作ブランチは統合後に削除する。

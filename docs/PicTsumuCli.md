@@ -21,7 +21,7 @@ CLI は画像生成の成功と、引数解析後の検証・描画などで捕�
 
 この CLI は、描画処理を直接呼び出す [Rust renderer CLI](protocol/cli-jni.md) とは別のプログラムである。
 
-Gradle Applicationプラグインの開発用thin distributionは `./gradlew :cliJvm:distTar :cliJvm:distZip :cliJvm:installDist` で生成できる。同名の依存JARは座標付きのファイル名に変更して両方収録し、Linux・Windowsの起動スクリプトも同じ名前を参照する。rendererは別途指定する。正式なパッケージ配布やシステムへのインストールは未定。
+Gradle Applicationプラグインの開発用thin distributionは `./gradlew :cliJvm:distTar :cliJvm:distZip :cliJvm:installDist` で生成できる。zhanghai ComposePreferenceへの移行後は依存JARの同名衝突がなくなったため、Gradle標準のファイル名と起動スクリプトを使用する。同名衝突を黙って除外せず、配布ビルドと全runtime JARの照合試験で検出する。rendererは別途指定する。正式なパッケージ配布やシステムへのインストールは未定。
 
 ## プレビュー生成とプロファイリング
 

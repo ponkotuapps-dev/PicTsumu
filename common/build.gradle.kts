@@ -49,12 +49,11 @@ kotlin {
                 api(libs.kotlinxDatetime)
                 implementation(libs.composeFoundation)
                 implementation(libs.composeMaterial3)
-                implementation(libs.composePreferencesCore)
-                implementation(libs.composePreferencesBool)
-                implementation(libs.composePreferencesButton)
-                implementation(libs.composePreferencesList)
-                implementation(libs.composePreferencesInput)
-                implementation(libs.composeDialogsCore)
+                implementation("me.zhanghai.compose.preference:preference:${libs.versions.zhanghaiPreference.get()}") {
+                    // AppPref owns persistence; do not introduce a beta Lifecycle runtime
+                    // for the library's unused rememberPreferenceState API.
+                    exclude(group = "org.jetbrains.androidx.lifecycle", module = "lifecycle-runtime-compose")
+                }
                 implementation(libs.anyColorPickerMaterial3)
                 api(libs.composeResources)
             }

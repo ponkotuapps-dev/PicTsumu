@@ -9,7 +9,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
-import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
 import dev.ponkotuapps.picTsumu.common.resources.*
 import dev.ponkotuapps.picTsumu.common.ui.dialog.FileNameDialog
@@ -36,7 +35,7 @@ internal fun FileNameField(
             title = stringResource(Res.string.file_name),
             subtitle = subtitle.text,
             subtitleRenderer = { Text(subtitle) },
-            enabled = enabled.preferenceEnabled(), onClick = { editing = true },
+            enabled = enabled, onClick = { editing = true },
         )
     }
     if (editing) FileNameDialog(name, validate, enabled, onDismiss = { editing = false }) {
@@ -58,7 +57,7 @@ internal fun OutputFolderField(folder: String, enabled: Boolean, onChange: (Stri
             title = stringResource(Res.string.output_folder),
             subtitle = subtitle.text,
             subtitleRenderer = { Text(subtitle) },
-            enabled = enabled.preferenceEnabled(), onClick = { editing = true },
+            enabled = enabled, onClick = { editing = true },
         )
     }
     if (editing) OutputFolderDialog(folder, enabled, onDismiss = { editing = false }) {

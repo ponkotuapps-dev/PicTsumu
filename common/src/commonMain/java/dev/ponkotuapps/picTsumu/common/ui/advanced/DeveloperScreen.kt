@@ -10,7 +10,6 @@ import dev.ponkotuapps.picTsumu.common.resources.archive_import_description
 import dev.ponkotuapps.picTsumu.common.resources.archive_section
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceTab
-import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -19,10 +18,10 @@ internal fun DeveloperScreen(enabled: Boolean, onExport: () -> Unit, onImport: (
         PreferenceHeading(stringResource(Res.string.archive_section)) {
             PreferenceAction(title = stringResource(Res.string.archive_export),
                 subtitle = stringResource(Res.string.archive_export_description), onClick = onExport,
-                enabled = enabled.preferenceEnabled())
+                enabled = enabled)
             PreferenceAction(title = stringResource(Res.string.archive_import),
                 subtitle = stringResource(Res.string.archive_import_description), onClick = onImport,
-                enabled = enabled.preferenceEnabled())
+                enabled = enabled)
         }
     }
 }

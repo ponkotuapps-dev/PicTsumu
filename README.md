@@ -49,7 +49,8 @@ Desktopの終了停止を調査する場合は、端末から `./picTsumu 2>&1 |
 
 設定行の現在値の文字サイズ（項目名と同じbodyLarge）、Spinnerの現在値に合わせた幅と狭幅での折り返しは `./gradlew :common:desktopTest --tests "*PreferenceComponentsUiTest" --tests "*SaveQualityDefaultsUiTest"` で確認する。
 
-ComposePreferencesの選択・anyColorPickerの5色空間切替・色入力（透過を含む）・特殊タブの操作は `./gradlew :common:desktopTest --tests "*PreferenceComponentsUiTest" --tests "*AdvancedPreferencesUiTest" --tests "*SettingsSectionsUiTest"` で確認する。Androidの既定値・カラーピッカーは端末接続後に `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.CellDefaultsUiTest` で確認する。
+ComposePreferenceの選択・anyColorPickerの5色空間切替・色入力（透過を含む）・特殊タブの操作は `./gradlew :common:desktopTest --tests "*PreferenceComponentsUiTest" --tests "*AdvancedPreferencesUiTest" --tests "*SettingsSectionsUiTest"` で確認する。Androidの既定値・カラーピッカーは端末接続後に `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.CellDefaultsUiTest` で確認する。
+zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証・取消は端末接続後に `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.PreferenceMigrationUiTest` で確認する。
 
 取込み・アーカイブ・画像出力の全画面進捗表示とプレビューの操作は `./gradlew :common:desktopTest --tests "*WindowProgressUiTest" --tests "*PreviewReuseUiTest" --tests "*PreviewOutputMetadataUiTest"` で確認する。Android実機では `MainActivityImportTest` と `SaveProcessLogUiTest` を実行する。
 
@@ -134,7 +135,7 @@ Android の前面状態と送信待機は `./gradlew :appAndroid:testDebugUnitTe
 
 JVM・Android ホストの単体テストでは MockK を利用できる。
 
-Gradle ApplicationプラグインのCLI配布物は `./gradlew :cliJvm:build :cliJvm:installDist` で生成する。Linuxの配布物検証は `python3 tests/integration/cli_distribution.py`（Python 3.12以上）で、Tar・Zip・installDist内の全JARとLinux／Windows両ランチャーのクラスパス、実rendererによる同一PNG出力を確認する。
+Gradle ApplicationプラグインのCLI配布物は `./gradlew :cliJvm:build :cliJvm:installDist` で生成する。Linuxの配布物検証は `python3 tests/integration/cli_distribution.py`（Python 3.12以上）で、Gradleの実runtime JARの元ファイル名・SHA-256とTar・Zip・installDist内の全JAR、Linux／Windows両ランチャーのクラスパス、実rendererによる同一PNG出力を照合し、同名衝突も検出する。
 
 CLI の DI と送信設定は `./gradlew :cliJvm:test --tests '*CliModuleTest'` で検証する。
 

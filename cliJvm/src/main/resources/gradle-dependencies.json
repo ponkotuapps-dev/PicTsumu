@@ -828,186 +828,6 @@
       ]
     },
     {
-      "title": "com.composables:composeunstyled-bottom-sheet",
-      "group": "com.composables",
-      "artifact": "composeunstyled-bottom-sheet",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Bottom Sheet",
-      "description": "Bottom sheet primitive for Compose Unstyled - foundational API for building sheet surfaces in Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-bottom-sheet-jvm",
-      "group": "com.composables",
-      "artifact": "composeunstyled-bottom-sheet-jvm",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Bottom Sheet",
-      "description": "Bottom sheet primitive for Compose Unstyled - foundational API for building sheet surfaces in Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-build-modifier",
-      "group": "com.composables",
-      "artifact": "composeunstyled-build-modifier",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Internal Shared",
-      "description": "Build modifier for Jetpack Compose.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-build-modifier-jvm",
-      "group": "com.composables",
-      "artifact": "composeunstyled-build-modifier-jvm",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Internal Shared",
-      "description": "Build modifier for Jetpack Compose.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-dialog",
-      "group": "com.composables",
-      "artifact": "composeunstyled-dialog",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Dialog",
-      "description": "Dialog primitive for Compose Unstyled - foundational API for building dialogs and alert surfaces in Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-dialog-jvm",
-      "group": "com.composables",
-      "artifact": "composeunstyled-dialog-jvm",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Dialog",
-      "description": "Dialog primitive for Compose Unstyled - foundational API for building dialogs and alert surfaces in Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-escape-handler",
-      "group": "com.composables",
-      "artifact": "composeunstyled-escape-handler",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Escape Handler",
-      "description": "Escape and Back key handling primitives for Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-escape-handler-jvm",
-      "group": "com.composables",
-      "artifact": "composeunstyled-escape-handler-jvm",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Escape Handler",
-      "description": "Escape and Back key handling primitives for Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-modal",
-      "group": "com.composables",
-      "artifact": "composeunstyled-modal",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Modal",
-      "description": "Modal primitive for Compose Unstyled - foundational API for building dialogs, alerts, and modal surfaces in Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-modal-bottom-sheet",
-      "group": "com.composables",
-      "artifact": "composeunstyled-modal-bottom-sheet",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Modal Bottom Sheet",
-      "description": "Modal bottom sheet primitive for Compose Unstyled - foundational API for building modal sheet surfaces in Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-modal-bottom-sheet-jvm",
-      "group": "com.composables",
-      "artifact": "composeunstyled-modal-bottom-sheet-jvm",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Modal Bottom Sheet",
-      "description": "Modal bottom sheet primitive for Compose Unstyled - foundational API for building modal sheet surfaces in Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "com.composables:composeunstyled-modal-jvm",
-      "group": "com.composables",
-      "artifact": "composeunstyled-modal-jvm",
-      "version": "2.5.0",
-      "name": "Compose Unstyled Modal",
-      "description": "Modal primitive for Compose Unstyled - foundational API for building dialogs, alerts, and modal surfaces in Compose Multiplatform.",
-      "url": "https://composeunstyled.com",
-      "licenses": [
-        {
-          "name": "MIT License",
-          "url": "https://github.com/composablehorizons/compose-unstyled/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
       "title": "com.github.ajalt.clikt:clikt",
       "group": "com.github.ajalt.clikt",
       "artifact": "clikt",
@@ -1323,276 +1143,6 @@
       ]
     },
     {
-      "title": "io.github.mflisar.composedialogs:core",
-      "group": "io.github.mflisar.composedialogs",
-      "artifact": "core",
-      "version": "4.0.0",
-      "name": "ComposeDialogs",
-      "description": "ComposeDialogs - core module - provides all the basic dialog classes and styles",
-      "url": "https://github.com/MFlisar/ComposeDialogs/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposeDialogs/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composedialogs:core-jvm",
-      "group": "io.github.mflisar.composedialogs",
-      "artifact": "core-jvm",
-      "version": "4.0.0",
-      "name": "ComposeDialogs",
-      "description": "ComposeDialogs - core module - provides all the basic dialog classes and styles",
-      "url": "https://github.com/MFlisar/ComposeDialogs/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposeDialogs/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composedialogs:dialog-input",
-      "group": "io.github.mflisar.composedialogs",
-      "artifact": "dialog-input",
-      "version": "4.0.0",
-      "name": "ComposeDialogs",
-      "description": "ComposeDialogs - dialog-input module - provides an input dialog",
-      "url": "https://github.com/MFlisar/ComposeDialogs/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposeDialogs/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composedialogs:dialog-input-jvm",
-      "group": "io.github.mflisar.composedialogs",
-      "artifact": "dialog-input-jvm",
-      "version": "4.0.0",
-      "name": "ComposeDialogs",
-      "description": "ComposeDialogs - dialog-input module - provides an input dialog",
-      "url": "https://github.com/MFlisar/ComposeDialogs/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposeDialogs/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composedialogs:dialog-list",
-      "group": "io.github.mflisar.composedialogs",
-      "artifact": "dialog-list",
-      "version": "4.0.0",
-      "name": "ComposeDialogs",
-      "description": "ComposeDialogs - dialog-list module - provides a list dialog",
-      "url": "https://github.com/MFlisar/ComposeDialogs/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposeDialogs/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composedialogs:dialog-list-jvm",
-      "group": "io.github.mflisar.composedialogs",
-      "artifact": "dialog-list-jvm",
-      "version": "4.0.0",
-      "name": "ComposeDialogs",
-      "description": "ComposeDialogs - dialog-list module - provides a list dialog",
-      "url": "https://github.com/MFlisar/ComposeDialogs/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposeDialogs/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:core",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "core",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - core module - provides all the basic preference classes and composables",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:core-jvm",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "core-jvm",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - core module - provides all the basic preference classes and composables",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:screen-bool",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "screen-bool",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - screen-bool module - provides a checkbox/switch preference screen",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:screen-bool-jvm",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "screen-bool-jvm",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - screen-bool module - provides a checkbox/switch preference screen",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:screen-button",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "screen-button",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - screen-button module - provides a button preference screen",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:screen-button-jvm",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "screen-button-jvm",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - screen-button module - provides a button preference screen",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:screen-input",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "screen-input",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - screen-input module - provides a input dialog preference screen",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:screen-input-jvm",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "screen-input-jvm",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - screen-input module - provides a input dialog preference screen",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:screen-list",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "screen-list",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - screen-list module - provides a list dialog preference screen",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.composepreferences:screen-list-jvm",
-      "group": "io.github.mflisar.composepreferences",
-      "artifact": "screen-list-jvm",
-      "version": "3.0.0",
-      "name": "ComposePreferences",
-      "description": "ComposePreferences - screen-list module - provides a list dialog preference screen",
-      "url": "https://github.com/MFlisar/ComposePreferences/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/ComposePreferences/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.kmpparcelize:library",
-      "group": "io.github.mflisar.kmpparcelize",
-      "artifact": "library",
-      "version": "2.0.0",
-      "name": "KMPParcelize",
-      "description": "KMPParcelize - library module - This provides parcelize classes and annotations compatible with kmp multiplatform",
-      "url": "https://github.com/MFlisar/KMPParcelize/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/KMPParcelize/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
-      "title": "io.github.mflisar.kmpparcelize:library-jvm",
-      "group": "io.github.mflisar.kmpparcelize",
-      "artifact": "library-jvm",
-      "version": "2.0.0",
-      "name": "KMPParcelize",
-      "description": "KMPParcelize - library module - This provides parcelize classes and annotations compatible with kmp multiplatform",
-      "url": "https://github.com/MFlisar/KMPParcelize/",
-      "licenses": [
-        {
-          "name": "Apache License 2.0",
-          "url": "https:/github.com/MFlisar/KMPParcelize/blob/main/LICENSE"
-        }
-      ]
-    },
-    {
       "title": "io.insert-koin:koin-core",
       "group": "io.insert-koin",
       "artifact": "koin-core",
@@ -1615,6 +1165,36 @@
       "name": "Koin",
       "description": "KOIN - Kotlin simple Dependency Injection Framework",
       "url": "https://insert-koin.io/",
+      "licenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ]
+    },
+    {
+      "title": "me.zhanghai.compose.preference:preference",
+      "group": "me.zhanghai.compose.preference",
+      "artifact": "preference",
+      "version": "2.2.0",
+      "name": "ComposePreference",
+      "description": "Compose Preference library",
+      "url": "https://github.com/zhanghai/ComposePreference",
+      "licenses": [
+        {
+          "name": "The Apache Software License, Version 2.0",
+          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+        }
+      ]
+    },
+    {
+      "title": "me.zhanghai.compose.preference:preference-jvm",
+      "group": "me.zhanghai.compose.preference",
+      "artifact": "preference-jvm",
+      "version": "2.2.0",
+      "name": "ComposePreference",
+      "description": "Compose Preference library",
+      "url": "https://github.com/zhanghai/ComposePreference",
       "licenses": [
         {
           "name": "The Apache Software License, Version 2.0",
@@ -1972,36 +1552,6 @@
       ]
     },
     {
-      "title": "org.jetbrains.compose.material:material-icons-core",
-      "group": "org.jetbrains.compose.material",
-      "artifact": "material-icons-core",
-      "version": "1.7.3",
-      "name": "Compose Material Icons Core",
-      "description": "Compose Material Design core icons. This module contains the most commonly used set of Material icons.",
-      "url": "https://github.com/JetBrains/compose-jb",
-      "licenses": [
-        {
-          "name": "The Apache Software License, Version 2.0",
-          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
-        }
-      ]
-    },
-    {
-      "title": "org.jetbrains.compose.material:material-icons-core-desktop",
-      "group": "org.jetbrains.compose.material",
-      "artifact": "material-icons-core-desktop",
-      "version": "1.7.3",
-      "name": "Compose Material Icons Core",
-      "description": "Compose Material Design core icons. This module contains the most commonly used set of Material icons.",
-      "url": "https://github.com/JetBrains/compose-jb",
-      "licenses": [
-        {
-          "name": "The Apache Software License, Version 2.0",
-          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
-        }
-      ]
-    },
-    {
       "title": "org.jetbrains.compose.material:material-ripple",
       "group": "org.jetbrains.compose.material",
       "artifact": "material-ripple",
@@ -2332,21 +1882,6 @@
       ]
     },
     {
-      "title": "org.jetbrains.kotlin:kotlin-parcelize-runtime",
-      "group": "org.jetbrains.kotlin",
-      "artifact": "kotlin-parcelize-runtime",
-      "version": "2.4.0",
-      "name": "Parcelize Runtime",
-      "description": "Runtime library for the Parcelize compiler plugin",
-      "url": "https://kotlinlang.org/",
-      "licenses": [
-        {
-          "name": "Apache-2.0",
-          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
-        }
-      ]
-    },
-    {
       "title": "org.jetbrains.kotlin:kotlin-stdlib",
       "group": "org.jetbrains.kotlin",
       "artifact": "kotlin-stdlib",
@@ -2362,25 +1897,10 @@
       ]
     },
     {
-      "title": "org.jetbrains.kotlin:kotlin-stdlib-common",
-      "group": "org.jetbrains.kotlin",
-      "artifact": "kotlin-stdlib-common",
-      "version": "2.4.21",
-      "name": "Kotlin Stdlib Common",
-      "description": "Kotlin Common Standard Library (legacy, use kotlin-stdlib instead)",
-      "url": "https://kotlinlang.org/",
-      "licenses": [
-        {
-          "name": "Apache-2.0",
-          "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
-        }
-      ]
-    },
-    {
       "title": "org.jetbrains.kotlinx:atomicfu",
       "group": "org.jetbrains.kotlinx",
       "artifact": "atomicfu",
-      "version": "0.33.0",
+      "version": "0.28.0",
       "name": "atomicfu",
       "description": "AtomicFU utilities",
       "url": "https://github.com/Kotlin/kotlinx.atomicfu",
@@ -2395,7 +1915,7 @@
       "title": "org.jetbrains.kotlinx:atomicfu-jvm",
       "group": "org.jetbrains.kotlinx",
       "artifact": "atomicfu-jvm",
-      "version": "0.33.0",
+      "version": "0.28.0",
       "name": "atomicfu",
       "description": "AtomicFU utilities",
       "url": "https://github.com/Kotlin/kotlinx.atomicfu",

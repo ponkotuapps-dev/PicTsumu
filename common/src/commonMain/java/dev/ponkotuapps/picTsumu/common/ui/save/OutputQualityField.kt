@@ -1,27 +1,11 @@
 package dev.ponkotuapps.picTsumu.common.ui.save
 
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import dev.ponkotuapps.picTsumu.common.ui.preference.ValidatedNumericPreference
 import androidx.compose.runtime.key
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import com.michaelflisar.composedialogs.core.DialogButtonType
-import com.michaelflisar.composedialogs.core.DialogEventType
-import com.michaelflisar.composedialogs.dialogs.input.DialogInput
-import com.michaelflisar.composedialogs.dialogs.input.DialogInputValidator
-import com.michaelflisar.composedialogs.dialogs.input.rememberDialogInput
-import com.michaelflisar.composedialogs.dialogs.input.rememberDialogInputValidator
-import com.michaelflisar.composepreferences.core.composables.PreferenceItemSetup
-import com.michaelflisar.composepreferences.core.composables.PreferenceItemSetupDefaults
-import com.michaelflisar.composepreferences.screen.input.PreferenceInputText
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.*
-import dev.ponkotuapps.picTsumu.common.ui.preference.NumericInputTitle
-import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceInputButtons
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
-import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import org.jetbrains.compose.resources.stringResource
 
 /** 保存品質を説明・現在値付きの設定行に表示し、タップで編集する。 */
@@ -53,34 +37,10 @@ internal fun OutputQualityField(
             ?.takeIf { it in format.encodingRange }
     PreferencePanel {
         key(format) {
-            PreferenceInputText(
-                value = value.toString(),
-                onValueChange = { draft -> parse(draft)?.let { onConfirm(format, it) } },
-                title = title, subtitle = description, enabled = enabled.preferenceEnabled(),
-                itemSetup = PreferenceItemSetup(trailingContentSize = PreferenceItemSetupDefaults.numericContent()),
-                dialog = { state ->
-                    val draft = rememberDialogInput(value.toString())
-                    val validator = rememberDialogInputValidator(validate = { text ->
-                        if (parse(text) != null) DialogInputValidator.Result.Valid
-                        else DialogInputValidator.Result.Error(errorText)
-                    })
-                    LaunchedEffect(enabled, draft.value) {
-                        validator.check(draft.value)
-                        state.enableButton(DialogButtonType.Positive, enabled && validator.isValid())
-                    }
-                    DialogInput(
-                        state = state, value = draft, label = title,
-                        title = { NumericInputTitle(title, description) },
-                        enabled = enabled, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
-                        validator = validator, buttons = preferenceInputButtons(),
-                    ) { event ->
-                        if (event.type == DialogEventType.ButtonPositive && enabled) {
-                            parse(draft.value)?.let { onConfirm(format, it) }
-                        }
-                    }
-                },
+            ValidatedNumericPreference(
+                title = title, description = description, displayValue = value.toString(),
+                inputValue = value.toString(), enabled = enabled, errorText = errorText,
+                parse = ::parse, onConfirm = { onConfirm(format, it) },
             )
         }
     }

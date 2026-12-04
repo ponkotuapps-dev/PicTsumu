@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
-import dev.ponkotuapps.picTsumu.common.ui.preference.preferenceEnabled
 import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.MAX_DISPLAY_IMAGE_EDGE
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
@@ -431,7 +430,7 @@ internal fun SaveScreen(
                         PreferenceAction(
                             title = stringResource(Res.string.desktop_output_folder),
                             subtitle = desktopOutputDirectory ?: stringResource(Res.string.output_folder_not_selected),
-                            enabled = canEditOutputMetadata.preferenceEnabled(), onClick = onChooseDesktopOutputDirectory,
+                            enabled = canEditOutputMetadata, onClick = onChooseDesktopOutputDirectory,
                         )
                     }
                     Spacer(Modifier.height(12.dp))
@@ -462,7 +461,7 @@ internal fun SaveScreen(
                         value = output.format, items = ProjectTable.OutputFormat.entries,
                         onValueChange = { onOutputSettingsChange(output.copy(format = it)) },
                         title = stringResource(Res.string.pref_output_format),
-                        enabled = (canEditOutputMetadata).preferenceEnabled(),
+                        enabled = (canEditOutputMetadata),
                         itemTextProvider = { it.name },
                     )
                 }

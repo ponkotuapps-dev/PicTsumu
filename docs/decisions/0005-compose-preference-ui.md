@@ -130,3 +130,27 @@ MFlisar採用時は `PreferenceColor` を利用し、親ダイアログのロー
 - [zhanghai/ComposePreference 2.2.0](https://github.com/zhanghai/ComposePreference/releases/tag/v2.2.0) を次期候補とする。比較時のGitHub表示は330 Stars対MFlisarの15 Stars。採用数の指標であって、既存の利用環境での互換性・品質を証明するものではない。
 - zhanghaiの公開APIは外部の値とイベントを渡せるため、独自PrefStoreを維持する。右側の現在値・ドロップダウンの体裁、数値確定時の範囲検証・不正時OK無効、1.5M等の略記と生の数値入力、品質の空欄許容は試作で確認し、必要なら共通のPreference部品に閉じ込める。anyColorPickerは現行維持。
 - 今回は現行MFlisar版をそのままコミットする。次回の移行試作・依存解決・両プラットフォームのUI試験結果で採否を決める。設定値・モデル・描画ロジックは移行しない。
+
+### zhanghaiPreference ブランチでの移行試作
+
+- 2.2.0配布ソースを確認した。標準のListPreferenceは右側の現在値を描画するスロットを持たず、TextFieldPreferenceは不正値を確定しないもののOKを無効にできない。標準PreferenceのwidgetContainerを使って両方を共通部品とする。SwitchPreferenceは外部値とコールバックを直接接続し、ProvidePreferenceThemeのみを利用する。
+- MFlisarの6直接依存をzhanghaiの1直接依存に置換。anyColorPicker、設定キー、モデル、描画要求は変更しない。DesktopとAndroidのコンパイルは成功。初回のDesktop関連試験では8/9成功し、タイトル描画幅の問題を修正して全回帰試験中。
+- 依存解決の比較ではLifecycle Runtime Compose 2.10.0-beta01への更新が見つかった。配布ソースではLifecycle利用は独自の永続化用rememberPreferenceStateに限られ、本アプリはそのAPIを使わないためzhanghaiからの該当推移依存を除外した。再生成した配布用OSS一覧で既存Lifecycle 2.9.6を維持したことを確認。Desktop/CLIのatomicfuはMFlisarの要求がなくなり既存の他依存の要求する0.28.0へ下がる。Androidの共通依存の版は変更なし。
+
+### 移行試作の判定（2026-12-05）
+
+**zhanghai 2.2.0 への移行は可能。** 次の懸案を解消した。mainへの統合は別途判断する。
+
+| 懸案 | 結果 |
+| --- | --- |
+| 外部状態・既存設定の維持 | ProvidePreferenceThemeと外部値APIのみを使用。AppPref、PrefStore、ProjectTable、描画処理は変更なし。 |
+| 右側の現在値とドロップダウン | PreferenceのwidgetContainerに共通Spinnerを実装。同じbodyLarge、実測幅、狭幅折返し、現在の選択をハイライト。320dp相当と200%の日本語実画面、260/468dpのレイアウト試験で確認。 |
+| 数値入力 | PreferenceのwidgetContainerと共通のMaterial3ダイアログで右揃え・入力検証・不正時OK無効・取消時保持を実現。略記1.5Mと生値1500000、最大16Mi、品質の空欄既定値をDesktop・Androidで確認。 |
+| スイッチと色入力 | SwitchPreferenceの外部値APIに接続し、anyColorPickerを維持。既存の親ダイアログ確定／取消を確認。 |
+| 依存・配布 | MFlisarとComposeDialogsを完全に除去。既存のLifecycleを維持し、OSSライセンス欠落なし。Android 236→189、Desktop 166→134、CLI 174→142の依存メタデータ項目数。CLI実JARは89→73で、install/TAR/ZIPから同一PNGを生成。 |
+| テーマ・操作・レイアウト | 5分類・最大500dp・特殊タブ共通化、ドラッグスクロール・インジケーター、3テーマ、日英、無効条件を維持した。 |
+
+- 最終安定版構成で共通Desktop 256件、共通Androidホスト108件、Desktopホスト122件、CLI7件、Androidホスト37件（計530件、すべて成功）、Android 17 Pixel 7a計測12件成功、Kotlin宣言順340ファイル成功。Android計測は移行専用のテーマ・画素数試験、保存品質・セル既定値・ファイル名・統計・一時作業データ・OSS・アーカイブを含む。中間試験のファイル名検索不一致は修正し、セル既定値の再作成時タイムアウトは最終試験で再現しなかった（原因断定はしない）。
+- Linuxの実画面は英語ライト800×800、日本語ダーク320×640、日本語シック800×700、幅広200%で確認。最終構成で日本語の長いテーマ名が狭幅で折返し、200%でも省略されないことを確認。ドロップダウン・数値編集の実画面も確認した。画像記録はローカルのtest-reports/zhanghai-preference-finalおよびtest-reports/zhanghai-preference-stable。試験アプリとCLIプロセスは通常終了し、Androidはホーム画面に戻った。Windows実機・OSの読み上げソフトによる操作およびキーボード操作の網羅試験は未実施。
+- 使い勝手を維持するため標準ListPreference/TextFieldPreferenceをそのまま使用することはできなかったが、共通部品2つに差異を閉じ込め、設定画面ごとの独自実装を増やさずに解決した。依存削減の利点があり、採用を推奨する。
+- 追加検証としてCLI配布に必要だった同名JAR改名・ステージングを廃止し、Gradle標準のApplication配布に戻した。クリーンビルドと独立したruntimeClasspathのSHA-256照合で73 JARすべて一意、TAR/ZIP/installDistの完全一致・両ランチャーの参照一致・Linux実PNG出力一致を確認した。現行依存構成では回避処理は不要。

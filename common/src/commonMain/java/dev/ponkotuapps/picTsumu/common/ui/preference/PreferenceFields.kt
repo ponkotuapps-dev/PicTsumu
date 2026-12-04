@@ -34,7 +34,7 @@ internal fun SizeLimitModePreference(
             value = mode, onValueChange = onChange,
             items = ProjectTable.LimitMode.entries,
             title = stringResource(Res.string.pref_cell_size_limit_mode),
-            enabled = enabled.preferenceEnabled(),
+            enabled = enabled,
             itemTextProvider = { limitModeName(it) },
         )
     }
