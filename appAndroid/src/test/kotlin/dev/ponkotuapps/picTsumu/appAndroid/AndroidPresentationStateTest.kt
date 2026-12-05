@@ -35,7 +35,7 @@ import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class AndroidPresentationStateTest : FreeSpec({
-    "Compositionなしで操作可否・保留画像・取込み進捗・全画面進捗を更新する" {
+    "Compositionなしで操作可否・保留画像・取込み進捗を更新する" {
         runTest {
             val editor = MutableStateFlow(
                 EditorSnapshot(ProjectTable(0, 1, 1, emptyList(), emptyList())).copy(
@@ -44,10 +44,9 @@ internal class AndroidPresentationStateTest : FreeSpec({
                 ),
             )
             val activity = MutableStateFlow(MainActivityState())
-            val archive = MutableStateFlow(ArchiveUiState())
             val save = MutableStateFlow<SaveState>(SaveState.Idle)
             val imports = MutableStateFlow<AndroidImportJob.Progress?>(null)
-            val presentation = AndroidPresentationState(backgroundScope, editor, activity, archive, save, imports)
+            val presentation = AndroidPresentationState(backgroundScope, editor, activity, save, imports)
 
             presentation.loadStatus.value shouldBe LoadStatus.LOADING
             presentation.interactionState.value.canChooseImage shouldBe false
@@ -81,7 +80,6 @@ internal class AndroidPresentationStateTest : FreeSpec({
             runCurrent()
             presentation.importing.value shouldBe true
             presentation.imageImport.value shouldBe ImageImportProgress(123, true, 3L to 8L, true)
-            presentation.windowProgressActive.value shouldBe true
             imports.update { it?.copy(cancelling = true) }
             runCurrent()
             presentation.imageImport.value.cancelEnabled shouldBe false
@@ -91,12 +89,10 @@ internal class AndroidPresentationStateTest : FreeSpec({
             runCurrent()
             presentation.importing.value shouldBe false
             presentation.imageImport.value shouldBe ImageImportProgress()
-            presentation.windowProgressActive.value shouldBe false
 
             save.value = SaveState.Running
             runCurrent()
             presentation.saving.value shouldBe true
-            presentation.windowProgressActive.value shouldBe true
         }
     }
 
@@ -106,8 +102,13 @@ internal class AndroidPresentationStateTest : FreeSpec({
             val activity = MutableStateFlow(MainActivityState())
             val archive = MutableStateFlow(ArchiveUiState())
             val save = MutableStateFlow<SaveState>(SaveState.Idle)
-            val imports = MutableStateFlow<AndroidImportJob.Progress?>(null)
-            val presentation = AndroidPresentationState(backgroundScope, editor, activity, archive, save, imports)
+            val presentation = AndroidDialogPresentation(
+                backgroundScope,
+                editor,
+                activity,
+                archive,
+                save
+            ) { _, _, _ -> }
             val dialog = presentation.dialogState
             dialog.value shouldBe AppDialogState()
 

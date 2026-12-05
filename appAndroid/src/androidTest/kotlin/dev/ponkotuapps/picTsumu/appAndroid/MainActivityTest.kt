@@ -168,7 +168,7 @@ internal class MainActivityTest : FreeSpec({
                     ready
                 }
                 scenario.onActivity {
-                    it.viewModel.dialogScope.launch { error("synthetic dialog exception") }
+                    it.viewModel.picTsumuController.dialogScope.launch { error("synthetic dialog exception") }
                 }
                 await("dialog error state") {
                     var present = false
@@ -193,7 +193,7 @@ internal class MainActivityTest : FreeSpec({
                 val continued = AtomicBoolean(false)
                 scenario.onActivity {
                     it.isFinishing shouldBe false
-                    it.viewModel.dialogScope.launch { continued.set(true) }
+                    it.viewModel.picTsumuController.dialogScope.launch { continued.set(true) }
                 }
                 await("next dialog operation") { continued.get() }
                 scenario.onActivity { it.viewModel.uiState.operationError = null }

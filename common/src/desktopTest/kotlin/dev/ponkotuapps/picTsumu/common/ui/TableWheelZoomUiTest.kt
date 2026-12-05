@@ -39,7 +39,7 @@ internal class TableWheelZoomUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(500.dp, 600.dp)) {
-                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuScreen(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val viewport = onNodeWithTag("table-viewport")
@@ -85,7 +85,7 @@ internal class TableWheelZoomUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(500.dp, 600.dp)) {
-                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuScreen(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val viewport = onNodeWithTag("table-viewport")

@@ -60,7 +60,7 @@ internal suspend fun <T : Any> ContentRegistry.editNumber(
     input: String,
     title: String,
     description: String,
-    enabled: () -> Boolean,
+    enabled: @Composable () -> Boolean,
     errorText: String,
     parse: (String) -> T?,
 ): T? =

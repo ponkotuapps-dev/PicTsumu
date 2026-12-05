@@ -34,28 +34,27 @@ internal class DesktopPresentationStateTest : FreeSpec({
             )
             val editor = controller.uiState
             try {
-                val tableCallbacks = controller.tableScreenCallbacks
-                val saveCallbacks = controller.saveScreenCallbacks
-                (controller.tableScreenCallbacks === tableCallbacks) shouldBe true
-                (controller.saveScreenCallbacks === saveCallbacks) shouldBe true
+                val tableController = controller.picTsumuController.tableController
+                (tableController.picTsumuController === controller.picTsumuController) shouldBe true
+                val saveCallbacks = controller.picTsumuController.saveController
+                (controller.picTsumuController.tableController === tableController) shouldBe true
+                (controller.picTsumuController.saveController === saveCallbacks) shouldBe true
                 var queueRan = false
                 editor.enqueue(QueueItemType.OTHER) { queueRan = true }
                 runCurrent()
                 queueRan shouldBe true
 
                 val load = controller.loadStatus
-                val interaction = controller.interactionState
-                val dialog = controller.dialogState
-                val folder = controller.desktopOutputFolder
-                val savedImage = controller.savedImagePresentation
+                val interaction = controller.picTsumuController.interactionState
+                val dialog = controller.picTsumuController.dialogController.dialogState
+                val folder = controller.picTsumuController.saveController.outputFolder
+                val savedImage = controller.picTsumuController.dialogController.savedImagePresentation
                 val emptyActions = savedImage.value.actions
                 controller.editorSnapshot shouldBe editor.snapshot
                 load.value shouldBe LoadStatus.LOADING
                 interaction.value shouldBe AppInteractionState(
                     canChooseImage = false,
                     sharedImagePending = false,
-                    canEditOutputName = true,
-                    previewEnabled = true,
                 )
 
                 editor.failLoading()
@@ -69,8 +68,6 @@ internal class DesktopPresentationStateTest : FreeSpec({
                 interaction.value shouldBe AppInteractionState(
                     canChooseImage = true,
                     sharedImagePending = false,
-                    canEditOutputName = true,
-                    previewEnabled = true,
                 )
 
                 editor.updateBusyReason(BusyReason.PICKING_IMAGE)
@@ -81,10 +78,10 @@ internal class DesktopPresentationStateTest : FreeSpec({
                 interaction.value.canChooseImage shouldBe true
 
                 // Six files open the column-count dialog without touching the filesystem.
-                controller.imageImportController.requestDrop(List(6) { root.resolve("image-$it.png") }, 0, 0)
+                controller.desktopTableController.requestDrop(List(6) { root.resolve("image-$it.png") }, 0, 0)
                 runCurrent()
                 interaction.value.canChooseImage shouldBe false
-                controller.imageImportController.dismissDrop()
+                controller.desktopTableController.dismissDrop()
                 runCurrent()
                 interaction.value.canChooseImage shouldBe true
 
@@ -96,10 +93,10 @@ internal class DesktopPresentationStateTest : FreeSpec({
                 runCurrent()
                 savedImage.value.actions shouldBe emptyActions
 
-                controller.imageImportController.rejectDrop(DropFailure.COPY_REQUIRED)
+                controller.desktopTableController.rejectDrop(DropFailure.COPY_REQUIRED)
                 runCurrent()
                 (dialog.value.errorMessage != null) shouldBe true
-                controller.appDialogCallbacks.onDismissError()
+                controller.picTsumuController.dialogController.onDismissError()
                 runCurrent()
                 dialog.value.errorMessage shouldBe null
 
@@ -111,7 +108,7 @@ internal class DesktopPresentationStateTest : FreeSpec({
             }
             controller.closeAndJoin()
             controller.shutdownState.value shouldBe true
-            controller.dialogScope.coroutineContext[Job]?.isCompleted shouldBe true
+            controller.picTsumuController.dialogScope.coroutineContext[Job]?.isCompleted shouldBe true
             shouldThrow<IllegalStateException> {
                 editor.enqueue(QueueItemType.OTHER) { error("closed queue must not run") }
             }

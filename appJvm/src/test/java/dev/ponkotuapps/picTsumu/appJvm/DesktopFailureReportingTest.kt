@@ -38,7 +38,7 @@ internal class DesktopFailureReportingTest : FreeSpec({
                                 ex: Throwable?,
                                 message: String?
                             ) {
-                                if (category == "DesktopController" && ex != null) logged.incrementAndGet()
+                                if (category == "OperationFailure" && ex != null) logged.incrementAndGet()
                             }
                         }
                     }
@@ -119,15 +119,15 @@ internal class DesktopFailureReportingTest : FreeSpec({
         )
         val closed = CountDownLatch(1)
         try {
-            withTimeout(5_000) { controller.dialogScope.launch { error("dialog failed") }.join() }
+            withTimeout(5_000) { controller.picTsumuController.dialogScope.launch { error("dialog failed") }.join() }
             SwingUtilities.invokeAndWait {
                 check(controller.error != null)
-                controller.appDialogCallbacks.onDismissError()
+                controller.picTsumuController.dialogController.onDismissError()
                 controller.error shouldBe null
             }
             logged.get() shouldBe 1
             recorded.get() shouldBe 1
-            val pending = controller.dialogScope.launch { awaitCancellation() }
+            val pending = controller.picTsumuController.dialogScope.launch { awaitCancellation() }
             SwingUtilities.invokeAndWait { controller.close { closed.countDown() } }
             check(closed.await(10, TimeUnit.SECONDS))
             withTimeout(5_000) { pending.join() }

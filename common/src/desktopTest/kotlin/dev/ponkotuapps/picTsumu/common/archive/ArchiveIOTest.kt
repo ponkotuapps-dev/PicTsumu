@@ -20,7 +20,6 @@ internal class ArchiveIOTest : FreeSpec({
                 nameTemplate = "private-name",
                 format = ProjectTable.OutputFormat.JPEG,
                 jpegQuality = 17,
-                androidRelativeFolder = "private-folder",
                 horizontalGap = 8
             )
             val table = ProjectTable(
@@ -46,7 +45,7 @@ internal class ArchiveIOTest : FreeSpec({
             ArchiveIO.readDirectory(expanded) shouldBe manifest
             expanded.resolve("images/000000").readBytes().toList() shouldBe listOf<Byte>(1, 2, 3)
             val raw = expanded.resolve("manifest.json").readText()
-            check(!raw.contains("private-name") && !raw.contains("private-folder") && !raw.contains("jpegQuality"))
+            check(!raw.contains("private-name") && !raw.contains("jpegQuality"))
             val archivedSettings = kotlinx.serialization.json.Json.parseToJsonElement(raw)
                 .let { it as kotlinx.serialization.json.JsonObject }.getValue(
                     "settings"

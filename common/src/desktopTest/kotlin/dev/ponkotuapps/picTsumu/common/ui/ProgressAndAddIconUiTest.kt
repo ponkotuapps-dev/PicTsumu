@@ -62,7 +62,7 @@ internal class ProgressAndAddIconUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(
+                    TestPicTsumuScreen(
                         state = state,
                         onCancel = {},
                     )
@@ -106,9 +106,8 @@ internal class ProgressAndAddIconUiTest : FreeSpec({
             state.reportPreviewProgress(2, 2)
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(
+                    TestPicTsumuScreen(
                         state = state,
-                        previewEnabled = true,
                         onPreview = { _, _ -> },
                     )
                 }
@@ -136,7 +135,7 @@ internal class ProgressAndAddIconUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 val chosen = mutableListOf<Pair<Int, Int>>()
-                setContent { TestPicTsumuApp(state = state, onChooseImage = { x, y -> chosen.add(x to y) }) }
+                setContent { TestPicTsumuScreen(state = state, onChooseImage = { x, y -> chosen.add(x to y) }) }
                 onNodeWithText(choose).assertDoesNotExist()
                 for ((description, _) in targets) {
                     onNodeWithContentDescription(description).assertIsDisplayed().performClick()
@@ -167,7 +166,7 @@ internal class ProgressAndAddIconUiTest : FreeSpec({
                 runComposeUiTest {
                     setContent {
                         Box(Modifier.size(640.dp, 560.dp)) {
-                            TestPicTsumuApp(state = state, preferences = pref)
+                            TestPicTsumuScreen(state = state, preferences = pref)
                         }
                     }
                     fun SemanticsNodeInteraction.assertGlyphTint() {

@@ -39,7 +39,7 @@ internal fun AppTabStrip(
         Triple(Screen.Table, Res.string.table, GridOnIcon),
         Triple(Screen.Save, Res.string.save, DownloadIcon),
         Triple(Screen.Settings, Res.string.settings, SettingsIcon),
-        Triple(Screen.Developer, Res.string.developer, QuestionMarkIcon),
+        Triple(Screen.Advanced, Res.string.developer, QuestionMarkIcon),
     )
 
     Box(

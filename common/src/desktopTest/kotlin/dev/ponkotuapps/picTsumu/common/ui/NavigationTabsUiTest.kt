@@ -37,7 +37,7 @@ internal class NavigationTabsUiTest : FreeSpec({
         val state = PicTsumuUiState()
         try {
             runComposeUiTest {
-                setContent { TestPicTsumuApp(state = state) }
+                setContent { TestPicTsumuScreen(state = state) }
                 onNodeWithContentDescription(getString(Res.string.settings)).performClick()
                 onNodeWithText(getString(Res.string.failure_history)).performScrollTo().performClick()
                 val empty = getString(Res.string.failure_history_empty)
@@ -56,13 +56,13 @@ internal class NavigationTabsUiTest : FreeSpec({
             Screen.Table to getString(Res.string.table),
             Screen.Save to getString(Res.string.save),
             Screen.Settings to getString(Res.string.settings),
-            Screen.Developer to getString(Res.string.developer),
+            Screen.Advanced to getString(Res.string.developer),
         )
         try {
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(320.dp, 600.dp).testTag("navigation-root")) {
-                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuScreen(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val root = onNodeWithTag("navigation-root").fetchSemanticsNode().boundsInRoot
@@ -93,7 +93,7 @@ internal class NavigationTabsUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(800.dp, 600.dp).testTag("navigation-root")) {
-                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> })
+                        TestPicTsumuScreen(state = state, onChooseImage = { _, _ -> })
                     }
                 }
                 val root = onNodeWithTag("navigation-root").fetchSemanticsNode().boundsInRoot
@@ -111,7 +111,7 @@ internal class NavigationTabsUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(160.dp, 600.dp).testTag("navigation-root")) {
-                        TestPicTsumuApp(state = state)
+                        TestPicTsumuScreen(state = state)
                     }
                 }
                 val strip = onNodeWithTag("navigation-tabs")
@@ -120,10 +120,10 @@ internal class NavigationTabsUiTest : FreeSpec({
                 val table = onNodeWithContentDescription(getString(Res.string.table))
                 val advanced = onNodeWithContentDescription(getString(Res.string.developer))
                 table.assertIsDisplayed().assertIsSelected()
-                runOnIdle { state.select(Screen.Developer) }
+                runOnIdle { state.select(Screen.Advanced) }
                 advanced.assertIsDisplayed().assertIsSelected()
                 advanced.performClick()
-                runOnIdle { state.snapshot.value.screen shouldBe Screen.Developer }
+                runOnIdle { state.snapshot.value.screen shouldBe Screen.Advanced }
                 runOnIdle { state.select(Screen.Table) }
                 table.assertIsDisplayed().assertIsSelected()
             }

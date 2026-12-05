@@ -81,6 +81,8 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 
 表ツールバーのモード別背景・初期化操作は `./gradlew :common:desktopTest --tests "*TableToolbarUiTest"` で検証する。
 
+共通コントローラーの表処理オブジェクトの遅延生成・親の同一性は `./gradlew :common:desktopTest --tests "*PicTsumuControllerTest"` で確認する。
+
 単一画像の結合先移動、複数セルの目的地からの拡張移動・交換は `./gradlew :common:desktopTest --tests "*TableMovementTest" --tests "*TableImageSwapTest" --tests "*TableImageSwapUiTest" --tests "*TableMoveDestinationUiTest" :appJvm:test --tests "*DesktopProjectRepositoryTest"` で検証する。
 
 表の矩形選択とPan/Rect切替は `./gradlew :common:desktopTest --tests "*TableRectangleSelectionUiTest" --tests "*PicTsumuUiStateTest" --tests "*TableCenteringUiTest" --tests "*MergedTableCellUiTest" --tests "*TableMoveDestinationUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
@@ -161,6 +163,8 @@ CLI の DI と送信設定は `./gradlew :cliJvm:test --tests '*CliModuleTest'` 
 PostHog EU への合成イベント・例外の確認は明示的な指定時のみ行う。Desktop は `PICTSUMU_POSTHOG_PROBE=<識別子> ./gradlew :appJvm:test --tests '*DesktopTelemetryLiveTest'`、Android は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.TelemetryLiveProbeTest -Pandroid.testInstrumentationRunnerArguments.pictsumuPosthogProbe=<識別子>` を使う。実プロジェクトに試験データが記録される。
 
 
+コントローラーのリファクタリング中に本体とテストコードのコンパイルだけを検証する場合は `./gradlew :appJvm:compileKotlin :appAndroid:compileDebugKotlin :common:compileTestKotlinDesktop :appJvm:compileTestKotlin :appAndroid:compileDebugAndroidTestKotlin :appAndroid:compileDebugUnitTestKotlin --offline --console=plain` を使用する。
+
 アーカイブ設定の変更は `./gradlew :common:desktopTest :appJvm:test :cliJvm:test :appAndroid:compileDebugAndroidTestKotlin checkKotlinDeclarationOrder` で検証できる。Android 端末またはエミュレーター接続時は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.AndroidArchiveRestoreTest` で復元を確認できる。
 
 ## OSS 情報の生成
@@ -237,6 +241,14 @@ cargo test --manifest-path renderer/Cargo.toml --workspace
 cargo clippy --manifest-path renderer/Cargo.toml --workspace --all-targets -- -D warnings
 cargo fmt --manifest-path renderer/Cargo.toml --all -- --check
 ```
+
+### Kotlin の全ホスト単体テストと静的解析
+
+```sh
+./gradlew :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest checkKotlinDeclarationOrder detekt --continue
+```
+
+Linux のディスプレイを利用できない環境では、上記のコマンドを `xvfb-run -a -s '-screen 0 1920x1080x24'` 経由で実行する。依存取得済みなら `--offline` も指定できる。Android 実機テストはこのコマンドでは実行しない。
 
 ### Kotlin 静的解析（Detekt 1.x）
 

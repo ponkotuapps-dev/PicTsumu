@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
@@ -109,7 +110,10 @@ internal class InterruptedImportRecoveryTest : FreeSpec({
                 val deadline = SystemClock.uptimeMillis() + 15_000
                 var failed = false
                 while (!failed && SystemClock.uptimeMillis() < deadline) {
-                    scenario.onActivity { failed = it.loadFailed }
+                    scenario.onActivity {
+                        failed = (it.viewModel.picTsumuController.operationController as AndroidOperationController)
+                            .presentation.loadStatus.value == LoadStatus.FAILED
+                    }
                     if (!failed) SystemClock.sleep(20)
                 }
                 check(failed) { "invalid project did not fail" }

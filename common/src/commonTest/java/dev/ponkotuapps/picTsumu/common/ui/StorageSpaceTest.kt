@@ -35,12 +35,11 @@ internal class StorageSpaceTest : FreeSpec() {
             canSaveWithDestinationSpace(true, null) shouldBe false
         }
         "プレビューが未完了または失敗した場合は保存しない" {
-            canSaveWithPreview(true, false, false, null, true) shouldBe false
-            canSaveWithPreview(true, true, true, null, true) shouldBe false
-            canSaveWithPreview(true, true, false, "failed", true) shouldBe false
-            canSaveWithPreview(true, true, false, null, false) shouldBe false
-            canSaveWithPreview(true, true, false, null, true) shouldBe true
-            canSaveWithPreview(false, false, false, null, false) shouldBe true
+            canSaveWithPreview(false, false, null, true) shouldBe false
+            canSaveWithPreview(true, true, null, true) shouldBe false
+            canSaveWithPreview(true, false, "failed", true) shouldBe false
+            canSaveWithPreview(true, false, null, false) shouldBe false
+            canSaveWithPreview(true, false, null, true) shouldBe true
         }
     }
 }

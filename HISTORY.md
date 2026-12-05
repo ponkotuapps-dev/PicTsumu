@@ -3624,3 +3624,177 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 ## 2026-12-06 静的検査・責務分離のコミット前確認
 
 - `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-precommit.log）を再実行し、型解決付き Detekt 指摘0件、Kotlin 宣言順419ファイル合格を確認。ここまでのワークツリーをまとめてコミットする。今回の検査ではテストの再実行・実機・デプロイは行わない。
+
+## 2026-12-06 MainViewModel の Activity 弱参照
+
+- MainViewModel.activity を MutableStateFlow<WeakReference<MainActivity>?>(null) として追加。onCreate から loadOrRestore(this, savedInstanceState) で再生成のたびに登録し、onDestroy では同一 Activity のみ解除し、onCleared でも参照を解除する。既存の画面コールバック構築とプロセス共有操作キューは変更しない。PLAN 更新。
+- Activity 再生成・古い Activity の解除・最終終了での参照解除の実機回帰試験を追加。型解決付き Detekt、Kotlin 宣言順検査、Android JVM テスト、Android実機試験コードのコンパイルに成功（/tmp/pictsumu-activity-weak-reference.log）。実機試験・コミットなし。
+
+## 2026-12-06 Android の画面コールバックを ViewModel 所有へ移行
+
+- AndroidScreenCallbacks を MainViewModel が所有し、表・保存・設定・特殊・ダイアログ・中断操作、保存済み画像の外部起動を ViewModel 側に移した。MainActivityContent は ViewModel から直接コールバックを取得する。画像閲覧権限は ViewModel 側の StateFlow で管理。OS 操作の開始時だけ現在の Activity の弱参照を解決し、Launcher を使う同期処理以外には強参照を渡さない。
+- MainActivity は ViewModel の取得、ActivityResultLauncher の登録と結果通知、ライフサイクルと Compose ホスト接続に限定。初回 Intent と ZIP 選択結果の処理、終了時の権限要求回収は ViewModel に移動。再生成時のコールバック所有者の同一性も実機試験で検査する。PLAN 更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-viewmodel-callbacks-final.log）で Detekt 0件、宣言順420ファイル合格、Android JVM43件合格、実機試験コードのコンパイル成功。実機・コミットなし。
+
+## 2026-12-06 PicTsumuScreen へのリネーム
+
+- 共通画面の Composable とファイルを PicTsumuApp から PicTsumuScreen に改名。Android・Desktop の呼出し側、テスト用 TestPicTsumuScreen、関連文書を更新した。画面の挙動・引数は変更なし。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-screen-rename-verified.log）で Detekt 0件、宣言順420ファイル合格、共通Desktop288件・Androidホスト111件合格、実機試験コードのコンパイル成功。実機・コミットなし。
+
+## 2026-12-06 共通 PicTsumuController を導入
+
+- common.model に PicTsumuController を追加。MainViewModel と DesktopController がそれぞれ所有し、共通編集状態・ContentRegistry・ダイアログスコープを集約する。Android のプロセス共有状態と Desktop の既存キュー・終了処理を維持し、画面と試験は共通オブジェクトを参照する。PLAN 更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-common-controller.log）で Detekt 0件、宣言順421ファイル合格、Desktop126件・Android JVM43件合格、実機試験コードのコンパイル成功。実機・コミットなし。
+
+## 2026-12-06 PicTsumuScreen の共通 Controller 引数
+
+- PicTsumuScreen は PicTsumuController を必須引数として受け取り、uiState・ContentRegistry・dialogScope をそこから取得する。3つの個別引数と暗黙の画面内生成を除去し、Android・Desktop とテスト用ホストを更新。既存の画面状態とスコープ寿命を維持。PLAN 更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-screen-controller.log）で Detekt 0件、宣言順421ファイル合格、共通Desktop288件・Androidホスト111件合格、実機試験コードのコンパイル成功。実機・コミットなし。
+
+## 2026-12-06 TableController の遅延生成
+
+- common.model に HasPicTsumuController と TableController を追加。MainViewModel・DesktopController・TableController が共通親の参照契約を実装。PicTsumuController の createTableController ファクトリーから子を遅延生成し、TableScreen は TableController を受け取る。PicTsumuScreen の個別表コールバック引数は廃止。プラットフォーム固有の操作は既存コールバックを使用する。
+- ファクトリーの遅延生成、1回生成、親・コールバックの同一性を検査する試験を追加。初回共通Desktop試験では既存の未捕捉例外試験が PostHogCaptureApiTest に干渉したため、同期的な新規試験で不要な runTest を除去し再試験成功。型解決付き Detekt 0件、宣言順424ファイル、共通Desktop289件・Androidホスト111件・Desktop126件・Android JVM43件合格。Android実機試験コードのコンパイル成功（/tmp/pictsumu-table-controller.log、/tmp/pictsumu-table-controller-final.log）。PLAN・README 更新。実機・コミットなし。
+
+## 2026-12-06 TableController のプラットフォーム派生クラス
+
+- TableController を abstract class とし、従来の TableScreenCallbacks の画像選択・表編集・サムネイル・ドロップ対象操作を抽象関数に移行。AndroidTableController / DesktopTableController が既存の実装を引き継ぎ、createTableController が派生インスタンスを返す。共通表画面、ツールバー、ビューポート、操作管理は TableController を直接参照する。テスト専用 TestTableController に操作スタブを隔離。PLAN 更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-platform-table-controller.log）で共通Desktop289・Androidホスト111・Desktop126・Android JVM43の計569件合格、実機試験コードのコンパイル成功。最終行折返し修正後の型解決付き Detekt・宣言順検査も成功（/tmp/pictsumu-platform-table-controller-final.log）。実機・コミットなし。
+
+## 2026-12-06 AppInteractionState の不要なフラグを削除
+
+- 両プラットフォームで常に true だった canEditOutputName / previewEnabled を削除。保存タブは EditorSnapshot.canEditOutputMetadata を直接使用し、AppInteractionState を引数に取らない。非空表の現在のプレビュー生成・保存前のプレビュー完了検査は必須とし、テスト専用ホストで簡易プレビューをスタブ生成する。canChooseImage と sharedImagePending の条件は維持した。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-interaction-references.log）で Detekt 0件、宣言順426ファイル、共通Desktop289件・Androidホスト111件・Desktop126件・Android JVM43件合格、実機試験コードのコンパイル成功。実機・コミットなし。
+
+## 2026-12-06 PicTsumuController に AppPref を集約
+
+- 非Nullable の preferences を PicTsumuController が保持し、PicTsumuScreen／TableScreen／表ツールバー・操作オブジェクトへの個別の設定引数を廃止。共通画面は親から設定を参照し、表設定の表示可否を null で切り替える分岐も除去。Android・Desktop の既存設定インスタンスを渡す。所有関係の単体試験には MockK、実際の設定読書きを検証する UI 試験には PrefStoreMock を維持。PLAN 更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-controller-preferences.log）で計569件合格、実機試験コードのコンパイル成功。最終整形後の Detekt 0件、宣言順426ファイル合格（/tmp/pictsumu-controller-preferences-final.log）。実機・コミットなし。
+
+## 2026-12-06 TableScreen の引数を2つに削減
+
+- PicTsumuController に操作状態 StateFlow の遅延取得ファクトリーを追加し、PicTsumuScreen の interactionState 引数を廃止。TableScreen は TableController と WindowProgressKind? のみ受け取り、親から canChooseImage・sharedImagePending を取得し全画面進捗時の無効条件を維持する。PLAN 更新。
+- 大規模リファクタリング中はビルド確認のみとする最新指示に従い、開始済み全体検査を中断。 `./gradlew :appJvm:compileKotlin :appAndroid:compileDebugKotlin --offline --console=plain`（/tmp/pictsumu-table-screen-arguments-build.log）成功。Detekt・単体テストの完了検証は延期。
+
+## 2026-12-06 表編集の共通化
+
+- TableController に editTable の共通直列キュー・IO実行・結果反映処理と12種類の表編集具体関数を移動。派生クラスは画像選択・サムネイル・ドロップ、永続化トランザクション・操作エラー・回収警告の境界のみを実装する。OperationError.textId による Desktop のエラー文言を維持する。
+- TableEdits.kt に編集対象の整合性検査、画像設定更新、空表化、既定値復旧記録準備を集約し、既存 Repository の直接編集 API も同じ純粋変換と排他保存処理を利用する。保存後の参照回収・設定書込み復旧の順序を維持する。新しい Repository インタフェースは追加しない。PLAN 更新。
+- `./gradlew :appJvm:compileKotlin :appAndroid:compileDebugKotlin :common:compileTestKotlinDesktop :appJvm:compileTestKotlin :appAndroid:compileDebugAndroidTestKotlin --offline --console=plain`（/tmp/pictsumu-shared-table-edit-build.log）成功。大規模リファクタリング中のため Detekt・単体テストの実行・実機試験は省略。コミットなし。
+
+## 2026-12-06 表編集例外の共通報告
+
+- common.stats.OperationFailure.kt にトップレベルの reportFailure を定義し、Desktop の reportFailure と Android の recordEx を統合。TableController.reportEditFailure は具体関数とし、型と詳細を共通 EditorSnapshot に一括記録する。Desktop のダイアログは共通エラーを購読し、従来の詳細付き表示を維持。Android の従来のエラー分類表示は変更しない。エラー消去時は詳細も解除する。PLAN 更新。
+- Android・Desktop 本体、共通Desktop・Desktop・Android実機試験コードのコンパイル成功（/tmp/pictsumu-common-edit-failure-final.log）。指示どおり Detekt・単体テスト実行・実機試験は省略。コミットなし。
+
+## 2026-12-06 AndroidTableController の Activity 参照の遅延評価
+
+- AndroidTableController.activity を保持プロパティから getter に変更。生成時に MainViewModel の未初期化プロパティを読み取る可能性を除去する。
+- `./gradlew :appAndroid:compileDebugKotlin --offline --console=plain`（/tmp/pictsumu-android-table-activity-getter.log）成功。Detekt・単体テスト実行なし。
+
+## 2026-12-06 保存タブの Controller 分離
+
+- common.model に SaveController（HasPicTsumuController）を追加。PicTsumuController は createSaveController ファクトリーで遅延生成・所有する。AndroidSaveController と DesktopSaveController に保存タブ固有の操作を移し、SaveScreenCallbacks を廃止。
+- SaveScreen は SaveController、画面寸法、表示領域高さのみ受け取り、編集状態・設定・プレビュー・処理ログは親から、保存先表示条件と Desktop 保存先 StateFlow は SaveController から取得する。Desktop 保存先の監視は従来の lifecycleScope に従う。Android の権限要求は操作時に Activity 弱参照を解決し、既存の権限結果処理と出力 Controller の描画・保存処理を維持する。
+- Android・Desktop 本体、共通Desktop・Desktop・Android実機試験コードのコンパイル成功（/tmp/pictsumu-save-controller-final.log）。大規模リファクタリング中のため Detekt・単体テスト実行・実機試験は省略。コミットなし。
+
+## 2026-12-06 保存先指定方式の enum 化
+
+- SaveController の独立した二つの Boolean を廃止し、非Nullableな OutputFolderType（Desktop / Android）に置換。保存先表示、名前・容量検査も種別から分岐し、保存先が常に必要であることを反映する。
+- UI 試験の両方式同時表示を廃止し、プレビュー中の保存設定編集を両方式それぞれで検証する構成に変更。
+- Android・Desktop 本体とテストコードのコンパイル成功（/tmp/pictsumu-output-folder-type-final.log）。Detekt・単体テスト実行は省略。
+
+## 2026-12-06 保存先のアプリ設定への統合
+
+- Android 保存先を AppPref.androidOutputFolder に移行。空文字は Pictures 直下とし、Desktop の既存設定キーは維持。SaveController.outputFolder: StateFlow<String?> で双方の保存先を公開し、SaveScreen の取得時のプラットフォーム分岐を廃止。
+- ProjectTable.OutputSettings.androidRelativeFolder と EditorSnapshot.outputFolder、関連する下書き・表編集・保存処理を削除。Android は確定時に設定を更新し、保存要求時に設定値を取得する。プレビュー中の編集と保存権限要求時のスナップショットの維持、保存直前の保存先再検査は継続。
+- AndroidProjectStore の読込み時に旧 JSON の相対保存先を未設定時のみ移行する。AndroidPrefStore.updateDurably は commit の成功を確認するよう修正。移行・アーカイブ・保存先編集に関するテストコードと IDEA、PLAN、README を更新。
+- Android・Desktop 本体、共通Desktop・Desktop・Android実機・Android単体テストコードのコンパイル成功（/tmp/pictsumu-output-folder-pref-complete.log）。指示どおり Detekt・単体テスト実行・実機試験は省略。
+
+## 2026-12-06 保存先の旧データ移行処理を削除
+
+- 未リリースのため Android の旧プロジェクトから保存先を移す互換処理、専用テスト、ストアの AppPref 依存を削除。Android の未設定時は Pictures 直下とする。PLAN 更新。
+- Android・Desktop 本体およびテストコードのコンパイル成功（/tmp/pictsumu-remove-folder-migration.log）。Detekt・単体テスト実行は省略。
+
+## 2026-12-06 保存可否の条件式の整理
+
+- SaveScreen の canSave を条件ごとに false を返す when 式へ変更。検査順序・保存可否の条件は変更しない。
+- `./gradlew :common:compileKotlinDesktop :common:compileAndroidMain --offline --console=plain`（/tmp/pictsumu-can-save-when.log）成功。Detekt・単体テスト実行は省略。
+
+- SaveScreen.canSave の判定を単純な状態・null・検査結果の確認から先に行い、文字列の分割・UTF-8 変換が必要な Android 保存先形式検査を最後に変更した。判定結果は同じ。Android・Desktop 共通コードのコンパイル成功（/tmp/pictsumu-can-save-order.log）。
+
+## 2026-12-06 保存タブの処理を共通化
+
+- SaveController に出力先の StateFlow と設定更新、出力名・出力設定の更新と直列永続化、失敗報告・名前保存再試行・受付済み設定書込みの完了管理を集約する。Android の項目別書込み、Desktop の表スナップショット書込みと終了時の完了待機を維持する。設定書込みエラーには共通 OperationError.SAVE_SETTINGS を使用する。
+- プレビューの予約、設定取得、描画計画、IO dispatcher、結果反映とエラー処理を SaveController に移す。CLI/JNI 実行・一時作業領域の寿命・画像デコードのみ派生側の renderPreview 境界に残す。保存開始の条件確認と SaveJobRequest を共通化し、ファイル名・拡張子と最終描画計画の生成も共有する。Android の権限待ち・Foreground Service、Desktop の進捗・キャンセル・終了処理は維持する。
+- jvmSharedMain に JvmSaveController を追加し、入力ファイル検査、作業領域・保存先容量検査手順、Desktop 保存先の正規化とファイル名重複検査を共通化する。Android の StatFs/MediaStore に対応する実パス・容量取得、Desktop のフォルダピッカーはプラットフォーム境界に残す。
+- 呼出し側とテストコード、PLAN を更新。Android・Desktop 本体および共通Desktop・Desktop・Android単体・Android実機テストコードのコンパイル成功（/tmp/pictsumu-shared-save-complete.log）。指示どおり Detekt、単体テスト実行、実機試験は省略。
+
+## 2026-12-06 設定タブの Controller 分離と共通化
+
+- PicTsumuController に SettingsController の遅延生成ファクトリーを追加。SettingsScreenCallbacks を廃止し、SettingsScreen は SettingsController と WindowProgressKind? のみ受け取る。設定、一時作業データ量、操作可否は親の状態を参照する。
+- SettingsController に一時作業の測定・削除の直列キュー、IO 実行、結果反映、例外計測を集約。Android の保存・取込みとの排他と警告回収、Desktop の入力リース・回収延期警告は維持する。JvmSettingsController に OSS カタログの一覧・ストリーム読込みを共有し、Android raw リソース／Desktop classloader の差を取得関数に分離する。回収失敗集約も JVM 共通の runCleanupActions に統合。
+- 失敗履歴の多重表示防止と表示状態を SettingsController に移し、PicTsumuScreen のコールバック・FailureDatabase 引数を削除。Android の画像アクセス権の状態・要求・設定画面起動を AndroidSettingsController、外観設定を DesktopSettingsController に移管。
+- 呼出し側・テストコード・PLAN 更新。Android・Desktop 本体および共通Desktop・Desktop・Android単体・Android実機テストコードのコンパイル成功（/tmp/pictsumu-settings-controller-final.log）。指示どおり Detekt・単体テスト実行・実機試験は省略。
+
+## 2026-12-06 設定タブのダイアログ開始制御を Controller に移管
+
+- SettingsScreen の dialogRegistry・dialogScope を廃止し、OSS 情報と一時作業削除確認を SettingsController に委譲する。プレビュー画素数上限編集も同様に移し、共通数値設定行の表示関数を抽出。ダイアログ文言は開始時に解決し、確定可否は最新の編集状態を参照する。
+- 単独の設定画面テストでも親 Controller の ContentRegistry を表示する構成に変更。PLAN 更新。
+- Android・Desktop 本体およびテストコードのコンパイル成功（/tmp/pictsumu-settings-dialog-controller-final.log）。Detekt・単体テスト実行は省略。
+
+## 2026-12-06 特殊タブの Controller 分離とアーカイブ処理共通化
+
+- PicTsumuController に AdvancedController の遅延生成ファクトリーを追加し、AdvancedScreenCallbacks を廃止。AdvancedScreen は AdvancedController と WindowProgressKind? のみを受け取る。
+- AdvancedController にアーカイブの排他予約、検証・復元と出力の直列キュー、表スナップショット、エラー報告、復元失敗時の再読込み、一時領域の所有権と確認ダイアログ待機を集約。PicTsumuScreen は保留状態を監視して Controller に委譲するだけとし、AppDialogCallbacks のアーカイブ3項目を廃止。
+- JvmAdvancedController に一時ディレクトリ生成・回収を共有。旧 AndroidArchiveController／DesktopArchiveController を対応する AdvancedController 派生クラスに置換し、URI コピーの上限、MediaStore の公開、Desktop のピッカー・排他回収と終了順序を維持。アーカイブ名生成も OutputName.archiveCandidate に共通化。
+- 呼出し側・テストコード・PLAN 更新。Android・Desktop 本体および共通Desktop・Desktop・Android単体・Android実機テストコードのコンパイル成功（/tmp/pictsumu-advanced-controller-final.log）。指示どおり Detekt・単体テスト実行・実機試験は省略。
+
+## 2026-12-06 タブ Controller の DispatcherProvider 所有統一
+
+- PicTsumuController に DispatcherProvider を所有させ、Table／Save／Settings／Advanced Controller と各派生・JVM 共有クラスの重複コンストラクタ引数を削除。各操作は親の dispatchers を参照する。テスト側も親の生成時に testDispatchers を渡す。PLAN 更新。
+- Android・Desktop 本体およびテストコードのコンパイル成功（/tmp/pictsumu-controller-dispatchers.log）。Detekt・単体テスト実行は省略。
+
+## 2026-12-06 DialogController へのダイアログ操作集約
+
+- PicTsumuController に DialogController の遅延生成ファクトリーを追加し、AppDialogCallbacks を廃止。AndroidDialogController／DesktopDialogController がダイアログ状態と保存済み画像表示の StateFlow を提供する。PicTsumuScreen の dialogCallbacks、dialogState、savedImage 引数を削除し、進捗中でない場合の表示を DialogController.ComposeDialogs に委譲する。
+- 失敗履歴への遷移、共通エラーの優先順位と消去処理を共通化。Android の権限拒否・通知要求の処理、Desktop のスナックバー・保存済み画像操作は維持。Android の画像閲覧・共有も DialogController に移し、Activity 弱参照を操作時に解決する。LocalPublishedImageLauncher は廃止。
+- AndroidDialogPresentation に派生 StateFlow を分離し、Desktop の状態組み立ても担当 Controller に移す。テストコードの接続と PLAN を更新。
+- Android・Desktop 本体および共通Desktop・Desktop・Android単体・Android実機テストコードのコンパイル成功（/tmp/pictsumu-dialog-controller-final.log）。指示どおり Detekt・単体テスト実行・実機試験は省略。
+
+## 2026-12-06 OperationController への処理状態・中止操作集約
+
+- PicTsumuController に OperationController の遅延生成ファクトリーを追加。AppOperationCallbacks、PicTsumuScreen の operationCallbacks と imageImport 引数、独立した createInteractionState を廃止。操作可否と画像取込み進捗は OperationController が提供し、親の interactionState は同じ StateFlow を参照する。
+- 共通のウィンドウ進捗種別・優先順位と Android の戻る操作抑止を同じ StateFlow から提供し、進捗レイヤー描画も OperationController に移す。Android／Desktop の共有画像取消・保存中止・取込み中止は既存ジョブへ接続する。
+- AndroidPresentationState を AndroidOperationController が所有し、残っていた AndroidScreenCallbacks の保存権限結果処理を AndroidSaveController に移して同クラスを廃止する。Desktop の操作可否組み立ても DesktopOperationController に移す。テストコードと PLAN 更新。
+- Android・Desktop 本体および共通Desktop・Desktop・Android単体・Android実機テストコードのコンパイル成功（/tmp/pictsumu-operation-controller-final2.log）。指示どおり Detekt・単体テスト実行・実機試験は省略。
+
+## 2026-12-06 Controller リファクタリング後の全単体テスト・静的解析
+
+- Desktop の失敗記録・競合試験を共通の OperationFailure ログタグに合わせ、Android 実機試験の表示状態参照を AndroidOperationController に移行した。未捕捉例外ハンドラーの試験では CoroutineExceptionHandler で試験対象のスレッド例外ハンドラーへ明示的に委譲し、kotlinx-coroutines-test の全体例外収集に意図的な例外が混入する問題を解消した。
+- Detekt の書式、名前のシャドーイング、冗長な suspend、return 数、プラットフォーム型の明示を修正した。Activity 弱参照の取得は型を明示し、null 判定を分離して型解決時の到達不能コード誤検出を解消した。ルール設定や baseline による指摘の除外は追加していない。
+- `xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest checkKotlinDeclarationOrder detekt --offline --continue --console=plain` が成功。共通 Desktop 290件、共通 Android ホスト110件、appJvm 126件、cliJvm 7件、appAndroid 43件、合計576件で失敗・エラー・スキップ0件。全体 Detekt 15レポートの統合指摘0件、Kotlin 宣言順検査も成功。Android 実機テストはコンパイルおよび型解決のみで、実機実行はしていない。README に再実行手順を追記した。
+
+## 2026-12-06 DesktopController のコンストラクター引数整理
+
+- 初期化・子 Controller への依存供給にのみ使う preferences、failures、openImage、copyImage、copyImagePath を通常のコンストラクター引数とし、不要なプロパティ宣言を削除した。メンバー関数で使う root と dispatchers は維持した。
+
+## 2026-12-06 Desktop の画像出力・取込み Controller の統合
+
+- DesktopOutputController の保存・プレビュー・中止・保存結果管理を DesktopSaveController へ、DesktopImageImportController の画像取込み・ドロップ確認・中止・進捗管理を DesktopTableController へ統合し、旧２クラスを廃止した。双方とも PicTsumuController の遅延生成ファクトリーを通じて所有する。
+- DesktopDialogController／DesktopOperationController、ファイルピッカー、終了処理は担当 Controller を親から参照する。既存の操作キュー、レンダラー、コルーチンスコープ、終了時回収順序を維持し、テストの参照先も変更した。PLAN を更新。
+- `xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew :appJvm:test checkKotlinDeclarationOrder detekt --offline --continue --console=plain` 成功。Desktop 単体テスト126件全合格、型解決付き全体 Detekt 指摘0件、Kotlin 宣言順検査合格。他ターゲットの単体テスト・実機試験は今回未実行。
+
+## 2026-12-06 プロジェクトリポジトリと永続化・取込みの JVM 共通化
+
+- common.repository.JvmProjectRepository に表の読込み・保存、編集と参照回収のトランザクション、出力設定更新、既定値復旧、単一画像の確定、アーカイブ復元を集約。各 OS のリポジトリはファイル回収・サムネイル生成・中止境界を担当し、Desktop の入力リースと複数ドロップの部分確定を維持した。
+- ProjectDocument に文書形式、UTF-8、サイズ上限、バージョン・表内容検証を集約。AndroidProjectStore は AtomicFile と旧 sourceId 変換、DesktopProjectStore は原子的なファイル置換を担当する。ManagedImageFiles に逐次コピー・上限・管理名予約・中断回復候補の判定を集約した。通常取込みとアーカイブ復元でサムネイル生成・ステージングを再利用する。
+- Desktop の出力名／出力設定の永続化も最新の確定表に対する部分更新に統一した。保存の際にコミット開始済みの管理コピーを誤って削除しないことと、回復時に参照を失わないことを維持する。PLAN を更新。
+- 共通文書の往復・不正入力拒否、保存名の部分更新、中断回収判定、コピーサイズ上限の共通試験4件を追加。`xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest checkKotlinDeclarationOrder detekt --offline --continue --console=plain` 成功。合計580件（294＋110＋126＋7＋43）のホスト単体テストが全合格、型解決付き全体 Detekt 指摘0件、Kotlin 宣言順検査合格。Android 実機試験コードはコンパイル済み、端末では未実行。
+
+
+## 2026-12-06 Controller・Repository リファクタリングの確定
+
+- 共通 UI を PicTsumuScreen と PicTsumuController の契約に整理し、6種類の担当 Controller に操作・状態・ダイアログを集約した。DesktopController から出力・画像取込みの独立 Controller を廃止し、Android と Desktop の永続化・編集・取込みの重複を JVM 共通リポジトリに集約した。
+- 本プロジェクトの Repository はデータソースの切替抽象化ではなく、永続化された表と管理画像・サムネイルの参照整合性を保つトランザクション境界とする。Controller は操作の調停、ProjectTable とその拡張は表編集規則、Store は OS 固有のアトミックな読書きを担当する。
+- 直近の全ホスト単体テスト580件・型解決付き Detekt 指摘0件・宣言順検査合格を確認済みの状態としてまとめる。実機試験の実行は別途必要。

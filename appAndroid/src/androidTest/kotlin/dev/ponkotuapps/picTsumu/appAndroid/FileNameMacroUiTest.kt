@@ -22,8 +22,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.Screen
+import dev.ponkotuapps.picTsumu.common.util.koin
 import org.junit.Rule
 import java.io.File
 import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
@@ -38,6 +40,8 @@ internal class FileNameMacroUiTest : PlatformFreeSpec() {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val project = File(context.cacheDir, "name-macro-${System.nanoTime()}").apply { check(mkdir()) }
             MainActivity.projectDirectoryOverride = project
+            val folderPref = koin.get<AppPref>().androidOutputFolder
+            val previousFolder = folderPref.value
             try {
                 val store = AndroidProjectStore(File(project, "project.json"))
                 store.save(
@@ -145,7 +149,7 @@ internal class FileNameMacroUiTest : PlatformFreeSpec() {
                         )
                     )
                     compose.onNode(ok).performClick()
-                    compose.waitUntil(15_000) { store.load()?.output?.androidRelativeFolder == "Trips/2026" }
+                    compose.waitUntil(15_000) { folderPref.value == "Trips/2026" }
                     scenario.recreate()
                     compose.waitUntil(15_000) {
                         var restored = false
@@ -154,6 +158,7 @@ internal class FileNameMacroUiTest : PlatformFreeSpec() {
                     }
                 }
             } finally {
+                folderPref.set(previousFolder)
                 MainActivity.projectDirectoryOverride = null
                 project.deleteRecursively()
             }

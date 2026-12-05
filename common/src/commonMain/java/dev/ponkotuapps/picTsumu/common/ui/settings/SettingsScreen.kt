@@ -9,8 +9,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.Placeholder
@@ -19,7 +19,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.ponkotuapps.picTsumu.common.AppVersion
-import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.model.SettingsController
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.failure_history
@@ -38,15 +38,9 @@ import dev.ponkotuapps.picTsumu.common.resources.settings_ui
 import dev.ponkotuapps.picTsumu.common.resources.settings_usage_statistics
 import dev.ponkotuapps.picTsumu.common.resources.settings_version
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_clear
-import dev.ponkotuapps.picTsumu.common.resources.temporary_work_confirm
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_description
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_size
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_size_checking
-import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
-import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogConfirm
-import dev.ponkotuapps.picTsumu.common.ui.dialog.showOssInfo
-import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
-import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import dev.ponkotuapps.picTsumu.common.ui.formatStorageSpace
 import dev.ponkotuapps.picTsumu.common.ui.icon.RefreshIcon
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
@@ -55,44 +49,52 @@ import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceInfo
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceTab
-import kotlinx.coroutines.launch
+import dev.ponkotuapps.picTsumu.common.ui.progress.WindowProgressKind
 import me.zhanghai.compose.preference.SwitchPreference
 import org.jetbrains.compose.resources.stringResource
 
+val AppTheme.toTextId
+    get() = when (this) {
+        AppTheme.System -> Res.string.pref_system
+        AppTheme.Light -> Res.string.pref_theme_light
+        AppTheme.Dark -> Res.string.pref_theme_dark
+        AppTheme.Chic -> Res.string.pref_theme_chic
+        AppTheme.LightChic -> Res.string.pref_theme_light_chic
+    }
+
 @Composable
 internal fun SettingsScreen(
-    preferences: AppPref,
-    enabled: Boolean,
-    onFailureHistory: () -> Unit,
-    temporaryWorkBytes: Long?,
-    callbacks: SettingsScreenCallbacks,
+    settingsController: SettingsController,
+    windowProgressKind: WindowProgressKind?,
 ) {
-    val registry = dialogRegistry(editingEnabled = enabled)
-    val dialogScope = dialogScope()
-    val refreshTemporaryWork by rememberUpdatedState(callbacks.onRefreshTemporaryWork)
-    LaunchedEffect(Unit) { refreshTemporaryWork() }
+    val parent = settingsController.picTsumuController
+    val preferences = parent.preferences
+    val snapshot = parent.uiState.snapshot.collectAsState().value
+    val temporaryWorkBytes = snapshot.temporaryWorkBytes
+    val enabled = !snapshot.isBusy && windowProgressKind == null
+    LaunchedEffect(settingsController) {
+        settingsController.inspectTemporaryWork(clear = false)
+    }
     PreferenceTab("settings-scroll", "settings-content") {
         PreferenceHeading(stringResource(Res.string.settings_about)) {
-            PreferenceInfo(title = stringResource(Res.string.settings_version, AppVersion.versionName))
+            PreferenceInfo(
+                stringResource(
+                    Res.string.settings_version,
+                    AppVersion.versionName
+                )
+            )
             PreferenceAction(
                 title = stringResource(Res.string.oss_title),
-                onClick = { dialogScope.launch { registry.showOssInfo(callbacks.loadOssInfo) } },
+                onClick = settingsController::onShowOssInfo,
             )
         }
+
         PreferenceHeading(stringResource(Res.string.settings_ui)) {
-            callbacks.appearanceSettings(enabled)
+            settingsController.AppearanceSettings(enabled)
             val theme by preferences.theme.state()
-            val themeLabels = AppTheme.entries.associateWith { option ->
-                stringResource(
-                    when (option) {
-                        AppTheme.System -> Res.string.pref_system
-                        AppTheme.Light -> Res.string.pref_theme_light
-                        AppTheme.Dark -> Res.string.pref_theme_dark
-                        AppTheme.Chic -> Res.string.pref_theme_chic
-                        AppTheme.LightChic -> Res.string.pref_theme_light_chic
-                    },
-                )
-            }
+            val themeLabels = AppTheme.entries
+                .associateWith { option -> stringResource(option.toTextId) }
+
             PreferenceSpinner(
                 value = theme,
                 onValueChange = preferences.theme::set,
@@ -103,7 +105,7 @@ internal fun SettingsScreen(
             )
         }
         PreferenceHeading(stringResource(Res.string.settings_performance)) {
-            PreviewPixelLimitPreference(preferences.previewMaxPixels, enabled)
+            PreviewPixelLimitPreference(settingsController, enabled)
         }
         PreferenceHeading(stringResource(Res.string.settings_maintenance)) {
             PreferenceButton(
@@ -112,7 +114,7 @@ internal fun SettingsScreen(
                     else -> stringResource(Res.string.temporary_work_size, formatStorageSpace(temporaryWorkBytes))
                 },
                 subtitle = stringResource(Res.string.temporary_work_description),
-                onClick = callbacks.onRefreshTemporaryWork,
+                onClick = { settingsController.inspectTemporaryWork(clear = false) },
                 enabled = enabled,
                 subtitleRenderer = { text ->
                     Text(
@@ -136,28 +138,15 @@ internal fun SettingsScreen(
             )
             PreferenceAction(
                 title = stringResource(Res.string.temporary_work_clear),
-                onClick = {
-                    dialogScope.launch {
-                        if (registry.dialogConfirm(
-                                Res.string.temporary_work_confirm,
-                                confirmId = Res.string.temporary_work_clear,
-                                confirmEnabled = {
-                                    enabled && LocalDialogEditingEnabled.current
-                                },
-                            )
-                        ) {
-                            callbacks.onClearTemporaryWork()
-                        }
-                    }
-                },
                 enabled = (enabled && temporaryWorkBytes != null && temporaryWorkBytes > 0),
+                onClick = settingsController::onConfirmClearTemporaryWork,
             )
-            callbacks.platformSettings(enabled)
+            settingsController.PlatformSettings(enabled)
         }
         PreferenceHeading(stringResource(Res.string.settings_usage_statistics)) {
             PreferenceAction(
                 title = stringResource(Res.string.failure_history),
-                onClick = onFailureHistory,
+                onClick = settingsController::onFailureHistory,
                 enabled = enabled,
             )
             val sendStatistics by preferences.sendUsageStatistics.state()

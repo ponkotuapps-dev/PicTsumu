@@ -70,7 +70,7 @@ internal class TableMoveDestinationUiTest : FreeSpec({
             try {
                 runComposeUiTest {
                     setContent {
-                        TestPicTsumuApp(
+                        TestPicTsumuScreen(
                             state = state,
                             onChooseImage = { _, _ -> },
                             onMoveCells = { points, destination, snapshot ->
@@ -112,7 +112,7 @@ internal class TableMoveDestinationUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(
+                    TestPicTsumuScreen(
                         state = state,
                         preferences = AppPref(PrefStoreMock()).also { it.theme.set(AppTheme.Light) },
                         onChooseImage = { _, _ -> },
@@ -147,7 +147,7 @@ internal class TableMoveDestinationUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, onMoveCells = { points, target, expected ->
+                    TestPicTsumuScreen(state = state, onMoveCells = { points, target, expected ->
                         state.replaceTable(expected.prepareMove(points, target).apply())
                     })
                 }

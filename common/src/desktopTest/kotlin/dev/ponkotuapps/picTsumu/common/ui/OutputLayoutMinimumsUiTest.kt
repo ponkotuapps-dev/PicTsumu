@@ -101,7 +101,7 @@ internal class OutputLayoutMinimumsUiTest : FreeSpec({
             state.select(Screen.Settings)
             runSkikoComposeUiTest(size = Size(640f, 640f)) {
                 setContent {
-                    TestPicTsumuApp(
+                    TestPicTsumuScreen(
                         state = state,
                         preferences = pref,
                         onOutputSettingsChange = state::updateOutputSettings,

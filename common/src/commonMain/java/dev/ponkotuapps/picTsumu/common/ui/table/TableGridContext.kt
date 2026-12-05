@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.TableController
 import dev.ponkotuapps.picTsumu.common.ui.EditorSnapshot
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColors
@@ -16,7 +17,7 @@ internal class TableGridContext(
     val state: PicTsumuUiState,
     private val editorState: State<EditorSnapshot>,
     val actions: TableActions,
-    val callbacks: TableScreenCallbacks,
+    val tableController: TableController,
     val canChooseImage: Boolean,
     val sharedImagePending: Boolean,
     val rectangleActive: Boolean,

@@ -134,7 +134,7 @@ internal class PreviewTransparencyUiTest : FreeSpec({
                 var beforeJpeg: androidx.compose.ui.graphics.ImageBitmap? = null
                 scenario.onActivity {
                     beforeJpeg = it.viewModel.uiState.previewImage
-                    it.viewModel.outputController.editOutputSettings(
+                    it.viewModel.picTsumuController.saveController.onOutputSettingsChange(
                         it.loadedUiState!!.table.output.copy(format = ProjectTable.OutputFormat.JPEG)
                     )
                 }
@@ -148,7 +148,7 @@ internal class PreviewTransparencyUiTest : FreeSpec({
                     refreshed && previewPixel()?.let { Color.alpha(it) == 0 } == true
                 }
                 scenario.onActivity {
-                    it.viewModel.outputController.editOutputSettings(
+                    it.viewModel.picTsumuController.saveController.onOutputSettingsChange(
                         it.loadedUiState!!.table.output.copy(backgroundArgb = 0xffff0000L),
                     )
                 }

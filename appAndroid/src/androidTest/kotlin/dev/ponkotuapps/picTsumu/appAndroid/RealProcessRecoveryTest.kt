@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.util.koin
@@ -50,7 +51,6 @@ internal class RealProcessRecoveryTest : FreeSpec({
             emptyList(),
             ProjectTable.OutputSettings(
                 nameTemplate = name,
-                androidRelativeFolder = "PicTsumuTest",
                 sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 32768)
             )
         )
@@ -62,6 +62,9 @@ internal class RealProcessRecoveryTest : FreeSpec({
             )
         }
         MainActivity.projectDirectoryOverride = root
+        val folderPref = koin.get<AppPref>().androidOutputFolder
+        val previousFolder = folderPref.value
+        folderPref.set("PicTsumuTest")
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val deadline = SystemClock.uptimeMillis() + 30_000
@@ -109,6 +112,7 @@ internal class RealProcessRecoveryTest : FreeSpec({
                 )
             }
             AndroidSaveJob.dismiss()
+            folderPref.set(previousFolder)
             MainActivity.projectDirectoryOverride = null
         }
     }

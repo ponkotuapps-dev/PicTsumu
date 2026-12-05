@@ -1,6 +1,12 @@
 package dev.ponkotuapps.picTsumu.appJvm
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import dev.ponkotuapps.picTsumu.common.model.PicTsumuController
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.TableController
 import dev.ponkotuapps.picTsumu.common.model.TableDropPlacement
 import dev.ponkotuapps.picTsumu.common.model.prepareDropPlacement
 import dev.ponkotuapps.picTsumu.common.resources.Res
@@ -12,8 +18,8 @@ import dev.ponkotuapps.picTsumu.common.resources.drop_transfer_failed
 import dev.ponkotuapps.picTsumu.common.resources.drop_unmerge_confirm
 import dev.ponkotuapps.picTsumu.common.resources.image_load_failed
 import dev.ponkotuapps.picTsumu.common.resources.message_with_detail
+import dev.ponkotuapps.picTsumu.common.stats.reportFailure
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
-import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import dev.ponkotuapps.picTsumu.common.ui.ImageImportProgress
 import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
@@ -21,7 +27,6 @@ import dev.ponkotuapps.picTsumu.common.ui.QueueItemType
 import dev.ponkotuapps.picTsumu.common.ui.dialog.askDropColumns
 import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogConfirm
 import dev.ponkotuapps.picTsumu.common.ui.replaceTableWhileBusy
-import dev.ponkotuapps.picTsumu.common.util.DispatcherProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,18 +64,19 @@ private data class ImportCallbacks(
     val onFileStarted: () -> Unit,
 )
 
-/** 画像取込み・ドロップ確認・中断・進捗を管理する。 */
-internal class DesktopImageImportController(
-    private val uiState: PicTsumuUiState,
+/** Desktop の画像選択・ドロップ・表編集・取込みジョブ。 */
+internal class DesktopTableController(
+    picTsumuController: PicTsumuController,
+    private val owner: DesktopController,
     private val repository: DesktopProjectRepository,
-    private val dispatchers: DispatcherProvider,
     private val lifecycleScope: CoroutineScope,
-    private val dialogScope: CoroutineScope,
-    private val contentRegistry: ContentRegistry,
     private val isClosing: () -> Boolean,
-    private val onImportStarted: () -> Unit,
     private val onError: (String) -> Unit,
-) {
+) : TableController(picTsumuController) {
+    private val uiState get() = picTsumuController.uiState
+    private val dispatchers get() = picTsumuController.dispatchers
+    private val dialogScope get() = picTsumuController.dialogScope
+    private val contentRegistry get() = picTsumuController.contentRegistry
     private val editor: PicTsumuUiState? get() = uiState.takeIf { it.loadStatus == LoadStatus.READY }
     private var importControl: DesktopImportControl? = null
     private val mutablePendingDrop = MutableStateFlow<PendingDesktopDrop?>(null)
@@ -124,6 +130,35 @@ internal class DesktopImageImportController(
                 cancelEnabled = importCopiedBytes != null && !importCancelling,
             ),
         )
+    }
+
+    override fun onChooseImage(x: Int, y: Int) {
+        owner.filePicker.chooseImage(x, y)
+    }
+
+    override fun onLoadThumbnail(imageFile: String): ImageBitmap? = loadThumbnail(imageFile)
+
+    @Composable
+    override fun onImageDropTarget(x: Int, y: Int, color: Color): Modifier =
+        rememberImageDropTarget(
+            x,
+            y,
+            color,
+            ::requestDrop,
+            ::rejectDrop,
+        )
+
+    override fun editStoredTable(
+        cleanup: Boolean,
+        saveUnchanged: Boolean,
+        transform: ProjectTable.() -> ProjectTable,
+    ): ProjectTable = repository.editStoredTable(cleanup, saveUnchanged, transform)
+
+    override suspend fun reportCleanupWarnings(succeeded: Boolean) {
+        if (!succeeded) return
+        withContext(
+            picTsumuController.dispatchers.io
+        ) { repository.takeCleanupWarning() }?.let(owner::publishTableError)
     }
 
     fun cancel() {
@@ -240,7 +275,7 @@ internal class DesktopImageImportController(
     private fun startImport(operation: (DesktopImportControl, ImportCallbacks) -> ProjectTable) {
         val state = editor ?: return
         if (state.isBusy) return
-        onImportStarted()
+        (picTsumuController.saveController as DesktopSaveController).clearSnapshot()
         val control = DesktopImportControl()
         importControl = control
         importCopiedBytes = 0L

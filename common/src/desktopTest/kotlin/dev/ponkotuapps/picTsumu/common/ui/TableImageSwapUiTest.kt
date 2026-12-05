@@ -61,10 +61,13 @@ internal class TableImageSwapUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onMoveCells = { points, target,
-                                                                                                expected ->
-                        result = expected.prepareMove(points, target).apply()
-                    })
+                    TestPicTsumuScreen(
+                        state = state,
+                        onChooseImage = { _, _ -> },
+                        onMoveCells = { points, target, expected ->
+                            result = expected.prepareMove(points, target).apply()
+                        },
+                    )
                 }
                 val source = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "1"))
                 val move = getString(Res.string.move)
@@ -100,7 +103,7 @@ internal class TableImageSwapUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, onMoveCells = { points, target, expected ->
+                    TestPicTsumuScreen(state = state, onMoveCells = { points, target, expected ->
                         state.replaceTable(expected.prepareMove(points, target).apply())
                     }, onChooseImage = { _, _ -> })
                 }
@@ -136,11 +139,14 @@ internal class TableImageSwapUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { first, second,
-                                                                                                 expected ->
-                        state.replaceTable(expected.prepareSwap(first, second).apply())
-                        swaps++
-                    })
+                    TestPicTsumuScreen(
+                        state = state,
+                        onChooseImage = { _, _ -> },
+                        onSwapImages = { first, second, expected ->
+                            state.replaceTable(expected.prepareSwap(first, second).apply())
+                            swaps++
+                        },
+                    )
                 }
                 val source = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "1"))
                 val exchange = getString(Res.string.swap)
@@ -179,11 +185,14 @@ internal class TableImageSwapUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(800.dp, 500.dp)) {
-                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { selected, target,
-                                                                                                     expected ->
-                            state.replaceTable(expected.prepareSwap(selected, target).apply())
-                            swaps++
-                        })
+                        TestPicTsumuScreen(
+                            state = state,
+                            onChooseImage = { _, _ -> },
+                            onSwapImages = { selected, target, expected ->
+                                state.replaceTable(expected.prepareSwap(selected, target).apply())
+                                swaps++
+                            },
+                        )
                     }
                 }
                 val positions = (0 until 6).map { getString(Res.string.cell_position, "1", (it + 1).toString()) }
@@ -223,7 +232,7 @@ internal class TableImageSwapUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, onSwapImages = { first, second, expected ->
+                    TestPicTsumuScreen(state = state, onSwapImages = { first, second, expected ->
                         state.replaceTable(expected.prepareSwap(first, second).apply())
                     })
                 }
@@ -246,7 +255,7 @@ internal class TableImageSwapUiTest : FreeSpec({
                 runComposeUiTest {
                     setContent {
                         Box(Modifier.size(600.dp, 500.dp)) {
-                            TestPicTsumuApp(state = state, onSwapImages = { selected, target, expected ->
+                            TestPicTsumuScreen(state = state, onSwapImages = { selected, target, expected ->
                                 state.replaceTable(expected.prepareSwap(selected, target).apply())
                             })
                         }

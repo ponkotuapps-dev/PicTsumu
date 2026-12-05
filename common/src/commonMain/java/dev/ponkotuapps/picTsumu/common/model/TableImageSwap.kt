@@ -9,7 +9,7 @@ class TableSwap internal constructor(
     /** 画像情報だけを同時に交換し、画像があるセル同士では描画設定を維持する。 */
     fun apply(): ProjectTable {
         val old = source.cells.associateBy { ProjectTable.Point(it.x, it.y) }
-        val exchange = buildMap<ProjectTable.Point, ProjectTable.Point> {
+        val exchange = buildMap {
             for ((a, b) in pairs) {
                 put(a, b)
                 put(b, a)

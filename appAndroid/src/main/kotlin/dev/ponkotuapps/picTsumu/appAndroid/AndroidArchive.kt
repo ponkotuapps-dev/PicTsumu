@@ -18,7 +18,7 @@ import kotlin.time.Clock
 /** Downloads に ZIP を書き、失敗した未完成ファイルを削除する。 */
 internal fun exportAndroidArchive(context: Context, table: ProjectTable, preferences: AppPref): String {
     val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-    val basename = OutputName.candidate("PicTsumu-\${date}-\${time}", now, ".zip") { false }
+    val basename = OutputName.archiveCandidate(now) { false }
     val resolver = context.contentResolver
     val values = ContentValues().apply {
         put(MediaStore.Downloads.DISPLAY_NAME, basename)

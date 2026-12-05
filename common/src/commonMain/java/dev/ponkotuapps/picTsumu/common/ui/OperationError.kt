@@ -10,6 +10,7 @@ import dev.ponkotuapps.picTsumu.common.resources.image_remove_failed
 import dev.ponkotuapps.picTsumu.common.resources.merge_failed
 import dev.ponkotuapps.picTsumu.common.resources.move_failed
 import dev.ponkotuapps.picTsumu.common.resources.reset_failed
+import dev.ponkotuapps.picTsumu.common.resources.save_failed
 import dev.ponkotuapps.picTsumu.common.resources.save_name_failed
 import dev.ponkotuapps.picTsumu.common.resources.shared_image_busy
 import dev.ponkotuapps.picTsumu.common.resources.shared_image_invalid
@@ -19,6 +20,7 @@ import org.jetbrains.compose.resources.StringResource
 /** 画面の再生成後も表示し続ける操作エラー。 */
 enum class OperationError {
     SAVE_NAME,
+    SAVE_SETTINGS,
     PICKER,
     LOAD,
     REMOVE,
@@ -37,6 +39,7 @@ enum class OperationError {
 val OperationError.textId: StringResource
     get() = when (this) {
         OperationError.SAVE_NAME -> Res.string.save_name_failed
+        OperationError.SAVE_SETTINGS -> Res.string.save_failed
         OperationError.PICKER -> Res.string.image_picker_failed
         OperationError.LOAD -> Res.string.image_load_failed
         OperationError.REMOVE -> Res.string.image_remove_failed

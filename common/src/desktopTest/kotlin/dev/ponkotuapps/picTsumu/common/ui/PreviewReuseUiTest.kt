@@ -127,12 +127,11 @@ internal class PreviewReuseUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(width.value, height.value)) {
-                        TestPicTsumuApp(
+                        TestPicTsumuScreen(
                             state = state,
                             preferences = pref,
                             previewScreenSize = IntSize(1600, 900),
                             onChooseImage = { _, _ -> picked++ },
-                            previewEnabled = true,
                             onPreview = { w, h ->
                                 w shouldBe 1600
                                 h shouldBe 900

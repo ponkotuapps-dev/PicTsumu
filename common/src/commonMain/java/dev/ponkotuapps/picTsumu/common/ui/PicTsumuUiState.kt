@@ -73,7 +73,7 @@ sealed interface SaveState {
 }
 
 /** 画面上で表示する設定・表・保存のタブ。 */
-enum class Screen { Settings, Table, Save, Developer }
+enum class Screen { Settings, Table, Save, Advanced }
 
 /** The single operation currently preventing table and settings edits. */
 enum class BusyReason {
@@ -91,7 +91,6 @@ enum class LoadStatus { LOADING, READY, FAILED }
  * @property screen 現在表示するタブ。
  * @property busyReason 編集を禁止している操作。
  * @property outputName 空文字も含めて保持するファイル名の下書き。
- * @property outputFolder 不正な値も含めて保持する Android 保存先の下書き。
  * @property selecting 複数選択モードを表示中かどうか。
  * @property selectedCells 選択中の全セル座標（結合セルは内部全体）。
  * @property loadStatus プロジェクト読込みの状態。
@@ -111,7 +110,6 @@ data class EditorSnapshot(
     val screen: Screen = Screen.Table,
     val busyReason: BusyReason = BusyReason.IDLE,
     val outputName: String = table.output.nameTemplate,
-    val outputFolder: String = table.output.androidRelativeFolder,
     val selecting: Boolean = false,
     val selectedCells: Set<ProjectTable.Point> = emptySet(),
     val loadStatus: LoadStatus = LoadStatus.READY,
@@ -125,6 +123,7 @@ data class EditorSnapshot(
     val operationError: OperationError? = null,
     val cleanupWarnings: List<Pair<String, String>> = emptyList(),
     val temporaryWorkError: String? = null,
+    val operationErrorDetail: String? = null,
 ) {
     /** 編集を禁止する操作が一つでもあるかどうか。 */
     val isBusy get() = busyReason != BusyReason.IDLE
@@ -247,7 +246,6 @@ class PicTsumuUiState(
     val outputName get() = snapshot.value.outputName
 
     /** 不正な値を含む Android 保存先の入力中の値。 */
-    val outputFolder get() = snapshot.value.outputFolder
 
     /** 複数選択モードが有効かどうか。 */
     val selecting get() = snapshot.value.selecting
@@ -293,7 +291,7 @@ class PicTsumuUiState(
     var operationError: OperationError?
         get() = snapshot.value.operationError
         set(value) {
-            mutableSnapshot.update { it.copy(operationError = value) }
+            setOperationError(value, null)
         }
 
     /** 回収できなかった対象のパスと理由。 */
@@ -321,6 +319,19 @@ class PicTsumuUiState(
 
     /** 保存結果を購読する読み取り専用 StateFlow。 */
     val saveState = mutableSaveState.asStateFlow()
+
+    /** 操作エラーとその詳細を一括更新する。 */
+    fun setOperationError(
+        error: OperationError?,
+        detail: String?,
+    ) {
+        mutableSnapshot.update {
+            it.copy(
+                operationError = error,
+                operationErrorDetail = detail.takeIf { error != null }
+            )
+        }
+    }
 
     /** 既存の回収警告を保持しながら、別の回収失敗を追加する。 */
     fun addCleanupWarning(warning: Pair<String, String>) {
@@ -389,7 +400,6 @@ class PicTsumuUiState(
             val next = state.copy(
                 table = validated,
                 outputName = validated.output.nameTemplate,
-                outputFolder = validated.output.androidRelativeFolder,
                 selecting = false,
                 selectedCells = emptySet(),
                 loadStatus = LoadStatus.READY,
@@ -634,7 +644,6 @@ class PicTsumuUiState(
                 loadStatus = LoadStatus.LOADING,
                 busyReason = BusyReason.LOADING,
                 outputName = empty.output.nameTemplate,
-                outputFolder = empty.output.androidRelativeFolder,
                 selecting = false,
                 selectedCells = emptySet(),
                 previewRequestKey = null,
@@ -654,7 +663,6 @@ class PicTsumuUiState(
             it.copy(
                 table = validated,
                 outputName = validated.output.nameTemplate,
-                outputFolder = validated.output.androidRelativeFolder,
                 selecting = false,
                 selectedCells = emptySet(),
                 loadStatus = LoadStatus.READY,

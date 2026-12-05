@@ -129,7 +129,7 @@ data class ProjectTable(
         PNG(6, 0..9), JPEG(92, 1..100), WEBP(85, 0..100),
     }
 
-    /** 出力画像全体の背景、余白、形式、保存先に関する設定。
+    /** 出力画像全体の背景、余白、形式に関する設定。
      * @property outer 外枠の幅。
      * @property horizontalGap セル間の水平間隔。
      * @property verticalGap セル間の垂直間隔。
@@ -143,7 +143,6 @@ data class ProjectTable(
      * @property outerFrameArgb 外枠の色。
      * @property innerFrame 内側の枠の幅。
      * @property innerFrameArgb 内側の枠の色。
-     * @property androidRelativeFolder Android の出力先相対フォルダー。
      */
     @Serializable
     data class OutputSettings(
@@ -160,9 +159,8 @@ data class ProjectTable(
         val outerFrameArgb: Long = 0,
         val innerFrame: Padding = Padding(),
         val innerFrameArgb: Long = 0,
-        val androidRelativeFolder: String = "",
     ) {
-        /** 設定値と保存先フォルダーの形式を検証する。 */
+        /** 設定値を検証する。 */
         fun validate() {
             require(
                 horizontalGap >= 0 && verticalGap >= 0 &&
@@ -176,7 +174,6 @@ data class ProjectTable(
             ImageSettings(padding = outer, backgroundArgb = backgroundArgb, sizeLimit = sizeLimit).validate()
             ImageSettings(padding = innerFrame, backgroundArgb = innerFrameArgb).validate()
             require(outerFrameArgb in 0..MAX_ARGB)
-            require(validAndroidOutputFolder(androidRelativeFolder)) { "invalid Android output folder" }
         }
     }
 

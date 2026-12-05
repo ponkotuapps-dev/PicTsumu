@@ -35,8 +35,8 @@ internal class DesktopImportFailureRaceTest : FreeSpec({
                                 ex: Throwable?,
                                 message: String?
                             ) {
-                                if (category == "DesktopController" && ex is NoSuchFileException) {
-                                    controller.appOperationCallbacks.onCancelImport()
+                                if (category == "OperationFailure" && ex is NoSuchFileException) {
+                                    controller.picTsumuController.operationController.onCancelImport()
                                     requested.countDown()
                                 }
                             }
@@ -53,7 +53,7 @@ internal class DesktopImportFailureRaceTest : FreeSpec({
                 check(System.nanoTime() < deadline) { "load timed out" }
                 delay(10)
             }
-            ui { controller.imageImportController.importImage(root.resolve("missing.png"), 0, 0) }
+            ui { controller.desktopTableController.importImage(root.resolve("missing.png"), 0, 0) }
             check(requested.await(10, TimeUnit.SECONDS)) { "failure was not logged" }
             while (controller.uiState.isBusy) {
                 check(System.nanoTime() < deadline) { "import timed out" }
@@ -95,9 +95,9 @@ internal class DesktopImportFailureRaceTest : FreeSpec({
             try {
                 ui { controller.load() }
                 await { controller.editor != null }
-                ui { controller.imageImportController.importImage(source, 0, 0) }
+                ui { controller.desktopTableController.importImage(source, 0, 0) }
                 await { Files.exists(started) }
-                ui { controller.appOperationCallbacks.onCancelImport() }
+                ui { controller.picTsumuController.operationController.onCancelImport() }
                 await { !controller.uiState.isBusy }
                 ui {
                     (controller.error != null) shouldBe true

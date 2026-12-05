@@ -1,36 +1,10 @@
 package dev.ponkotuapps.picTsumu.appJvm
 
+import dev.ponkotuapps.picTsumu.common.util.runCleanupActions
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-
-/** 独立した回収処理をすべて実行し、失敗を呼び出し側へまとめて返す。 */
-internal fun runDesktopCleanupActions(actions: Iterable<() -> Unit>) {
-    val failures = mutableListOf<Exception>()
-    for (action in actions) {
-        try {
-            action()
-        } catch (ex: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw ex
-        } catch (ex: java.util.concurrent.CancellationException) {
-            throw ex
-        } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
-            // Independent recovery actions report all failures and continue.
-            failures.add(ex)
-        }
-    }
-    throwCleanupFailures(failures)
-}
-
-/** Preserve the individual failures when reporting aggregate recovery errors. */
-private fun throwCleanupFailures(failures: List<Exception>) {
-    if (failures.isNotEmpty()) {
-        throw IOException(failures.joinToString("\n") { it.message ?: it.toString() })
-            .also { error -> failures.forEach(error::addSuppressed) }
-    }
-}
 
 /** 回収失敗を集約し、独立した作業領域の回収を続ける。 */
 internal fun recoverDesktopTemporaryWork(
@@ -136,5 +110,5 @@ internal fun deleteDesktopImportTemporaryFiles(
             }
         }
     }
-    runDesktopCleanupActions(actions)
+    runCleanupActions(actions)
 }

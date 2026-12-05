@@ -6,8 +6,7 @@ import android.app.Application
 import android.content.Context
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.pref.AppPref
-import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
+import dev.ponkotuapps.picTsumu.common.model.SaveJobRequest
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import io.kotest.matchers.shouldBe
@@ -46,16 +45,18 @@ internal class AndroidSaveJobStateTest : FreeSpec({
         val activityState = MutableStateFlow(MainActivityState())
         val controller = AndroidOutputController(
             ui,
-            mockk(),
             mockk<Application>(),
-            AppPref(PrefStoreMock()),
             activityState,
         )
         val context = mockk<Context>()
         val permissions = listOf("test.permission")
         try {
             var launched: List<String>? = null
-            controller.requestSave(context, { permissions }) { launched = it.toList() }
+            controller.requestSave(
+                SaveJobRequest(ui.table, LayoutOptions(), ""),
+                context,
+                { permissions }
+            ) { launched = it.toList() }
             launched shouldBe permissions
             ui.busyReason shouldBe BusyReason.SAVE_PERMISSION
             checkNotNull(AndroidSaveJob.permissionRequest.value)
@@ -73,13 +74,15 @@ internal class AndroidSaveJobStateTest : FreeSpec({
         val activityState = MutableStateFlow(MainActivityState())
         val controller = AndroidOutputController(
             ui,
-            mockk(),
             mockk<Application>(),
-            AppPref(PrefStoreMock()),
             activityState,
         )
         try {
-            controller.requestSave(mockk<Context>(), { listOf("test.permission") }) {
+            controller.requestSave(
+                SaveJobRequest(ui.table, LayoutOptions(), ""),
+                mockk<Context>(),
+                { listOf("test.permission") }
+            ) {
                 error("permission launcher failed")
             }
             activityState.value.activityError shouldBe "permission launcher failed"

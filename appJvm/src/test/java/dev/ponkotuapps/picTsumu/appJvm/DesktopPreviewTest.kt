@@ -63,28 +63,28 @@ internal class DesktopPreviewTest : FreeSpec({
         try {
             ui { controller.load() }
             until { controller.editor != null || controller.loadFailed }
-            ui { controller.outputController.preview(11, 11) }
-            until { !controller.outputController.previewLoading }
+            ui { controller.picTsumuController.saveController.onPreview(11, 11) }
+            until { !controller.desktopSaveController.previewLoading }
             ui {
-                controller.outputController.previewError shouldBe null
-                val cachedImage = checkNotNull(controller.outputController.previewImage)
+                controller.desktopSaveController.previewError shouldBe null
+                val cachedImage = checkNotNull(controller.desktopSaveController.previewImage)
                 val pixels = cachedImage.toPixelMap()
                 pixels[0, 0].alpha shouldBe 0f
                 pixels[5, 5].alpha shouldBe 1f
                 // 同じ入力・表示サイズの再要求はレンダラーを起動せず、画像も破棄しない。
-                controller.outputController.preview(11, 11)
+                controller.picTsumuController.saveController.onPreview(11, 11)
                 controller.uiState.isBusy shouldBe false
-                controller.outputController.previewLoading shouldBe false
-                (controller.outputController.previewImage === cachedImage) shouldBe true
-                controller.saveScreenCallbacks.onOutputSettingsChange(
+                controller.desktopSaveController.previewLoading shouldBe false
+                (controller.desktopSaveController.previewImage === cachedImage) shouldBe true
+                controller.picTsumuController.saveController.onOutputSettingsChange(
                     controller.uiState.table.output.copy(backgroundArgb = 0xff2080e0),
                 )
-                controller.outputController.preview(11, 11)
+                controller.picTsumuController.saveController.onPreview(11, 11)
             }
-            until { !controller.outputController.previewLoading }
+            until { !controller.desktopSaveController.previewLoading }
             ui {
-                controller.outputController.previewError shouldBe null
-                val background = checkNotNull(controller.outputController.previewImage).toPixelMap()[0, 0]
+                controller.desktopSaveController.previewError shouldBe null
+                val background = checkNotNull(controller.desktopSaveController.previewImage).toPixelMap()[0, 0]
                 background.alpha shouldBe 1f
                 check(kotlin.math.abs(background.red - 32f / 255f) < 0.1f)
                 check(kotlin.math.abs(background.green - 128f / 255f) < 0.1f)
@@ -206,12 +206,12 @@ internal class DesktopPreviewTest : FreeSpec({
             }
             check(entered.await(10, TimeUnit.SECONDS))
             ui {
-                controller.outputController.preview(40, 40)
+                controller.picTsumuController.saveController.onPreview(40, 40)
                 controller.uiState.busyReason shouldBe BusyReason.PREVIEW
-                controller.outputController.previewLoading shouldBe true
-                controller.outputController.previewImage shouldBe null
-                controller.saveScreenCallbacks.onOutputNameChange("while-preview")
-                controller.saveScreenCallbacks.onOutputSettingsChange(
+                controller.desktopSaveController.previewLoading shouldBe true
+                controller.desktopSaveController.previewImage shouldBe null
+                controller.picTsumuController.saveController.onOutputNameChange("while-preview")
+                controller.picTsumuController.saveController.onOutputSettingsChange(
                     controller.uiState.table.output.copy(format = ProjectTable.OutputFormat.JPEG)
                 )
                 controller.uiState.outputName shouldBe "while-preview"
@@ -222,15 +222,15 @@ internal class DesktopPreviewTest : FreeSpec({
                 project
             ).use { paths -> paths.anyMatch { it.fileName.toString().startsWith(".preview-") } shouldBe false }
             release.complete(Unit)
-            until { !controller.outputController.previewLoading }
+            until { !controller.desktopSaveController.previewLoading }
             ui {
-                controller.outputController.previewError shouldBe null
-                controller.outputController.previewImage?.width shouldBe 40
-                controller.outputController.previewImage?.height shouldBe 20
+                controller.desktopSaveController.previewError shouldBe null
+                controller.desktopSaveController.previewImage?.width shouldBe 40
+                controller.desktopSaveController.previewImage?.height shouldBe 20
                 controller.editor?.isBusy shouldBe false
-                val cached = controller.outputController.previewImage
-                controller.outputController.preview(40, 40)
-                (controller.outputController.previewImage === cached) shouldBe true
+                val cached = controller.desktopSaveController.previewImage
+                controller.picTsumuController.saveController.onPreview(40, 40)
+                (controller.desktopSaveController.previewImage === cached) shouldBe true
                 controller.uiState.isBusy shouldBe false
             }
             Files.list(

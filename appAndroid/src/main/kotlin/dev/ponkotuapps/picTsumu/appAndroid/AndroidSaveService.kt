@@ -14,10 +14,9 @@ import dev.ponkotuapps.picTsumu.appAndroid.engine.NativeBridge
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.db.SaveFailure
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
-import dev.ponkotuapps.picTsumu.common.model.OutputName
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.RENDERER_CANCELLED
-import dev.ponkotuapps.picTsumu.common.model.TableLayout
+import dev.ponkotuapps.picTsumu.common.model.SaveJobRequest
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.processing
@@ -44,8 +43,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.IOException
@@ -58,8 +55,6 @@ import kotlin.time.Clock
 private const val NOTIFICATION_INTERVAL_MS = 500
 private const val MAX_RENDER_LOG_LENGTH = 8192
 private const val NOTIFICATION_PROGRESS_MAX = 1000
-
-internal data class SaveJobRequest(val table: ProjectTable, val options: LayoutOptions, val folder: String)
 
 private val saveLog = LogTag("AndroidSaveService")
 
@@ -253,16 +248,13 @@ internal class AndroidSaveService : Service() {
             check(temp.delete() && temp.mkdir()) { "Cannot create work directory" }
             try {
                 val format = request.table.output.format
-                val suffix = when (format) { ProjectTable.OutputFormat.PNG -> ".png"
-                    ProjectTable.OutputFormat.JPEG -> ".jpg"
-                    ProjectTable.OutputFormat.WEBP -> ".webp" }
                 val mime = when (format) { ProjectTable.OutputFormat.PNG -> "image/png"
                     ProjectTable.OutputFormat.JPEG -> "image/jpeg"
                     ProjectTable.OutputFormat.WEBP -> "image/webp" }
-                val output = File(temp, "output$suffix")
+                val output = File(temp, "output${request.suffix}")
                 val spec = File(temp, "request.json")
                 spec.writeText(
-                    TableLayout.plan(request.table, output.absolutePath, temp.absolutePath, request.options).toJson()
+                    request.renderPlan(output.absolutePath, temp.absolutePath)
                 )
                 val handle = NativeBridge.createCancelHandle()
                 check(handle != 0L) { "Cannot create cancellation handle" }
@@ -326,8 +318,7 @@ internal class AndroidSaveService : Service() {
                     AndroidSaveJob.setHandle(0)
                     NativeBridge.releaseCancelHandle(handle)
                 }
-                val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-                val name = OutputName.candidate(request.table.output.nameTemplate, now, suffix) { false }
+                val name = request.candidateName { false }
                 output.inputStream().use {
                     AndroidSaveDestination(this).publish(it, name, mime, request.folder, AndroidSaveJob::isCancelled)
                 }

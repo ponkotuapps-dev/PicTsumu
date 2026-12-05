@@ -158,7 +158,7 @@ internal class DesktopInputLeaseTest : FreeSpec({
                 ui { ready = controller.editor != null }
                 ready
             }
-            ui { controller.tableScreenCallbacks.onRemoveImage(0, 0) }
+            ui { controller.picTsumuController.tableController.onRemoveImage(0, 0) }
             await {
                 var removed = false
                 ui { removed = controller.editor?.table?.cells?.isEmpty() == true }

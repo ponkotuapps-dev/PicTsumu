@@ -37,14 +37,6 @@ internal class PicTsumuUiStateTest : FreeSpec() {
             state.addCleanupWarning("/third" to "third error")
             state.cleanupWarning shouldBe ("/third" to "third error")
         }
-        "invalid folder draft does not overwrite committed output settings" {
-            val state = PicTsumuUiState()
-            state.updateOutputFolder("trip/2026")
-            state.table.output.androidRelativeFolder shouldBe "trip/2026"
-            state.updateOutputFolder("../invalid")
-            state.outputFolder shouldBe "../invalid"
-            state.table.output.androidRelativeFolder shouldBe "trip/2026"
-        }
         "selecting any part of a merge toggles all covered cells" {
             val table = ProjectTable(
                 0,
@@ -96,12 +88,10 @@ internal class PicTsumuUiStateTest : FreeSpec() {
             val state = PicTsumuUiState()
             state.updateBusyReason(BusyReason.PREVIEW)
             state.updateOutputName("new-name")
-            state.updateOutputFolder("subfolder")
             state.updateOutputSettings(
                 state.table.output.copy(format = ProjectTable.OutputFormat.JPEG, jpegQuality = 80)
             )
             state.outputName shouldBe "new-name"
-            state.outputFolder shouldBe "subfolder"
             state.table.output.format shouldBe ProjectTable.OutputFormat.JPEG
             state.busyReason shouldBe BusyReason.PREVIEW
             shouldThrow<IllegalStateException> {
@@ -112,7 +102,6 @@ internal class PicTsumuUiStateTest : FreeSpec() {
             shouldThrow<IllegalStateException> { state.startSelection() }
             state.updateBusyReason(BusyReason.SAVING)
             shouldThrow<IllegalStateException> { state.updateOutputName("blocked") }
-            shouldThrow<IllegalStateException> { state.updateOutputFolder("blocked") }
             shouldThrow<IllegalStateException> {
                 state.updateOutputSettings(
                     state.table.output.copy(format = ProjectTable.OutputFormat.PNG)

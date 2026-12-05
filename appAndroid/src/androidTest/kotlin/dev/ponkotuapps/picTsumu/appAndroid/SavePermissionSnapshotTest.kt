@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.SaveJobRequest
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import io.kotest.runner.junit4.FreeSpec
@@ -82,15 +83,15 @@ internal class SavePermissionSnapshotTest : FreeSpec({
                 await { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
                 val name = "snapshot-${System.nanoTime()}"
                 scenario.onActivity {
-                    it.viewModel.outputController.editOutputName(name)
-                    it.requestSave()
+                    it.viewModel.picTsumuController.saveController.onOutputNameChange(name)
+                    it.viewModel.picTsumuController.saveController.onSave()
                 }
                 await { it.loadedUiState?.isBusy == true }
                 val pending = requireNotNull(AndroidSaveJob.permissionRequest.value)
                 check(pending.table.output.nameTemplate == name)
                 scenario.onActivity { activity ->
-                    activity.requestSave()
-                    check(runCatching { activity.viewModel.outputController.editOutputName("changed") }.isFailure)
+                    activity.viewModel.picTsumuController.saveController.onSave()
+                    activity.viewModel.picTsumuController.saveController.onOutputNameChange("changed")
                     check(activity.loadedUiState!!.outputName == name)
                 }
                 check(AndroidSaveJob.permissionRequest.value == pending)

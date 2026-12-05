@@ -135,7 +135,7 @@ internal class ScrollIndicatorUiTest : FreeSpec({
                 runComposeUiTest {
                     setContent {
                         Box(Modifier.size(400.dp, 500.dp)) {
-                            TestPicTsumuApp(
+                            TestPicTsumuScreen(
                                 state = state,
                                 preferences = pref,
                                 onChooseImage = { _, _ -> },

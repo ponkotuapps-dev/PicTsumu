@@ -78,8 +78,8 @@ internal class ArchiveUiTest : PlatformFreeSpec() {
                         ready
                     }
                     scenario.onActivity {
-                        it.viewModel.uiState.select(Screen.Developer)
-                        it.viewModel.archiveController.prepareArchive(archiveUri)
+                        it.viewModel.uiState.select(Screen.Advanced)
+                        it.viewModel.advancedController.prepareArchive(archiveUri)
                     }
                     val dialog = hasAnyAncestor(isDialog()) and hasClickAction()
                     compose.waitUntil(20_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
@@ -88,7 +88,7 @@ internal class ArchiveUiTest : PlatformFreeSpec() {
                     compose.onNode((hasText("Cancel") or hasText("キャンセル")) and dialog).performClick()
                     compose.waitUntil(10_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
                     check(store.load() == initial && oldImage.isFile)
-                    scenario.onActivity { it.viewModel.archiveController.prepareArchive(archiveUri) }
+                    scenario.onActivity { it.viewModel.advancedController.prepareArchive(archiveUri) }
                     compose.waitUntil(20_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
                     compose.onNode(hasText("OK") and dialog).performClick()
                     compose.waitUntil(30_000) {

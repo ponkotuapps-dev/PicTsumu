@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -40,9 +41,8 @@ import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.installUncaughtHandler
 import dev.ponkotuapps.picTsumu.common.stats.postHogModule
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
-import dev.ponkotuapps.picTsumu.common.ui.AppPlatformConfig
 import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
-import dev.ponkotuapps.picTsumu.common.ui.PicTsumuApp
+import dev.ponkotuapps.picTsumu.common.ui.PicTsumuScreen
 import dev.ponkotuapps.picTsumu.common.ui.ProjectLoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.dialog.ShutdownDialog
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
@@ -302,33 +302,16 @@ private fun ApplicationScope.DesktopMainContent(
             when (loadStatus) {
                 LoadStatus.FAILED -> ProjectLoadStatus(failed = true)
                 LoadStatus.LOADING -> ProjectLoadStatus(failed = false)
-                LoadStatus.READY -> PicTsumuApp(
-                    contentRegistry = controller.contentRegistry,
-                    dialogScope = controller.dialogScope,
-                    state = controller.uiState,
-                    preferences = appPref,
+                LoadStatus.READY -> PicTsumuScreen(
+                    picTsumuController = controller.picTsumuController,
                     colors = colors,
-                    platformConfig = remember(window) {
-                        AppPlatformConfig(
-                            showDesktopOutputFolder = true,
-                            previewScreenSize = window.graphicsConfiguration.device.displayMode.let {
+                    previewSizeLimit = remember(window) {
+                        derivedStateOf {
+                            window.graphicsConfiguration.device.displayMode.let {
                                 IntSize(it.width, it.height)
-                            },
-                        )
+                            }
+                        }
                     },
-                    tableScreenCallbacks = controller.tableScreenCallbacks,
-                    saveScreenCallbacks = controller.saveScreenCallbacks,
-                    settingsCallbacks = controller.settingsScreenCallbacks,
-                    advancedCallbacks = controller.advancedScreenCallbacks,
-                    dialogCallbacks = controller.appDialogCallbacks,
-                    operationCallbacks = controller.appOperationCallbacks,
-
-                    failureDatabase = koin.get<FailureDatabase>(),
-                    interactionState = controller.interactionState.collectAsState(),
-                    dialogState = controller.dialogState.collectAsState(),
-                    savedImage = controller.savedImagePresentation.collectAsState(),
-                    imageImport = controller.imageImport.collectAsState(),
-                    desktopOutputFolder = controller.desktopOutputFolder.collectAsState(),
                 )
             }
             if (controller.shutdownState.collectAsState().value) {

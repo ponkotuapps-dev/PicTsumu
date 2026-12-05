@@ -62,9 +62,8 @@ internal class DragScrollUiTest : FreeSpec(
                     setContent {
                         Box(Modifier.size(320.dp, 250.dp)) {
                             val bitmap = remember { ImageBitmap(240, 200) }
-                            TestPicTsumuApp(
+                            TestPicTsumuScreen(
                                 state = state,
-                                previewEnabled = true,
                                 onPreview = { width, height ->
                                     state.enqueuePreview(state.table, width, height) { state.previewImage = bitmap }
                                 },
@@ -75,7 +74,7 @@ internal class DragScrollUiTest : FreeSpec(
                     for ((screen, tag) in listOf(
                         Screen.Settings to "settings-scroll",
                         Screen.Save to "save-scroll",
-                        Screen.Developer to "advanced-scroll",
+                        Screen.Advanced to "advanced-scroll",
                     )) {
                         runOnIdle { state.select(screen) }
                         val scroll = onNodeWithTag(tag)

@@ -57,7 +57,7 @@ internal class AndroidSavePermissionTest : FreeSpec({
                         activity.viewModel.uiState.updateBusyReason(
                             dev.ponkotuapps.picTsumu.common.ui.BusyReason.PREVIEW
                         )
-                        activity.requestSave()
+                        activity.viewModel.picTsumuController.saveController.onSave()
                         activity.viewModel.uiState.busyReason shouldBe
                             dev.ponkotuapps.picTsumu.common.ui.BusyReason.PREVIEW
                         AndroidSaveJob.permissionRequest.value shouldBe null
@@ -65,7 +65,7 @@ internal class AndroidSavePermissionTest : FreeSpec({
                             dev.ponkotuapps.picTsumu.common.ui.BusyReason.PREVIEW
                         )
                     }
-                    scenario.onActivity { it.requestSave() }
+                    scenario.onActivity { it.viewModel.picTsumuController.saveController.onSave() }
                     val deadline = SystemClock.uptimeMillis() + 10_000
                     var clicked = false
                     while (!clicked && SystemClock.uptimeMillis() < deadline) {
@@ -85,7 +85,7 @@ internal class AndroidSavePermissionTest : FreeSpec({
                     AndroidSaveJob.state.value shouldBe SaveState.Idle
                     automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                     await { !it.viewModel.activityState.value.permissionDenied }
-                    scenario.onActivity { it.requestSave() }
+                    scenario.onActivity { it.viewModel.picTsumuController.saveController.onSave() }
                     val saveDeadline = SystemClock.uptimeMillis() + 30_000
                     while (AndroidSaveJob.state.value is SaveState.Running &&
                         SystemClock.uptimeMillis() < saveDeadline

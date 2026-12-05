@@ -2,11 +2,8 @@ package dev.ponkotuapps.picTsumu.common.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import dev.ponkotuapps.picTsumu.common.model.MAX_PREVIEW_PIXELS
-import dev.ponkotuapps.picTsumu.common.pref.PrefItemLong
-import dev.ponkotuapps.picTsumu.common.resources.Res
-import dev.ponkotuapps.picTsumu.common.resources.preview_pixel_limit_invalid
-import dev.ponkotuapps.picTsumu.common.ui.preference.ValidatedNumericPreference
+import dev.ponkotuapps.picTsumu.common.model.SettingsController
+import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceRow
 import org.jetbrains.compose.resources.stringResource
 
 private const val GIBI = 1_073_741_824L
@@ -42,19 +39,14 @@ internal fun formatPreviewPixelLimit(value: Long): String {
 
 /** プレビュー画素数上限を現在値付きの設定行に表示し、実際の画素数をダイアログで編集する。 */
 @Composable
-internal fun PreviewPixelLimitPreference(item: PrefItemLong, enabled: Boolean) {
+internal fun PreviewPixelLimitPreference(settingsController: SettingsController, enabled: Boolean) {
+    val item = settingsController.picTsumuController.preferences.previewMaxPixels
     val current by item.state()
-    val title = stringResource(item.titleId)
-    val description = item.descId?.let { stringResource(it) }.orEmpty()
-    val errorText = stringResource(Res.string.preview_pixel_limit_invalid, MAX_PREVIEW_PIXELS.toString())
-    ValidatedNumericPreference(
-        title = title,
-        description = description,
+    NumericPreferenceRow(
+        title = stringResource(item.titleId),
+        description = item.descId?.let { stringResource(it) }.orEmpty(),
         displayValue = formatPreviewPixelLimit(current),
-        inputValue = current.toString(),
         enabled = enabled,
-        errorText = errorText,
-        parse = { it.toLongOrNull()?.takeIf { n -> n in 1L..MAX_PREVIEW_PIXELS } },
-        onConfirm = item::set,
+        onClick = settingsController::onEditPreviewPixelLimit,
     )
 }

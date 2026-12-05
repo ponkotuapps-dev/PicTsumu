@@ -56,7 +56,7 @@ internal class WindowProgressUiTest : FreeSpec({
             try {
                 runSkikoComposeUiTest(size = size) {
                     setContent {
-                        TestPicTsumuApp(
+                        TestPicTsumuScreen(
                             state = state,
                             importCopiedBytes = bytes,
                             onCancelImport = { cancels++ },
@@ -152,7 +152,7 @@ internal class WindowProgressUiTest : FreeSpec({
         )
         try {
             runSkikoComposeUiTest(size = Size(640f, 640f)) {
-                setContent { TestPicTsumuApp(state = state, onResetTable = {}) }
+                setContent { TestPicTsumuScreen(state = state, onResetTable = {}) }
                 val reset = onNodeWithContentDescription(getString(Res.string.reset_table))
                 val confirmation = onNodeWithText(getString(Res.string.reset_table_confirmation))
                 reset.performClick()

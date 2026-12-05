@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.model.TableController
 import dev.ponkotuapps.picTsumu.common.pref.DragControl
 import dev.ponkotuapps.picTsumu.common.ui.EditorSnapshot
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
@@ -42,7 +43,7 @@ internal fun TableViewport(
     state: PicTsumuUiState,
     editorState: State<EditorSnapshot>,
     actions: TableActions,
-    callbacks: TableScreenCallbacks,
+    tableController: TableController,
     canChooseImage: Boolean,
     sharedImagePending: Boolean,
     dragControl: DragControl,
@@ -95,7 +96,7 @@ internal fun TableViewport(
             editorSnapshot.isBusy,
             editorSnapshot.selecting,
             actions,
-            callbacks,
+            tableController,
             canChooseImage,
             sharedImagePending,
             rectangleActive,
@@ -115,7 +116,7 @@ internal fun TableViewport(
                 state,
                 editorState,
                 actions,
-                callbacks,
+                tableController,
                 canChooseImage,
                 sharedImagePending,
                 rectangleActive,

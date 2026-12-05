@@ -10,6 +10,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.util.koin
@@ -54,7 +55,6 @@ internal class ForegroundResourceTest : FreeSpec({
             emptyList(),
             ProjectTable.OutputSettings(
                 nameTemplate = name,
-                androidRelativeFolder = "PicTsumuTest",
                 pngCompressionLevel = 1
             )
         )
@@ -102,6 +102,9 @@ internal class ForegroundResourceTest : FreeSpec({
             samples.appendText(values.joinToString("\t") + "\n")
             log.appendText("PROGRESS ${rowLog.value.row} ${rowLog.value.total}\n")
         }
+        val folderPref = koin.get<AppPref>().androidOutputFolder
+        val previousFolder = folderPref.value
+        folderPref.set("PicTsumuTest")
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val loadedDeadline = SystemClock.elapsedRealtime() + 30_000
@@ -131,7 +134,7 @@ internal class ForegroundResourceTest : FreeSpec({
                 )
                 check(File(work, "start").isFile)
                 File(work, "cgroup.txt").writeText(File("/proc/self/cgroup").readText())
-                scenario.onActivity { it.requestSave() }
+                scenario.onActivity { it.viewModel.picTsumuController.saveController.onSave() }
                 val saveDeadline = SystemClock.elapsedRealtime() + 900_000
                 var sawRunning = false
                 while (SystemClock.elapsedRealtime() < saveDeadline) {
@@ -173,6 +176,7 @@ internal class ForegroundResourceTest : FreeSpec({
                 )
             }
             AndroidSaveJob.dismiss()
+            folderPref.set(previousFolder)
             MainActivity.projectDirectoryOverride = null
         }
     }

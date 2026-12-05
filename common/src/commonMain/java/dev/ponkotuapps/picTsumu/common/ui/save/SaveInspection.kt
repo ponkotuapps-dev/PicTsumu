@@ -10,8 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.OutputFolderType
 import dev.ponkotuapps.picTsumu.common.model.OutputName
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.SaveController
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
 import dev.ponkotuapps.picTsumu.common.ui.EditorSnapshot
 import dev.ponkotuapps.picTsumu.common.ui.LocalDispatcherProvider
@@ -36,9 +38,8 @@ internal data class SaveInspection(
 @Composable
 private fun rememberDestinationName(
     editorSnapshot: EditorSnapshot,
-    callbacks: SaveScreenCallbacks,
+    saveController: SaveController,
     desktopOutputDirectory: String?,
-    showDesktopOutputFolder: Boolean,
 ): Pair<Result<String>, Boolean> {
     val ioDispatcher = LocalDispatcherProvider.current.io
     val output = editorSnapshot.table.output
@@ -61,7 +62,7 @@ private fun rememberDestinationName(
         output.format,
         desktopOutputDirectory,
         editorSnapshot.isBusy,
-        callbacks.onDestinationNameExists,
+        saveController::onDestinationNameExists,
     ) { mutableStateOf<Result<String>?>(null) }
     LaunchedEffect(
         ioDispatcher,
@@ -69,9 +70,11 @@ private fun rememberDestinationName(
         output.format,
         desktopOutputDirectory,
         editorSnapshot.isBusy,
-        callbacks.onDestinationNameExists,
+        saveController::onDestinationNameExists,
     ) {
-        if (!editorSnapshot.isBusy && desktopOutputDirectory != null && showDesktopOutputFolder) {
+        if (!editorSnapshot.isBusy && desktopOutputDirectory != null &&
+            saveController.outputFolderType == OutputFolderType.Desktop
+        ) {
             val template = editorSnapshot.outputName
             val format = output.format
             val time = Clock.System.now()
@@ -84,13 +87,14 @@ private fun rememberDestinationName(
                         ProjectTable.OutputFormat.WEBP -> ".webp"
                     }
                     OutputName.candidate(template, time, suffix) {
-                        callbacks.onDestinationNameExists(desktopOutputDirectory, it)
+                        saveController.onDestinationNameExists(desktopOutputDirectory, it)
                     }
                 }
             }
         }
     }
-    val destinationNameRequired = desktopOutputDirectory != null && showDesktopOutputFolder
+    val destinationNameRequired = desktopOutputDirectory != null &&
+        saveController.outputFolderType == OutputFolderType.Desktop
     val nameResult = destinationName.value ?: nameResultWithoutDestination
     return nameResult to (!destinationNameRequired || destinationName.value != null)
 }
@@ -133,32 +137,32 @@ private fun rememberSaveSpaceChecks(
     editorSnapshot: EditorSnapshot,
     layoutKey: ProjectTable,
     destinationDirectory: String?,
-    callbacks: SaveScreenCallbacks,
+    saveController: SaveController,
 ): SaveSpaceChecks {
     val ioDispatcher = LocalDispatcherProvider.current.io
     val output = editorSnapshot.table.output
     val destinationSpaceState =
-        remember(destinationDirectory, callbacks.onDestinationSpaceBytes) { mutableStateOf<Result<Long>?>(null) }
-    LaunchedEffect(destinationDirectory, callbacks.onDestinationSpaceBytes, editorSnapshot.isBusy, ioDispatcher) {
+        remember(destinationDirectory, saveController::onDestinationSpaceBytes) { mutableStateOf<Result<Long>?>(null) }
+    LaunchedEffect(destinationDirectory, saveController::onDestinationSpaceBytes, editorSnapshot.isBusy, ioDispatcher) {
         if (!editorSnapshot.isBusy && destinationDirectory != null) {
             destinationSpaceState.value = withContext(ioDispatcher) {
-                runCatching { callbacks.onDestinationSpaceBytes(destinationDirectory).also { require(it >= 0) } }
+                runCatching { saveController.onDestinationSpaceBytes(destinationDirectory).also { require(it >= 0) } }
             }
         }
     }
-    val workSpaceState = remember(callbacks.onWorkSpaceBytes) { mutableStateOf<Result<Long>?>(null) }
+    val workSpaceState = remember(saveController::onWorkSpaceBytes) { mutableStateOf<Result<Long>?>(null) }
     LaunchedEffect(
         ioDispatcher,
-        callbacks.onWorkSpaceBytes,
+        saveController::onWorkSpaceBytes,
         layoutKey,
         editorSnapshot.outputName,
-        editorSnapshot.outputFolder,
+        destinationDirectory,
         output,
         editorSnapshot.isBusy,
     ) {
         if (!editorSnapshot.isBusy) {
             workSpaceState.value = withContext(ioDispatcher) {
-                runCatching { callbacks.onWorkSpaceBytes().also { require(it >= 0) } }
+                runCatching { saveController.onWorkSpaceBytes().also { require(it >= 0) } }
             }
         }
     }
@@ -168,14 +172,14 @@ private fun rememberSaveSpaceChecks(
 @Composable
 private fun rememberSourceCheck(
     sourceFiles: List<String>,
-    callbacks: SaveScreenCallbacks,
+    saveController: SaveController,
 ): MutableState<Boolean?> {
     val ioDispatcher = LocalDispatcherProvider.current.io
     val sourceCheck =
-        remember(sourceFiles, callbacks.onCheckSource) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(sourceFiles, callbacks.onCheckSource, ioDispatcher) {
+        remember(sourceFiles, saveController::onCheckSource) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(sourceFiles, saveController::onCheckSource, ioDispatcher) {
         sourceCheck.value = withContext(ioDispatcher) {
-            sourceFiles.all { runCatching { callbacks.onCheckSource(it) }.getOrDefault(false) }
+            sourceFiles.all { runCatching { saveController.onCheckSource(it) }.getOrDefault(false) }
         }
     }
     return sourceCheck
@@ -188,48 +192,42 @@ internal fun rememberSaveInspection(
     layoutKey: ProjectTable,
     emptyRow: Long,
     emptyColumn: Long,
-    callbacks: SaveScreenCallbacks,
-    desktopOutputDirectory: String?,
-    showDesktopOutputFolder: Boolean,
+    saveController: SaveController,
     destinationDirectory: String?,
-    destinationRequired: Boolean,
-    previewEnabled: Boolean,
     requested: Boolean,
 ): SaveInspection {
     val ioDispatcher = LocalDispatcherProvider.current.io
     val editorSnapshot by editorState
     val (nameResult, destinationNameReady) = rememberDestinationName(
         editorSnapshot,
-        callbacks,
-        desktopOutputDirectory,
-        showDesktopOutputFolder,
+        saveController,
+        destinationDirectory,
     )
     val dimensions = rememberOutputDimensions(layoutKey, emptyRow, emptyColumn)
     val (workSpaceState, destinationSpaceState) = rememberSaveSpaceChecks(
         editorSnapshot,
         layoutKey,
         destinationDirectory,
-        callbacks,
+        saveController,
     )
     val currentDestinationDirectory by rememberUpdatedState(destinationDirectory)
     val currentPreviewRequested by rememberUpdatedState(requested)
     val sourceFiles = remember(editorSnapshot.table.cells) {
         editorSnapshot.table.cells.map { it.imageFile }.distinct()
     }
-    val sourceCheck = rememberSourceCheck(sourceFiles, callbacks)
+    val sourceCheck = rememberSourceCheck(sourceFiles, saveController)
     val sourceCheckScope = rememberCoroutineScope()
     val onSave: () -> Unit = {
         val tableSnapshot = editorSnapshot.table
         val nameSnapshot = editorSnapshot.outputName
-        val folderSnapshot = editorSnapshot.outputFolder
         sourceCheck.value = null
         sourceCheckScope.launch {
             val (readable, space, destinationSpace) = withContext(ioDispatcher) {
                 val sourcesOk = sourceFiles.all {
-                    runCatching { callbacks.onCheckSource(it) }.getOrDefault(false)
+                    runCatching { saveController.onCheckSource(it) }.getOrDefault(false)
                 }
                 val available = runCatching {
-                    callbacks.onWorkSpaceBytes().also { require(it >= 0) }
+                    saveController.onWorkSpaceBytes().also { require(it >= 0) }
                 }
                 val destination = when (destinationDirectory) {
                     null -> {
@@ -237,7 +235,7 @@ internal fun rememberSaveInspection(
                     }
                     else -> {
                         runCatching {
-                            callbacks.onDestinationSpaceBytes(destinationDirectory).also {
+                            saveController.onDestinationSpaceBytes(destinationDirectory).also {
                                 require(it >= 0)
                             }
                         }
@@ -248,26 +246,23 @@ internal fun rememberSaveInspection(
             sourceCheck.value = readable
             workSpaceState.value = space
             if (destinationSpace != null) destinationSpaceState.value = destinationSpace
-            val destinationReady = !destinationRequired || (
-                destinationDirectory != null &&
-                    currentDestinationDirectory == destinationDirectory &&
-                    canSaveWithDestinationSpace(true, destinationSpace)
-                )
-            val folderReady = !showDesktopOutputFolder || destinationDirectory != null
+            val destinationReady = destinationDirectory != null &&
+                currentDestinationDirectory == destinationDirectory &&
+                saveController.outputFolder.value == destinationDirectory &&
+                canSaveWithDestinationSpace(true, destinationSpace)
             val current = state.snapshot.value
             val unchanged = current.table == tableSnapshot && current.outputName == nameSnapshot &&
-                current.outputFolder == folderSnapshot && !current.isBusy
+                !current.isBusy
             val previewReady = canSaveWithPreview(
-                previewEnabled,
                 currentPreviewRequested,
                 current.previewLoading,
                 current.previewError,
                 current.previewImage != null,
             )
             if (readable && canSaveWithWorkSpace(true, space) && destinationReady &&
-                folderReady && unchanged && previewReady
+                unchanged && previewReady
             ) {
-                callbacks.onSave()
+                saveController.onSave()
             }
         }
     }

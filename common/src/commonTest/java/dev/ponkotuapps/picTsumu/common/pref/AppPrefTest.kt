@@ -137,6 +137,7 @@ internal class AppPrefTest : FreeSpec({
         destination.outImageFormat.set(ImageFileFormat.WebP)
         destination.outWebpQuality.set(31)
         destination.desktopOutputFolder.set("/keep")
+        destination.androidOutputFolder.set("keep")
         destination.restoreArchiveSettingsDurably(source.archiveSettings())
         destination.language.value shouldBe AppLanguage.English
         destination.theme.value shouldBe AppTheme.Dark
@@ -147,5 +148,6 @@ internal class AppPrefTest : FreeSpec({
         destination.outImageFormat.value shouldBe ImageFileFormat.WebP
         destination.outWebpQuality.value shouldBe 31
         destination.desktopOutputFolder.value shouldBe "/keep"
+        destination.androidOutputFolder.value shouldBe "keep"
     }
 })

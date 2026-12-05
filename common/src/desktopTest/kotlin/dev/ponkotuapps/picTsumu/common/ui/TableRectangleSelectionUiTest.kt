@@ -80,7 +80,7 @@ internal class TableRectangleSelectionUiTest : FreeSpec({
                 runComposeUiTest {
                     setContent {
                         Box(Modifier.size(720.dp, 540.dp)) {
-                            TestPicTsumuApp(state = state, onChooseImage = { _, _ -> pickerCalls++ })
+                            TestPicTsumuScreen(state = state, onChooseImage = { _, _ -> pickerCalls++ })
                         }
                     }
                     val pan = onNodeWithContentDescription(getString(Res.string.drag_control_pan))
@@ -169,7 +169,7 @@ internal class TableRectangleSelectionUiTest : FreeSpec({
         val state = PicTsumuUiState(table, preferences = pref)
         try {
             runComposeUiTest {
-                setContent { TestPicTsumuApp(state = state, preferences = pref) }
+                setContent { TestPicTsumuScreen(state = state, preferences = pref) }
                 val pan = onNodeWithContentDescription(getString(Res.string.drag_control_pan))
                 val rect = onNodeWithContentDescription(getString(Res.string.drag_control_rect))
                 pan.assertIsSelected()
@@ -199,7 +199,7 @@ internal class TableRectangleSelectionUiTest : FreeSpec({
         val reopenedState = PicTsumuUiState(table, preferences = reopenedPref)
         try {
             runComposeUiTest {
-                setContent { TestPicTsumuApp(state = reopenedState, preferences = reopenedPref) }
+                setContent { TestPicTsumuScreen(state = reopenedState, preferences = reopenedPref) }
                 onNodeWithContentDescription(getString(Res.string.drag_control_rect)).assertIsSelected()
                 onNodeWithContentDescription(getString(Res.string.drag_control_pan)).performClick().assertIsSelected()
                 runOnIdle {

@@ -38,7 +38,7 @@ internal class DesktopOutputSettingsTest : FreeSpec({
                 controller.uiState.busyReason shouldBe BusyReason.PICKING_DESTINATION
                 controller.pickerFailed(java.io.IOException("folder failure"), destination = true)
                 controller.error!!.contains("folder failure") shouldBe true
-                controller.appDialogCallbacks.onDismissError()
+                controller.picTsumuController.dialogController.onDismissError()
                 controller.beginImageSelection() shouldBe false
                 controller.uiState.enqueueBusy(
                     QueueItemType.PREVIEW, BusyReason.PREVIEW
@@ -52,7 +52,7 @@ internal class DesktopOutputSettingsTest : FreeSpec({
                 controller.endDestinationSelection()
                 controller.uiState.busyReason shouldBe BusyReason.PICKING_IMAGE
                 controller.endImageSelection()
-                controller.appDialogCallbacks.onDismissError()
+                controller.picTsumuController.dialogController.onDismissError()
                 controller.chooseDestination { throw java.io.IOException("injected chooser failure") }
                 controller.error!!.contains("injected chooser failure") shouldBe true
                 controller.uiState.busyReason shouldBe BusyReason.IDLE
@@ -97,7 +97,7 @@ internal class DesktopOutputSettingsTest : FreeSpec({
                 release.await()
             }
             check(entered.await(10, TimeUnit.SECONDS))
-            ui { controller.saveScreenCallbacks.onOutputNameChange("discarded") }
+            ui { controller.picTsumuController.saveController.onOutputNameChange("discarded") }
             runBlocking { controller.uiState.closeQueue() }
             val done = CountDownLatch(1)
             ui { controller.close { done.countDown() } }
@@ -186,7 +186,7 @@ internal class DesktopOutputSettingsTest : FreeSpec({
             }
             check(entered.await(10, TimeUnit.SECONDS))
             ui {
-                controller.saveScreenCallbacks.onOutputNameChange("queued-name")
+                controller.picTsumuController.saveController.onOutputNameChange("queued-name")
                 val output = controller.editor!!.table.output.copy(
                     format = ProjectTable.OutputFormat.WEBP,
                     webpQuality = 73,
@@ -197,7 +197,7 @@ internal class DesktopOutputSettingsTest : FreeSpec({
                     verticalGap = 10,
                     sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 100)
                 )
-                controller.saveScreenCallbacks.onOutputSettingsChange(output)
+                controller.picTsumuController.saveController.onOutputSettingsChange(output)
             }
             val closed = CountDownLatch(1)
             ui { controller.close { closed.countDown() } }

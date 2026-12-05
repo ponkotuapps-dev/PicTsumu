@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.util.koin
 import io.kotest.matchers.shouldBe
@@ -279,11 +280,13 @@ internal class AndroidSaveServiceTest : FreeSpec({
             emptyList(),
             ProjectTable.OutputSettings(
                 nameTemplate = "recreate-${System.nanoTime()}",
-                androidRelativeFolder = "PicTsumuTest",
                 sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 1024)
             )
         )
         AndroidProjectStore(File(directory, "project.json")).save(table)
+        val folderPref = koin.get<AppPref>().androidOutputFolder
+        val previousFolder = folderPref.value
+        folderPref.set("PicTsumuTest")
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val loadDeadline = SystemClock.uptimeMillis() + 15_000
@@ -293,7 +296,7 @@ internal class AndroidSaveServiceTest : FreeSpec({
                     if (!loaded) SystemClock.sleep(20)
                 }
                 check(loaded)
-                scenario.onActivity { it.requestSave() }
+                scenario.onActivity { it.viewModel.picTsumuController.saveController.onSave() }
                 scenario.recreate()
                 val deadline = SystemClock.uptimeMillis() + 30_000
                 while (AndroidSaveJob.state.value is SaveState.Running &&
@@ -323,6 +326,7 @@ internal class AndroidSaveServiceTest : FreeSpec({
                 } finally { context.contentResolver.delete(result.output.uri, null, null) }
             }
         } finally {
+            folderPref.set(previousFolder)
             MainActivity.projectDirectoryOverride = null
             AndroidSaveJob.dismiss()
             directory.deleteRecursively()
@@ -362,11 +366,13 @@ internal class AndroidSaveServiceTest : FreeSpec({
             emptyList(),
             ProjectTable.OutputSettings(
                 nameTemplate = name,
-                androidRelativeFolder = "PicTsumuTest",
                 sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 4096)
             )
         )
         AndroidProjectStore(File(directory, "project.json")).save(table)
+        val folderPref = koin.get<AppPref>().androidOutputFolder
+        val previousFolder = folderPref.value
+        folderPref.set("PicTsumuTest")
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val deadline = SystemClock.uptimeMillis() + 30_000
@@ -378,7 +384,7 @@ internal class AndroidSaveServiceTest : FreeSpec({
                 check(loaded) { "Editor did not load" }
                 val existingWork = context.cacheDir.listFiles().orEmpty().filter { it.name.startsWith("save-") }.toSet()
                 val originalInput = input.readBytes()
-                scenario.onActivity { it.requestSave() }
+                scenario.onActivity { it.viewModel.picTsumuController.saveController.onSave() }
                 while (koin.get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>().saveProgress.value.total == 0L &&
                     SystemClock.uptimeMillis() < deadline
                     ) SystemClock.sleep(
@@ -468,6 +474,7 @@ internal class AndroidSaveServiceTest : FreeSpec({
                     null
                 )
             }
+            folderPref.set(previousFolder)
             MainActivity.projectDirectoryOverride = null
             AndroidSaveJob.dismiss()
             directory.deleteRecursively()

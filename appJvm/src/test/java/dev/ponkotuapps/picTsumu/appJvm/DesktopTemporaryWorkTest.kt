@@ -6,6 +6,7 @@ import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_in_use
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.QueueItemType
+import dev.ponkotuapps.picTsumu.common.util.runCleanupActions
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
@@ -104,7 +105,7 @@ internal class DesktopTemporaryWorkTest : FreeSpec({
         try {
             val file = Files.writeString(root.resolve(".import-test.tmp"), "partial")
             val failure = shouldThrow<java.io.IOException> {
-                runDesktopCleanupActions(
+                runCleanupActions(
                     listOf(
                         { throw java.io.IOException("render cleanup failed") },
                         { Files.delete(file) },
@@ -167,13 +168,13 @@ internal class DesktopTemporaryWorkTest : FreeSpec({
             }
             check(entered.await(10, TimeUnit.SECONDS))
             ui {
-                controller.inspectTemporaryWork(false)
+                controller.picTsumuController.settingsController.inspectTemporaryWork(false)
                 controller.uiState.busyReason shouldBe BusyReason.TEMPORARY_WORK
-                controller.temporaryWorkBytes shouldBe null
+                controller.uiState.temporaryWorkBytes shouldBe null
             }
             release.complete(Unit)
-            await { controller.temporaryWorkBytes != null && !controller.uiState.isBusy }
-            controller.temporaryWorkBytes shouldBe 0L
+            await { controller.uiState.temporaryWorkBytes != null && !controller.uiState.isBusy }
+            controller.uiState.temporaryWorkBytes shouldBe 0L
         } finally {
             release.complete(Unit)
             val closed = CountDownLatch(1)
@@ -216,11 +217,11 @@ internal class DesktopTemporaryWorkTest : FreeSpec({
             Files.writeString(active.directory.resolve("preview.webp"), "active")
             val expected = desktopTemporaryWorkBytes(root)
             expected shouldBe 81L
-            ui { controller.inspectTemporaryWork(false) }
-            await { controller.temporaryWorkBytes != null && controller.editor?.isBusy == false }
+            ui { controller.picTsumuController.settingsController.inspectTemporaryWork(false) }
+            await { controller.uiState.temporaryWorkBytes != null && controller.editor?.isBusy == false }
             ui {
-                controller.temporaryWorkBytes shouldBe expected
-                controller.inspectTemporaryWork(true)
+                controller.uiState.temporaryWorkBytes shouldBe expected
+                controller.picTsumuController.settingsController.inspectTemporaryWork(true)
             }
             await { controller.editor?.isBusy == false }
             Files.exists(stale) shouldBe false
@@ -229,7 +230,7 @@ internal class DesktopTemporaryWorkTest : FreeSpec({
             Files.exists(managed.resolve("source")) shouldBe true
             Files.exists(importTemp) shouldBe false
             Files.exists(active.directory.resolve("preview.webp")) shouldBe true
-            ui { controller.temporaryWorkBytes shouldBe 41L }
+            ui { controller.uiState.temporaryWorkBytes shouldBe 41L }
         } finally {
             active?.close()
             val closed = CountDownLatch(1)
@@ -279,14 +280,14 @@ internal class DesktopTemporaryWorkTest : FreeSpec({
                     check(process.isAlive && System.nanoTime() < deadline)
                     delay(10)
                 }
-                ui { controller.inspectTemporaryWork(true) }
+                ui { controller.picTsumuController.settingsController.inspectTemporaryWork(true) }
                 await { controller.editor?.isBusy == false && controller.error != null }
                 Files.exists(temp) shouldBe true
                 process.outputStream.close()
                 check(process.waitFor(5, TimeUnit.SECONDS))
                 ui {
-                    controller.appDialogCallbacks.onDismissError()
-                    controller.inspectTemporaryWork(true)
+                    controller.picTsumuController.dialogController.onDismissError()
+                    controller.picTsumuController.settingsController.inspectTemporaryWork(true)
                 }
                 await { controller.editor?.isBusy == false }
                 Files.exists(temp) shouldBe false
@@ -345,7 +346,7 @@ internal class DesktopTemporaryWorkTest : FreeSpec({
                     check(process.isAlive && System.nanoTime() < deadline)
                     delay(10)
                 }
-                ui { controller.inspectTemporaryWork(true) }
+                ui { controller.picTsumuController.settingsController.inspectTemporaryWork(true) }
                 await { controller.editor?.isBusy == false && controller.error != null }
                 ui {
                     controller.error!!.contains("injected-preview-failure") shouldBe true
@@ -356,8 +357,8 @@ internal class DesktopTemporaryWorkTest : FreeSpec({
                 process.outputStream.close()
                 check(process.waitFor(5, TimeUnit.SECONDS))
                 ui {
-                    controller.appDialogCallbacks.onDismissError()
-                    controller.inspectTemporaryWork(true)
+                    controller.picTsumuController.dialogController.onDismissError()
+                    controller.picTsumuController.settingsController.inspectTemporaryWork(true)
                 }
                 await { controller.editor?.isBusy == false && controller.error != null }
                 Files.exists(temp) shouldBe false

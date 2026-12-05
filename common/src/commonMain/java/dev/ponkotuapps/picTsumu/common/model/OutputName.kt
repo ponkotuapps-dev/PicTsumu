@@ -109,6 +109,10 @@ object OutputName {
         }.joinToString("").replace(Regex("-+"), "-")
     }
 
+    /** アーカイブに共通の名前を生成する。 */
+    fun archiveCandidate(time: LocalDateTime, exists: (String) -> Boolean): String =
+        candidate("PicTsumu-\${date}-\${time}", time, ".zip", exists)
+
     fun candidate(
         // Filename template, optionally including the output extension.
         template: String,

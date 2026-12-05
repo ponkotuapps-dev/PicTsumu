@@ -68,7 +68,7 @@ internal class SaveQualityDefaultsUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(600.dp, 500.dp)) {
-                        TestPicTsumuApp(
+                        TestPicTsumuScreen(
                             state = state,
                             onOutputSettingsChange = state::updateOutputSettings,
                             onSave = { saved = state.table.output }

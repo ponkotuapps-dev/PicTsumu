@@ -46,7 +46,7 @@ internal class DesktopFailureHistoryTest : FreeSpec({
         try {
             ui { controller.load() }
             until { controller.editor != null || controller.loadFailed }
-            ui { controller.outputController.save(root.resolve("missing-output-directory").toString()) }
+            ui { controller.saveTestOutput(root.resolve("missing-output-directory").toString()) }
             until { controller.editor?.isBusy == false }
             val failures = runBlocking { db.failures().list() }
             failures.size shouldBe 1

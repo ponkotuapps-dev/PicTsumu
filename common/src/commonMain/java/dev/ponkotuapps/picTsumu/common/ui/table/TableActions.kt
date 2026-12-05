@@ -9,11 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.TableController
 import dev.ponkotuapps.picTsumu.common.model.TableSwapSelection
 import dev.ponkotuapps.picTsumu.common.model.prepareMerge
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
 import dev.ponkotuapps.picTsumu.common.model.prepareSwapSelection
-import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.close
 import dev.ponkotuapps.picTsumu.common.resources.invalid_cell_defaults
@@ -45,8 +45,7 @@ internal class TableActions(
     private val editorState: State<EditorSnapshot>,
     val table: ProjectTable,
     val cells: Map<Pair<Int, Int>, ProjectTable.Cell>,
-    private val preferences: AppPref?,
-    private val callbacks: TableScreenCallbacks,
+    private val tableController: TableController,
     private val sharedImagePending: Boolean,
     val registry: ContentRegistry,
     val dialogScope: CoroutineScope,
@@ -80,7 +79,7 @@ internal class TableActions(
     fun requestResetCells(points: Set<ProjectTable.Point>) {
         val actual = points.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
         if (actual.isEmpty()) return
-        val defaults = runCatching { requireNotNull(preferences).defaultImageSettings() }
+        val defaults = runCatching { tableController.picTsumuController.preferences.defaultImageSettings() }
         dialogScope.launch {
             defaults.fold(
                 onSuccess = { value ->
@@ -92,7 +91,7 @@ internal class TableActions(
                             confirmEnabled = { LocalDialogEditingEnabled.current },
                         )
                     ) {
-                        callbacks.onResetCellSettings(actual, value, snapshot)
+                        tableController.onResetCellSettings(actual, value, snapshot)
                     }
                 },
                 onFailure = { registry.dialogOk(Res.string.invalid_cell_defaults, confirmId = Res.string.close) },
@@ -104,7 +103,7 @@ internal class TableActions(
         swapping?.let { source ->
             if (swapTargetAllowed(x, y)) {
                 swapping = null
-                callbacks.onSwapImages(source, ProjectTable.Point(x, y), table.detached())
+                tableController.onSwapImages(source, ProjectTable.Point(x, y), table.detached())
             }
             return
         }
@@ -124,12 +123,12 @@ internal class TableActions(
                             )
                         ) {
                             moving = null
-                            callbacks.onMoveCells(request.first, request.second, request.third)
+                            tableController.onMoveCells(request.first, request.second, request.third)
                         }
                     }
                 } else {
                     moving = null
-                    callbacks.onMoveCells(request.first, request.second, request.third)
+                    tableController.onMoveCells(request.first, request.second, request.third)
                 }
             },
             onFailure = {
@@ -156,11 +155,11 @@ internal class TableActions(
                                 confirmEnabled = { LocalDialogEditingEnabled.current },
                             )
                         ) {
-                            callbacks.onMergeCells(points, snapshot)
+                            tableController.onMergeCells(points, snapshot)
                         }
                     }
                 } else {
-                    callbacks.onMergeCells(points, snapshot)
+                    tableController.onMergeCells(points, snapshot)
                 }
             },
             onFailure = {
@@ -182,33 +181,33 @@ internal class TableActions(
                     x to y,
                     snapshot,
                     !editorSnapshot.isBusy,
-                    preferences != null,
+                    true,
                     sharedImagePending,
                 )
             ) {
-                CellMenuAction.Choose -> callbacks.onChooseImage(x, y)
+                CellMenuAction.Choose -> tableController.onChooseImage(x, y)
                 is CellMenuAction.Edit -> registry.editCell(
                     action.cell to action.table,
-                    callbacks.onLoadThumbnail,
+                    tableController::onLoadThumbnail,
                     !editorSnapshot.isBusy,
                 )?.let {
-                    callbacks.onCellSettings(action.cell.x, action.cell.y, it, action.table)
+                    tableController.onCellSettings(action.cell.x, action.cell.y, it, action.table)
                 }
 
                 is CellMenuAction.Reset -> requestResetCells(action.points)
                 is CellMenuAction.Move -> moving = action.points
                 is CellMenuAction.Swap -> swapping = action.points
-                is CellMenuAction.Unmerge -> callbacks.onUnmergeCell(action.x, action.y, action.table)
+                is CellMenuAction.Unmerge -> tableController.onUnmergeCell(action.x, action.y, action.table)
                 CellMenuAction.Remove -> if (registry.dialogConfirm(
                         Res.string.remove_image_confirmation,
                         confirmId = Res.string.remove,
                         confirmEnabled = { LocalDialogEditingEnabled.current },
                     )
                 ) {
-                    callbacks.onRemoveImage(x, y)
+                    tableController.onRemoveImage(x, y)
                 }
 
-                is CellMenuAction.Grid -> callbacks.onEditGrid(action.operation, action.index, action.table)
+                is CellMenuAction.Grid -> tableController.onEditGrid(action.operation, action.index, action.table)
                 null -> Unit
             }
         }
@@ -218,8 +217,7 @@ internal class TableActions(
 @Composable
 internal fun rememberTableActions(
     editorState: State<EditorSnapshot>,
-    preferences: AppPref?,
-    callbacks: TableScreenCallbacks,
+    tableController: TableController,
     sharedImagePending: Boolean,
 ): TableActions {
     val editorSnapshot by editorState
@@ -245,8 +243,7 @@ internal fun rememberTableActions(
         editorState,
         table,
         cells,
-        preferences,
-        callbacks,
+        tableController,
         sharedImagePending,
         registry,
         scope,
@@ -262,8 +259,7 @@ internal fun rememberTableActions(
             editorState,
             table,
             cells,
-            preferences,
-            callbacks,
+            tableController,
             sharedImagePending,
             registry,
             scope,

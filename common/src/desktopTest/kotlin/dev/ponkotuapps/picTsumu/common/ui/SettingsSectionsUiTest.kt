@@ -60,8 +60,6 @@ import dev.ponkotuapps.picTsumu.common.resources.temporary_work_clear
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_description
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_size
 import dev.ponkotuapps.picTsumu.common.ui.settings.DesktopAppearanceSettings
-import dev.ponkotuapps.picTsumu.common.ui.settings.SettingsScreen
-import dev.ponkotuapps.picTsumu.common.ui.settings.SettingsScreenCallbacks
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
@@ -104,21 +102,18 @@ internal class SettingsSectionsUiTest : FreeSpec({
                 setContent {
                     WithTestDispatchers {
                         MaterialTheme {
-                            SettingsScreen(
+                            TestSettingsScreen(
                                 preferences = pref,
-                                enabled = true,
                                 onFailureHistory = { history++ },
                                 temporaryWorkBytes = 1234,
-                                callbacks = SettingsScreenCallbacks(
-                                    loadOssInfo = {
-                                        oss++
-                                        emptyList()
-                                    },
-                                    onRefreshTemporaryWork = { refreshed++ },
-                                    onClearTemporaryWork = {},
-                                    platformSettings = { Text("Permission control") },
-                                    appearanceSettings = { DesktopAppearanceSettings(pref, it) },
-                                )
+                                loadOssInfo = {
+                                    oss++
+                                    emptyList()
+                                },
+                                onRefreshTemporaryWork = { refreshed++ },
+                                onClearTemporaryWork = {},
+                                platformSettings = { Text("Permission control") },
+                                appearanceSettings = { DesktopAppearanceSettings(pref, it) },
                             )
                         }
                     }
@@ -213,16 +208,13 @@ internal class SettingsSectionsUiTest : FreeSpec({
                     setContent {
                         WithTestDispatchers {
                             MaterialTheme {
-                                SettingsScreen(
+                                TestSettingsScreen(
                                     preferences = pref,
-                                    enabled = true,
                                     onFailureHistory = {},
                                     temporaryWorkBytes = 0,
-                                    callbacks = SettingsScreenCallbacks(
-                                        loadOssInfo = { emptyList() },
-                                        onRefreshTemporaryWork = {},
-                                        onClearTemporaryWork = {},
-                                    )
+                                    loadOssInfo = { emptyList() },
+                                    onRefreshTemporaryWork = {},
+                                    onClearTemporaryWork = {},
                                 )
                             }
                         }
@@ -247,16 +239,13 @@ internal class SettingsSectionsUiTest : FreeSpec({
             setContent {
                 WithTestDispatchers {
                     MaterialTheme {
-                        SettingsScreen(
+                        TestSettingsScreen(
                             preferences = pref,
-                            enabled = true,
                             onFailureHistory = {},
                             temporaryWorkBytes = 0,
-                            callbacks = SettingsScreenCallbacks(
-                                loadOssInfo = { emptyList() },
-                                onRefreshTemporaryWork = {},
-                                onClearTemporaryWork = {},
-                            )
+                            loadOssInfo = { emptyList() },
+                            onRefreshTemporaryWork = {},
+                            onClearTemporaryWork = {},
                         )
                     }
                 }
@@ -292,16 +281,13 @@ internal class SettingsSectionsUiTest : FreeSpec({
                 setContent {
                     WithTestDispatchers {
                         AppTheme(colors) {
-                            SettingsScreen(
+                            TestSettingsScreen(
                                 preferences = pref,
-                                enabled = true,
                                 onFailureHistory = {},
                                 temporaryWorkBytes = 1234,
-                                callbacks = SettingsScreenCallbacks(
-                                    loadOssInfo = { emptyList() },
-                                    onRefreshTemporaryWork = {},
-                                    onClearTemporaryWork = {},
-                                )
+                                loadOssInfo = { emptyList() },
+                                onRefreshTemporaryWork = {},
+                                onClearTemporaryWork = {},
                             )
                         }
                     }

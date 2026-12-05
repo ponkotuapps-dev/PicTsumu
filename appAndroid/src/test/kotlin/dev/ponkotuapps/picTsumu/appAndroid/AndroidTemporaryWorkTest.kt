@@ -2,6 +2,7 @@
 
 package dev.ponkotuapps.picTsumu.appAndroid
 
+import dev.ponkotuapps.picTsumu.common.util.runCleanupActions
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
@@ -15,7 +16,7 @@ internal class AndroidTemporaryWorkTest : FreeSpec({
     "回収の失敗後も他の回収を実行し失敗をまとめる" {
         val visited = mutableListOf<Int>()
         val error = shouldThrow<IOException> {
-            runAndroidCleanupActions(
+            runCleanupActions(
                 listOf(
                     {
                         visited.add(1)
@@ -35,7 +36,7 @@ internal class AndroidTemporaryWorkTest : FreeSpec({
     "中止時は残りの回収を実行しない" {
         var continued = false
         shouldThrow<CancellationException> {
-            runAndroidCleanupActions(
+            runCleanupActions(
                 listOf(
                     { throw CancellationException("cancelled") },
                     { continued = true },

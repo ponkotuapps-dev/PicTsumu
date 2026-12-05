@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import dev.ponkotuapps.picTsumu.common.pref.PrefStore
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreFactory
+import dev.ponkotuapps.picTsumu.common.util.checkIo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,19 +38,18 @@ internal class AndroidPrefStore(private val preferences: SharedPreferences) : Pr
     }
 
     override fun updateDurably(block: PrefStore.PrefUpdater.() -> Unit) = synchronized(lock) {
-        preferences.edit {
-            val editor = this
-            block.invoke(
-                object : PrefStore.PrefUpdater {
-                    override fun set(key: String, value: String?) {
-                        when (value) {
-                            null -> editor.remove(key)
-                            else -> editor.putString(key, value)
-                        }
+        val editor = preferences.edit()
+        block.invoke(
+            object : PrefStore.PrefUpdater {
+                override fun set(key: String, value: String?) {
+                    when (value) {
+                        null -> editor.remove(key)
+                        else -> editor.putString(key, value)
                     }
-                },
-            )
-        }
+                }
+            },
+        )
+        checkIo(editor.commit()) { "Failed to persist preferences" }
         state.value = snapshot()
     }
 

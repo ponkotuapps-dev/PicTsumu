@@ -8,8 +8,12 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.ponkotuapps.picTsumu.common.model.OperationController
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import dev.ponkotuapps.picTsumu.common.util.koin
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
 import kotlinx.coroutines.flow.update
@@ -20,7 +24,9 @@ import java.util.concurrent.TimeUnit
 /** Uses a separate project directory and the same result handler as the Photo Picker. */
 internal class MainActivityImportTest : FreeSpec({
     lateinit var directory: File
+    var previousFolder = ""
     beforeEach {
+        previousFolder = koin.get<AppPref>().androidOutputFolder.value
         org.koin.core.context.GlobalContext.get().get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>().apply {
             operationError = null
             cleanupWarning = null
@@ -35,6 +41,7 @@ internal class MainActivityImportTest : FreeSpec({
         MainActivity.projectDirectoryOverride = directory
     }
     afterEach {
+        koin.get<AppPref>().androidOutputFolder.set(previousFolder)
         org.koin.core.context.GlobalContext.get().get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>().apply {
             operationError = null
             cleanupWarning = null
@@ -61,6 +68,30 @@ internal class MainActivityImportTest : FreeSpec({
                 it.viewModel.activityState.update { state -> state.copy(activityError = null) }
             }
         }
+    }
+
+    "Activity の弱参照は再生成時に更新され破棄時に解除される" {
+        lateinit var model: MainViewModel
+        lateinit var previousActivity: MainActivity
+        lateinit var operations: OperationController
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                model = activity.viewModel
+                previousActivity = activity
+                operations = model.picTsumuController.operationController
+                (model.activity.value?.get() === activity) shouldBe true
+            }
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                (activity.viewModel === model) shouldBe true
+                (activity.viewModel.picTsumuController.operationController === operations) shouldBe true
+                (activity !== previousActivity) shouldBe true
+                (model.activity.value?.get() === activity) shouldBe true
+                model.detachActivity(previousActivity)
+                (model.activity.value?.get() === activity) shouldBe true
+            }
+        }
+        model.activity.value shouldBe null
     }
 
     "初期ロードはキュー待ちから LOADING として編集を禁止する" {
@@ -254,7 +285,7 @@ internal class MainActivityImportTest : FreeSpec({
                 original.saveState(bundle)
                 original.imageImportController.pendingPickedImage = null
                 original.activityState.update { it.copy(pendingSharedImage = null, openFailureHistory = false) }
-                original.loadOrRestore(bundle)
+                original.loadOrRestore(activity, bundle)
                 original.imageImportController.pendingPickedImage shouldBe null
                 original.activityState.value.pendingSharedImage shouldBe null
                 original.activityState.value.openFailureHistory shouldBe false
@@ -264,7 +295,7 @@ internal class MainActivityImportTest : FreeSpec({
                     directory,
                     org.koin.core.context.GlobalContext.get().get<dev.ponkotuapps.picTsumu.common.pref.AppPref>()
                 )
-                restored.loadOrRestore(bundle)
+                restored.loadOrRestore(activity, bundle)
                 restored.imageImportController.pendingPickedImage shouldBe pending
                 restored.activityState.value.pendingSharedImage shouldBe pending.first
                 restored.activityState.value.openFailureHistory shouldBe true
@@ -490,13 +521,11 @@ internal class MainActivityImportTest : FreeSpec({
                 check(started.await(10, TimeUnit.SECONDS))
                 scenario.onActivity { activity ->
                     val expected = activity.loadedUiState!!.table
-                    activity.viewModel.projectController.editTable(OperationError.GRID_EDIT) {
-                        editGrid(
-                            dev.ponkotuapps.picTsumu.common.model.GridEdit.REMOVE_ROW,
-                            0,
-                            expected
-                        )
-                    }
+                    activity.viewModel.picTsumuController.tableController.onEditGrid(
+                        dev.ponkotuapps.picTsumu.common.model.GridEdit.REMOVE_ROW,
+                        0,
+                        expected,
+                    )
                 }
             }
             release.complete(Unit)
@@ -674,9 +703,9 @@ internal class MainActivityImportTest : FreeSpec({
             scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source)) }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
             scenario.onActivity {
-                it.viewModel.outputController.editOutputName("ui-save-${System.nanoTime()}")
-                it.viewModel.outputController.editOutputFolder("PicTsumuTest")
-                it.viewModel.outputController.editOutputSettings(
+                it.viewModel.picTsumuController.saveController.onOutputNameChange("ui-save-${System.nanoTime()}")
+                it.viewModel.picTsumuController.saveController.onOutputFolderChange("PicTsumuTest")
+                it.viewModel.picTsumuController.saveController.onOutputSettingsChange(
                     it.loadedUiState!!.table.output.copy(
                         format = dev.ponkotuapps.picTsumu.common.model.ProjectTable.OutputFormat.WEBP,
                         webpQuality = 90,
@@ -690,7 +719,7 @@ internal class MainActivityImportTest : FreeSpec({
                 !it.viewModel.uiState.previewLoading && it.viewModel.uiState.previewImage != null &&
                     it.loadedUiState?.isBusy == false
             }
-            scenario.onActivity { it.requestSave() }
+            scenario.onActivity { it.viewModel.picTsumuController.saveController.onSave() }
             val deadline = SystemClock.uptimeMillis() + 30_000
             while (AndroidSaveJob.state.value is SaveState.Running &&
                 SystemClock.uptimeMillis() < deadline
@@ -717,7 +746,7 @@ internal class MainActivityImportTest : FreeSpec({
                     it.loadedUiState!!.table.output.outer shouldBe
                         dev.ponkotuapps.picTsumu.common.model.ProjectTable.Padding(1, 2, 3, 4)
                     it.loadedUiState!!.table.output.horizontalGap shouldBe 5L
-                    it.loadedUiState!!.outputFolder shouldBe "PicTsumuTest"
+                    it.viewModel.picTsumuController.preferences.androidOutputFolder.value shouldBe "PicTsumuTest"
                 }
             } finally { context.contentResolver.delete(result.output.uri, null, null) }
         }
@@ -760,7 +789,7 @@ internal class MainActivityImportTest : FreeSpec({
             awaitActivity(scenario) { it.loadedUiState != null }
             scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(null) }
             scenario.onActivity { it.loadedUiState!!.table.cells.isEmpty() shouldBe true }
-            scenario.onActivity { it.viewModel.outputController.editOutputName("旅行-😀") }
+            scenario.onActivity { it.viewModel.picTsumuController.saveController.onOutputNameChange("旅行-😀") }
             scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source)) }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 }
             scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source), -1, 0) }
@@ -780,14 +809,14 @@ internal class MainActivityImportTest : FreeSpec({
                     source.readBytes().toList()
             }
             scenario.onActivity {
-                it.viewModel.projectController.editTable(OperationError.REMOVE, cleanup = true) { removeAt(0, 0) }
+                it.viewModel.picTsumuController.tableController.onRemoveImage(0, 0)
             }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 }
             scenario.recreate()
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 }
             scenario.onActivity { it.loadedUiState!!.table.columns shouldBe 1 }
             scenario.onActivity {
-                it.viewModel.projectController.editTable(OperationError.REMOVE, cleanup = true) { removeAt(0, 0) }
+                it.viewModel.picTsumuController.tableController.onRemoveImage(0, 0)
             }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.isEmpty() == true }
             val empty = AndroidProjectRepository(directory).load()
@@ -798,13 +827,13 @@ internal class MainActivityImportTest : FreeSpec({
         }
     }
 
-    "出力名と保存先は確定直後に投入順に保存される" {
+    "出力名と保存先は確定直後にそれぞれ保存される" {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitActivity(scenario) { it.loadedUiState != null && !it.loadedUiState!!.isBusy }
             val saved = CountDownLatch(1)
             scenario.onActivity {
-                it.viewModel.outputController.editOutputName("confirmed-name")
-                it.viewModel.outputController.editOutputFolder("PicTsumuTest/confirmed")
+                it.viewModel.picTsumuController.saveController.onOutputNameChange("confirmed-name")
+                it.viewModel.picTsumuController.saveController.onOutputFolderChange("PicTsumuTest/confirmed")
                 it.viewModel.uiState.enqueue(
                     dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER
                 ) { saved.countDown() }
@@ -812,7 +841,7 @@ internal class MainActivityImportTest : FreeSpec({
             check(saved.await(10, TimeUnit.SECONDS))
             val stored = AndroidProjectRepository(directory).load()
             stored.output.nameTemplate shouldBe "confirmed-name"
-            stored.output.androidRelativeFolder shouldBe "PicTsumuTest/confirmed"
+            koin.get<AppPref>().androidOutputFolder.value shouldBe "PicTsumuTest/confirmed"
         }
     }
 
@@ -842,7 +871,12 @@ internal class MainActivityImportTest : FreeSpec({
     "破損した保存済み表を空表として開かない" {
         val project = File(directory, "project.json").apply { writeText("broken") }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            awaitActivity(scenario) { it.loadFailed }
+            awaitActivity(
+                scenario
+            ) {
+                (it.viewModel.picTsumuController.operationController as AndroidOperationController)
+                    .presentation.loadStatus.value == LoadStatus.FAILED
+            }
             scenario.onActivity { it.loadedUiState shouldBe null }
             project.readText() shouldBe "broken"
         }

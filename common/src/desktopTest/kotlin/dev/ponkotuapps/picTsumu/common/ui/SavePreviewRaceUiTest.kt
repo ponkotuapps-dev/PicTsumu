@@ -41,9 +41,8 @@ internal class SavePreviewRaceUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(
+                    TestPicTsumuScreen(
                         state = state,
-                        previewEnabled = true,
                         onPreview = { width, height ->
                             state.enqueuePreview(
                                 state.table,

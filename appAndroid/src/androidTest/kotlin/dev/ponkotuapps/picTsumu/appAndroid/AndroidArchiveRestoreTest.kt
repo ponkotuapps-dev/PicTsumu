@@ -62,7 +62,7 @@ internal class AndroidArchiveRestoreTest : FreeSpec({
             }
             val extracted = File(root, "extracted").apply { check(mkdir()) }
             val manifest = ArchiveIO.extract(zip, extracted)
-            val restored = repository.restoreArchive(extracted, manifest, before)
+            val restored = repository.restoreArchive(extracted.toPath(), manifest, before)
             restored.output.nameTemplate shouldBe "keep"
             restored.output.jpegQuality shouldBe 40
             restored.cells.single().sourceSize shouldBe ProjectTable.SourceSize(2, 2)
@@ -104,7 +104,7 @@ internal class AndroidArchiveRestoreTest : FreeSpec({
             zip.outputStream().use { ArchiveIO.export(it, before, prefs.archiveSettings().copy(emptyRowHeight = 25)) }
             val extracted = File(root, "extracted").apply { check(mkdir()) }
             val manifest = ArchiveIO.extract(zip, extracted)
-            shouldThrowAny { repository.restoreArchive(extracted, manifest, before) }
+            shouldThrowAny { repository.restoreArchive(extracted.toPath(), manifest, before) }
             repository.load().cells.isEmpty() shouldBe true
             prefs.language.value shouldBe AppLanguage.English
         } finally { root.deleteRecursively() }

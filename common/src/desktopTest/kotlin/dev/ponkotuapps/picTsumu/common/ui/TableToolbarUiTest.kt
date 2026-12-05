@@ -90,7 +90,7 @@ internal class TableToolbarUiTest : FreeSpec({
             try {
                 runComposeUiTest {
                     setContent {
-                        TestPicTsumuApp(
+                        TestPicTsumuScreen(
                             state = state,
                             preferences = pref,
                             onChooseImage = { _, _ -> },
@@ -198,7 +198,7 @@ internal class TableToolbarUiTest : FreeSpec({
             try {
                 runComposeUiTest {
                     setContent {
-                        TestPicTsumuApp(
+                        TestPicTsumuScreen(
                             state = state,
                             preferences = pref,
                             onChooseImage = { _, _ -> },

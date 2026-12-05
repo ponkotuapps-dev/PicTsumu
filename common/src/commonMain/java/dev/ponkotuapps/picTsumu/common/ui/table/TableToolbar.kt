@@ -32,7 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.model.TableController
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.bulk_cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.cancel
@@ -76,8 +76,7 @@ internal fun TableToolbar(
     state: PicTsumuUiState,
     editorState: State<EditorSnapshot>,
     actions: TableActions,
-    preferences: AppPref?,
-    callbacks: TableScreenCallbacks,
+    tableController: TableController,
     canChooseImage: Boolean,
 ) {
     val editorSnapshot by editorState
@@ -117,7 +116,13 @@ internal fun TableToolbar(
                 )
             }
             if (editorSnapshot.selecting && !choosingTarget) {
-                SelectionActionsMenu(editorState, actions, callbacks, preferences, canChooseImage, selectionMenuState)
+                SelectionActionsMenu(
+                    editorState,
+                    actions,
+                    tableController,
+                    canChooseImage,
+                    selectionMenuState,
+                )
             }
             if (choosingTarget) {
                 IconButton(
@@ -130,7 +135,7 @@ internal fun TableToolbar(
                     Icon(CloseIcon, contentDescription = stringResource(Res.string.cancel))
                 }
             } else if (!editorSnapshot.selecting) {
-                NormalTableToolbar(state, editorState, actions, preferences, callbacks, canChooseImage)
+                NormalTableToolbar(state, editorState, actions, tableController, canChooseImage)
             }
         }
     }
@@ -140,8 +145,7 @@ internal fun TableToolbar(
 private fun SelectionActionsMenu(
     editorState: State<EditorSnapshot>,
     actions: TableActions,
-    callbacks: TableScreenCallbacks,
-    preferences: AppPref?,
+    tableController: TableController,
     canChooseImage: Boolean,
     selectionMenuState: MutableState<Boolean>,
 ) {
@@ -182,7 +186,7 @@ private fun SelectionActionsMenu(
                                 confirmEnabled = { LocalDialogEditingEnabled.current },
                             )
                         ) {
-                            callbacks.onRemoveSelectedImages(points, snapshot)
+                            tableController.onRemoveSelectedImages(points, snapshot)
                         }
                     }
                 },
@@ -203,22 +207,20 @@ private fun SelectionActionsMenu(
                         registry.editBulkCells(
                             points to snapshot,
                             !editorSnapshot.isBusy,
-                        )?.let { callbacks.onPatchCellSettings(points, it, snapshot) }
+                        )?.let { tableController.onPatchCellSettings(points, it, snapshot) }
                     }
                 },
             )
-            if (preferences != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.reset_cell_settings)) },
-                    enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any {
-                        (it.x to it.y) in cells
-                    },
-                    onClick = {
-                        selectionMenu = false
-                        actions.requestResetCells(editorSnapshot.selectedCells)
-                    },
-                )
-            }
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.reset_cell_settings)) },
+                enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any {
+                    (it.x to it.y) in cells
+                },
+                onClick = {
+                    selectionMenu = false
+                    actions.requestResetCells(editorSnapshot.selectedCells)
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.merge)) },
                 enabled = !editorSnapshot.isBusy && selectedLogicalCount >= 2,
@@ -252,8 +254,7 @@ private fun androidx.compose.foundation.layout.RowScope.NormalTableToolbar(
     state: PicTsumuUiState,
     editorState: State<EditorSnapshot>,
     actions: TableActions,
-    preferences: AppPref?,
-    callbacks: TableScreenCallbacks,
+    tableController: TableController,
     canChooseImage: Boolean,
 ) {
     val editorSnapshot by editorState
@@ -276,7 +277,7 @@ private fun androidx.compose.foundation.layout.RowScope.NormalTableToolbar(
                         confirmEnabled = { LocalDialogEditingEnabled.current },
                     )
                 ) {
-                    callbacks.onResetTable(snapshot)
+                    tableController.onResetTable(snapshot)
                 }
             }
         },
@@ -284,47 +285,45 @@ private fun androidx.compose.foundation.layout.RowScope.NormalTableToolbar(
     ) {
         Icon(DeleteIcon, contentDescription = stringResource(Res.string.reset_table))
     }
-    if (preferences != null) {
-        TextButton(
-            onClick = {
-                runCatching { preferences.defaultImageSettings() }.fold(
-                    onSuccess = { old ->
-                        dialogScope.launch {
-                            registry.editDefaults(
+    TextButton(
+        onClick = {
+            runCatching { tableController.picTsumuController.preferences.defaultImageSettings() }.fold(
+                onSuccess = { old ->
+                    dialogScope.launch {
+                        registry.editDefaults(
+                            old,
+                            { state.table },
+                            !editorSnapshot.isBusy,
+                        )?.let { (new, apply, snapshot) ->
+                            tableController.onUpdateCellDefaults(
+                                new,
                                 old,
-                                { state.table },
-                                !editorSnapshot.isBusy,
-                            )?.let { (new, apply, snapshot) ->
-                                callbacks.onUpdateCellDefaults(
-                                    new,
-                                    old,
-                                    apply,
-                                    snapshot,
-                                )
-                            }
-                        }
-                    },
-                    onFailure = {
-                        dialogScope.launch {
-                            registry.dialogOk(
-                                Res.string.invalid_cell_defaults,
-                                confirmId = Res.string.close,
+                                apply,
+                                snapshot,
                             )
                         }
-                    },
-                )
-            },
-            enabled = !editorSnapshot.isBusy && canChooseImage,
-            modifier = Modifier.weight(1f, fill = false),
-            colors = ButtonDefaults.textButtonColors(
-                contentColor = LocalContentColor.current,
-                disabledContentColor = LocalContentColor.current.copy(alpha = 0.38f),
-            ),
-        ) {
-            Text(
-                stringResource(Res.string.edit_cell_defaults),
-                textAlign = TextAlign.Center,
+                    }
+                },
+                onFailure = {
+                    dialogScope.launch {
+                        registry.dialogOk(
+                            Res.string.invalid_cell_defaults,
+                            confirmId = Res.string.close,
+                        )
+                    }
+                },
             )
-        }
+        },
+        enabled = !editorSnapshot.isBusy && canChooseImage,
+        modifier = Modifier.weight(1f, fill = false),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = LocalContentColor.current,
+            disabledContentColor = LocalContentColor.current.copy(alpha = 0.38f),
+        ),
+    ) {
+        Text(
+            stringResource(Res.string.edit_cell_defaults),
+            textAlign = TextAlign.Center,
+        )
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.model.SaveController
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.output_layout
@@ -34,7 +35,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SaveToolbar(
     editorState: State<EditorSnapshot>,
     preferences: AppPref,
-    callbacks: SaveScreenCallbacks,
+    saveController: SaveController,
     emptyRow: Long,
     emptyColumn: Long,
     canSave: Boolean,
@@ -74,7 +75,7 @@ internal fun SaveToolbar(
                                 height,
                             )
                         }
-                        if (updated != output) callbacks.onOutputSettingsChange(updated)
+                        if (updated != output) saveController.onOutputSettingsChange(updated)
                     }
                 }
             },

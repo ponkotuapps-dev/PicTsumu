@@ -34,10 +34,10 @@ internal fun <T : Any> ValidatedNumericPreference(
     val registry = dialogRegistry()
     val dialogScope = dialogScope()
     val currentEnabled = rememberUpdatedState(enabled)
-    Preference(
-        title = { Text(title) },
-        summary = { Text(description) },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    NumericPreferenceRow(
+        title = title,
+        description = description,
+        displayValue = displayValue,
         enabled = enabled,
         onClick = {
             dialogScope.launch {
@@ -47,10 +47,28 @@ internal fun <T : Any> ValidatedNumericPreference(
                     description,
                     { currentEnabled.value },
                     errorText,
-                    parse
+                    parse,
                 )?.let(onConfirm)
             }
         },
+    )
+}
+
+/** 数値の表示だけを担当し、ダイアログの開始は呼出し側に委譲する。 */
+@Composable
+internal fun NumericPreferenceRow(
+    title: String,
+    description: String,
+    displayValue: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Preference(
+        title = { Text(title) },
+        summary = { Text(description) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        enabled = enabled,
+        onClick = onClick,
         widgetContainer = {
             Text(
                 displayValue,

@@ -11,6 +11,7 @@ import dev.ponkotuapps.picTsumu.common.util.resolve
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import java.lang.ref.WeakReference
+import java.nio.file.Path
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
@@ -34,12 +35,12 @@ internal class DesktopFilePicker(
     fun chooseDestination() {
         val window = refWindow?.get() ?: return
         controller.chooseDestination {
-            val chooser = JFileChooser(controller.desktopOutputFolder.value).apply {
+            val chooser = JFileChooser(controller.picTsumuController.saveController.outputFolder.value).apply {
                 dialogTitle = Res.string.choose_output_folder.resolve()
                 fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
             }
             when (chooser.showOpenDialog(window)) {
-                JFileChooser.APPROVE_OPTION -> preferences.desktopOutputFolder.set(
+                JFileChooser.APPROVE_OPTION -> controller.picTsumuController.saveController.onOutputFolderChange(
                     chooser.selectedFile.toPath().toAbsolutePath().normalize().toString(),
                 )
 
@@ -49,10 +50,10 @@ internal class DesktopFilePicker(
         }
     }
 
-    fun importArchive() {
+    fun importArchive(onSelected: (Path) -> Unit) {
         val window = refWindow?.get() ?: return
         if (controller.beginImageSelection()) {
-            controller.dialogScope.launch(dispatchers.main) {
+            controller.picTsumuController.dialogScope.launch(dispatchers.main) {
                 try {
                     if (window.isDisplayable) {
                         val chooser = JFileChooser().apply {
@@ -64,7 +65,7 @@ internal class DesktopFilePicker(
                             else -> error("Archive picker failed")
                         }
                         if (selected != null) {
-                            controller.archiveController.prepareArchive(selected, fromPicker = true)
+                            onSelected(selected)
                         }
                     }
                 } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
@@ -80,7 +81,7 @@ internal class DesktopFilePicker(
     fun chooseImage(x: Int, y: Int) {
         val window = refWindow?.get() ?: return
         if (controller.beginImageSelection()) {
-            controller.dialogScope.launch(dispatchers.main) {
+            controller.picTsumuController.dialogScope.launch(dispatchers.main) {
                 try {
                     if (window.isDisplayable) {
                         val chooser = JFileChooser(
@@ -102,7 +103,10 @@ internal class DesktopFilePicker(
                         }
                         imagePickerFolder.rememberSelection(selected)
                         controller.endImageSelection()
-                        if (selected != null) controller.imageImportController.importImage(selected, x, y)
+                        if (selected != null) {
+                            val tableController = controller.picTsumuController.tableController
+                            (tableController as DesktopTableController).importImage(selected, x, y)
+                        }
                     }
                 } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
                     // The platform entry point must recover from callback failures.

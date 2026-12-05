@@ -83,7 +83,7 @@ internal class NewImageDefaultsUiTest : FreeSpec({
             try {
                 runSkikoComposeUiTest(size = Size(640f, 640f)) {
                     setContent {
-                        TestPicTsumuApp(
+                        TestPicTsumuScreen(
                             state = state,
                             preferences = pref,
                             onChooseImage = { _, _ -> },

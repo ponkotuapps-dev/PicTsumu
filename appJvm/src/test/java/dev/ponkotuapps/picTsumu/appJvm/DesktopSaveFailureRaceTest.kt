@@ -68,9 +68,9 @@ internal class DesktopSaveFailureRaceTest : FreeSpec({
             try {
                 ui { controller.load() }
                 await { controller.editor != null }
-                ui { controller.outputController.save(root.toString()) }
+                ui { controller.saveTestOutput(root.toString()) }
                 await { Files.exists(started) }
-                ui { controller.appOperationCallbacks.onCancelSave() }
+                ui { controller.picTsumuController.operationController.onCancelSave() }
                 await { !controller.uiState.isBusy }
                 val result = controller.uiState.saveState.value as SaveState.Failed
                 result.message.contains("injected-render-failure") shouldBe true
@@ -118,8 +118,8 @@ internal class DesktopSaveFailureRaceTest : FreeSpec({
                                 ex: Throwable?,
                                 message: String?
                             ) {
-                                if (category == "DesktopController" && ex is IllegalArgumentException) {
-                                    controller.appOperationCallbacks.onCancelSave()
+                                if (category == "OperationFailure" && ex is IllegalArgumentException) {
+                                    controller.picTsumuController.operationController.onCancelSave()
                                     requested.countDown()
                                 }
                             }
@@ -136,7 +136,7 @@ internal class DesktopSaveFailureRaceTest : FreeSpec({
                 check(System.nanoTime() < deadline) { "load timed out" }
                 delay(10)
             }
-            ui { controller.outputController.save(root.resolve("missing-output-directory").toString()) }
+            ui { controller.saveTestOutput(root.resolve("missing-output-directory").toString()) }
             check(requested.await(10, TimeUnit.SECONDS)) { "failure was not logged" }
             while (controller.uiState.isBusy) {
                 check(System.nanoTime() < deadline) { "save timed out" }

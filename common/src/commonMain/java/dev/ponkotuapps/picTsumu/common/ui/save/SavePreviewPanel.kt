@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.SaveController
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.preview_failed
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
@@ -72,12 +73,11 @@ internal fun RequestSavePreview(
     previewKey: PreviewRequestKey,
     options: LayoutOptions,
     maxPixels: Long,
-    previewEnabled: Boolean,
-    callbacks: SaveScreenCallbacks,
+    saveController: SaveController,
 ) {
-    val currentPreview by rememberUpdatedState(callbacks.onPreview)
-    LaunchedEffect(previewKey, previewEnabled) {
-        if (previewEnabled && previewKey.layout.cells.isNotEmpty() && previewKey.width > 0 && previewKey.height > 0) {
+    val currentPreview by rememberUpdatedState(saveController::onPreview)
+    LaunchedEffect(previewKey) {
+        if (previewKey.layout.cells.isNotEmpty() && previewKey.width > 0 && previewKey.height > 0) {
             val current = state.snapshot.first { !it.isBusy }
             if (PreviewRequestKey.create(
                     current.table,

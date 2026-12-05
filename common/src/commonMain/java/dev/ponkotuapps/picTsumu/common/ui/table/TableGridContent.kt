@@ -122,10 +122,10 @@ private fun TableGridContext.TableEdgeButton(
     modifier: Modifier,
     side: Boolean,
 ) {
-    val onClick = { if (choosingTarget) chooseDestination(x, y) else callbacks.onChooseImage(x, y) }
+    val onClick = { if (choosingTarget) chooseDestination(x, y) else tableController.onChooseImage(x, y) }
     val buttonModifier = modifier.semantics { contentDescription = description }.then(
         if (!choosingTarget && canChooseImage && !editorSnapshot.isBusy) {
-            callbacks.onImageDropTarget(x, y, dropHighlightColor)
+            tableController.onImageDropTarget(x, y, dropHighlightColor)
         } else {
             Modifier
         },
@@ -252,7 +252,7 @@ private fun TableGridContext.DestinationGridCell(
             Modifier.fillMaxSize().alpha(DESTINATION_THUMBNAIL_ALPHA)
                 .clearAndSetSemantics {},
         ) {
-            CellThumbnail(cell, callbacks.onLoadThumbnail)
+            CellThumbnail(cell, tableController::onLoadThumbnail)
         }
     }
     if (!choosingSwap || swapTargetAllowed(x, y)) {
@@ -295,7 +295,7 @@ private fun TableGridContext.SelectedGridCell(
         contentAlignment = Alignment.Center,
     ) {
         if (cell != null) {
-            CellThumbnail(cell, callbacks.onLoadThumbnail)
+            CellThumbnail(cell, tableController::onLoadThumbnail)
         } else {
             Icon(
                 CropFreeIcon,
@@ -330,7 +330,7 @@ private fun TableGridContext.NormalGridCell(
             .semantics { contentDescription = actionDescription }
             .then(
                 if (canChooseImage && !editorSnapshot.isBusy) {
-                    callbacks.onImageDropTarget(
+                    tableController.onImageDropTarget(
                         x,
                         y,
                         dropHighlightColor,
@@ -348,7 +348,7 @@ private fun TableGridContext.NormalGridCell(
                 enabled = canChooseImage && !editorSnapshot.isBusy,
                 onClick = {
                     if (cell == null) {
-                        callbacks.onChooseImage(
+                        tableController.onChooseImage(
                             x,
                             y,
                         )
@@ -361,7 +361,7 @@ private fun TableGridContext.NormalGridCell(
         contentAlignment = Alignment.Center,
     ) {
         if (cell != null) {
-            CellThumbnail(cell, callbacks.onLoadThumbnail)
+            CellThumbnail(cell, tableController::onLoadThumbnail)
         } else {
             Icon(
                 AddBoxIcon,
@@ -406,7 +406,7 @@ internal fun TableGridContext.TableMergedOverlay(vertical: LazyListState) {
                     val enabled = canChooseImage && !editorSnapshot.isBusy
                     val normalClick: () -> Unit = {
                         if (cell == null) {
-                            callbacks.onChooseImage(
+                            tableController.onChooseImage(
                                 point.x,
                                 point.y,
                             )
@@ -435,9 +435,9 @@ internal fun TableGridContext.TableMergedOverlay(vertical: LazyListState) {
                         ),
                         enabled = enabled,
                         sharedImagePending = sharedImagePending,
-                        onLoadThumbnail = callbacks.onLoadThumbnail,
+                        onLoadThumbnail = tableController::onLoadThumbnail,
                         dropTarget = if (!choosingTarget && !editorSnapshot.selecting && enabled) {
-                            callbacks.onImageDropTarget(point.x, point.y, dropHighlightColor)
+                            tableController.onImageDropTarget(point.x, point.y, dropHighlightColor)
                         } else {
                             Modifier
                         },

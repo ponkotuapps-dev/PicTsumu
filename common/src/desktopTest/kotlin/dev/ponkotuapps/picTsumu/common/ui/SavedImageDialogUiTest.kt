@@ -46,7 +46,7 @@ internal class SavedImageDialogUiTest : FreeSpec({
         try {
             runSkikoComposeUiTest(size = Size(800f, 600f)) {
                 setContent {
-                    TestPicTsumuApp(
+                    TestPicTsumuScreen(
                         state = state,
                         savedImageMessage = saved,
                         savedImageActionMessage = feedback,

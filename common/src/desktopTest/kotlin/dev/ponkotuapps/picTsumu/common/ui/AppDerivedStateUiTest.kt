@@ -40,7 +40,7 @@ internal class AppDerivedStateUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     SideEffect { compositions++ }
-                    TestPicTsumuApp(state = state, dialogState = dialogState)
+                    TestPicTsumuScreen(state = state, dialogState = dialogState)
                 }
                 val before = runOnIdle { compositions }
                 runOnIdle { detail.value = failureDetail }

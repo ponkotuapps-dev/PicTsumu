@@ -1,6 +1,7 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import dev.ponkotuapps.picTsumu.appAndroid.engine.NativeBridge
+import dev.ponkotuapps.picTsumu.common.util.runCleanupActions
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -8,34 +9,6 @@ import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
-import java.util.concurrent.CancellationException
-
-/** 独立した回収を継続し、失敗をまとめて通知する。 */
-internal fun runAndroidCleanupActions(actions: Iterable<() -> Unit>) {
-    val failures = mutableListOf<Exception>()
-    for (action in actions) {
-        try {
-            action()
-        } catch (ex: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw ex
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
-            // Independent recovery actions report all failures and continue.
-            failures.add(ex)
-        }
-    }
-    throwCleanupFailures(failures)
-}
-
-/** Preserve the individual failures when reporting aggregate recovery errors. */
-private fun throwCleanupFailures(failures: List<Exception>) {
-    if (failures.isNotEmpty()) {
-        throw IOException(failures.joinToString("\n") { it.message ?: it.toString() })
-            .also { error -> failures.forEach(error::addSuppressed) }
-    }
-}
 
 /** Count recognizable transient work without following links or counting source images. */
 internal fun androidTemporaryWorkBytes(cache: File, project: File): Long {
@@ -125,7 +98,7 @@ internal fun androidImportTemporaryFiles(project: File): List<File> =
 /** 初期読込み時に残されたサムネイル要求のみを回収する。 */
 internal fun clearAndroidThumbnailRequests(project: File) {
     val (directory, name) = importTemporaryDirectories(project)[1]
-    runAndroidCleanupActions(
+    runCleanupActions(
         importTemporaryFiles(directory, name).map { file ->
             {
                 Files.deleteIfExists(file.toPath())
@@ -144,10 +117,10 @@ internal fun clearAndroidImportTemporaryFiles(
         Unit
     },
 ) {
-    runAndroidCleanupActions(
+    runCleanupActions(
         importTemporaryDirectories(project).map { (directory, name) ->
             {
-                runAndroidCleanupActions(
+                runCleanupActions(
                     importTemporaryFiles(directory, name).map { file ->
                         {
                             delete(file.toPath())

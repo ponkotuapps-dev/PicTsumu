@@ -30,7 +30,6 @@ data class PreviewRequestKey private constructor(
                     pendingCellDefaults = null,
                     output = table.output.copy(
                         nameTemplate = "PicTsumu",
-                        androidRelativeFolder = "",
                         format = ProjectTable.OutputFormat.PNG,
                         jpegQuality = 92,
                         webpQuality = 90,

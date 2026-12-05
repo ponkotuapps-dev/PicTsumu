@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.model.OutputFolderType
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
@@ -81,10 +82,9 @@ internal class SaveToolbarUiTest : FreeSpec({
                 runComposeUiTest {
                     setContent {
                         Box(Modifier.size(width, 380.dp)) {
-                            TestPicTsumuApp(
+                            TestPicTsumuScreen(
                                 state = state,
                                 preferences = pref,
-                                previewEnabled = true,
                                 onPreview = { w, h ->
                                     state.enqueuePreview(state.table, w, h, pref.layoutOptions()) {
                                         state.previewImage = ImageBitmap(20, 20)
@@ -166,14 +166,12 @@ internal class SaveToolbarUiTest : FreeSpec({
                 state.select(Screen.Save)
                 runComposeUiTest {
                     setContent {
-                        TestPicTsumuApp(
+                        TestPicTsumuScreen(
                             state = state,
                             onWorkSpaceBytes = { 1L shl 30 },
                             onDestinationSpaceBytes = { 2L shl 30 },
-                            showAndroidOutputFolder = !desktop,
-                            onOutputFolderChange = state::updateOutputFolder,
+                            outputFolderType = if (desktop) OutputFolderType.Desktop else OutputFolderType.Android,
                             desktopOutputDirectory = if (desktop) "/test/output" else null,
-                            showDesktopOutputFolder = desktop,
                             onChooseDesktopOutputDirectory = {}
                         )
                     }

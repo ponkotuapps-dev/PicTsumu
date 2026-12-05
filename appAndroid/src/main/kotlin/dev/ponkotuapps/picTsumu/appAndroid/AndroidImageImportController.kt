@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
+import dev.ponkotuapps.picTsumu.common.stats.reportFailure
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
@@ -101,7 +102,7 @@ internal class AndroidImageImportController(
                 uiState.replaceTableWhileBusy(table, BusyReason.IMPORTING_IMAGE)
             } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
                 // Import failure and cancellation are classified before completing the import job.
-                recordEx(ex)
+                reportFailure(ex)
                 failed = !isAndroidImportCancellation(ex, control.isCancelled())
             } finally {
                 repository.takeCleanupWarnings().forEach(uiState::addCleanupWarning)
@@ -139,7 +140,7 @@ internal class AndroidImageImportController(
         try {
             launchPicker()
         } catch (failure: RuntimeException) {
-            recordEx(failure)
+            reportFailure(failure)
             uiState.clearBusyReason(BusyReason.PICKING_IMAGE)
             pendingPlacement = null
             uiState.operationError = OperationError.PICKER
@@ -161,7 +162,7 @@ internal class AndroidImageImportController(
                 incoming.type?.startsWith("image/") == true -> runCatching {
                     IntentCompat.getParcelableExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)
                         ?: incoming.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-                }.onFailure { recordEx(it) }.getOrNull()
+                }.onFailure { reportFailure(it) }.getOrNull()
 
                 else -> null
             }

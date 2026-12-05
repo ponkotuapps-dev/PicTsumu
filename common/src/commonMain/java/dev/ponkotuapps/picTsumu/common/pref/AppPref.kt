@@ -9,6 +9,7 @@ import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
 import dev.ponkotuapps.picTsumu.common.resources.desktop_output_folder
+import dev.ponkotuapps.picTsumu.common.resources.output_folder
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
@@ -89,10 +90,17 @@ class AppPref(private val store: PrefStore) {
         titleId = Res.string.choose_image,
     )
 
-    /** Last desktop destination; Android keeps its Pictures-relative path in the project. */
+    /** Last Desktop destination. */
     val desktopOutputFolder = store.nullableStringPref(
         key = "desktopOutputFolder",
         titleId = Res.string.desktop_output_folder,
+    )
+
+    /** Android の Pictures からの相対保存先。空文字は Pictures 直下。 */
+    val androidOutputFolder = store.stringPref(
+        key = "androidOutputFolder",
+        defaultValue = "",
+        titleId = Res.string.output_folder,
     )
 
     val emptyRowHeight = store.longPref(

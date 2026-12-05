@@ -145,7 +145,3 @@ internal fun windowProgressKind(
     busyReason == BusyReason.EXPORTING_ARCHIVE -> WindowProgressKind.ARCHIVE_EXPORT
     else -> null
 }
-
-/** Androidの戻る操作にも共通の進捗判定を使用する。 */
-fun isWindowProgressActive(saving: Boolean, importCopiedBytes: Long?, busyReason: BusyReason): Boolean =
-    windowProgressKind(saving, importCopiedBytes, busyReason) != null

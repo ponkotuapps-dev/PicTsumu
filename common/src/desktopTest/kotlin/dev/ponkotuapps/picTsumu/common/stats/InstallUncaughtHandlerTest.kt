@@ -8,6 +8,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -26,7 +27,13 @@ internal class InstallUncaughtHandlerTest : FreeSpec({
         Thread.setDefaultUncaughtExceptionHandler(handler)
         try {
             val failure = IllegalStateException("uncaught coroutine")
-            val job = CoroutineScope(testDispatchers.io).launch { throw failure }
+            // Forward explicitly to the JVM handler so kotlinx-coroutines-test's
+            // process-wide collector does not report this intentional exception to the next test.
+            val forwardToJvm = CoroutineExceptionHandler { _, ex ->
+                val thread = Thread.currentThread()
+                thread.uncaughtExceptionHandler.uncaughtException(thread, ex)
+            }
+            val job = CoroutineScope(testDispatchers.io + forwardToJvm).launch { throw failure }
             withTimeout(5.seconds) {
                 job.join()
                 forwarded.await()
