@@ -1,13 +1,15 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.stats
 
 import androidx.room.Room
 import com.sun.net.httpserver.HttpServer
 import dev.ponkotuapps.picTsumu.common.db.TelemetryDatabase
 import dev.ponkotuapps.picTsumu.common.db.buildTelemetryDatabase
+import dev.ponkotuapps.picTsumu.common.test.testDispatchers
 import dev.ponkotuapps.picTsumu.common.util.DispatcherProvider
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -25,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-class PostHogModuleTest : FreeSpec({
+internal class PostHogModuleTest : FreeSpec({
     "DI pipeline sends events and exceptions with the persistent installation ID" {
         val directory = Files.createTempDirectory("telemetry-module").toFile()
         val received = ConcurrentLinkedQueue<Pair<String, String>>()
@@ -35,7 +37,9 @@ class PostHogModuleTest : FreeSpec({
                 .jsonObject.getValue("batch").jsonArray
             val results = batch.associate { element ->
                 val event = element.jsonObject
-                received.add(event.getValue("event").jsonPrimitive.content to event.getValue("distinct_id").jsonPrimitive.content)
+                received.add(
+                    event.getValue("event").jsonPrimitive.content to event.getValue("distinct_id").jsonPrimitive.content
+                )
                 event.getValue("uuid").jsonPrimitive.content to mapOf("result" to "ok")
             }
             val bytes = Json.encodeToString(mapOf("results" to results)).toByteArray()
@@ -46,17 +50,27 @@ class PostHogModuleTest : FreeSpec({
         val disabled = AtomicBoolean(false)
         val app = startKoin {
             modules(
-                module { single<DispatcherProvider> { object : DispatcherProvider {
-                    override val main = Dispatchers.IO
-                    override val mainImmediate = Dispatchers.IO
-                    override val io = Dispatchers.IO
-                } } },
+                module {
+                    single<DispatcherProvider> {
+                        object : DispatcherProvider by testDispatchers {
+                            override val main = testDispatchers.io
+                            override val mainImmediate = testDispatchers.io
+                            override val io = testDispatchers.io
+                        }
+                    }
+                },
                 postHogModule(directory, {
-                    buildTelemetryDatabase(Room.databaseBuilder<TelemetryDatabase>(directory.resolve("events.db").absolutePath))
+                    buildTelemetryDatabase(
+                        Room.databaseBuilder<TelemetryDatabase>(directory.resolve("events.db").absolutePath)
+                    )
                 }, { disabled.get() }),
                 module {
                     single { PostHogApi(OkHttpClient(), "phc_test", "http://127.0.0.1:${server.address.port}") }
-                    single<PostHogSender> { PostHogSenderJvm(params = PostHogSenderParams(apiCallInterval = 0.seconds, lazyDuration = 0.seconds)) }
+                    single<PostHogSender> {
+                        PostHogSenderJvm(
+                            params = PostHogSenderParams(apiCallInterval = 0.seconds, lazyDuration = 0.seconds)
+                        )
+                    }
                 },
             )
         }

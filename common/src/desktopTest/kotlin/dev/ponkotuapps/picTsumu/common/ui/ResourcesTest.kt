@@ -1,15 +1,17 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
-import io.kotest.core.spec.style.FreeSpec
-import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.developer
 import dev.ponkotuapps.picTsumu.common.resources.processing_progress
 import dev.ponkotuapps.picTsumu.common.resources.settings
-import dev.ponkotuapps.picTsumu.common.resources.developer
+import io.kotest.core.spec.style.FreeSpec
+import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 
-class ResourcesTest : FreeSpec({
+internal class ResourcesTest : FreeSpec({
     "English is the fallback and Japanese translations are available" {
         val previous = Locale.getDefault()
         try {

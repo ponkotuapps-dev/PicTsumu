@@ -10,7 +10,6 @@ plugins {
 
 room { schemaDirectory("$projectDir/src/schemas") }
 
-
 group = "dev.ponkotuapps.picTsumu.common"
 
 compose.resources {
@@ -19,6 +18,7 @@ compose.resources {
 }
 
 kotlin {
+    jvmToolchain(21)
     applyDefaultHierarchyTemplate()
     android {
         namespace = "dev.ponkotuapps.picTsumu.common"
@@ -68,6 +68,7 @@ kotlin {
         getByName("desktopTest") {
             dependencies {
                 implementation(libs.composeUiTest)
+                implementation(libs.kotlinxCoroutinesTestJvm)
                 runtimeOnly(libs.kotlinxCoroutinesSwing)
                 implementation(libs.mockk)
                 implementation(libs.kotestRunnerJunit5)

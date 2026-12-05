@@ -6,6 +6,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
+private const val MIN_ROUNDABLE_SIZE = 0.5
+
 /** Source dimensions are after EXIF orientation; the renderer applies EXIF itself. */
 data class LayoutSource(val filePath: String, val width: Long, val height: Long) {
     init {
@@ -63,11 +65,48 @@ object TableLayout {
         return (w * factor) to (h * factor)
     }
 
+    /** Determine final axis scales, including integer area and minimum-pixel constraints. */
+    private fun outputScale(totalW: Float, totalH: Float, limit: ProjectTable.SizeLimit): Pair<Float, Float> {
+        val factor = scale(totalW, totalH, limit)
+        var scaleX = factor
+        var scaleY = factor
+        if (limit.mode == ProjectTable.LimitMode.AREA_WITHIN) {
+            val maxArea = requireNotNull(limit.value).toFloat()
+            if (
+                factor < 1.0 ||
+                (totalW.roundToInt().toDouble() * totalH.roundToInt().toDouble() > maxArea.toDouble())
+            ) {
+                var targetW = max(1f, floor(totalW * factor))
+                var targetH = max(1f, floor(totalH * factor))
+                if (targetW * targetH > maxArea) {
+                    if (targetW >= targetH) {
+                        targetW = floor(maxArea / targetH)
+                    } else {
+                        targetH = floor(maxArea / targetW)
+                    }
+                }
+                require(targetW >= 1 && targetH >= 1)
+                scaleX = targetW / totalW
+                scaleY = targetH / totalH
+            }
+        }
+        // Each output dimension must round to at least one pixel. For very thin
+        // images this can require independent scaling on the short axis.
+        if (totalW * scaleX < MIN_ROUNDABLE_SIZE) scaleX = 1f / totalW
+        if (totalH * scaleY < MIN_ROUNDABLE_SIZE) scaleY = 1f / totalH
+        return scaleX to scaleY
+    }
+
     private fun bounds(left: Float, top: Float, width: Float, height: Float) =
         DrawBounds(left, top, left + width, top + height)
 
     /** Build layout directly from persisted image paths and EXIF-corrected source dimensions. */
-    fun plan(table: ProjectTable, outputPath: String, workDir: String, options: LayoutOptions = LayoutOptions()): DrawRequest {
+    fun plan(
+        table: ProjectTable,
+        outputPath: String,
+        workDir: String,
+        options: LayoutOptions = LayoutOptions()
+    ): DrawRequest {
         val sources = table.cells.associate { cell ->
             val size = requireNotNull(cell.sourceSize) { "missing image dimensions: ${cell.imageFile}" }
             cell.imageFile to LayoutSource(cell.imageFile, size.width, size.height)
@@ -76,14 +115,19 @@ object TableLayout {
     }
 
     fun plan(
-        table: ProjectTable, sources: Map<String, LayoutSource>, outputPath: String, workDir: String,
+        table: ProjectTable,
+        sources: Map<String, LayoutSource>,
+        outputPath: String,
+        workDir: String,
         options: LayoutOptions = LayoutOptions(),
     ): DrawRequest {
         table.validate()
         require(table.cells.isNotEmpty()) { "cannot plan output without images" }
         val items = table.cells.map { cell ->
             val setting = cell.settings
-            require(setting.crop == null && setting.quarterTurns == 0 && !setting.flipHorizontal && !setting.flipVertical) {
+            require(
+                setting.crop == null && setting.quarterTurns == 0 && !setting.flipHorizontal && !setting.flipVertical
+            ) {
                 "manual crop and image transforms are not supported by this draw contract"
             }
             val src = requireNotNull(sources[cell.imageFile]) { "missing source ${cell.imageFile}" }
@@ -91,8 +135,14 @@ object TableLayout {
             val p = setting.padding
             val merge = table.merges.firstOrNull { it.left == cell.x && it.top == cell.y }
             Item(
-                cell, src, merge?.right ?: cell.x, merge?.bottom ?: cell.y, width, height,
-                width + p.left + p.right, height + p.top + p.bottom,
+                cell,
+                src,
+                merge?.right ?: cell.x,
+                merge?.bottom ?: cell.y,
+                width,
+                height,
+                width + p.left + p.right,
+                height + p.top + p.bottom,
             )
         }.sortedWith(compareBy({ it.cell.y }, { it.cell.x }))
         val columns = FloatArray(table.columns) { options.emptyColumnWidth }
@@ -100,8 +150,14 @@ object TableLayout {
         for (item in items) {
             val countX = item.endX - item.cell.x + 1
             val countY = item.endY - item.cell.y + 1
-            val requiredWidth = ((item.outerWidth - (countX - 1) * table.output.horizontalGap.toFloat()) / countX).coerceAtLeast(0f)
-            val requiredHeight = ((item.outerHeight - (countY - 1) * table.output.verticalGap.toFloat()) / countY).coerceAtLeast(0f)
+            val requiredWidth = ((item.outerWidth - (countX - 1) * table.output.horizontalGap.toFloat()) / countX)
+                .coerceAtLeast(
+                    0f
+                )
+            val requiredHeight = ((item.outerHeight - (countY - 1) * table.output.verticalGap.toFloat()) / countY)
+                .coerceAtLeast(
+                    0f
+                )
             for (i in item.cell.x..item.endX) columns[i] = max(columns[i], requiredWidth)
             for (i in item.cell.y..item.endY) rows[i] = max(rows[i], requiredHeight)
         }
@@ -122,43 +178,30 @@ object TableLayout {
         val totalW = (xs.last() + columns.last() + inner.right.toFloat() + outer.right.toFloat())
         val totalH = (ys.last() + rows.last() + inner.bottom.toFloat() + outer.bottom.toFloat())
         val limit = table.output.sizeLimit
-        val factor = scale(totalW, totalH, limit)
-        var scaleX = factor;
-        var scaleY = factor
-        if (limit.mode == ProjectTable.LimitMode.AREA_WITHIN) {
-            val maxArea = requireNotNull(limit.value).toFloat()
-            if (factor < 1.0 || (totalW.roundToInt().toDouble() * totalH.roundToInt().toDouble() > maxArea.toDouble())) {
-                var targetW = max(1f, floor(totalW * factor))
-                var targetH = max(1f, floor(totalH * factor))
-                if (targetW * targetH > maxArea) {
-                    if (targetW >= targetH) targetW = floor(maxArea / targetH)
-                    else targetH = floor(maxArea / targetW)
-                }
-                require(targetW >= 1 && targetH >= 1)
-                scaleX = targetW / totalW; scaleY = targetH / totalH
-            }
-        }
-        // Each output dimension must round to at least one pixel. For very thin
-        // images this can require independent scaling on the short axis.
-        if (totalW * scaleX < 0.5) scaleX = 1f / totalW
-        if (totalH * scaleY < 0.5) scaleY = 1f / totalH
+        val (scaleX, scaleY) = outputScale(totalW, totalH, limit)
         val commands = mutableListOf<DrawCommand>()
         commands += DrawCommand.Fill(
             bounds(0f, 0f, totalW * scaleX, totalH * scaleY),
             table.output.backgroundArgb.toUInt(),
         )
         fun frame(bounds: DrawBounds, padding: ProjectTable.Padding, color: Long) = DrawCommand.Stroke(
-            bounds, color.toUInt(), (padding.top * scaleY), (padding.bottom * scaleY),
-            (padding.left * scaleX), (padding.right * scaleX),
+            bounds,
+            color.toUInt(),
+            (padding.top * scaleY),
+            (padding.bottom * scaleY),
+            (padding.left * scaleX),
+            (padding.right * scaleX),
         )
         commands += frame(bounds(0f, 0f, totalW * scaleX, totalH * scaleY), outer, table.output.outerFrameArgb)
         commands += frame(
-            bounds(outer.left * scaleX, outer.top * scaleY,
-                (totalW - outer.left - outer.right) * scaleX, (totalH - outer.top - outer.bottom) * scaleY),
+            bounds(
+                outer.left * scaleX, outer.top * scaleY,
+                (totalW - outer.left - outer.right) * scaleX, (totalH - outer.top - outer.bottom) * scaleY
+            ),
             inner, table.output.innerFrameArgb,
         )
         for (item in items) {
-            val x = xs[item.cell.x];
+            val x = xs[item.cell.x]
             val y = ys[item.cell.y]
             val cellW = xs[item.endX] + columns[item.endX] - x
             val cellH = ys[item.endY] + rows[item.endY] - y
@@ -175,7 +218,15 @@ object TableLayout {
                 item.source.filePath,
             )
         }
-        val result = DrawRequest(outputPath, workDir, commands, table.output.format, table.output.jpegQuality, table.output.webpQuality, table.output.pngCompressionLevel)
+        val result = DrawRequest(
+            outputPath,
+            workDir,
+            commands,
+            table.output.format,
+            table.output.jpegQuality,
+            table.output.webpQuality,
+            table.output.pngCompressionLevel
+        )
         val (outW, outH) = requireNotNull(result.outputSize())
         val expectedWidth = (totalW * scaleX).roundToInt()
         val expectedHeight = (totalH * scaleY).roundToInt()

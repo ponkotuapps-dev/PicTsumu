@@ -6,13 +6,16 @@ plugins {
 
 group = "dev.ponkotuapps.picTsumu.appJvm"
 
+kotlin { jvmToolchain(21) }
+
 dependencies {
     implementation(project(":common"))
     implementation(libs.koinCore)
-    runtimeOnly(libs.kotlinxCoroutinesSwing)
+    implementation(libs.kotlinxCoroutinesSwing)
     implementation(libs.kotlinxSerializationJsonJvm)
     implementation(compose.desktop.currentOs)
     testImplementation(libs.kotlinTest)
+    testImplementation(libs.kotlinxCoroutinesTestJvm)
     testImplementation(libs.kotestRunnerJunit5)
     testImplementation(libs.mockk)
     testImplementation(libs.kotestAssertionsCore)
@@ -43,7 +46,11 @@ val rendererInput = providers.gradleProperty("pictsumuRenderer")
 // Run it on every relevant Gradle invocation and let Cargo decide what to rebuild.
 val buildDesktopRenderer = tasks.register<Exec>("buildDesktopRenderer") {
     onlyIf { !providers.gradleProperty("pictsumuRenderer").isPresent }
-    doFirst { check((hostIsWindows || hostIsLinux) && hostIsX64) { "Desktop renderer packaging supports Windows/Linux x64 only" } }
+    doFirst {
+        check(
+            (hostIsWindows || hostIsLinux) && hostIsX64
+        ) { "Desktop renderer packaging supports Windows/Linux x64 only" }
+    }
     workingDir(rootProject.file("renderer"))
     environment("CARGO_TARGET_DIR", rootProject.file("renderer/target").absolutePath)
     commandLine("cargo", "build", "--release", "-p", "pictsumu-renderer-cli")
@@ -57,15 +64,21 @@ val buildDevelopmentRenderer = tasks.register<Exec>("buildDevelopmentRenderer") 
 val verifyDesktopRenderer = tasks.register("verifyDesktopRenderer") {
     dependsOn(buildDesktopRenderer)
     doLast {
-        check((hostIsWindows || hostIsLinux) && hostIsX64) { "Desktop renderer packaging supports Windows/Linux x64 only" }
+        check(
+            (hostIsWindows || hostIsLinux) && hostIsX64
+        ) { "Desktop renderer packaging supports Windows/Linux x64 only" }
         check(rendererInput.get().isFile) {
-            "Desktop renderer not found: ${rendererInput.get()}. Build it first; see README.md or set -PpictsumuRenderer."
+            "Desktop renderer not found: ${rendererInput.get()}. Build it first; see README.md or set " +
+                "-PpictsumuRenderer."
         }
     }
 }
 val prepareDesktopRenderer = tasks.register<Sync>("prepareDesktopRenderer") {
     dependsOn(verifyDesktopRenderer)
-    from(rendererInput) { into("common"); rename { rendererName } }
+    from(rendererInput) {
+        into("common")
+        rename { rendererName }
+    }
     into(rendererResources)
 }
 compose.desktop {

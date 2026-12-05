@@ -5,7 +5,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.import_cancelling
+import dev.ponkotuapps.picTsumu.common.resources.import_copied_bytes
+import dev.ponkotuapps.picTsumu.common.resources.import_generating_thumbnail
+import dev.ponkotuapps.picTsumu.common.resources.import_thumbnail_rows
+import dev.ponkotuapps.picTsumu.common.resources.importing_image
+import dev.ponkotuapps.picTsumu.common.resources.processing_postprocess
 import dev.ponkotuapps.picTsumu.common.ui.isPostProcessing
 import org.jetbrains.compose.resources.stringResource
 
@@ -29,10 +35,15 @@ fun ImageImportOverlay(
             Text(stringResource(Res.string.import_generating_thumbnail))
             if (thumbnailProgress != null) {
                 Text(
-                    if (isPostProcessing(thumbnailProgress.first, thumbnailProgress.second))
+                    if (isPostProcessing(thumbnailProgress.first, thumbnailProgress.second)) {
                         stringResource(Res.string.processing_postprocess)
-                    else stringResource(Res.string.import_thumbnail_rows,
-                        thumbnailProgress.first.toString(), thumbnailProgress.second.toString()),
+                    } else {
+                        stringResource(
+                            Res.string.import_thumbnail_rows,
+                            thumbnailProgress.first.toString(),
+                            thumbnailProgress.second.toString()
+                        )
+                    },
                 )
             }
         } else if (bytes != null) {
@@ -42,7 +53,12 @@ fun ImageImportOverlay(
             !isPostProcessing(thumbnailProgress.first, thumbnailProgress.second)
         ) {
             LinearProgressIndicator(
-                progress = { (thumbnailProgress.first.toFloat() / thumbnailProgress.second.toFloat()).coerceIn(0f, 1f) },
+                progress = {
+                    (thumbnailProgress.first.toFloat() / thumbnailProgress.second.toFloat()).coerceIn(
+                        0f,
+                        1f
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {

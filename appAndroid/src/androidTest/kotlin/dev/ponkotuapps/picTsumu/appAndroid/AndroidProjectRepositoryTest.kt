@@ -1,23 +1,28 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.test.platform.app.InstrumentationRegistry
-import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.runner.junit4.FreeSpec
-import io.kotest.matchers.shouldBe
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.IOException
-import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.GridEdit
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStore
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import io.kotest.runner.junit4.FreeSpec
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
 
-class AndroidProjectRepositoryTest : FreeSpec({
+internal class AndroidProjectRepositoryTest : FreeSpec({
     lateinit var directory: File
     beforeEach {
-        directory = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "repository-test-${System.nanoTime()}")
+        directory = File(
+            InstrumentationRegistry.getInstrumentation().targetContext.filesDir,
+            "repository-test-${System.nanoTime()}"
+        )
         directory.mkdir() shouldBe true
     }
     afterEach { directory.deleteRecursively() shouldBe true }
@@ -25,8 +30,11 @@ class AndroidProjectRepositoryTest : FreeSpec({
     "サムネイルは固定256pxではなく現在のプレビュー画素数上限で生成する" {
         val bitmap = android.graphics.Bitmap.createBitmap(512, 256, android.graphics.Bitmap.Config.ARGB_8888)
         val png = java.io.ByteArrayOutputStream()
-        try { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png)) }
-        finally { bitmap.recycle() }
+        try {
+            check(
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png)
+            )
+        } finally { bitmap.recycle() }
         val preferences = AppPref(PrefStoreMock())
         val repository = AndroidProjectRepository(directory, preferences)
         fun dimensions(cell: ProjectTable.Cell): Pair<Int, Int> {
@@ -41,11 +49,23 @@ class AndroidProjectRepositoryTest : FreeSpec({
         second.sourceSize shouldBe ProjectTable.SourceSize(512, 256)
         preferences.previewMaxPixels.set(16_777_216)
         for ((index, size) in listOf(8192 to 128, 128 to 8192).withIndex()) {
-            val large = android.graphics.Bitmap.createBitmap(size.first, size.second, android.graphics.Bitmap.Config.ARGB_8888)
+            val large = android.graphics.Bitmap.createBitmap(
+                size.first,
+                size.second,
+                android.graphics.Bitmap.Config.ARGB_8888
+            )
             val bytes = java.io.ByteArrayOutputStream()
-            try { check(large.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes)) }
-            finally { large.recycle() }
-            val cell = repository.importAt(ByteArrayInputStream(bytes.toByteArray()), 1_000_000, index + 2, 0).cells.last()
+            try {
+                check(
+                    large.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes)
+                )
+            } finally { large.recycle() }
+            val cell = repository.importAt(
+                ByteArrayInputStream(bytes.toByteArray()),
+                1_000_000,
+                index + 2,
+                0
+            ).cells.last()
             dimensions(cell) shouldBe (size.first / 2 to size.second / 2)
             cell.sourceSize shouldBe ProjectTable.SourceSize(size.first.toLong(), size.second.toLong())
         }
@@ -126,8 +146,17 @@ class AndroidProjectRepositoryTest : FreeSpec({
         val control = AndroidImportControl()
         var copied = 0L
         shouldThrow<java.io.InterruptedIOException> {
-            repository.importAt(ByteArrayInputStream(bytes), 10000, 0, 0, control = control,
-                onCopyFinished = { copied = it; control.cancel() })
+            repository.importAt(
+                ByteArrayInputStream(bytes),
+                10000,
+                0,
+                0,
+                control = control,
+                onCopyFinished = {
+                    copied = it
+                    control.cancel()
+                }
+            )
         }
         copied shouldBe bytes.size.toLong()
         repository.load().cells shouldBe emptyList()
@@ -183,7 +212,13 @@ class AndroidProjectRepositoryTest : FreeSpec({
         val updated = repository.patchCellSettings(points, ImageSettingsPatch(top = 12), initial)
         updated.cells.map { it.settings.padding.top } shouldBe listOf(12L, 12L)
         AndroidProjectRepository(directory).load() shouldBe updated
-        shouldThrow<IllegalStateException> { repository.patchCellSettings(points, ImageSettingsPatch(left = 5), initial) }
+        shouldThrow<IllegalStateException> {
+            repository.patchCellSettings(
+                points,
+                ImageSettingsPatch(left = 5),
+                initial
+            )
+        }
     }
     "選択画像を一括除去して未参照のコピーを回収する" {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input.png").use { it.readBytes() }
@@ -192,7 +227,10 @@ class AndroidProjectRepositoryTest : FreeSpec({
         repository.importAt(ByteArrayInputStream(bytes), 10000, 1, 0)
         val initial = repository.importAt(ByteArrayInputStream(bytes), 10000, 2, 0)
         val files = initial.cells.map { File(it.imageFile) }
-        val updated = repository.removeSelectedImages(setOf(ProjectTable.Point(0, 0), ProjectTable.Point(2, 0)), initial)
+        val updated = repository.removeSelectedImages(
+            setOf(ProjectTable.Point(0, 0), ProjectTable.Point(2, 0)),
+            initial
+        )
         updated.cells.single().imageFile shouldBe files[1].absolutePath
         files[0].exists() shouldBe false
         files[1].exists() shouldBe true
@@ -205,20 +243,34 @@ class AndroidProjectRepositoryTest : FreeSpec({
         val repository = AndroidProjectRepository(directory)
         repository.importFirst(ByteArrayInputStream(bytes), 10000)
         val initial = repository.importAt(ByteArrayInputStream(bytes), 10000, 1, 0)
-        val changed = repository.updateCellSettings(0, 0, ProjectTable.ImageSettings(padding = ProjectTable.Padding(5, 5, 5, 5)), initial)
-        val restored = repository.resetCellSettings(setOf(ProjectTable.Point(0, 0)), ProjectTable.ImageSettings(), changed)
+        val changed = repository.updateCellSettings(
+            0,
+            0,
+            ProjectTable.ImageSettings(padding = ProjectTable.Padding(5, 5, 5, 5)),
+            initial
+        )
+        val restored = repository.resetCellSettings(
+            setOf(ProjectTable.Point(0, 0)),
+            ProjectTable.ImageSettings(),
+            changed
+        )
         restored.cells.first().settings shouldBe ProjectTable.ImageSettings()
         restored.cells.last().settings shouldBe changed.cells.last().settings
         AndroidProjectRepository(directory).load() shouldBe restored
-        shouldThrow<IllegalStateException> { repository.resetCellSettings(setOf(ProjectTable.Point(0, 0)), ProjectTable.ImageSettings(), changed) }
+        shouldThrow<IllegalStateException> {
+            repository.resetCellSettings(setOf(ProjectTable.Point(0, 0)), ProjectTable.ImageSettings(), changed)
+        }
     }
     "セル設定を対象画像だけに保存する" {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input.png").use { it.readBytes() }
         val repository = AndroidProjectRepository(directory)
         repository.importFirst(ByteArrayInputStream(bytes), 10000)
         val initial = repository.importAt(ByteArrayInputStream(bytes), 10000, 1, 0)
-        val settings = ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4), backgroundArgb = 0xff123456,
-            sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 50))
+        val settings = ProjectTable.ImageSettings(
+            padding = ProjectTable.Padding(1, 2, 3, 4),
+            backgroundArgb = 0xff123456,
+            sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 50)
+        )
         val updated = repository.updateCellSettings(0, 0, settings, initial)
         updated.cells.first().settings shouldBe settings
         updated.cells.last().settings shouldBe ProjectTable.ImageSettings()
@@ -236,7 +288,8 @@ class AndroidProjectRepositoryTest : FreeSpec({
         image.exists() shouldBe true
         val reset = repository.resetTable(initial)
         reset.cells shouldBe emptyList()
-        reset.columns shouldBe 1; reset.rows shouldBe 1
+        reset.columns shouldBe 1
+        reset.rows shouldBe 1
         reset.output.nameTemplate shouldBe "kept"
         AndroidProjectRepository(directory).load() shouldBe reset
         image.exists() shouldBe false
@@ -255,29 +308,45 @@ class AndroidProjectRepositoryTest : FreeSpec({
         overwritten.exists() shouldBe false
         thumbnail.exists() shouldBe false
         AndroidProjectRepository(directory).load() shouldBe moved
-        shouldThrow<IllegalStateException> { repository.moveCells(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial) }
+        shouldThrow<IllegalStateException> {
+            repository.moveCells(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
+        }
     }
     "画像交換はセル設定と管理ファイルを保持して保存する" {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input.png").use { it.readBytes() }
         val repository = AndroidProjectRepository(directory)
         repository.importFirst(ByteArrayInputStream(bytes), 10000)
         val imported = repository.importAt(ByteArrayInputStream(bytes), 10000, 1, 0)
-        val initial = repository.updateCellSettings(0, 0, ProjectTable.ImageSettings(backgroundArgb = 0xff123456), imported)
+        val initial = repository.updateCellSettings(
+            0,
+            0,
+            ProjectTable.ImageSettings(backgroundArgb = 0xff123456),
+            imported
+        )
         val a = initial.cells.first()
         val b = initial.cells.last()
         val exchanged = repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
-        exchanged.cells shouldBe listOf(a.copy(imageFile = b.imageFile, sourceSize = b.sourceSize, warnings = b.warnings),
-            b.copy(imageFile = a.imageFile, sourceSize = a.sourceSize, warnings = a.warnings))
+        exchanged.cells shouldBe listOf(
+            a.copy(imageFile = b.imageFile, sourceSize = b.sourceSize, warnings = b.warnings),
+            b.copy(imageFile = a.imageFile, sourceSize = a.sourceSize, warnings = a.warnings)
+        )
         AndroidProjectRepository(directory).load() shouldBe exchanged
         initial.references().all { File(it).exists() && File(it + ".thum").exists() } shouldBe true
-        shouldThrow<IllegalStateException> { repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial) }
+        shouldThrow<IllegalStateException> {
+            repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
+        }
     }
     "複数セル画像交換は参照と設定を維持して保存する" {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input.png").use { it.readBytes() }
         val repository = AndroidProjectRepository(directory)
         var table = repository.importFirst(ByteArrayInputStream(bytes), 10000)
         for (i in 1..3) table = repository.importAt(ByteArrayInputStream(bytes), 10000, i, 0)
-        val initial = repository.updateCellSettings(0, 0, ProjectTable.ImageSettings(backgroundArgb = 0xff123456), table)
+        val initial = repository.updateCellSettings(
+            0,
+            0,
+            ProjectTable.ImageSettings(backgroundArgb = 0xff123456),
+            table
+        )
         val selected = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
         val saved = repository.swapImages(selected, ProjectTable.Point(2, 0), initial)
         saved.cells shouldBe initial.cells.mapIndexed { i, cell ->
@@ -290,7 +359,9 @@ class AndroidProjectRepositoryTest : FreeSpec({
         val expanded = repository.swapImages(selected, ProjectTable.Point(3, 0), saved)
         expanded.columns shouldBe 5
         expanded.cells.associate { it.x to it.imageFile } shouldBe mapOf(
-            0 to initial.cells[1].imageFile, 2 to initial.cells[0].imageFile, 3 to initial.cells[2].imageFile, 4 to initial.cells[3].imageFile)
+            0 to initial.cells[1].imageFile, 2 to initial.cells[0].imageFile, 3 to initial.cells[2].imageFile,
+            4 to initial.cells[3].imageFile
+        )
         AndroidProjectRepository(directory).load() shouldBe expanded
         initial.references().all { File(it).exists() && File(it + ".thum").exists() } shouldBe true
     }
@@ -315,7 +386,9 @@ class AndroidProjectRepositoryTest : FreeSpec({
         val repository = AndroidProjectRepository(directory)
         val table = repository.importFirst(ByteArrayInputStream(bytes), 10000)
         table.revision shouldBe 1L
-        table.columns shouldBe 1; table.rows shouldBe 1; table.cells.size shouldBe 1
+        table.columns shouldBe 1
+        table.rows shouldBe 1
+        table.cells.size shouldBe 1
         val reopened = AndroidProjectRepository(directory)
         reopened.load() shouldBe table
         val image = reopened.imageFile(table.cells.single().imageFile)
@@ -324,23 +397,30 @@ class AndroidProjectRepositoryTest : FreeSpec({
         image.readBytes().toList() shouldBe bytes.toList()
         shouldThrow<IllegalStateException> { reopened.importFirst(ByteArrayInputStream(bytes), 10000) }
         reopened.load() shouldBe table
-        File(directory,"images").listFiles()!!.size shouldBe 2
+        File(directory, "images").listFiles()!!.size shouldBe 2
         reopened.removeAt(0, 0)
         image.exists() shouldBe false
         File(image.path + ".thum").exists() shouldBe false
     }
     "Exif 正立後の元寸法とサムネイルを保存する" {
-        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("oriented.jpg").use { it.readBytes() }
+        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open(
+            "oriented.jpg"
+        ).use { it.readBytes() }
         val table = AndroidProjectRepository(directory).importFirst(ByteArrayInputStream(bytes), 10000)
         val cell = table.cells.single()
         cell.sourceSize shouldBe dev.ponkotuapps.picTsumu.common.model.ProjectTable.SourceSize(2, 4)
         AndroidProjectRepository(directory).load().cells.single().sourceSize shouldBe cell.sourceSize
         val thumbnail = File(cell.imageFile + ".thum")
         val bitmap = requireNotNull(android.graphics.BitmapFactory.decodeFile(thumbnail.absolutePath))
-        try { bitmap.width shouldBe 2; bitmap.height shouldBe 4 } finally { bitmap.recycle() }
+        try {
+            bitmap.width shouldBe 2
+            bitmap.height shouldBe 4
+        } finally { bitmap.recycle() }
     }
     "サムネイルの色警告を画像セルに保存し復元する" {
-        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open("input-gamma.png").use { it.readBytes() }
+        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open(
+            "input-gamma.png"
+        ).use { it.readBytes() }
         val repository = AndroidProjectRepository(directory)
         val table = repository.importFirst(ByteArrayInputStream(bytes), 10000)
         table.cells.single().warnings shouldBe listOf("PNG has an unsupported color profile; RGB values are unchanged")
@@ -351,15 +431,15 @@ class AndroidProjectRepositoryTest : FreeSpec({
         val before = repository.load()
         shouldThrow<IOException> { repository.importFirst(ByteArrayInputStream("invalid".toByteArray()), 10000) }
         repository.load() shouldBe before
-        File(directory,"images").listFiles()!!.size shouldBe 0
-        File(directory,"project.json").exists() shouldBe false
+        File(directory, "images").listFiles()!!.size shouldBe 0
+        File(directory, "project.json").exists() shouldBe false
     }
     "壊れた表を上書きせず取込みを拒否する" {
-        val file = File(directory,"project.json")
+        val file = File(directory, "project.json")
         file.writeText("invalid")
         val repository = AndroidProjectRepository(directory)
-        shouldThrow<IOException> { repository.importFirst(ByteArrayInputStream(byteArrayOf(1)),100) }
+        shouldThrow<IOException> { repository.importFirst(ByteArrayInputStream(byteArrayOf(1)), 100) }
         file.readText() shouldBe "invalid"
-        File(directory,"images").exists() shouldBe false
+        File(directory, "images").exists() shouldBe false
     }
 })

@@ -1,11 +1,14 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
-import io.kotest.core.spec.style.FreeSpec
-import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import io.kotest.core.spec.style.FreeSpec
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -16,22 +19,44 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 
-class DesktopSaveFailureRaceTest : FreeSpec({
+internal class DesktopSaveFailureRaceTest : FreeSpec({
     "中止要求後に renderer が失敗した場合はログを失敗理由に残す" {
         if (!System.getProperty("os.name").startsWith("Windows")) {
             val root = Files.createTempDirectory("pictsumu-save-render-failure-")
-            val app = koinApplication { modules(desktopPrefModule(root.resolve("prefs"))) }
+            val app = koinApplication { modules(desktopPrefModule(root.resolve("prefs"), JvmLogPrinter())) }
             val db = app.koin.get<FailureDatabase>()
             val project = root.resolve("project")
             val cli = root.resolve("renderer")
             val started = root.resolve("started")
-            Files.writeString(cli, "#!/bin/sh\ntrap 'echo injected-render-failure >&2; exit 1' TERM\ntouch '$started'\nwhile :; do sleep 0.1; done\n")
+            Files.writeString(
+                cli,
+                "#!/bin/sh\ntrap 'echo injected-render-failure >&2; exit 1' TERM\ntouch '$started'\nwhile :; do " +
+                    "sleep 0.1; done\n"
+            )
             check(cli.toFile().setExecutable(true))
-            DesktopRender(cli).use { renderer ->
-                DesktopProjectRepository(project, renderer).save(ProjectTable(0, 1, 1,
-                    listOf(ProjectTable.Cell(0, 0, root.resolve("input.png").toString(), sourceSize = ProjectTable.SourceSize(2, 2))), emptyList()))
+            testDesktopRender(cli).use { renderer ->
+                DesktopProjectRepository(project, renderer).save(
+                    ProjectTable(
+                        0,
+                        1,
+                        1,
+                        listOf(
+                            ProjectTable.Cell(
+                                0,
+                                0,
+                                root.resolve("input.png").toString(),
+                                sourceSize = ProjectTable.SourceSize(2, 2)
+                            )
+                        ),
+                        emptyList()
+                    )
+                )
             }
-            val controller = DesktopController(project, cli, failures = db)
+            val controller = DesktopController(
+                project,
+                cli,
+                failures = db,
+            )
             fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
             fun await(predicate: () -> Boolean) {
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
@@ -43,9 +68,9 @@ class DesktopSaveFailureRaceTest : FreeSpec({
             try {
                 ui { controller.load() }
                 await { controller.editor != null }
-                ui { controller.save(root) }
+                ui { controller.outputController.save(root.toString()) }
                 await { Files.exists(started) }
-                ui { controller.cancel() }
+                ui { controller.appOperationCallbacks.onCancelSave() }
                 await { !controller.uiState.isBusy }
                 val result = controller.uiState.saveState.value as SaveState.Failed
                 result.message.contains("injected-render-failure") shouldBe true
@@ -64,29 +89,44 @@ class DesktopSaveFailureRaceTest : FreeSpec({
     }
     "保存失敗の後に中止を要求しても失敗と履歴を保持する" {
         val root = Files.createTempDirectory("pictsumu-save-failure-race-")
-        val app = koinApplication { modules(desktopPrefModule(root.resolve("prefs"))) }
+        val app = koinApplication { modules(desktopPrefModule(root.resolve("prefs"), JvmLogPrinter())) }
         val db = app.koin.get<FailureDatabase>()
         val project = root.resolve("project")
         val cli = root.resolve("unused-cli")
-        DesktopRender(cli).use { renderer ->
-            DesktopProjectRepository(project, renderer).save(ProjectTable(0, 1, 1,
-                listOf(ProjectTable.Cell(0, 0, root.resolve("input.png").toString())), emptyList()))
+        testDesktopRender(cli).use { renderer ->
+            DesktopProjectRepository(project, renderer).save(
+                ProjectTable(
+                    0,
+                    1,
+                    1,
+                    listOf(ProjectTable.Cell(0, 0, root.resolve("input.png").toString())),
+                    emptyList()
+                )
+            )
         }
         val controller = DesktopController(project, cli, failures = db)
         val requested = CountDownLatch(1)
         startKoin {
-            modules(module {
-                single<LogTag.Printer> {
-                    object : LogTag.Printer {
-                        override fun log(tag: String, category: String, lv: LogTag.LogLv, ex: Throwable?, message: String?) {
-                            if (category == "DesktopController" && ex is IllegalArgumentException) {
-                                controller.cancel()
-                                requested.countDown()
+            modules(
+                module {
+                    single<LogTag.Printer> {
+                        object : LogTag.Printer {
+                            override fun log(
+                                tag: String,
+                                category: String,
+                                lv: LogTag.LogLv,
+                                ex: Throwable?,
+                                message: String?
+                            ) {
+                                if (category == "DesktopController" && ex is IllegalArgumentException) {
+                                    controller.appOperationCallbacks.onCancelSave()
+                                    requested.countDown()
+                                }
                             }
                         }
                     }
                 }
-            })
+            )
         }
         fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
         try {
@@ -94,13 +134,13 @@ class DesktopSaveFailureRaceTest : FreeSpec({
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
             while (controller.editor == null) {
                 check(System.nanoTime() < deadline) { "load timed out" }
-                Thread.sleep(10)
+                delay(10)
             }
-            ui { controller.save(root.resolve("missing-output-directory")) }
+            ui { controller.outputController.save(root.resolve("missing-output-directory").toString()) }
             check(requested.await(10, TimeUnit.SECONDS)) { "failure was not logged" }
             while (controller.uiState.isBusy) {
                 check(System.nanoTime() < deadline) { "save timed out" }
-                Thread.sleep(10)
+                delay(10)
             }
             (controller.uiState.saveState.value is SaveState.Failed) shouldBe true
             val failures = runBlocking { db.failures().list() }

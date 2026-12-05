@@ -1,15 +1,17 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.pref
 
-import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
-import io.kotest.matchers.shouldBe
-import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ImageFileFormat
+import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.insertImage
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
+import io.kotest.matchers.shouldBe
+import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
-class AppPrefTest : FreeSpec({
+internal class AppPrefTest : FreeSpec({
     "表のドラッグ操作を再読込し、欠落・未知の値ではPanを使用する" {
         val store = PrefStoreMock()
         val pref = AppPref(store)
@@ -63,12 +65,17 @@ class AppPrefTest : FreeSpec({
     "durable default image settings are written together" {
         val store = PrefStoreMock()
         val pref = AppPref(store)
-        val settings = ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4), backgroundArgb = 0xff123456,
-            sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 100))
+        val settings = ProjectTable.ImageSettings(
+            padding = ProjectTable.Padding(1, 2, 3, 4),
+            backgroundArgb = 0xff123456,
+            sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 100)
+        )
         pref.writeDefaultImageSettingsDurably(settings)
         pref.defaultImageSettings() shouldBe settings
         val before = store.all().value
-        val result = runCatching { pref.writeDefaultImageSettingsDurably(settings.copy(padding = ProjectTable.Padding(-1, 0, 0, 0))) }
+        val result = runCatching {
+            pref.writeDefaultImageSettingsDurably(settings.copy(padding = ProjectTable.Padding(-1, 0, 0, 0)))
+        }
         result.isFailure shouldBe true
         store.all().value shouldBe before
     }

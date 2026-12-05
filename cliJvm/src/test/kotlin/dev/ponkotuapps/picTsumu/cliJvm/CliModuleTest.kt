@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.cliJvm
 
 import dev.ponkotuapps.picTsumu.common.db.TelemetryEventDao
@@ -21,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-class CliModuleTest : FreeSpec({
+internal class CliModuleTest : FreeSpec({
     "real sender starts and stops through the CLI module" {
         val directory = Files.createTempDirectory("pictsumu-cli-sender-")
         val app = startKoin { modules(cliModule({ true }, directory)) }

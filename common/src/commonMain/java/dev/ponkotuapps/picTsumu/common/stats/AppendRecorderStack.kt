@@ -2,10 +2,14 @@ package dev.ponkotuapps.picTsumu.common.stats
 
 /** 元の発生箇所と記録箇所の境界を示す、実在しないフレーム。 */
 private val recorderStackSeparator = StackTraceElement(
-    /* declaringClass = */ "===",
-    /* methodName = */ "(below is the recorder's stack trace)",
-    /* fileName = */ "===",
-    /* lineNumber = */ -1,
+    /* declaringClass = */
+    "===",
+    /* methodName = */
+    "(below is the recorder's stack trace)",
+    /* fileName = */
+    "===",
+    /* lineNumber = */
+    -1,
 )
 
 /**
@@ -73,7 +77,7 @@ fun Throwable.appendRecorderStack(
     replaceStackTrace(
         newStackTrace = mergeStackTrace(
             original = stackTrace,
-            recorder = RuntimeException().stackTrace,
+            recorder = RuntimeException("Exception recording location").stackTrace,
             excludes = excludes,
         ),
     )

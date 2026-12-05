@@ -8,16 +8,28 @@ import java.nio.file.Path
 internal data class RendererProfile(val tool: String, val output: Path) {
     companion object {
         /** プロファイル結果による入力・出力の上書きを防止する。 */
-        fun fromOptions(tool: String?, path: String?, imageOutput: Path, inputDir: Path?, inputZip: Path?): RendererProfile? {
+        fun fromOptions(
+            tool: String?,
+            path: String?,
+            imageOutput: Path,
+            inputDir: Path?,
+            inputZip: Path?
+        ): RendererProfile? {
             require((tool == null) == (path == null)) { "Specify --profile and --profileOut together" }
             if (tool == null) return null
             require(tool == "callgrind" || tool == "perf") { "Unknown profiler: $tool" }
             val file = Path.of(requireNotNull(path)).toAbsolutePath().normalize()
             val output = requireNotNull(file.parent).toRealPath().resolve(file.fileName)
             require(!Files.exists(output, LinkOption.NOFOLLOW_LINKS)) { "Profile output already exists: $output" }
-            require(output != imageOutput.parent.toRealPath().resolve(imageOutput.fileName)) { "Profile and image outputs must differ" }
-            require(inputDir == null || !output.startsWith(inputDir)) { "Profile output cannot be inside the input directory" }
-            require(inputZip == null || output != inputZip.toRealPath()) { "Profile output cannot overwrite the input ZIP" }
+            require(output != imageOutput.parent.toRealPath().resolve(imageOutput.fileName)) {
+                "Profile and image outputs must differ"
+            }
+            require(
+                inputDir == null || !output.startsWith(inputDir)
+            ) { "Profile output cannot be inside the input directory" }
+            require(
+                inputZip == null || output != inputZip.toRealPath()
+            ) { "Profile output cannot overwrite the input ZIP" }
             require(tool != "callgrind" || '%' !in output.toString()) { "Callgrind output path cannot contain '%'" }
             return RendererProfile(tool, output)
         }

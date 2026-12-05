@@ -1,6 +1,3 @@
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.system.exitProcess
 import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment
 import org.jetbrains.kotlin.cli.registerExtensionStorage
@@ -17,6 +14,12 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.KtTypeAlias
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.system.exitProcess
+
+private const val FUNCTION_RANK = 3
+private const val INITIALIZER_RANK = 4
 
 /** Kotlin クラス内の宣言順序を検査する。 */
 private fun rank(declaration: KtDeclaration): Int = when {
@@ -25,8 +28,8 @@ private fun rank(declaration: KtDeclaration): Int = when {
     declaration is KtObjectDeclaration && declaration.isCompanion() -> 0
     declaration is KtClassOrObject || declaration is KtTypeAlias -> 1
     declaration is KtProperty -> 2
-    declaration is KtNamedFunction || declaration is KtSecondaryConstructor -> 3
-    declaration is KtAnonymousInitializer -> 4
+    declaration is KtNamedFunction || declaration is KtSecondaryConstructor -> FUNCTION_RANK
+    declaration is KtAnonymousInitializer -> INITIALIZER_RANK
     else -> -1
 }
 
@@ -37,7 +40,9 @@ fun main(args: Array<String>) {
     val disposable = Disposer.newDisposable()
     try {
         val environment = KotlinCoreEnvironment.createForProduction(
-            disposable, configuration, EnvironmentConfigFiles.JVM_CONFIG_FILES,
+            disposable,
+            configuration,
+            EnvironmentConfigFiles.JVM_CONFIG_FILES,
         )
         val factory = KtPsiFactory(environment.project, false)
         val errors = mutableListOf<String>()
@@ -52,7 +57,7 @@ fun main(args: Array<String>) {
                     for (declaration in owner.declarations) {
                         val current = rank(declaration)
                         if (current < 0) continue
-                        if (current == 4) initializers++
+                        if (current == INITIALIZER_RANK) initializers++
                         if (current < previous || initializers > 1) {
                             val line = source.substring(0, declaration.textRange.startOffset).count { it == '\n' } + 1
                             errors.add("$filename:$line: invalid member order in ${owner.name}")

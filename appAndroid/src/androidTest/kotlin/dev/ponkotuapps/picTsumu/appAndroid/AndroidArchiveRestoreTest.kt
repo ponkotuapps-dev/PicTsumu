@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.test.platform.app.InstrumentationRegistry
@@ -12,22 +14,52 @@ import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
 /** 管理画像と JNI サムネイルを使ったアーカイブ復元。 */
-class AndroidArchiveRestoreTest : FreeSpec({
+internal class AndroidArchiveRestoreTest : FreeSpec({
     "表と設定を復元し出力設定を保持する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val root = File(instrumentation.targetContext.cacheDir, "archive-test-${System.nanoTime()}").apply { check(mkdir()) }
+        val root = File(
+            instrumentation.targetContext.cacheDir,
+            "archive-test-${System.nanoTime()}"
+        ).apply { check(mkdir()) }
         try {
             val project = File(root, "project").apply { check(mkdir()) }
             val input = File(root, "input.png")
-            instrumentation.context.assets.open("input.png").use { source -> input.outputStream().use { source.copyTo(it) } }
+            instrumentation.context.assets.open(
+                "input.png"
+            ).use { source -> input.outputStream().use { source.copyTo(it) } }
             val prefs = AppPref(PrefStoreMock()).also { it.previewMaxPixels.set(1) }
             val repository = AndroidProjectRepository(project, prefs)
-            val before = ProjectTable(0, 1, 1, emptyList(), emptyList(), ProjectTable.OutputSettings(nameTemplate = "keep", jpegQuality = 40))
+            val before = ProjectTable(
+                0,
+                1,
+                1,
+                emptyList(),
+                emptyList(),
+                ProjectTable.OutputSettings(nameTemplate = "keep", jpegQuality = 40)
+            )
             AndroidProjectStore(File(project, "project.json")).save(before)
-            val sourceTable = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, input.absolutePath,
-                sourceSize = ProjectTable.SourceSize(2, 2))), emptyList())
+            val sourceTable = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(
+                        0,
+                        0,
+                        input.absolutePath,
+                        sourceSize = ProjectTable.SourceSize(2, 2)
+                    )
+                ),
+                emptyList()
+            )
             val zip = File(root, "export.zip")
-            zip.outputStream().use { ArchiveIO.export(it, sourceTable, prefs.archiveSettings().copy(emptyRowHeight = 25)) }
+            zip.outputStream().use {
+                ArchiveIO.export(
+                    it,
+                    sourceTable,
+                    prefs.archiveSettings().copy(emptyRowHeight = 25)
+                )
+            }
             val extracted = File(root, "extracted").apply { check(mkdir()) }
             val manifest = ArchiveIO.extract(zip, extracted)
             val restored = repository.restoreArchive(extracted, manifest, before)
@@ -44,14 +76,29 @@ class AndroidArchiveRestoreTest : FreeSpec({
     }
     "復元に失敗すると空表にして設定を保持する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val root = File(instrumentation.targetContext.cacheDir, "archive-failure-${System.nanoTime()}").apply { check(mkdir()) }
+        val root = File(
+            instrumentation.targetContext.cacheDir,
+            "archive-failure-${System.nanoTime()}"
+        ).apply { check(mkdir()) }
         try {
             val project = File(root, "project").apply { check(mkdir()) }
             val input = File(root, "invalid.png").apply { writeText("invalid") }
             val prefs = AppPref(PrefStoreMock()).also { it.language.set(AppLanguage.English) }
             val repository = AndroidProjectRepository(project, prefs)
-            val before = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, input.absolutePath,
-                sourceSize = ProjectTable.SourceSize(2, 2))), emptyList())
+            val before = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(
+                        0,
+                        0,
+                        input.absolutePath,
+                        sourceSize = ProjectTable.SourceSize(2, 2)
+                    )
+                ),
+                emptyList()
+            )
             AndroidProjectStore(File(project, "project.json")).save(before)
             val zip = File(root, "invalid.zip")
             zip.outputStream().use { ArchiveIO.export(it, before, prefs.archiveSettings().copy(emptyRowHeight = 25)) }

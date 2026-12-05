@@ -28,10 +28,19 @@ fun ProjectTable.removeImages(points: Set<ProjectTable.Point>): ProjectTable {
     val maxY = maxOf(remaining.maxOf { it.y }, remainingMerges.maxOfOrNull { it.bottom } ?: -1)
     val shiftedCells = remaining.map { it.copy(x = it.x - minX, y = it.y - minY) }
     val shiftedMerges = remainingMerges.map { merge ->
-        merge.copy(left = merge.left - minX, top = merge.top - minY,
-            right = merge.right - minX, bottom = merge.bottom - minY,
-            restore = merge.restore?.let { it.copy(x = it.x - minX, y = it.y - minY) })
+        merge.copy(
+            left = merge.left - minX,
+            top = merge.top - minY,
+            right = merge.right - minX,
+            bottom = merge.bottom - minY,
+            restore = merge.restore?.let { it.copy(x = it.x - minX, y = it.y - minY) }
+        )
     }
-    return copy(revision = revision + 1, columns = maxX - minX + 1, rows = maxY - minY + 1,
-        cells = shiftedCells, merges = shiftedMerges).also { it.validate() }
+    return copy(
+        revision = revision + 1,
+        columns = maxX - minX + 1,
+        rows = maxY - minY + 1,
+        cells = shiftedCells,
+        merges = shiftedMerges
+    ).also { it.validate() }
 }

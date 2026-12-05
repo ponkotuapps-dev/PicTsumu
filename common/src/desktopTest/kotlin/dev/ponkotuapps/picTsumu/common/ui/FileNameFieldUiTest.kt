@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Column
@@ -6,9 +8,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.output_folder_invalid
+import dev.ponkotuapps.picTsumu.common.resources.output_name_example
+import dev.ponkotuapps.picTsumu.common.resources.output_name_invalid
 import dev.ponkotuapps.picTsumu.common.ui.save.FileNameField
 import dev.ponkotuapps.picTsumu.common.ui.save.OutputFolderField
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
@@ -19,7 +35,7 @@ import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
-class FileNameFieldUiTest : FreeSpec({
+internal class FileNameFieldUiTest : FreeSpec({
     "展開例とエラーは設定行のsubtitleの一部であり、エラー行だけに色を設定する" {
         var name by mutableStateOf("PicTsumu")
         var result by mutableStateOf(Result.success("PicTsumu.png"))
@@ -45,7 +61,9 @@ class FileNameFieldUiTest : FreeSpec({
                     errorRanges.size shouldBe 1
                     errorRanges.single().start shouldBe value.length + 1
                     errorRanges.single().end shouldBe summary.length
-                } else errorRanges.isEmpty() shouldBe true
+                } else {
+                    errorRanges.isEmpty() shouldBe true
+                }
                 return node
             }
             val example = getString(Res.string.output_name_example, "PicTsumu.png")

@@ -1,7 +1,12 @@
-import java.nio.file.Files
+import io.gitlab.arturbosch.detekt.Detekt
+import io.gitlab.arturbosch.detekt.report.SarifReportMerger
+import io.gitlab.arturbosch.detekt.report.XmlReportMerger
 import org.gradle.language.jvm.tasks.ProcessResources
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import java.nio.file.Files
 
 plugins {
+    alias(libs.plugins.detekt)
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.room) apply false
     alias(libs.plugins.kotlinMultiplatform) apply false
@@ -50,7 +55,11 @@ if (rendererOssMetadata.isPresent) {
 val buildLocalRenderer = tasks.register<Exec>("buildLocalRenderer") {
     group = "build"
     description = "Build the renderer for the current host."
-    doFirst { check(localOs != "unsupported" && localArch != "unsupported") { "Unsupported host: $localOs / $localArch" } }
+    doFirst {
+        check(
+            localOs != "unsupported" && localArch != "unsupported"
+        ) { "Unsupported host: $localOs / $localArch" }
+    }
     workingDir("renderer")
     environment("CARGO_TARGET_DIR", file("renderer/target").absolutePath)
     commandLine("cargo", "build", "-p", "pictsumu-renderer-cli")
@@ -65,7 +74,9 @@ tasks.register("deploy") {
     description = "Copy host Fat JARs and renderer to the project root when contents differ."
     dependsOn("buildLocalArtifacts")
     doLast {
-        val desktopJars = fileTree("appJvm/build/compose/jars").matching { include("PicTsumu-$localOs-$localArch-*.jar") }.files
+        val desktopJars = fileTree(
+            "appJvm/build/compose/jars"
+        ).matching { include("PicTsumu-$localOs-$localArch-*.jar") }.files
         check(desktopJars.size == 1) { "Expected one Desktop uber JAR, found: $desktopJars" }
         val artifacts = listOf(
             desktopJars.single() to file("picTsumu-$localOs-$localArch.jar"),
@@ -77,7 +88,9 @@ tasks.register("deploy") {
             if (!destination.exists() || Files.mismatch(source.toPath(), destination.toPath()) != -1L) {
                 source.copyTo(destination, overwrite = true)
                 logger.lifecycle("Deployed ${destination.name}")
-            } else logger.lifecycle("Unchanged ${destination.name}")
+            } else {
+                logger.lifecycle("Unchanged ${destination.name}")
+            }
             if (source == cargoRenderer && localOs != "windows") check(destination.setExecutable(true, false))
         }
     }
@@ -99,10 +112,14 @@ val compileKotlinStyleChecker = tasks.register<JavaExec>("compileKotlinStyleChec
     outputs.dir(outputDirectory)
     classpath = kotlinStyleCompiler
     mainClass = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler"
-    argumentProviders.add(CommandLineArgumentProvider {
-        listOf("-no-stdlib", "-no-reflect", "-jvm-target", "17", "-classpath",
-            kotlinStyleCompiler.asPath, "-d", outputDirectory.get().asFile.absolutePath, sourceFile.absolutePath)
-    })
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf(
+                "-no-stdlib", "-no-reflect", "-jvm-target", "17", "-classpath",
+                kotlinStyleCompiler.asPath, "-d", outputDirectory.get().asFile.absolutePath, sourceFile.absolutePath
+            )
+        }
+    )
 }
 
 val checkKotlinDeclarationOrder = tasks.register<JavaExec>("checkKotlinDeclarationOrder") {
@@ -115,13 +132,157 @@ val checkKotlinDeclarationOrder = tasks.register<JavaExec>("checkKotlinDeclarati
         fileTree("$module/src") { include("**/*.kt") }
     }
     inputs.files(kotlinSources)
-    argumentProviders.add(CommandLineArgumentProvider {
-        kotlinSources.flatMap { it.files }.sortedBy { it.path }.map { it.absolutePath }
-    })
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            kotlinSources.flatMap { it.files }.sortedBy { it.path }.map { it.absolutePath }
+        }
+    )
 }
 
 subprojects {
     tasks.configureEach {
         if (name == "check") dependsOn(checkKotlinDeclarationOrder)
+    }
+}
+
+// Analyze each JVM compilation with its actual dependencies, rather than mixing Android and Desktop types.
+val detektConfig = rootProject.file(".config/detekt.yaml")
+detekt {
+    config.setFrom(detektConfig)
+    toolVersion = libs.versions.detekt.get()
+    allRules = true
+    buildUponDefaultConfig = true
+    autoCorrect = false
+    basePath = rootDir.absolutePath
+    // Build scripts are not ordinary KotlinCompile inputs.
+    source.setFrom(
+        files("build.gradle.kts", "settings.gradle.kts"),
+        listOf("common", "appAndroid", "appJvm", "cliJvm", "build-logic").map { module ->
+            fileTree(module) { include("build.gradle.kts", "settings.gradle.kts") }
+        },
+    )
+}
+
+dependencies {
+    detektPlugins(libs.detektFormatting)
+    detektPlugins(libs.detektRulesLibraries)
+    detektPlugins(libs.detektRulesRuleauthors)
+}
+
+val detektEngine = configurations.getByName("detekt")
+val detektRulePlugins = configurations.getByName("detektPlugins")
+val detektGradleClasspath = configurations.detachedConfiguration(dependencies.gradleApi())
+val detektAll = tasks.named<Detekt>("detekt")
+
+fun Detekt.configureAnalysis(typeResolution: Boolean = true) {
+    detektClasspath.setFrom(detektEngine)
+    pluginClasspath.setFrom(detektRulePlugins)
+    config.setFrom(detektConfig)
+    allRules = true
+    buildUponDefaultConfig = true
+    autoCorrect = false
+    basePath = rootDir.absolutePath
+    jdkHome.set(file(System.getProperty("java.home")))
+    val reportDir = project.layout.buildDirectory.dir("reports/detekt")
+    val taskName = name
+    reports {
+        val formats = listOf(xml to "xml", html to "html", md to "md", sarif to "sarif", txt to "txt")
+        formats.forEach { (report, extension) ->
+            report.required.set(true)
+            report.outputLocation.set(reportDir.map { it.file("$taskName.$extension") })
+        }
+    }
+    doFirst {
+        if (typeResolution) check(!classpath.isEmpty) { "Missing type-resolution classpath for $path" }
+        logger.lifecycle("$path: ${source.files.size} source files, ${classpath.files.size} classpath entries")
+    }
+}
+
+// Let the aggregate run all compilations before failing on their findings.
+val typedDetektTasks = mutableListOf<TaskProvider<Detekt>>()
+val detektTools = tasks.register<Detekt>("detektTools") {
+    configureAnalysis()
+    source(fileTree("tools") { include("**/*.kt", "**/*.kts") })
+    classpath.from(kotlinStyleCompiler)
+    jvmTarget = "17"
+    ignoreFailures = true
+}
+typedDetektTasks += detektTools
+val detektBuildLogic = tasks.register<Detekt>("detektBuildLogic") {
+    configureAnalysis()
+    source(fileTree("build-logic/src") { include("**/*.kt") })
+    classpath.from(detektGradleClasspath, buildscript.configurations.getByName("classpath"))
+    jvmTarget = "17"
+    ignoreFailures = true
+}
+typedDetektTasks += detektBuildLogic
+val compilationTasks = mapOf(
+    "common" to listOf(
+        "compileKotlinDesktop",
+        "compileTestKotlinDesktop",
+        "compileAndroidMain",
+        "compileAndroidHostTest",
+    ),
+    "appAndroid" to listOf(
+        "compileDebugKotlin",
+        "compileReleaseKotlin",
+        "compileDebugAndroidTestKotlin",
+        "compileDebugUnitTestKotlin",
+    ),
+    "appJvm" to listOf("compileKotlin", "compileTestKotlin"),
+    "cliJvm" to listOf("compileKotlin", "compileTestKotlin"),
+)
+
+gradle.projectsEvaluated {
+    subprojects {
+        compilationTasks.getValue(name).forEach { compilationName ->
+            val compilation = tasks.named<KotlinCompile>(compilationName)
+            val analysisName = "detekt" + compilationName.replaceFirstChar { it.uppercaseChar() }
+            val analysis = tasks.register<Detekt>(analysisName) {
+                configureAnalysis()
+                // The compiled output supplies generated declarations without reporting on generated source.
+                val sourceRoot = projectDir.resolve("src").toPath()
+                setSource(compilation.map { it.sources })
+                exclude { !it.file.toPath().startsWith(sourceRoot) }
+                classpath.from(
+                    compilation.map { it.libraries },
+                    compilation.map { it.friendPaths },
+                    compilation.flatMap { it.destinationDirectory },
+                )
+                jvmTarget = compilation.get().compilerOptions.jvmTarget.orNull?.target ?: "17"
+                dependsOn(compilation)
+                ignoreFailures = true
+            }
+            typedDetektTasks += analysis
+        }
+    }
+}
+
+gradle.projectsEvaluated {
+    detektAll.configure {
+        // Detekt 1.x crashes on Gradle Kotlin DSL scripts with type resolution enabled.
+        configureAnalysis(typeResolution = false)
+        dependsOn(typedDetektTasks)
+        ignoreFailures = true
+        // Each report is independent, since shared code can resolve differently on different targets.
+        // A failed analysis still fails its Gradle task; findings alone are aggregated here.
+        val typedXmlReports = typedDetektTasks.map { it.flatMap { task -> task.xmlReportFile } }
+        val typedSarifReports = typedDetektTasks.map { it.flatMap { task -> task.sarifReportFile } }
+        inputs.files(typedXmlReports, typedSarifReports)
+        val xmlReports = typedXmlReports + xmlReportFile
+        val sarifReports = typedSarifReports + sarifReportFile
+        val mergedXml = layout.buildDirectory.file("reports/detekt/detekt-all.xml")
+        val mergedSarif = layout.buildDirectory.file("reports/detekt/detekt-all.sarif")
+        outputs.files(mergedXml, mergedSarif)
+        doLast {
+            val xmlFiles = xmlReports.map { it.get().asFile }
+            val sarifFiles = sarifReports.map { it.get().asFile }
+            check(xmlFiles.all { it.isFile } && sarifFiles.all { it.isFile }) { "Missing Detekt report" }
+            XmlReportMerger.merge(xmlFiles, mergedXml.get().asFile)
+            SarifReportMerger.merge(sarifFiles, mergedSarif.get().asFile)
+            val count = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(mergedXml.get().asFile).getElementsByTagName("error").length
+            check(count == 0) { "Detekt found $count distinct issues across ${xmlFiles.size} reports." }
+        }
     }
 }

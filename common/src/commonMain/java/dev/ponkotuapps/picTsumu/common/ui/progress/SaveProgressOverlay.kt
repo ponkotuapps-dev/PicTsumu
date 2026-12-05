@@ -48,11 +48,16 @@ internal fun SaveProgressOverlay(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        } else CircularProgressIndicator()
+        } else {
+            CircularProgressIndicator()
+        }
         if (!processLog.isNullOrBlank()) {
             Text(stringResource(Res.string.process_log), style = MaterialTheme.typography.titleSmall)
-            Text(processLog, Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(logScroll),
-                style = MaterialTheme.typography.bodySmall)
+            Text(
+                processLog,
+                Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(logScroll),
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }

@@ -1,8 +1,10 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,7 +13,7 @@ import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
 /** The shell UID creates and shares an image that the app cannot otherwise read. */
-class AndroidSharedGrantTest : FreeSpec({
+internal class AndroidSharedGrantTest : FreeSpec({
     "別 UID の共有 URI は権限を受けてから指定セルにコピーできる".config(enabledIf = { Build.VERSION.SDK_INT >= 31 }) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val automation = instrumentation.uiAutomation
@@ -38,21 +40,36 @@ class AndroidSharedGrantTest : FreeSpec({
             val deadline = SystemClock.uptimeMillis() + 10_000
             var id: String? = null
             while (id == null && SystemClock.uptimeMillis() < deadline) {
-                val rows = shell("content query --uri content://media/external_primary/images/media --projection _id:_display_name")
+                val rows = shell(
+                    "content query --uri content://media/external_primary/images/media --projection _id:_display_name"
+                )
                 id = Regex("_id=(\\d+), _display_name=${Regex.escape(name)}(?:\\s|$)").find(rows)?.groupValues?.get(1)
                 if (id == null) SystemClock.sleep(100)
             }
-            checkNotNull(id) { "shell-created image was not indexed; file=$fileInfo; rows=${shell("content query --uri content://media/external_primary/images/media --projection _id:_display_name")}" }
+            checkNotNull(
+                id
+            ) {
+                "shell-created image was not indexed; file=$fileInfo; rows=${shell(
+                    "content query --uri content://media/external_primary/images/media --projection _id:_display_name"
+                )}"
+            }
             val image = Uri.parse("content://media/external_primary/images/media/$id")
             uri = image
-            val denied = try { context.contentResolver.openInputStream(image)?.close(); false } catch (_: SecurityException) { true }
+            val denied = try {
+                context.contentResolver.openInputStream(
+                    image
+                )?.close()
+                false
+            } catch (_: SecurityException) { true }
             check(denied) { "app could already read the image; this test would not establish a URI grant" }
-            val activity = instrumentation.startActivitySync(android.content.Intent(context, MainActivity::class.java)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            val activity = instrumentation.startActivitySync(
+                android.content.Intent(context, MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            ) as MainActivity
             try {
                 fun await(condition: (MainActivity) -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 20_000
-                    while (SystemClock.uptimeMillis() < deadline) {
+                    val awaitDeadline = SystemClock.uptimeMillis() + 20_000
+                    while (SystemClock.uptimeMillis() < awaitDeadline) {
                         var ready = false
                         instrumentation.runOnMainSync { ready = condition(activity) }
                         if (ready) return
@@ -61,21 +78,33 @@ class AndroidSharedGrantTest : FreeSpec({
                     error("Timed out waiting for shared grant")
                 }
                 await { it.loadedUiState != null }
-                val result = shell("am start -W -a android.intent.action.SEND -d $image -t image/png --eu android.intent.extra.STREAM $image --grant-read-uri-permission --activity-single-top --activity-clear-top -n ${context.packageName}/.MainActivity")
+                val result = shell(
+                    "am start -W -a android.intent.action.SEND -d $image -t image/png --eu " +
+                        "android.intent.extra.STREAM $image --grant-read-uri-permission --activity-single-top " +
+                        "--activity-clear-top -n ${context.packageName}/.MainActivity"
+                )
                 check(!result.contains("Error")) { "shell share failed: $result" }
                 await { it.viewModel.activityState.value.pendingSharedImage == image }
-                check(context.checkUriPermission(image, android.os.Process.myPid(), android.os.Process.myUid(), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED) { "URI grant was not delivered" }
+                check(
+                    context.checkUriPermission(
+                        image, android.os.Process.myPid(), android.os.Process.myUid(),
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    ) ==
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) { "URI grant was not delivered" }
                 val grantedBytes = requireNotNull(context.contentResolver.openInputStream(image)).use { it.readBytes() }
-                check(grantedBytes.contentEquals(original)) { "shared provider bytes differ: ${grantedBytes.size} vs ${original.size}" }
+                check(
+                    grantedBytes.contentEquals(original)
+                ) { "shared provider bytes differ: ${grantedBytes.size} vs ${original.size}" }
                 fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
                     node ?: return null
                     if (node.text?.toString() in setOf("Place image", "画像を配置")) return node
                     for (i in 0 until node.childCount) find(node.getChild(i))?.let { return it }
                     return null
                 }
-                val deadline = SystemClock.uptimeMillis() + 10_000
+                val clickDeadline = SystemClock.uptimeMillis() + 10_000
                 var clicked = false
-                while (!clicked && SystemClock.uptimeMillis() < deadline) {
+                while (!clicked && SystemClock.uptimeMillis() < clickDeadline) {
                     instrumentation.waitForIdleSync()
                     var node = find(automation.rootInActiveWindow)
                     while (node != null && !node.isClickable) node = node.parent
@@ -83,8 +112,17 @@ class AndroidSharedGrantTest : FreeSpec({
                     if (!clicked) SystemClock.sleep(25)
                 }
                 check(clicked) { "placement cell was not available" }
-                await { it.viewModel.uiState.operationError != null || (it.viewModel.activityState.value.pendingSharedImage == null && it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false) }
-                instrumentation.runOnMainSync { check(activity.viewModel.uiState.operationError == null) { "import failed: ${activity.viewModel.uiState.operationError}" } }
+                await {
+                    it.viewModel.uiState.operationError != null || (
+                        it.viewModel.activityState.value.pendingSharedImage ==
+                            null && it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false
+                        )
+                }
+                instrumentation.runOnMainSync {
+                    check(
+                        activity.viewModel.uiState.operationError == null
+                    ) { "import failed: ${activity.viewModel.uiState.operationError}" }
+                }
                 val imported = AndroidProjectRepository(directory).load().cells.single()
                 File(imported.imageFile).readBytes().toList() shouldBe original.toList()
                 shellBytes("content read --uri $image").toList() shouldBe original.toList()

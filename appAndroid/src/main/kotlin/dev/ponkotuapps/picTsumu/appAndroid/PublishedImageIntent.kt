@@ -17,7 +17,12 @@ internal fun publishedImageIntent(
         else -> throw IllegalArgumentException("Unsupported output image format")
     }
     return Intent(if (share) Intent.ACTION_SEND else Intent.ACTION_VIEW).apply {
-        if (share) { type = mime; putExtra(Intent.EXTRA_STREAM, uri) } else setDataAndType(uri, mime)
+        if (share) {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+        } else {
+            setDataAndType(uri, mime)
+        }
         clipData = ClipData.newRawUri("image", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }

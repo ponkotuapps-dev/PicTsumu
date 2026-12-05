@@ -1,11 +1,13 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm.desktop
 
-import dev.ponkotuapps.picTsumu.appJvm.DesktopRender
+import dev.ponkotuapps.picTsumu.appJvm.testDesktopRender
 import dev.ponkotuapps.picTsumu.common.model.DrawBounds
 import dev.ponkotuapps.picTsumu.common.model.DrawCommand
 import dev.ponkotuapps.picTsumu.common.model.DrawRequest
-import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.LayoutSource
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -14,36 +16,72 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-class DrawRequestIntegrationTest {
+internal class DrawRequestIntegrationTest {
     @Test fun wholeImageResizeScalesBothFramesAndCellContent() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get) ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
         val dir = Files.createTempDirectory("pictsumu-scaled-frames-")
         try {
             val source = dir.resolve("input.png")
             val bitmap = java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             for (y in 0 until 4) for (x in 0 until 4) bitmap.setRGB(x, y, 0xffffff00u.toInt())
             ImageIO.write(bitmap, "png", source.toFile())
-            val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a",
-                ProjectTable.ImageSettings(padding = ProjectTable.Padding(2, 2, 2, 2), backgroundArgb = 0xff0000ff))), emptyList(),
-                ProjectTable.OutputSettings(outer = ProjectTable.Padding(2, 2, 2, 2), outerFrameArgb = 0xffff0000,
-                    innerFrame = ProjectTable.Padding(2, 2, 2, 2), innerFrameArgb = 0xff00ff00,
-                    backgroundArgb = 0xffffffff, sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 8)))
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(
+                        0,
+                        0,
+                        "/a",
+                        ProjectTable.ImageSettings(
+                            padding = ProjectTable.Padding(2, 2, 2, 2),
+                            backgroundArgb = 0xff0000ff
+                        )
+                    )
+                ),
+                emptyList(),
+                ProjectTable.OutputSettings(
+                    outer = ProjectTable.Padding(2, 2, 2, 2),
+                    outerFrameArgb = 0xffff0000,
+                    innerFrame = ProjectTable.Padding(2, 2, 2, 2),
+                    innerFrameArgb = 0xff00ff00,
+                    backgroundArgb = 0xffffffff,
+                    sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 8)
+                )
+            )
             val output = dir.resolve("output.png")
-            val request = TableLayout.plan(table, mapOf("/a" to LayoutSource(source.toString(), 4, 4)), output.toString(), dir.toString())
+            val request = TableLayout.plan(
+                table,
+                mapOf("/a" to LayoutSource(source.toString(), 4, 4)),
+                output.toString(),
+                dir.toString()
+            )
             assertEquals(8 to 8, request.outputSize())
             val spec = dir.resolve("request.json")
             Files.writeString(spec, request.toJson())
-            DesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
             val result = ImageIO.read(output.toFile())
-            val expected = listOf(0xffff0000u, 0xff00ff00u, 0xff0000ffu, 0xffffff00u,
-                0xffffff00u, 0xff0000ffu, 0xff00ff00u, 0xffff0000u)
+            val expected = listOf(
+                0xffff0000u,
+                0xff00ff00u,
+                0xff0000ffu,
+                0xffffff00u,
+                0xffffff00u,
+                0xff0000ffu,
+                0xff00ff00u,
+                0xffff0000u
+            )
             assertEquals(expected.map { it.toInt() }, (0 until 8).map { result.getRGB(it, 4) })
         } finally { dir.toFile().deleteRecursively() }
     }
+
     @Test fun tableOutputSettingsSelectJpegAndWebp() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get) ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
         val dir = Files.createTempDirectory("pictsumu-formats-")
         try {
             val input = dir.resolve("source.png")
@@ -52,15 +90,29 @@ class DrawRequestIntegrationTest {
             ImageIO.write(image, "png", input.toFile())
             for (format in listOf(ProjectTable.OutputFormat.JPEG, ProjectTable.OutputFormat.WEBP)) {
                 val output = dir.resolve("result.${format.name.lowercase()}")
-                val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a")), emptyList(),
-                    ProjectTable.OutputSettings(format = format, jpegQuality = 73, webpQuality = 100))
-                val request = TableLayout.plan(table, mapOf("/a" to LayoutSource(input.toString(), 1, 1)), output.toString(), dir.toString())
+                val table = ProjectTable(
+                    0,
+                    1,
+                    1,
+                    listOf(ProjectTable.Cell(0, 0, "/a")),
+                    emptyList(),
+                    ProjectTable.OutputSettings(format = format, jpegQuality = 73, webpQuality = 100)
+                )
+                val request = TableLayout.plan(
+                    table,
+                    mapOf("/a" to LayoutSource(input.toString(), 1, 1)),
+                    output.toString(),
+                    dir.toString()
+                )
                 val spec = dir.resolve("request.json")
                 Files.writeString(spec, request.toJson())
-                DesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+                testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
                 val header = Files.newInputStream(output).use { it.readNBytes(12) }
                 when (format) {
-                    ProjectTable.OutputFormat.JPEG -> assertEquals(listOf(0xff, 0xd8), header.take(2).map { it.toInt() and 0xff })
+                    ProjectTable.OutputFormat.JPEG -> assertEquals(
+                        listOf(0xff, 0xd8),
+                        header.take(2).map { it.toInt() and 0xff }
+                    )
                     ProjectTable.OutputFormat.WEBP -> {
                         assertEquals("RIFF", header.copyOfRange(0, 4).toString(Charsets.US_ASCII))
                         assertEquals("WEBP", header.copyOfRange(8, 12).toString(Charsets.US_ASCII))
@@ -70,47 +122,90 @@ class DrawRequestIntegrationTest {
             }
         } finally { dir.toFile().deleteRecursively() }
     }
+
     @Test fun translucentFrameCompositesOverBackground() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get) ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
         val dir = Files.createTempDirectory("pictsumu-alpha-frame-")
         try {
             val source = dir.resolve("input.png")
             val pixel = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             pixel.setRGB(0, 0, 0xffffffffu.toInt())
             ImageIO.write(pixel, "png", source.toFile())
-            val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a")), emptyList(),
-                ProjectTable.OutputSettings(outer = ProjectTable.Padding(1, 1, 1, 1),
-                    outerFrameArgb = 0x80ff0000, backgroundArgb = 0xff0000ff))
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(ProjectTable.Cell(0, 0, "/a")),
+                emptyList(),
+                ProjectTable.OutputSettings(
+                    outer = ProjectTable.Padding(1, 1, 1, 1),
+                    outerFrameArgb = 0x80ff0000,
+                    backgroundArgb = 0xff0000ff
+                )
+            )
             val output = dir.resolve("out.png")
-            val request = TableLayout.plan(table, mapOf("/a" to LayoutSource(source.toString(), 1, 1)), output.toString(), dir.toString())
+            val request = TableLayout.plan(
+                table,
+                mapOf("/a" to LayoutSource(source.toString(), 1, 1)),
+                output.toString(),
+                dir.toString()
+            )
             val spec = dir.resolve("request.json")
             Files.writeString(spec, request.toJson())
-            DesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
             val rendered = ImageIO.read(output.toFile())
             assertEquals(0xff80007fu.toInt(), rendered.getRGB(0, 0))
             assertEquals(0xffffffffu.toInt(), rendered.getRGB(1, 1))
         } finally { dir.toFile().deleteRecursively() }
     }
+
     @Test fun tableFramesAndCellPaddingRenderInOrder() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get) ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
         val dir = Files.createTempDirectory("pictsumu-frames-")
         try {
             val source = dir.resolve("input.png")
             val pixel = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             pixel.setRGB(0, 0, 0xffffffffu.toInt())
             ImageIO.write(pixel, "png", source.toFile())
-            val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a",
-                ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 1, 1, 1), backgroundArgb = 0xff0000ff))), emptyList(),
-                ProjectTable.OutputSettings(outer = ProjectTable.Padding(1, 1, 1, 1), outerFrameArgb = 0xffff0000,
-                    innerFrame = ProjectTable.Padding(1, 1, 1, 1), innerFrameArgb = 0xff00ff00, backgroundArgb = 0xff000000))
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(
+                        0,
+                        0,
+                        "/a",
+                        ProjectTable.ImageSettings(
+                            padding = ProjectTable.Padding(1, 1, 1, 1),
+                            backgroundArgb = 0xff0000ff
+                        )
+                    )
+                ),
+                emptyList(),
+                ProjectTable.OutputSettings(
+                    outer = ProjectTable.Padding(1, 1, 1, 1),
+                    outerFrameArgb = 0xffff0000,
+                    innerFrame = ProjectTable.Padding(1, 1, 1, 1),
+                    innerFrameArgb = 0xff00ff00,
+                    backgroundArgb = 0xff000000
+                )
+            )
             val output = dir.resolve("output.png")
-            val request = TableLayout.plan(table, mapOf("/a" to LayoutSource(source.toString(), 1, 1)), output.toString(), dir.toString())
+            val request = TableLayout.plan(
+                table,
+                mapOf("/a" to LayoutSource(source.toString(), 1, 1)),
+                output.toString(),
+                dir.toString()
+            )
             assertEquals(7 to 7, request.outputSize())
             val spec = dir.resolve("request.json")
             Files.writeString(spec, request.toJson())
-            DesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
             val rendered = ImageIO.read(output.toFile())
             assertEquals(0xffff0000u.toInt(), rendered.getRGB(0, 3))
             assertEquals(0xff00ff00u.toInt(), rendered.getRGB(1, 3))
@@ -118,87 +213,168 @@ class DrawRequestIntegrationTest {
             assertEquals(0xffffffffu.toInt(), rendered.getRGB(3, 3))
         } finally { dir.toFile().deleteRecursively() }
     }
+
     @Test fun tableIsLaidOutAndRenderedByCli() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get) ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
         val dir = Files.createTempDirectory("pictsumu-table-draw-")
         try {
             val source = dir.resolve("input.png")
-            val image = java.awt.image.BufferedImage(2,1,java.awt.image.BufferedImage.TYPE_INT_ARGB)
-            image.setRGB(0,0,0xffff0000u.toInt()); image.setRGB(1,0,0xff00ff00u.toInt())
-            ImageIO.write(image,"png",source.toFile())
-            val table = ProjectTable(0,1,1,listOf(ProjectTable.Cell(0,0,"/a",ProjectTable.ImageSettings(
-                padding=ProjectTable.Padding(1,1,1,1),backgroundArgb=0xff0000ffL))),emptyList())
+            val image = java.awt.image.BufferedImage(2, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            image.setRGB(0, 0, 0xffff0000u.toInt())
+            image.setRGB(1, 0, 0xff00ff00u.toInt())
+            ImageIO.write(image, "png", source.toFile())
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(
+                        0,
+                        0,
+                        "/a",
+                        ProjectTable.ImageSettings(
+                            padding = ProjectTable.Padding(1, 1, 1, 1),
+                            backgroundArgb = 0xff0000ffL
+                        )
+                    )
+                ),
+                emptyList()
+            )
             val output = dir.resolve("output.png")
-            val request = TableLayout.plan(table,mapOf("/a" to LayoutSource(source.toString(),2,1)),output.toString(),dir.toString())
-            assertEquals(4 to 3,request.outputSize())
-            val file = dir.resolve("request.json"); Files.writeString(file,request.toJson())
-            DesktopRender(cli).use { assertEquals(0,it.start(file).await().exitCode) }
+            val request = TableLayout.plan(
+                table,
+                mapOf("/a" to LayoutSource(source.toString(), 2, 1)),
+                output.toString(),
+                dir.toString()
+            )
+            assertEquals(4 to 3, request.outputSize())
+            val file = dir.resolve("request.json")
+            Files.writeString(file, request.toJson())
+            testDesktopRender(cli).use { assertEquals(0, it.start(file).await().exitCode) }
             val rendered = ImageIO.read(output.toFile())
-            assertEquals(0xff0000ffu.toInt(),rendered.getRGB(0,0))
-            assertEquals(0xffff0000u.toInt(),rendered.getRGB(1,1))
-            assertEquals(0xff00ff00u.toInt(),rendered.getRGB(2,1))
+            assertEquals(0xff0000ffu.toInt(), rendered.getRGB(0, 0))
+            assertEquals(0xffff0000u.toInt(), rendered.getRGB(1, 1))
+            assertEquals(0xff00ff00u.toInt(), rendered.getRGB(2, 1))
         } finally { dir.toFile().deleteRecursively() }
     }
+
     @Test fun areaLimitIsEnforcedByOutputDimensions() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get) ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
         val dir = Files.createTempDirectory("pictsumu-area-output-")
         try {
             val source = dir.resolve("source.png")
-            ImageIO.write(java.awt.image.BufferedImage(4,3,java.awt.image.BufferedImage.TYPE_INT_ARGB),"png",source.toFile())
-            val table = ProjectTable(0,1,1,listOf(ProjectTable.Cell(0,0,"/a")),emptyList(),
-                ProjectTable.OutputSettings(sizeLimit=ProjectTable.SizeLimit(ProjectTable.LimitMode.AREA_WITHIN,10)))
+            ImageIO.write(
+                java.awt.image.BufferedImage(4, 3, java.awt.image.BufferedImage.TYPE_INT_ARGB),
+                "png",
+                source.toFile()
+            )
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(ProjectTable.Cell(0, 0, "/a")),
+                emptyList(),
+                ProjectTable.OutputSettings(sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.AREA_WITHIN, 10))
+            )
             val output = dir.resolve("out.png")
-            val request = TableLayout.plan(table,mapOf("/a" to LayoutSource(source.toString(),4,3)),output.toString(),dir.toString())
-            val file = dir.resolve("request.json"); Files.writeString(file,request.toJson())
-            DesktopRender(cli).use { assertEquals(0,it.start(file).await().exitCode) }
+            val request = TableLayout.plan(
+                table,
+                mapOf("/a" to LayoutSource(source.toString(), 4, 3)),
+                output.toString(),
+                dir.toString()
+            )
+            val file = dir.resolve("request.json")
+            Files.writeString(file, request.toJson())
+            testDesktopRender(cli).use { assertEquals(0, it.start(file).await().exitCode) }
             val result = ImageIO.read(output.toFile())
-            assertEquals(3,result.width); assertEquals(2,result.height)
+            assertEquals(3, result.width)
+            assertEquals(2, result.height)
         } finally { dir.toFile().deleteRecursively() }
     }
+
     @Test fun commonRequestRendersThroughSingleShotCli() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get) ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
         val dir = Files.createTempDirectory("pictsumu-common-request-")
         try {
             val output = dir.resolve("output.png")
-            val request = DrawRequest(output.toString(),dir.toString(),listOf(
-                DrawCommand.Fill(DrawBounds(0f,0f,3.5f,2f),0xff0000ffu),
-                DrawCommand.Stroke(DrawBounds(0f,0f,3f,2f),0xffff0000u,1f,0f,1f,1f),
-            ))
-            assertEquals(4 to 2,request.outputSize())
+            val request = DrawRequest(
+                output.toString(),
+                dir.toString(),
+                listOf(
+                    DrawCommand.Fill(DrawBounds(0f, 0f, 3.5f, 2f), 0xff0000ffu),
+                    DrawCommand.Stroke(DrawBounds(0f, 0f, 3f, 2f), 0xffff0000u, 1f, 0f, 1f, 1f),
+                )
+            )
+            assertEquals(4 to 2, request.outputSize())
             val spec = dir.resolve("request.json")
-            Files.writeString(spec,request.toJson())
-            DesktopRender(cli).use { client -> assertEquals(0,client.start(spec).await().exitCode) }
+            Files.writeString(spec, request.toJson())
+            testDesktopRender(cli).use { client -> assertEquals(0, client.start(spec).await().exitCode) }
             val image = ImageIO.read(output.toFile())
-            assertEquals(4,image.width); assertEquals(2,image.height)
-            assertEquals(0xffff0000u.toInt(),image.getRGB(0,0))
-            assertEquals(0xff0000ffu.toInt(),image.getRGB(1,1))
-            assertEquals(0x00000000,image.getRGB(3,0))
+            assertEquals(4, image.width)
+            assertEquals(2, image.height)
+            assertEquals(0xffff0000u.toInt(), image.getRGB(0, 0))
+            assertEquals(0xff0000ffu.toInt(), image.getRGB(1, 1))
+            assertEquals(0x00000000, image.getRGB(3, 0))
         } finally { dir.toFile().deleteRecursively() }
     }
+
     @Test fun commonTextRequestRendersThroughCli() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
-        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get) ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
         val dir = Files.createTempDirectory("pictsumu-text-")
         try {
             val output = dir.resolve("text.png")
-            val request = DrawRequest(output.toString(), dir.toString(), listOf(
-                DrawCommand.Text("Hé", DrawBounds(8f, 8f, 100f, 60f), DrawCommand.TextAlignment.START, 0xffff0000u, 20f,
-                    root.resolve("tests/fixtures/NotoMono-Regular.ttf").toString())
-            ))
+            val request = DrawRequest(
+                output.toString(),
+                dir.toString(),
+                listOf(
+                    DrawCommand.Text(
+                        "Hé",
+                        DrawBounds(8f, 8f, 100f, 60f),
+                        DrawCommand.TextAlignment.START,
+                        0xffff0000u,
+                        20f,
+                        root.resolve("tests/fixtures/NotoMono-Regular.ttf").toString()
+                    )
+                )
+            )
             assertEquals(null, request.outputSize())
-            val spec = dir.resolve("request.json"); Files.writeString(spec, request.toJson())
-            DesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            val spec = dir.resolve("request.json")
+            Files.writeString(spec, request.toJson())
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
             val image = ImageIO.read(output.toFile())
             check(image.width > 8 && image.height > 0)
-            check((0 until image.height).any { y -> (0 until image.width).any { x -> image.getRGB(x, y) ushr 24 != 0 } })
+            check(
+                (0 until image.height).any { y -> (0 until image.width).any { x -> image.getRGB(x, y) ushr 24 != 0 } }
+            )
         } finally { dir.toFile().deleteRecursively() }
     }
+
     @Test fun rejectsInvalidCommandsAndPaths() {
-        assertFailsWith<IllegalArgumentException> { DrawBounds(0f,0f,Float.NaN,1f) }
-        assertFailsWith<IllegalArgumentException> { DrawCommand.Stroke(DrawBounds(0f,0f,1f,1f),0u,-1f,0f,0f,0f) }
-        assertFailsWith<IllegalArgumentException> { DrawRequest("", "/tmp",listOf(DrawCommand.Fill(DrawBounds(0f,0f,1f,1f),0u))) }
+        assertFailsWith<IllegalArgumentException> { DrawBounds(0f, 0f, Float.NaN, 1f) }
+        assertFailsWith<IllegalArgumentException> {
+            DrawCommand.Stroke(
+                DrawBounds(0f, 0f, 1f, 1f),
+                0u,
+                -1f,
+                0f,
+                0f,
+                0f
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            DrawRequest(
+                "",
+                "/tmp",
+                listOf(DrawCommand.Fill(DrawBounds(0f, 0f, 1f, 1f), 0u))
+            )
+        }
     }
 }

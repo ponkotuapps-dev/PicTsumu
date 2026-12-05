@@ -9,19 +9,19 @@ import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 
 /** 標準のタッチ・ホイール・nested scrollにマウスドラッグと非操作型スクロールインジケーターを追加する。 */
@@ -35,9 +35,11 @@ internal fun Modifier.dragVerticalScroll(state: ScrollState = rememberScrollStat
                 state.dispatchRawDelta(-beyond)
                 change.consume()
             }
-            if (started != null) verticalDrag(started.id) { change ->
-                state.dispatchRawDelta(-change.positionChange().y)
-                change.consume()
+            if (started != null) {
+                verticalDrag(started.id) { change ->
+                    state.dispatchRawDelta(-change.positionChange().y)
+                    change.consume()
+                }
             }
         }
     }.verticalScroll(state)
@@ -57,7 +59,12 @@ private fun Modifier.verticalScrollIndicator(state: ScrollState): Modifier {
 
 /** レイアウトやポインター入力を変更せず、指定軸の可視割合と位置だけを描画する。 */
 internal fun DrawScope.drawScrollIndicator(
-    orientation: Orientation, offset: Float, maximum: Float, viewport: Float, color: Color, endGap: Float = 0f,
+    orientation: Orientation,
+    offset: Float,
+    maximum: Float,
+    viewport: Float,
+    color: Color,
+    endGap: Float = 0f,
 ) {
     if (maximum <= 0f || viewport <= 0f) return
     val vertical = orientation == Orientation.Vertical
@@ -73,8 +80,11 @@ internal fun DrawScope.drawScrollIndicator(
     val rtl = layoutDirection == LayoutDirection.Rtl
     drawRoundRect(
         color,
-        topLeft = if (vertical) Offset(if (rtl) inset else cross, start)
-            else Offset(if (rtl) size.width - start - thumbLength else start, cross),
+        topLeft = if (vertical) {
+            Offset(if (rtl) inset else cross, start)
+        } else {
+            Offset(if (rtl) size.width - start - thumbLength else start, cross)
+        },
         size = if (vertical) Size(thickness, thumbLength) else Size(thumbLength, thickness),
         cornerRadius = CornerRadius(thickness / 2),
     )

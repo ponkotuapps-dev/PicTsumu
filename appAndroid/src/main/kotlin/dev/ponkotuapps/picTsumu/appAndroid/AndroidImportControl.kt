@@ -1,8 +1,14 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.os.CancellationSignal
+import dev.ponkotuapps.picTsumu.common.stats.LogTag
+import dev.ponkotuapps.picTsumu.common.stats.telemetry
+import dev.ponkotuapps.picTsumu.common.util.DispatcherProvider
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.InterruptedIOException
-import kotlin.concurrent.thread
 
 /** 画像取込みが明示的な中止によって停止したことを表す。 */
 internal class AndroidImportCancelledException : InterruptedIOException("Image import cancelled")
@@ -13,15 +19,27 @@ internal fun isAndroidImportCancellation(failure: Throwable, cancelled: Boolean)
         (failure is android.os.OperationCanceledException && cancelled)
 
 /** Protects the native cancellation handle and serializes cancellation with table commit. */
-internal class AndroidImportControl {
+internal class AndroidImportControl(dispatchers: DispatcherProvider = AndroidDispatcherProvider()) {
+    private val cancellationOwner = SupervisorJob()
+    private val cancellationScope = CoroutineScope(
+        cancellationOwner + dispatchers.io + CoroutineExceptionHandler { _, failure ->
+            LogTag("AndroidImportControl").e(failure)
+            runCatching { telemetry.e(failure) }
+        }
+    )
+
     /** 中止状態、サムネイル処理、画像を開く操作を保護するロック。 */
     private val lock = Any()
+
     /** 中止要求を受け付けたかどうか。 */
     private var cancelled = false
+
     /** 表への反映を開始し、中止を受け付けなくなったかどうか。 */
     private var committing = false
+
     /** サムネイル処理を中止する操作。 */
     private var cancelThumbnail: (() -> Unit)? = null
+
     /** 画像プロバイダーを開く処理に渡した中止シグナル。 */
     private var openingSignal: CancellationSignal? = null
 
@@ -32,9 +50,15 @@ internal class AndroidImportControl {
         cancelThumbnail?.invoke()
         openingSignal?.let { signal ->
             // A remote provider may take time to handle cancellation; do not block the UI thread.
-            thread(name = "cancel-image-open", isDaemon = true) { signal.cancel() }
+            cancellationScope.launch { signal.cancel() }
         }
         true
+    }
+
+    /** 受付済みのプロバイダー中止通知を最後まで実行し、新規通知を受け付けない。 */
+    fun finish() = synchronized(lock) {
+        committing = true
+        cancellationOwner.complete()
     }
 
     /** 中止要求を受け付けたかを返す。 */

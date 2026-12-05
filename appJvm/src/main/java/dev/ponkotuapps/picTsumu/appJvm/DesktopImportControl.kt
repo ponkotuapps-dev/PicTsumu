@@ -9,10 +9,13 @@ internal class DesktopImportCancelledException : InterruptedIOException("Image i
 internal class DesktopImportControl {
     /** 中止・コミット状態とサムネイル処理を保護するロック。 */
     private val lock = Any()
+
     /** 中止要求を受け付けたかどうか。 */
     private var cancelled = false
+
     /** 表への反映を開始し、中止を受け付けなくなったかどうか。 */
     private var committing = false
+
     /** 実行中のサムネイル処理を中止する操作。 */
     private var cancelThumbnail: (() -> Unit)? = null
 

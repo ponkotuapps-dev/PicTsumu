@@ -1,17 +1,18 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
-import dev.ponkotuapps.picTsumu.common.util.DispatcherProviderImpl
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
 
-class DesktopImagePickerFolderTest : FreeSpec({
+internal class DesktopImagePickerFolderTest : FreeSpec({
     "画像選択先を記憶し、取消時は維持し、再起動しても復元する" {
         val root = Files.createTempDirectory("pictsumu-image-picker-")
         try {
-            val dispatchers = DispatcherProviderImpl()
+            val dispatchers = SwingDispatcherProvider()
             val file = root.resolve("prefs.json")
             val store = JvmPrefStore(file, dispatchers)
             val preferences = AppPref(store)

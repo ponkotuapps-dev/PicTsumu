@@ -1,7 +1,6 @@
-package dev.ponkotuapps.picTsumu.appAndroid
+@file:Suppress("MagicNumber")
 
-import dev.ponkotuapps.picTsumu.common.ui.SaveState
-import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -11,12 +10,14 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import io.kotest.runner.junit4.FreeSpec
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-class SavePermissionSnapshotTest : FreeSpec({
+internal class SavePermissionSnapshotTest : FreeSpec({
     "権限待ち中に画面を終了すると保留中の要求を破棄する" {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(context.cacheDir, "permission-finish-${System.nanoTime()}")
@@ -53,14 +54,18 @@ class SavePermissionSnapshotTest : FreeSpec({
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val automation = instrumentation.uiAutomation
-        automation.executeShellCommand("pm clear-permission-flags ${context.packageName} android.permission.POST_NOTIFICATIONS user-set user-fixed").close()
+        automation.executeShellCommand(
+            "pm clear-permission-flags ${context.packageName} android.permission.POST_NOTIFICATIONS user-set user-fixed"
+        ).close()
         val directory = File(context.cacheDir, "permission-snapshot-${System.nanoTime()}")
         check(directory.mkdir())
         MainActivity.projectDirectoryOverride = directory
         AndroidSaveJob.dismiss()
         try {
             val source = File(directory, "input.png")
-            instrumentation.context.assets.open("input.png").use { input -> source.outputStream().use { input.copyTo(it) } }
+            instrumentation.context.assets.open(
+                "input.png"
+            ).use { input -> source.outputStream().use { input.copyTo(it) } }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 fun await(predicate: (MainActivity) -> Boolean) {
                     val deadline = SystemClock.uptimeMillis() + 20_000
@@ -73,21 +78,27 @@ class SavePermissionSnapshotTest : FreeSpec({
                     error("Timed out waiting for activity")
                 }
                 await { it.loadedUiState != null }
-                scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(source)) }
+                scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source)) }
                 await { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
                 val name = "snapshot-${System.nanoTime()}"
-                scenario.onActivity { it.viewModel.editOutputName(name); it.requestSave() }
+                scenario.onActivity {
+                    it.viewModel.outputController.editOutputName(name)
+                    it.requestSave()
+                }
                 await { it.loadedUiState?.isBusy == true }
                 val pending = requireNotNull(AndroidSaveJob.permissionRequest.value)
                 check(pending.table.output.nameTemplate == name)
                 scenario.onActivity { activity ->
                     activity.requestSave()
-                    check(runCatching { activity.viewModel.editOutputName("changed") }.isFailure)
+                    check(runCatching { activity.viewModel.outputController.editOutputName("changed") }.isFailure)
                     check(activity.loadedUiState!!.outputName == name)
                 }
                 check(AndroidSaveJob.permissionRequest.value == pending)
                 lateinit var previous: MainActivity
-                scenario.onActivity { previous = it; it.recreate() }
+                scenario.onActivity {
+                    previous = it
+                    it.recreate()
+                }
                 SystemClock.sleep(500)
                 val deadline = SystemClock.uptimeMillis() + 15_000
                 var clicked = false
@@ -102,19 +113,28 @@ class SavePermissionSnapshotTest : FreeSpec({
                 await { it !== previous }
                 val saveDeadline = SystemClock.uptimeMillis() + 30_000
                 var result = AndroidSaveJob.state.value
-                while (SystemClock.uptimeMillis() < saveDeadline && result !is SaveState.Succeeded && result !is SaveState.Failed) {
+                while (SystemClock.uptimeMillis() < saveDeadline && result !is SaveState.Succeeded &&
+                    result !is SaveState.Failed
+                ) {
                     SystemClock.sleep(50)
                     result = AndroidSaveJob.state.value
                 }
                 check(result is SaveState.Succeeded) { "Expected saved snapshot, got $result" }
                 check(AndroidSaveJob.permissionRequest.value == null)
-                try { check(result.output.displayName.startsWith(name)) } finally { context.contentResolver.delete(result.output.uri, null, null) }
+                try {
+                    check(result.output.displayName.startsWith(name))
+                } finally { context.contentResolver.delete(result.output.uri, null, null) }
             }
         } finally {
             AndroidSaveJob.dismiss()
             MainActivity.projectDirectoryOverride = null
             directory.deleteRecursively()
-            if (Build.VERSION.SDK_INT >= 33) automation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= 33) {
+                automation.grantRuntimePermission(
+                    context.packageName,
+                    Manifest.permission.POST_NOTIFICATIONS
+                )
+            }
         }
     }
 })

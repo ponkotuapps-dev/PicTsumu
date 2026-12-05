@@ -21,14 +21,24 @@ fun TableLayout.previewPlan(
     val heightLimit = maxHeight.coerceAtMost(MAX_DISPLAY_IMAGE_EDGE)
     val pixelLimit = maxPixels.coerceAtMost(MAX_PREVIEW_PIXELS)
     // 保存形式の寸法上限は最終出力で検査する。縮小プレビューの論理寸法は形式に依存しない。
-    val full = plan(table.copy(output = table.output.copy(format = ProjectTable.OutputFormat.PNG)), outputPath, workDir, options)
+    val full =
+        plan(
+            table.copy(output = table.output.copy(format = ProjectTable.OutputFormat.PNG)),
+            outputPath,
+            workDir,
+            options
+        )
     val width = full.commands.maxOf { requireNotNull(it.bounds).right }
     val height = full.commands.maxOf { requireNotNull(it.bounds).bottom }
     val (outputWidth, outputHeight) = requireNotNull(full.outputSize())
     val widthFactor = widthLimit.toDouble() / outputWidth
     val heightFactor = heightLimit.toDouble() / outputHeight
-    val factor = minOf(1.0, widthFactor, heightFactor,
-        sqrt(pixelLimit.toDouble() / (outputWidth.toDouble() * outputHeight)))
+    val factor = minOf(
+        1.0,
+        widthFactor,
+        heightFactor,
+        sqrt(pixelLimit.toDouble() / (outputWidth.toDouble() * outputHeight))
+    )
     // 辺の制限が最小倍率なら、その辺は正確な上限値とする（浮動小数点誤差による1px欠落を防ぐ）。
     // 他の辺は切り下げ、極細画像でも最低1pxを残して総画素数上限を守る。
     val targetWidth = (if (factor == widthFactor) widthLimit.toLong() else floor(outputWidth * factor).toLong())
@@ -38,15 +48,27 @@ fun TableLayout.previewPlan(
     check(targetWidth * targetHeight <= pixelLimit)
     val scaleX = targetWidth.toFloat() / width
     val scaleY = targetHeight.toFloat() / height
-    fun bounds(src: DrawBounds) = DrawBounds(src.left * scaleX, src.top * scaleY, src.right * scaleX, src.bottom * scaleY)
+    fun bounds(
+        src: DrawBounds
+    ) = DrawBounds(src.left * scaleX, src.top * scaleY, src.right * scaleX, src.bottom * scaleY)
     val commands = full.commands.map { command ->
         when (command) {
             is DrawCommand.Fill -> command.copy(bounds = bounds(command.bounds))
             is DrawCommand.Image -> command.copy(bounds = bounds(command.bounds))
-            is DrawCommand.Stroke -> command.copy(bounds = bounds(command.bounds), top = command.top * scaleY,
-                bottom = command.bottom * scaleY, left = command.left * scaleX, right = command.right * scaleX)
+            is DrawCommand.Stroke -> command.copy(
+                bounds = bounds(command.bounds),
+                top = command.top * scaleY,
+                bottom = command.bottom * scaleY,
+                left = command.left * scaleX,
+                right = command.right * scaleX
+            )
             is DrawCommand.Text -> error("table text preview is not supported")
         }
     }
-    return full.copy(commands = commands, format = ProjectTable.OutputFormat.WEBP, webpQuality = 90, pngCompressionLevel = null)
+    return full.copy(
+        commands = commands,
+        format = ProjectTable.OutputFormat.WEBP,
+        webpQuality = 90,
+        pngCompressionLevel = null
+    )
 }

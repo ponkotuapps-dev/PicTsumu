@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.content.ContentValues
@@ -21,17 +23,21 @@ import java.util.Date
 import java.util.Locale
 
 /** Opt in to exercise the real system picker using a generated image. */
-class SystemPhotoPickerUiTest : FreeSpec({
+internal class SystemPhotoPickerUiTest : FreeSpec({
     "Photo Picker から選んだ画像を管理領域に取り込む".config(
-        enabled = Build.VERSION.SDK_INT >= 33 && !InstrumentationRegistry.getInstrumentation().targetContext.hasFullImageAccess() &&
+        enabled = Build.VERSION.SDK_INT >= 33 && !InstrumentationRegistry.getInstrumentation()
+            .targetContext.hasFullImageAccess() &&
             InstrumentationRegistry.getArguments().getString("realSystemPicker") == "true"
     ) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val sourceColor = Color.rgb(9, 217, 87)
         val bitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888).apply { eraseColor(sourceColor) }
-        val bytes = try { ByteArrayOutputStream().also { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }.toByteArray() }
-            finally { bitmap.recycle() }
+        val bytes = try {
+            ByteArrayOutputStream().also {
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }.toByteArray()
+        } finally { bitmap.recycle() }
         // A distinctive synthetic date lets the test identify its own media
         // even when the device color pipeline changes thumbnail screenshot pixels.
         val dateTaken = Calendar.getInstance().apply {
@@ -49,14 +55,31 @@ class SystemPhotoPickerUiTest : FreeSpec({
         MainActivity.projectDirectoryOverride = project
         try {
             checkNotNull(context.contentResolver.openOutputStream(source)).use { it.write(bytes) }
-            check(context.contentResolver.update(source, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) == 1)
-            val fixtureTimes = context.contentResolver.query(source, arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_ADDED), null, null, null)!!.use { cursor ->
+            check(
+                context.contentResolver.update(
+                    source,
+                    ContentValues().apply {
+                        put(MediaStore.Images.Media.IS_PENDING, 0)
+                    },
+                    null, null
+                ) == 1
+            )
+            val fixtureTimes = context.contentResolver.query(
+                source,
+                arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_ADDED),
+                null,
+                null,
+                null
+            )!!.use { cursor ->
                 check(cursor.moveToFirst())
                 listOf(cursor.getLong(0), cursor.getLong(1) * 1000).filter { it > 0 } + dateTaken
             }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (node == null) emptyList() else
+                fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (node == null) {
+                    emptyList()
+                } else {
                     listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
+                }
                 fun all() = nodes(instrumentation.uiAutomation.rootInActiveWindow)
                 fun await(label: String, predicate: () -> Boolean) {
                     val deadline = SystemClock.uptimeMillis() + 25_000
@@ -67,7 +90,11 @@ class SystemPhotoPickerUiTest : FreeSpec({
                     }
                     error("Timed out $label: " + all().mapNotNull { it.text ?: it.contentDescription })
                 }
-                await("project") { var loaded = false; scenario.onActivity { loaded = it.loadedUiState != null }; loaded }
+                await("project") {
+                    var loaded = false
+                    scenario.onActivity { loaded = it.loadedUiState != null }
+                    loaded
+                }
                 await("choose image") {
                     var node = all().firstOrNull { it.text?.toString() in setOf("Choose an image", "画像を選択") }
                     while (node != null && !node.isClickable) node = node.parent
@@ -78,14 +105,26 @@ class SystemPhotoPickerUiTest : FreeSpec({
                 await("system picker thumbnail") {
                     val currentNodes = all()
                     if (currentNodes.any { it.text?.toString()?.contains("アカウントが必要") == true }) {
-                        var dismiss = currentNodes.firstOrNull { (it.text ?: it.contentDescription)?.toString() in setOf("閉じる", "Close", "Dismiss") }
+                        var dismiss = currentNodes.firstOrNull {
+                            (it.text ?: it.contentDescription)?.toString() in setOf("閉じる", "Close", "Dismiss")
+                        }
                         while (dismiss != null && !dismiss.isClickable) dismiss = dismiss.parent
                         if (dismiss?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return@await false
                     }
                     val screen = instrumentation.uiAutomation.takeScreenshot() ?: return@await false
-                    var left = screen.width; var right = -1; var top = screen.height; var bottom = -1; var count = 0
+                    var left = screen.width
+                    var right = -1
+                    var top = screen.height
+                    var bottom = -1
+                    var count = 0
                     for (y in 0 until screen.height step 4) for (x in 0 until screen.width step 4) {
-                        if (screen.getPixel(x, y) == sourceColor) { left = minOf(left, x); right = maxOf(right, x); top = minOf(top, y); bottom = maxOf(bottom, y); count++ }
+                        if (screen.getPixel(x, y) == sourceColor) {
+                            left = minOf(left, x)
+                            right = maxOf(right, x)
+                            top = minOf(top, y)
+                            bottom = maxOf(bottom, y)
+                            count++
+                        }
                     }
                     screen.recycle()
                     if (count >= 64 && right > left && bottom > top) point = (left + right) / 2f to (top + bottom) / 2f
@@ -115,13 +154,18 @@ class SystemPhotoPickerUiTest : FreeSpec({
                             }
                         }
                     }
-                    if (point == null && !clickedFixture && InstrumentationRegistry.getArguments().getString("isolatedPhotoLibrary") == "true") {
+                    if (point == null && !clickedFixture && InstrumentationRegistry.getArguments()
+                            .getString("isolatedPhotoLibrary") == "true"
+                    ) {
                         // Some system pickers alter screenshot colors. In an isolated
                         // emulator, a single accessible photo can be selected safely;
                         // the copied bytes below still prove which image was selected.
                         val photos = all().filter {
                             val description = it.contentDescription?.toString().orEmpty()
-                            it.isVisibleToUser && (description.startsWith("Photo taken on ") || description.startsWith("写真の撮影日時"))
+                            it.isVisibleToUser && (
+                                description.startsWith("Photo taken on ") ||
+                                    description.startsWith("写真の撮影日時")
+                                )
                         }
                         if (photos.size == 1) {
                             val bounds = Rect().also(photos.single()::getBoundsInScreen)
@@ -134,22 +178,37 @@ class SystemPhotoPickerUiTest : FreeSpec({
                     val (x, y) = checkNotNull(point)
                     val down = SystemClock.uptimeMillis()
                     for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0).apply { this.source = InputDevice.SOURCE_TOUCHSCREEN }
-                        try { check(instrumentation.uiAutomation.injectInputEvent(event, true)) } finally { event.recycle() }
+                        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0).apply {
+                            this.source = InputDevice.SOURCE_TOUCHSCREEN
+                        }
+                        try {
+                            check(
+                                instrumentation.uiAutomation.injectInputEvent(event, true)
+                            )
+                        } finally { event.recycle() }
                         if (action == MotionEvent.ACTION_DOWN) SystemClock.sleep(50)
                     }
                 }
                 await("imported image") {
                     var done = false
-                    scenario.onActivity { done = it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
+                    scenario.onActivity {
+                        done = it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy ==
+                            false
+                    }
                     if (!done) {
                         val current = all()
                         // Android 17 can require an explicit confirmation even for
                         // the single-image PickVisualMedia contract.
-                        if (current.any { (it.text ?: it.contentDescription)?.toString()?.let { text ->
-                                text.startsWith("選択した写真") || text.startsWith("Selected photo", ignoreCase = true)
-                            } == true }) {
-                            var button = current.firstOrNull { (it.text ?: it.contentDescription)?.toString() in setOf("完了", "Done", "追加", "Add") }
+                        if (current.any {
+                                (it.text ?: it.contentDescription)?.toString()?.let { text ->
+                                    text.startsWith("選択した写真") || text.startsWith("Selected photo", ignoreCase = true)
+                                } == true
+                            }
+                        ) {
+                            var button = current.firstOrNull {
+                                (it.text ?: it.contentDescription)
+                                    ?.toString() in setOf("完了", "Done", "追加", "Add")
+                            }
                             while (button != null && !button.isClickable) button = button.parent
                             button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                         }
@@ -160,7 +219,9 @@ class SystemPhotoPickerUiTest : FreeSpec({
                 val copy = File(table.cells.single().imageFile)
                 check(copy.isFile && copy.readBytes().contentEquals(bytes))
                 check(File(copy.path + ".thum").isFile)
-                checkNotNull(context.contentResolver.openInputStream(source)).use { check(it.readBytes().contentEquals(bytes)) }
+                checkNotNull(
+                    context.contentResolver.openInputStream(source)
+                ).use { check(it.readBytes().contentEquals(bytes)) }
             }
         } finally {
             MainActivity.projectDirectoryOverride = null

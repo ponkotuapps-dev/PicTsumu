@@ -1,13 +1,28 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.test.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.close
+import dev.ponkotuapps.picTsumu.common.resources.move_invalid
+import dev.ponkotuapps.picTsumu.common.resources.remove
+import dev.ponkotuapps.picTsumu.common.resources.remove_selected_confirmation
 import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogConfirm
 import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogOk
 import io.kotest.core.spec.style.FreeSpec
@@ -16,7 +31,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
-class DialogSimpleUiTest : FreeSpec({
+internal class DialogSimpleUiTest : FreeSpec({
     "共通確認は動的な確定可否を反映し、取消と確定を区別する" {
         val registry = ContentRegistry()
         val results = mutableListOf<Boolean>()

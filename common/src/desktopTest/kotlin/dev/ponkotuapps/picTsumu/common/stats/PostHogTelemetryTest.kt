@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.stats
 
 import io.kotest.core.spec.style.FreeSpec
@@ -12,19 +14,27 @@ import java.io.IOException
 import java.nio.file.Files
 import kotlin.coroutines.cancellation.CancellationException
 
-class PostHogTelemetryTest : FreeSpec({
+internal class PostHogTelemetryTest : FreeSpec({
     "exception frames use the PostHog Java raw stacktrace format" {
         val directory = Files.createTempDirectory("telemetry-frames").toFile()
         val notification = Channel<Unit>(Channel.CONFLATED)
         try {
-            val queue = PostHogEventQueue("test", mockk(), notifyChannel = notification, uncaughtErrorFile = directory.resolve("uncaught.json"))
+            val queue =
+                PostHogEventQueue(
+                    "test",
+                    mockk(),
+                    notifyChannel = notification,
+                    uncaughtErrorFile = directory.resolve("uncaught.json")
+                )
             val failure = IllegalStateException("test").apply {
                 stackTrace = arrayOf(
                     StackTraceElement("dev.ponkotuapps.Example", "inner", "Example.kt", 12),
                     StackTraceElement("dev.ponkotuapps.Example", "outer", "Example.kt", 9),
                 )
             }
-            val exception = with(queue) { failure.toProperties() }.getValue("\$exception_list").jsonArray.single().jsonObject
+            val exception = with(
+                queue
+            ) { failure.toProperties() }.getValue("\$exception_list").jsonArray.single().jsonObject
             val stack = exception.getValue("stacktrace").jsonObject
             stack.getValue("type").jsonPrimitive.content shouldBe "raw"
             val frames = stack.getValue("frames").jsonArray.map { it.jsonObject }

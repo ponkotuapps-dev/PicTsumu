@@ -1,16 +1,18 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
-import io.kotest.runner.junit4.FreeSpec
-import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.model.DrawBounds
 import dev.ponkotuapps.picTsumu.common.model.DrawCommand
 import dev.ponkotuapps.picTsumu.common.model.DrawRequest
 import dev.ponkotuapps.picTsumu.common.model.LayoutSource
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import io.kotest.runner.junit4.FreeSpec
 
-class OutputLimitTest : FreeSpec({
+internal class OutputLimitTest : FreeSpec({
     "画像のない表には出力寸法を作らない" {
         val table = ProjectTable(0, 1, 1, emptyList(), emptyList())
         shouldThrow<IllegalArgumentException> { TableLayout.plan(table, "/out", "/work") }
@@ -24,8 +26,11 @@ class OutputLimitTest : FreeSpec({
     }
     "細長い画像の全体縮小は短辺を１ピクセルにする" {
         val table = ProjectTable(
-            revision = 0, columns = 1, rows = 1,
-            cells = listOf(ProjectTable.Cell(0, 0, "/image")), merges = emptyList(),
+            revision = 0,
+            columns = 1,
+            rows = 1,
+            cells = listOf(ProjectTable.Cell(0, 0, "/image")),
+            merges = emptyList(),
             output = ProjectTable.OutputSettings(
                 sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 10),
             ),

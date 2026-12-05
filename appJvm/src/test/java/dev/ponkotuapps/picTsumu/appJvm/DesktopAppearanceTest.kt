@@ -1,16 +1,17 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
 import dev.ponkotuapps.picTsumu.common.pref.AppLanguage
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.DesktopUiScale
-import dev.ponkotuapps.picTsumu.common.util.DispatcherProviderImpl
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.util.Locale
 
-class DesktopAppearanceTest : FreeSpec({
+internal class DesktopAppearanceTest : FreeSpec({
     "言語選択はシステムのロケールに戻せる" {
         AppLanguage.System.desktopLocale(Locale.FRANCE) shouldBe Locale.FRANCE
         AppLanguage.English.desktopLocale(Locale.JAPAN) shouldBe Locale.ENGLISH
@@ -27,7 +28,7 @@ class DesktopAppearanceTest : FreeSpec({
         try {
             val file = root.resolve(JvmPrefStoreFactory.prefFileName(AppPref.STORE_NAME))
             startupDesktopUiScale(root) shouldBe DesktopUiScale.System
-            val dispatchers = DispatcherProviderImpl()
+            val dispatchers = SwingDispatcherProvider()
             val store = JvmPrefStore(file, dispatchers)
             val pref = AppPref(store)
             pref.language.value shouldBe AppLanguage.System

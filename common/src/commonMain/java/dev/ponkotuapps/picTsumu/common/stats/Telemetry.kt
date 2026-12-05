@@ -22,7 +22,7 @@ private object TelemetryMock : Telemetry {
     override fun close() = Unit
     override fun e(ex: Throwable) = Unit
     override fun log(event: String, properties: JsonObject?) = Unit
-    override fun saveUncaught(ex: Throwable) =Unit
+    override fun saveUncaught(ex: Throwable) = Unit
 }
 
 val telemetry: Telemetry
@@ -31,4 +31,3 @@ val telemetry: Telemetry
     } catch (_: Throwable) {
         TelemetryMock
     }
-

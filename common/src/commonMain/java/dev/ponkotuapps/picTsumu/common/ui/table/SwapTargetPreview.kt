@@ -26,9 +26,19 @@ internal fun Modifier.swapTargetPreview(
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     when (event.type) {
                         PointerEventType.Enter, PointerEventType.Press -> update(point, true)
-                        PointerEventType.Move -> if (event.changes.any { it.type == PointerType.Mouse }) update(point, true)
+                        PointerEventType.Move -> if (event.changes.any { it.type == PointerType.Mouse }) {
+                            update(
+                                point,
+                                true
+                            )
+                        }
                         PointerEventType.Exit -> update(point, false)
-                        PointerEventType.Release -> if (event.changes.none { it.type == PointerType.Mouse }) update(point, false)
+                        PointerEventType.Release -> if (event.changes.none { it.type == PointerType.Mouse }) {
+                            update(
+                                point,
+                                false
+                            )
+                        }
                     }
                 }
             }

@@ -1,13 +1,22 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.model
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 
-class TableImageSwapTest : FreeSpec({
+internal class TableImageSwapTest : FreeSpec({
     fun p(x: Int, y: Int = 0) = ProjectTable.Point(x, y)
     fun cell(x: Int, y: Int, path: String, color: Long = 0) =
-        ProjectTable.Cell(x, y, path, ProjectTable.ImageSettings(backgroundArgb = color), ProjectTable.SourceSize(x.toLong() + 1, y.toLong() + 1), listOf(path))
+        ProjectTable.Cell(
+            x,
+            y,
+            path,
+            ProjectTable.ImageSettings(backgroundArgb = color),
+            ProjectTable.SourceSize(x.toLong() + 1, y.toLong() + 1),
+            listOf(path)
+        )
 
     "矩形の画像交換は設定・元寸法・警告・参照を正しく維持する" {
         val cells = List(8) { i -> cell(i % 4, i / 4, "/$i", i.toLong()) }
@@ -42,10 +51,14 @@ class TableImageSwapTest : FreeSpec({
         shouldThrow<IllegalArgumentException> { table.prepareSwap(contiguous, p(1)) }
         val expanded = table.prepareSwap(contiguous, p(5)).apply()
         expanded.columns shouldBe 7
-        expanded.cells.associate { it.x to it.imageFile } shouldBe mapOf(0 to "/5", 2 to "/2", 3 to "/3", 4 to "/4", 5 to "/0", 6 to "/1")
+        expanded.cells.associate {
+            it.x to it.imageFile
+        } shouldBe mapOf(0 to "/5", 2 to "/2", 3 to "/3", 4 to "/4", 5 to "/0", 6 to "/1")
         val left = table.prepareSwap(contiguous, p(-1)).apply()
         left.columns shouldBe 8
-        left.cells.associate { it.x to it.imageFile } shouldBe mapOf(0 to "/0", 1 to "/1", 4 to "/2", 5 to "/3", 6 to "/4", 7 to "/5")
+        left.cells.associate {
+            it.x to it.imageFile
+        } shouldBe mapOf(0 to "/0", 1 to "/1", 4 to "/2", 5 to "/3", 6 to "/4", 7 to "/5")
         shouldThrow<IllegalArgumentException> { table.prepareSwap(contiguous, p(-2)) }
         shouldThrow<IllegalArgumentException> { table.prepareSwap(contiguous, p(-1, -1)) }
         val sparse = setOf(p(0), p(2))
@@ -72,23 +85,37 @@ class TableImageSwapTest : FreeSpec({
     "空の結合セルに画像を置いて逆側を空結合にする" {
         val a = cell(0, 0, "/a", 9)
         val anchor = cell(2, 0, "/b")
-        val source = ProjectTable(0, 5, 1, listOf(a, anchor), listOf(
-            ProjectTable.Merge(0, 0, 1, 0, p(1)), ProjectTable.Merge(3, 0, 4, 0, null),
-        ))
+        val source = ProjectTable(
+            0,
+            5,
+            1,
+            listOf(a, anchor),
+            listOf(
+                ProjectTable.Merge(0, 0, 1, 0, p(1)),
+                ProjectTable.Merge(3, 0, 4, 0, null),
+            )
+        )
         val result = source.prepareSwap(setOf(p(0)), p(4)).apply()
         result.cells.single { it.imageFile == "/a" } shouldBe a.copy(x = 3)
         result.merges shouldBe listOf(ProjectTable.Merge(0, 0, 1, 0, null), ProjectTable.Merge(3, 0, 4, 0, p(3)))
     }
     "右下にはみ出す範囲は既存画像と交換し、表外部分は空欄として扱う" {
-        val cells = listOf(cell(0, 0, "/a", 1), cell(1, 0, "/b", 2), cell(0, 1, "/c", 3),
-            cell(1, 1, "/d", 4), cell(2, 2, "/e", 5), cell(0, 2, "/keep", 6))
+        val cells = listOf(
+            cell(0, 0, "/a", 1),
+            cell(1, 0, "/b", 2),
+            cell(0, 1, "/c", 3),
+            cell(1, 1, "/d", 4),
+            cell(2, 2, "/e", 5),
+            cell(0, 2, "/keep", 6)
+        )
         val table = ProjectTable(0, 3, 3, cells, emptyList())
         val selected = setOf(p(0, 0), p(1, 0), p(0, 1), p(1, 1))
         val result = table.prepareSwap(selected, p(2, 2)).apply()
         result.columns shouldBe 4
         result.rows shouldBe 4
         result.cells.associate { p(it.x, it.y) to it.imageFile } shouldBe mapOf(
-            p(0, 0) to "/e", p(2, 2) to "/a", p(3, 2) to "/b", p(2, 3) to "/c", p(3, 3) to "/d", p(0, 2) to "/keep")
+            p(0, 0) to "/e", p(2, 2) to "/a", p(3, 2) to "/b", p(2, 3) to "/c", p(3, 3) to "/d", p(0, 2) to "/keep"
+        )
         result.cells.single { it.imageFile == "/a" }.settings shouldBe cells[4].settings
         result.cells.single { it.imageFile == "/b" }.settings shouldBe cells[1].settings
         result.references().toSet() shouldBe table.references().toSet()
@@ -116,7 +143,13 @@ class TableImageSwapTest : FreeSpec({
         shouldThrow<IllegalArgumentException> { table.prepareSwap(selection, p(3)) }
     }
     "拡張時も最大寸法を守り、正規化で収まる場合は許可する" {
-        val table = ProjectTable(0, 1024, 1, listOf(cell(0, 0, "/keep"), cell(1, 0, "/a"), cell(1023, 0, "/b")), emptyList())
+        val table = ProjectTable(
+            0,
+            1024,
+            1,
+            listOf(cell(0, 0, "/keep"), cell(1, 0, "/a"), cell(1023, 0, "/b")),
+            emptyList()
+        )
         val selection = setOf(p(1), p(2))
         table.prepareSwapSelection(selection).isTargetAllowed(p(1024)) shouldBe false
         shouldThrow<IllegalArgumentException> { table.prepareSwap(selection, p(1024)) }

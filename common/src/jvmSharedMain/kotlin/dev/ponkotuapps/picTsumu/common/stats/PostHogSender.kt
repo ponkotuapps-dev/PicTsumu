@@ -25,6 +25,9 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+private const val MAX_REQUEST_JSON_BYTES = 1024 * 1024 - 2048
+private const val DEFAULT_LAZY_THRESHOLD = 10
+
 data class PostHogSenderParams(
     // API呼び出し間の時間間隔の最低値
     val apiCallInterval: Duration = 2.seconds,
@@ -33,16 +36,16 @@ data class PostHogSenderParams(
     val maxQueueFetch: Int = 100,
     // １回の API リクエストに入れるイベントJSONデータのバイト数の上限
     // オーバーヘッドを含めてPostHogの1MB制限に収まるようにしたい
-    val maxJsonBytesPerRequest: Int = 1024 * 1024 - 2048,
+    val maxJsonBytesPerRequest: Int = MAX_REQUEST_JSON_BYTES,
     // 前回キューがカラになった時刻からlazyDuration以内かつキュー件数がlazyThreshold以内なら送信をサボる
     val lazyDuration: Duration = 30.seconds,
-    val lazyThreshold: Int = min(10, maxQueueFetch - 1),
+    val lazyThreshold: Int = min(DEFAULT_LAZY_THRESHOLD, maxQueueFetch - 1),
     //
-    val dump: Boolean =false,
+    val dump: Boolean = false,
 )
 
-interface PostHogSender{
-    val notifyChannel : Channel<Unit>
+interface PostHogSender {
+    val notifyChannel: Channel<Unit>
     val senderJob: Job
 }
 
@@ -57,7 +60,7 @@ class PostHogSenderJvm(
     // 単体テスト時はタイムソースを変更したい
     val now: () -> Instant = { Clock.System.now() },
     val awaitSend: suspend () -> Unit = {},
-) :PostHogSender{
+) : PostHogSender {
     companion object {
         private val log = LogTag("PostHogQueueSenderJvm")
     }
@@ -84,11 +87,11 @@ class PostHogSenderJvm(
                 // 古い方から一定件数読む
                 var rows = dao.oldest(params.maxQueueFetch)
                 // カラなら待機するが、notifyFlowの値が更新されたら起きる
-                if (rows.isEmpty()) {
-                    if (notifyChannel.isClosedForReceive) break
+                val deferred = if (rows.isEmpty()) {
+                    if (notifyChannel.isClosedForReceive) return@launch
                     lastEmptyTime = now()
                     lastNotifyValue = notifyFlow.first { it != lastNotifyValue }
-                    continue
+                    true
                 } else if (rows.size <= params.lazyThreshold && !notifyChannel.isClosedForReceive) {
                     val remain = lastEmptyTime + params.lazyDuration - now()
                     // lazyThreshold, lazyDuration にマッチするならサボる。
@@ -100,10 +103,12 @@ class PostHogSenderJvm(
                             }
                         } catch (_: TimeoutCancellationException) {
                         }
-                        continue
                     }
-                    // fall thru
+                    remain.isPositive()
+                } else {
+                    false
                 }
+                if (deferred) continue
 
                 // 送ることは決まったが、何件送れるか?
                 // DBから読んだデータのJSON部分のバイト数を数える
@@ -127,7 +132,7 @@ class PostHogSenderJvm(
                             row.json.decodeToString()
                                 .also { if (params.dump) log.i("sending $it") }
                                 .decodeJson<PostHogEvent>()
-                        } catch (ex: Throwable) {
+                        } catch (ex: IllegalArgumentException) {
                             log.w(ex, "Discarding malformed telemetry event")
                             deleteUuids.add(row.uuid)
                             null
@@ -138,12 +143,14 @@ class PostHogSenderJvm(
                         deleteUuids.addAll(api.capture(events = events))
                     }
                 } finally {
-                    dao.deleteByUuid(*(deleteUuids.toTypedArray()))
+                    dao.deleteByUuid(deleteUuids)
                 }
                 if (wasApiCalled) delay(params.apiCallInterval)
             }
-        } catch (ex: Exception) {
-            if (ex is CancellationException) throw ex
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
+            // Isolate telemetry worker failures from application operations.
             log.e(ex, "Telemetry transmitter failed")
         }
     }
@@ -155,9 +162,10 @@ class PostHogSenderJvm(
                 for (@Suppress("unused") unused in notifyChannel) {
                     notifyFlow.update { it + 1 }
                 }
-            } catch (ex: Throwable) {
+            } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+                // Always wake the sender if the notification reader terminates abnormally.
                 log.e(ex, "notifyChannelReader failed.")
-            }finally{
+            } finally {
                 // notifyChannel が閉じても例外つきでも notifyFlow を更新する
                 notifyFlow.update { it + 1 }
             }

@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import io.kotest.assertions.throwables.shouldThrow
@@ -5,7 +7,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
 import java.io.InterruptedIOException
 
-class AndroidImportJobTest : FreeSpec({
+internal class AndroidImportJobTest : FreeSpec({
     "中止要求中の読取り失敗は中止ではない" {
         isAndroidImportCancellation(java.io.IOException("read failed"), true) shouldBe false
         isAndroidImportCancellation(AndroidImportCancelledException(), true) shouldBe true

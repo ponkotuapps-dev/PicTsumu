@@ -1,6 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -14,12 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.toString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -59,9 +57,14 @@ import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
 import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import dev.ponkotuapps.picTsumu.common.ui.table.rememberThumbnail
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
+import dev.ponkotuapps.picTsumu.common.util.argbHex
+import dev.ponkotuapps.picTsumu.common.util.parseArgbValue
 import org.jetbrains.compose.resources.stringResource
+
+private const val MAX_CELL_PREVIEW_ZOOM = 5f
 
 /** 編集対象がある場合だけサムネイルを読み込み、セル設定フォームを表示する。 */
 @Composable
@@ -97,18 +100,37 @@ internal fun CellSettingsDialog(
     var bottom by rememberDialogState("bottom", cell) { mutableStateOf(initial.padding.bottom.toString()) }
     var background by rememberDialogState("background", cell) {
         mutableStateOf(
-            initial.backgroundArgb.toString(16).uppercase().padStart(8, '0'),
+            initial.backgroundArgb.argbHex(),
         )
     }
     var mode by rememberDialogState("mode", cell) { mutableStateOf(initial.sizeLimit.mode) }
-    var limit by rememberDialogState("limit", cell) { mutableStateOf(initial.sizeLimit.value?.toString() ?: "") }
-    var zoom by rememberDialogState("zoom", cell) { mutableFloatStateOf(1f) }
+    var limit by rememberDialogState("limit", cell) { mutableStateOf(initial.sizeLimit.value?.toString().orEmpty()) }
+    val zoom = rememberDialogState("zoom", cell) { mutableFloatStateOf(1f) }
     val padding = listOf(left, top, right, bottom).map { it.toLongOrNull() }
-    val color = background.takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
-        ?.toLongOrNull(16)
+    val color = parseArgbValue(background)
     val limitValue = limit.toLongOrNull()
-    val valid = padding.all { it != null && it >= 0 } && color != null &&
+    val validatedSettings = if (
+        padding.all { it != null && it >= 0 } &&
+        color != null &&
         (mode == ProjectTable.LimitMode.NONE || (limitValue != null && limitValue > 0))
+    ) {
+        val values = padding.filterNotNull()
+        initial.copy(
+            padding = ProjectTable.Padding(
+                left = values[0],
+                top = values[1],
+                right = values[2],
+                bottom = values[3],
+            ),
+            backgroundArgb = color,
+            sizeLimit = ProjectTable.SizeLimit(
+                mode,
+                if (mode == ProjectTable.LimitMode.NONE) null else limitValue,
+            ),
+        )
+    } else {
+        null
+    }
     ScrollableSettingsDialog(
         scrollTag = "cell-settings-scroll",
         onDismissRequest = onDismiss,
@@ -118,38 +140,13 @@ internal fun CellSettingsDialog(
                     if (showImage) Res.string.cell_settings else Res.string.cell_defaults_title,
                 ),
             )
-            if (showImage) Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(160.dp)
-                    .clipToBounds()
-                    .pointerInput(cell.imageFile) {
-                        // 単指・マウスドラッグを親の縦スクロールに任せ、複数指のピンチだけを消費する。
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            do {
-                                val event = awaitPointerEvent()
-                                if (event.changes.any { it.isConsumed }) break
-                                if (event.changes.count { it.pressed } > 1) {
-                                    zoom = (zoom * event.calculateZoom()).coerceIn(1f, 5f)
-                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                }
-                            } while (event.changes.any { it.pressed })
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (image != null) Image(
-                    image,
-                    contentDescription = stringResource(Res.string.image),
-                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom },
-                    contentScale = ContentScale.Fit,
+            if (showImage) CellSettingsPreview(cell.imageFile, image, zoom)
+            if (!showImage) {
+                Text(
+                    stringResource(Res.string.pref_cell_defaults_desc),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            if (!showImage) Text(
-                stringResource(Res.string.pref_cell_defaults_desc),
-                style = MaterialTheme.typography.bodyMedium,
-            )
             cell.warnings.forEach {
                 Text(
                     it,
@@ -160,7 +157,10 @@ internal fun CellSettingsDialog(
             @Composable
             fun PaddingField(value: String, update: (String) -> Unit, label: String) {
                 NumericPreferenceField(
-                    value, update, label, enabled,
+                    value,
+                    update,
+                    label,
+                    enabled,
                     isError = value.toLongOrNull()?.let { it < 0 } != false,
                     errorText = stringResource(Res.string.nonnegative_integer_required),
                 )
@@ -169,20 +169,26 @@ internal fun CellSettingsDialog(
             @Composable
             fun BackgroundField() {
                 ArgbPreferenceField(
-                    background, { background = it },
-                    stringResource(Res.string.cell_background_argb), enabled,
+                    background,
+                    { background = it },
+                    stringResource(Res.string.cell_background_argb),
+                    enabled,
                 )
             }
 
             @Composable
             fun SizeLimitFields() {
                 SizeLimitModePreference(mode, { mode = it }, enabled)
-                if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(
-                    limit, { limit = it },
-                    stringResource(Res.string.pref_cell_size_limit_value), enabled,
-                    isError = limitValue == null || limitValue <= 0,
-                    errorText = stringResource(Res.string.positive_integer_required),
-                )
+                if (mode != ProjectTable.LimitMode.NONE) {
+                    NumericPreferenceField(
+                        limit,
+                        { limit = it },
+                        stringResource(Res.string.pref_cell_size_limit_value),
+                        enabled,
+                        isError = limitValue == null || limitValue <= 0,
+                        errorText = stringResource(Res.string.positive_integer_required),
+                    )
+                }
             }
             if (showImage) {
                 PaddingField(top, { top = it }, stringResource(Res.string.pref_cell_padding_top))
@@ -202,65 +208,99 @@ internal fun CellSettingsDialog(
                     PaddingField(bottom, { bottom = it }, stringResource(Res.string.pref_cell_padding_bottom))
                 }
             }
-            if (showImage) {
-                Spacer(Modifier.height(8.dp))
-                val source = cell.sourceSize
-                Text(
-                    if (source == null) stringResource(Res.string.cell_source_dimensions_unavailable)
-                    else stringResource(
-                        Res.string.cell_source_dimensions,
-                        source.width.toString(),
-                        source.height.toString(),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                val dimensions =
-                    if (source != null && (mode == ProjectTable.LimitMode.NONE || limitValue != null && limitValue > 0)) {
-                        runCatching {
-                            TableLayout.imageSize(
-                                source.width,
-                                source.height,
-                                ProjectTable.SizeLimit(mode, limitValue),
-                            )
-                        }.getOrNull()
-                    } else null
-                Text(
-                    if (dimensions == null) stringResource(Res.string.cell_limited_dimensions_unavailable)
-                    else stringResource(
-                        Res.string.cell_limited_dimensions,
-                        dimensions.first.toString(),
-                        dimensions.second.toString(),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            if (showImage) CellSizeSummary(cell, mode, limitValue)
         },
         footer = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             TextButton(
-                enabled = enabled && valid,
-                onClick = {
-                    onConfirm(
-                        initial.copy(
-                            padding = ProjectTable.Padding(
-                                left = padding[0]!!,
-                                top = padding[1]!!,
-                                right = padding[2]!!,
-                                bottom = padding[3]!!,
-                            ),
-                            backgroundArgb = color!!,
-                            sizeLimit = ProjectTable.SizeLimit(
-                                mode,
-                                when (mode) {
-                                    ProjectTable.LimitMode.NONE -> null
-                                    else -> limitValue
-                                },
-                            ),
-                        ),
-                    )
-                },
+                enabled = enabled && validatedSettings != null,
+                onClick = { validatedSettings?.let(onConfirm) },
             ) { Text(stringResource(Res.string.ok)) }
         },
+    )
+}
+
+/** Pinch zoom remains inside the image; single-pointer dragging is handled by the dialog scroll. */
+@Composable
+private fun CellSettingsPreview(imageFile: String, image: ImageBitmap?, zoomState: MutableFloatState) {
+    var zoom by zoomState
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(160.dp)
+            .clipToBounds()
+            .pointerInput(imageFile) {
+                // 単指・マウスドラッグを親の縦スクロールに任せ、複数指のピンチだけを消費する。
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        if (event.changes.any { it.isConsumed }) break
+                        if (event.changes.count { it.pressed } > 1) {
+                            zoom = (zoom * event.calculateZoom()).coerceIn(1f, MAX_CELL_PREVIEW_ZOOM)
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (image != null) {
+            Image(
+                image,
+                contentDescription = stringResource(Res.string.image),
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = zoom
+                    scaleY = zoom
+                },
+                contentScale = ContentScale.Fit,
+            )
+        }
+    }
+}
+
+/** Show original and limited dimensions without changing the draft. */
+@Composable
+private fun CellSizeSummary(cell: ProjectTable.Cell, mode: ProjectTable.LimitMode, limitValue: Long?) {
+    Spacer(Modifier.height(8.dp))
+    val source = cell.sourceSize
+    Text(
+        if (source == null) {
+            stringResource(Res.string.cell_source_dimensions_unavailable)
+        } else {
+            stringResource(
+                Res.string.cell_source_dimensions,
+                source.width.toString(),
+                source.height.toString(),
+            )
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
+    val dimensions = if (
+        source != null &&
+        (mode == ProjectTable.LimitMode.NONE || limitValue != null && limitValue > 0)
+    ) {
+        runCatching {
+            TableLayout.imageSize(
+                source.width,
+                source.height,
+                ProjectTable.SizeLimit(mode, limitValue),
+            )
+        }.getOrNull()
+    } else {
+        null
+    }
+    Text(
+        if (dimensions == null) {
+            stringResource(Res.string.cell_limited_dimensions_unavailable)
+        } else {
+            stringResource(
+                Res.string.cell_limited_dimensions,
+                dimensions.first.toString(),
+                dimensions.second.toString(),
+            )
+        },
+        style = MaterialTheme.typography.bodySmall,
     )
 }
 

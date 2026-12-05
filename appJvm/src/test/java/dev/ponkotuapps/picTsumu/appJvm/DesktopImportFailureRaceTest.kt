@@ -1,8 +1,11 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
+import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
-import dev.ponkotuapps.picTsumu.common.stats.LogTag
+import kotlinx.coroutines.delay
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -12,24 +15,35 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 
-class DesktopImportFailureRaceTest : FreeSpec({
+internal class DesktopImportFailureRaceTest : FreeSpec({
     "取込み失敗後の中止要求でもエラーを表示し表を保つ" {
         val root = Files.createTempDirectory("pictsumu-import-race-")
-        val controller = DesktopController(root, root.resolve("unused-cli"))
+        val controller = DesktopController(
+            root,
+            root.resolve("unused-cli"),
+        )
         val requested = CountDownLatch(1)
         startKoin {
-            modules(module {
-                single<LogTag.Printer> {
-                    object : LogTag.Printer {
-                        override fun log(tag: String, category: String, lv: LogTag.LogLv, ex: Throwable?, message: String?) {
-                            if (category == "DesktopController" && ex is NoSuchFileException) {
-                                controller.cancelImport()
-                                requested.countDown()
+            modules(
+                module {
+                    single<LogTag.Printer> {
+                        object : LogTag.Printer {
+                            override fun log(
+                                tag: String,
+                                category: String,
+                                lv: LogTag.LogLv,
+                                ex: Throwable?,
+                                message: String?
+                            ) {
+                                if (category == "DesktopController" && ex is NoSuchFileException) {
+                                    controller.appOperationCallbacks.onCancelImport()
+                                    requested.countDown()
+                                }
                             }
                         }
                     }
                 }
-            })
+            )
         }
         fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
         try {
@@ -37,13 +51,13 @@ class DesktopImportFailureRaceTest : FreeSpec({
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
             while (controller.editor == null) {
                 check(System.nanoTime() < deadline) { "load timed out" }
-                Thread.sleep(10)
+                delay(10)
             }
-            ui { controller.importImage(root.resolve("missing.png"), 0, 0) }
+            ui { controller.imageImportController.importImage(root.resolve("missing.png"), 0, 0) }
             check(requested.await(10, TimeUnit.SECONDS)) { "failure was not logged" }
             while (controller.uiState.isBusy) {
                 check(System.nanoTime() < deadline) { "import timed out" }
-                Thread.sleep(10)
+                delay(10)
             }
             ui {
                 (controller.error != null) shouldBe true
@@ -66,7 +80,10 @@ class DesktopImportFailureRaceTest : FreeSpec({
             Files.write(source, byteArrayOf(1, 2, 3))
             Files.writeString(cli, "#!/bin/sh\ntrap 'exit 1' TERM\ntouch '$started'\nwhile :; do sleep 0.1; done\n")
             check(cli.toFile().setExecutable(true))
-            val controller = DesktopController(root.resolve("project"), cli)
+            val controller = DesktopController(
+                root.resolve("project"),
+                cli,
+            )
             fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
             fun await(predicate: () -> Boolean) {
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
@@ -78,9 +95,9 @@ class DesktopImportFailureRaceTest : FreeSpec({
             try {
                 ui { controller.load() }
                 await { controller.editor != null }
-                ui { controller.importImage(source, 0, 0) }
+                ui { controller.imageImportController.importImage(source, 0, 0) }
                 await { Files.exists(started) }
-                ui { controller.cancelImport() }
+                ui { controller.appOperationCallbacks.onCancelImport() }
                 await { !controller.uiState.isBusy }
                 ui {
                     (controller.error != null) shouldBe true

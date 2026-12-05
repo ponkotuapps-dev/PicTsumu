@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.background
@@ -33,7 +35,7 @@ import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme as AppThemePreference
 
 @OptIn(ExperimentalTestApi::class)
-class AppColorsTest : FreeSpec(
+internal class AppColorsTest : FreeSpec(
     {
         "4テーマのアクセントはコバルトブルー系でSwitchのON色に必要な彩度とコントラストを持つ" {
             fun hsv(color: Color): FloatArray {
@@ -54,16 +56,23 @@ class AppColorsTest : FreeSpec(
             )) {
                 val scheme = colors.materialColorScheme()
                 val accentColors = listOf(
-                    colors.fgAccent, colors.fgInverseAccent, colors.bgAccentSubtle,
-                    colors.bgAccent, scheme.primaryFixed, scheme.primaryFixedDim,
+                    colors.fgAccent,
+                    colors.fgInverseAccent,
+                    colors.bgAccentSubtle,
+                    colors.bgAccent,
+                    scheme.primaryFixed,
+                    scheme.primaryFixedDim,
                 )
                 for (color in accentColors) {
                     val (hue, saturation) = hsv(color)
                     if (saturation > .01f) (hue * 360f in 205f..215f) shouldBe true
                 }
                 val secondaryColors = listOf(
-                    colors.fgAccentSecondary, colors.bgAccentSecondary,
-                    colors.bgAccentSecondarySubtle, scheme.secondaryFixed, scheme.secondaryFixedDim,
+                    colors.fgAccentSecondary,
+                    colors.bgAccentSecondary,
+                    colors.bgAccentSecondarySubtle,
+                    scheme.secondaryFixed,
+                    scheme.secondaryFixedDim,
                 )
                 for (color in secondaryColors) {
                     val (hue, saturation) = hsv(color)
@@ -93,7 +102,8 @@ class AppColorsTest : FreeSpec(
                         AppTheme(colors) {
                             Box(Modifier.fillMaxSize().background(colors.bgMain)) {
                                 Switch(
-                                    checked.value, onCheckedChange = { checked.value = it },
+                                    checked.value,
+                                    onCheckedChange = { checked.value = it },
                                     modifier = Modifier.testTag("theme-switch"),
                                 )
                             }

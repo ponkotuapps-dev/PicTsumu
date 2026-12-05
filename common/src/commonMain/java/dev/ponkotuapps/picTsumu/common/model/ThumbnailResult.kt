@@ -25,8 +25,10 @@ data class ThumbnailResult(
             val obj = Json.parseToJsonElement(line.removePrefix("RESULT ")).jsonObject
             require(obj.keys == setOf("sourceWidth", "sourceHeight", "thumbnailWidth", "thumbnailHeight"))
             return ThumbnailResult(
-                obj.getValue("sourceWidth").jsonPrimitive.long, obj.getValue("sourceHeight").jsonPrimitive.long,
-                obj.getValue("thumbnailWidth").jsonPrimitive.long, obj.getValue("thumbnailHeight").jsonPrimitive.long,
+                obj.getValue("sourceWidth").jsonPrimitive.long,
+                obj.getValue("sourceHeight").jsonPrimitive.long,
+                obj.getValue("thumbnailWidth").jsonPrimitive.long,
+                obj.getValue("thumbnailHeight").jsonPrimitive.long,
             )
         }
     }

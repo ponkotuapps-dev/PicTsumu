@@ -1,12 +1,14 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
-import io.kotest.matchers.shouldBe
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 
-class InterruptedWorkRecoveryTest : FreeSpec({
+internal class InterruptedWorkRecoveryTest : FreeSpec({
     "画像領域の不存在とシンボリックリンクを区別する" {
         val root = Files.createTempDirectory("pictsumu-image-root")
         try {

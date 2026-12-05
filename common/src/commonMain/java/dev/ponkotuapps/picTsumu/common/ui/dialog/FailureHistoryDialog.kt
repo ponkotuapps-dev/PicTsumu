@@ -1,8 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import dev.ponkotuapps.picTsumu.common.ui.dialogScope
-import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
-import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +23,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.db.SaveFailure
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.close
+import dev.ponkotuapps.picTsumu.common.resources.failure_detail
+import dev.ponkotuapps.picTsumu.common.resources.failure_history
+import dev.ponkotuapps.picTsumu.common.resources.failure_history_empty
+import dev.ponkotuapps.picTsumu.common.resources.failure_history_error
+import dev.ponkotuapps.picTsumu.common.resources.loading
+import dev.ponkotuapps.picTsumu.common.resources.remove
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
+import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -44,35 +51,58 @@ internal fun FailureHistoryDialog(
     val registry = dialogRegistry()
     val dialogScope = dialogScope()
     suspend fun refresh() {
-        runCatching { database.failures().list() }.fold({ entries = it; error = null }, { error = it.message ?: it.toString() })
+        runCatching { database.failures().list() }.fold({
+            entries = it
+            error = null
+        }, { error = it.message ?: it.toString() })
     }
     LaunchedEffect(database) { refresh() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.failure_history)) },
         text = {
+            val displayedEntries = entries
             when {
                 error != null -> Text(stringResource(Res.string.failure_history_error, error.orEmpty()))
-                entries == null -> Text(stringResource(Res.string.loading))
-                entries!!.isEmpty() -> Text(stringResource(Res.string.failure_history_empty))
+                displayedEntries == null -> Text(stringResource(Res.string.loading))
+                displayedEntries.isEmpty() -> Text(stringResource(Res.string.failure_history_empty))
                 else -> LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                    items(entries!!, key = { it.id }) { failure ->
+                    items(displayedEntries, key = { it.id }) { failure ->
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            val timestamp = runCatching { Instant.fromEpochMilliseconds(failure.timestampMillis).toLocalDateTime(TimeZone.currentSystemDefault()).toString().replace('T', ' ') }.getOrElse { failure.timestampMillis.toString() }
+                            val timestamp = runCatching {
+                                Instant.fromEpochMilliseconds(
+                                    failure.timestampMillis
+                                ).toLocalDateTime(TimeZone.currentSystemDefault()).toString().replace('T', ' ')
+                            }.getOrElse { failure.timestampMillis.toString() }
                             TextButton(onClick = {
                                 dialogScope.launch {
                                     registry.dialogOk(
                                         title = { Text(stringResource(Res.string.failure_detail)) },
                                         text = {
-                                            Column(modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                                            Column(
+                                                modifier = Modifier.heightIn(
+                                                    max = 400.dp
+                                                ).verticalScroll(rememberScrollState())
+                                            ) {
                                                 SelectionContainer { Text(failure.errorDetail) }
                                             }
                                         },
-                                        confirm = { onClick -> TextButton(onClick = onClick) { Text(stringResource(Res.string.close)) } },
+                                        confirm = { onClick ->
+                                            TextButton(
+                                                onClick = onClick
+                                            ) { Text(stringResource(Res.string.close)) }
+                                        },
                                     )
                                 }
                             }, modifier = Modifier.weight(1f)) { Text(timestamp) }
-                            TextButton(onClick = { scope.launch { runCatching { database.failures().delete(failure.id); refresh() }.onFailure { error = it.message ?: it.toString() } } }) { Text(stringResource(Res.string.remove)) }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        database.failures().delete(failure.id)
+                                        refresh()
+                                    }.onFailure { error = it.message ?: it.toString() }
+                                }
+                            }) { Text(stringResource(Res.string.remove)) }
                         }
                     }
                 }
@@ -80,7 +110,6 @@ internal fun FailureHistoryDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
-
 }
 
 internal suspend fun ContentRegistry.showFailureHistory(database: FailureDatabase): Unit =

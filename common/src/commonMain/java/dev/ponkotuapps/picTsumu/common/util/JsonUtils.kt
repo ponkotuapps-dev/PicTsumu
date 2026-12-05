@@ -37,8 +37,8 @@ fun JsonObject.isNull(key: String) = when (get(key)) {
     null, is JsonNull -> true
     else -> false
 }
-fun JsonObject.jsonObject(key:String) = get(key)?.jsonObject
-fun JsonObject.jsonArray(key:String) = get(key)?.jsonArray
+fun JsonObject.jsonObject(key: String) = get(key)?.jsonObject
+fun JsonObject.jsonArray(key: String) = get(key)?.jsonArray
 
 // nullable primitive getters
 // Note: string(key) の型チェックは雑。true,false,number でも値を返す

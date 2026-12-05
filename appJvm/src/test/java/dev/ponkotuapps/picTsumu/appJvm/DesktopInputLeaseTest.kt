@@ -1,20 +1,23 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
-import io.kotest.core.spec.style.FreeSpec
-import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.ui.QueueItemType
+import io.kotest.core.spec.style.FreeSpec
+import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 
-class DesktopInputLeaseTest : FreeSpec({
+internal class DesktopInputLeaseTest : FreeSpec({
     "復元済みの参照と未知のファイルを守り管理画像だけを回収する" {
         val root = Files.createTempDirectory("pictsumu-input-recovery-")
         val cli = Path.of(System.getProperty("pictsumu.test.root"), "renderer/target/debug/pictsumu-renderer-cli")
@@ -27,9 +30,12 @@ class DesktopInputLeaseTest : FreeSpec({
         val unknown = Files.writeString(images.resolve("other"), "unknown")
         val outside = Files.writeString(root.resolve("outside"), "outside")
         val link = images.resolve("20260101-000000-3")
-        val linked = runCatching { Files.createSymbolicLink(link, outside); true }.getOrDefault(false)
+        val linked = runCatching {
+            Files.createSymbolicLink(link, outside)
+            true
+        }.getOrDefault(false)
         try {
-            DesktopRender(cli).use { renderer ->
+            testDesktopRender(cli).use { renderer ->
                 val repo = DesktopProjectRepository(root, renderer)
                 repo.recoverInterruptedImports(null)
                 Files.exists(stale) shouldBe true
@@ -54,8 +60,10 @@ class DesktopInputLeaseTest : FreeSpec({
         try {
             DesktopInputLease.acquire(root) { error("first marker creation must not recover") }.close()
             val marker = root.resolve(DesktopInputLease.MARKER)
-            child = ProcessBuilder(cli.toString(), "--desktop-parent-pipe", "--desktop-request-stdin",
-                "--desktop-input-lock", marker.toString(), "thumbnail", "-").start()
+            child = ProcessBuilder(
+                cli.toString(), "--desktop-parent-pipe", "--desktop-request-stdin",
+                "--desktop-input-lock", marker.toString(), "thumbnail", "-"
+            ).start()
             val process = child
             awaitInputLock(marker, process)
             var recovered = false
@@ -79,9 +87,16 @@ class DesktopInputLeaseTest : FreeSpec({
             val kept = Files.writeString(images.resolve("20260101-000000-1"), "retained")
             val stale = Files.writeString(images.resolve("20260101-000000-2"), "stale")
             DesktopInputLease.acquire(root) {}.close()
-            if (valid) DesktopRender(cli).use { renderer ->
-                DesktopProjectRepository(root, renderer).save(ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, kept.toString())), emptyList()))
-            } else Files.writeString(root.resolve("project.json"), "broken")
+            if (valid) {
+                testDesktopRender(cli).use { renderer ->
+                    DesktopProjectRepository(
+                        root,
+                        renderer
+                    ).save(ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, kept.toString())), emptyList()))
+                }
+            } else {
+                Files.writeString(root.resolve("project.json"), "broken")
+            }
             val controller = DesktopController(root, cli)
             try {
                 SwingUtilities.invokeAndWait { controller.load() }
@@ -91,7 +106,7 @@ class DesktopInputLeaseTest : FreeSpec({
                     SwingUtilities.invokeAndWait { finished = controller.editor != null || controller.loadFailed }
                     if (finished) break
                     check(System.nanoTime() < deadline) { "load timed out" }
-                    Thread.sleep(10)
+                    delay(10)
                 }
                 Files.exists(kept) shouldBe true
                 Files.exists(stale) shouldBe !valid
@@ -110,8 +125,11 @@ class DesktopInputLeaseTest : FreeSpec({
         val images = Files.createDirectory(root.resolve("images"))
         val image = Files.writeString(images.resolve("20260101-000000-1"), "image")
         val thumb = Files.writeString(images.resolve("${image.fileName}.thum"), "thumbnail")
-        DesktopRender(cli).use { renderer ->
-            DesktopProjectRepository(root, renderer).save(ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, image.toString())), emptyList()))
+        testDesktopRender(cli).use { renderer ->
+            DesktopProjectRepository(
+                root,
+                renderer
+            ).save(ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, image.toString())), emptyList()))
         }
         val controller = DesktopController(root, cli)
         var child: Process? = null
@@ -121,25 +139,41 @@ class DesktopInputLeaseTest : FreeSpec({
             fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
             fun await(test: () -> Boolean) {
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-                while (!test()) { check(System.nanoTime() < deadline) { "timed out" }; Thread.sleep(20) }
+                while (!test()) {
+                    check(System.nanoTime() < deadline) { "timed out" }
+                    Thread.sleep(20)
+                }
             }
             DesktopInputLease.acquire(root) { error("first marker creation must not recover") }.close()
             val marker = root.resolve(DesktopInputLease.MARKER)
-            child = ProcessBuilder(cli.toString(), "--desktop-parent-pipe", "--desktop-request-stdin",
-                "--desktop-input-lock", marker.toString(), "thumbnail", "-").start()
+            child = ProcessBuilder(
+                cli.toString(), "--desktop-parent-pipe", "--desktop-request-stdin",
+                "--desktop-input-lock", marker.toString(), "thumbnail", "-"
+            ).start()
             val process = child
             awaitInputLock(marker, process)
             ui { controller.load() }
-            await { var ready = false; ui { ready = controller.editor != null }; ready }
-            ui { controller.removeImage(0, 0) }
-            await { var removed = false; ui { removed = controller.editor?.table?.cells?.isEmpty() == true }; removed }
+            await {
+                var ready = false
+                ui { ready = controller.editor != null }
+                ready
+            }
+            ui { controller.tableScreenCallbacks.onRemoveImage(0, 0) }
+            await {
+                var removed = false
+                ui { removed = controller.editor?.table?.cells?.isEmpty() == true }
+                removed
+            }
             Files.exists(image) shouldBe true
             Files.exists(thumb) shouldBe true
-            controller.uiState.enqueue(QueueItemType.OTHER) { entered.countDown(); release.await() }
+            controller.uiState.enqueue(QueueItemType.OTHER) {
+                entered.countDown()
+                release.await()
+            }
             check(entered.await(5, TimeUnit.SECONDS))
             process.outputStream.close()
             check(process.waitFor(5, TimeUnit.SECONDS))
-            Thread.sleep(1500)
+            delay(1500)
             Files.exists(image) shouldBe true
             Files.exists(thumb) shouldBe true
             release.complete(Unit)
@@ -158,11 +192,21 @@ class DesktopInputLeaseTest : FreeSpec({
     "延期中に再参照された画像は再試行時に保持する" {
         val root = Files.createTempDirectory("pictsumu-cleanup-reference-")
         val cli = Path.of(System.getProperty("pictsumu.test.root"), "renderer/target/debug/pictsumu-renderer-cli")
-        val image = Files.writeString(Files.createDirectory(root.resolve("images")).resolve("20260101-000000-1"), "image")
+        val image = Files.writeString(
+            Files.createDirectory(root.resolve("images")).resolve("20260101-000000-1"),
+            "image"
+        )
         var allowed = false
         try {
-            DesktopRender(cli).use { renderer ->
-                val repo = DesktopProjectRepository(root, renderer, cleanupGuard = { action -> if (allowed) { action(); true } else false })
+            testDesktopRender(cli).use { renderer ->
+                val repo = DesktopProjectRepository(root, renderer, cleanupGuard = { action ->
+                    if (allowed) {
+                        action()
+                        true
+                    } else {
+                        false
+                    }
+                })
                 val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, image.toString())), emptyList())
                 repo.save(table)
                 repo.removeAt(0, 0)

@@ -1,28 +1,30 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
-import dev.ponkotuapps.picTsumu.common.ui.SaveState
-
-import android.view.View
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.platform.ComposeView
 import androidx.test.core.app.ActivityScenario
-import io.kotest.runner.junit4.FreeSpec
-import io.kotest.matchers.shouldBe
-import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.ponkotuapps.picTsumu.common.ui.BusyReason
-import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.pref.appPref
 import dev.ponkotuapps.picTsumu.common.stats.PostHogTelemetry
 import dev.ponkotuapps.picTsumu.common.stats.Telemetry
-import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
+import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
+import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import dev.ponkotuapps.picTsumu.common.ui.startSelection
 import dev.ponkotuapps.picTsumu.common.util.koin
+import io.kotest.matchers.shouldBe
+import io.kotest.runner.junit4.FreeSpec
+import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
-class MainActivityTest : FreeSpec({
+internal class MainActivityTest : FreeSpec({
     "Android の起動画面は共有 Compose UI を表示する" {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -68,11 +70,14 @@ class MainActivityTest : FreeSpec({
                 }
                 check(saving)
                 fun hasLog(node: android.view.accessibility.AccessibilityNodeInfo?): Boolean =
-                    node != null && (node.text?.toString()?.contains("rotation-log") == true ||
-                        (0 until node.childCount).any { hasLog(node.getChild(it)) })
+                    node != null && (
+                        node.text?.toString()?.contains("rotation-log") == true ||
+                            (0 until node.childCount).any { hasLog(node.getChild(it)) }
+                        )
                 val overlayDeadline = SystemClock.uptimeMillis() + 15_000
                 while (!hasLog(instrumentation.uiAutomation.rootInActiveWindow) &&
-                    SystemClock.uptimeMillis() < overlayDeadline) {
+                    SystemClock.uptimeMillis() < overlayDeadline
+                ) {
                     instrumentation.waitForIdleSync()
                     SystemClock.sleep(25)
                 }
@@ -104,7 +109,10 @@ class MainActivityTest : FreeSpec({
     }
     "画面再生成で元の Intent の履歴表示要求を再実行しない" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val directory = File(instrumentation.targetContext.cacheDir, "intent-recreate-${System.nanoTime()}").apply { check(mkdir()) }
+        val directory = File(
+            instrumentation.targetContext.cacheDir,
+            "intent-recreate-${System.nanoTime()}"
+        ).apply { check(mkdir()) }
         MainActivity.projectDirectoryOverride = directory
         AndroidSaveJob.complete(SaveState.Idle)
         try {
@@ -133,7 +141,10 @@ class MainActivityTest : FreeSpec({
     }
     "ダイアログ操作の未捕捉例外をエラー表示へ渡しActivityと後続操作を維持する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val directory = File(instrumentation.targetContext.cacheDir, "dialog-error-ui-${System.nanoTime()}").apply { check(mkdir()) }
+        val directory = File(
+            instrumentation.targetContext.cacheDir,
+            "dialog-error-ui-${System.nanoTime()}"
+        ).apply { check(mkdir()) }
         val previous = appPref.sendUsageStatistics.value
         MainActivity.projectDirectoryOverride = directory
         AndroidSaveJob.complete(SaveState.Idle)
@@ -164,8 +175,16 @@ class MainActivityTest : FreeSpec({
                     scenario.onActivity { present = it.viewModel.uiState.operationError == OperationError.DIALOG }
                     present
                 }
-                fun nodes(node: android.view.accessibility.AccessibilityNodeInfo?): List<android.view.accessibility.AccessibilityNodeInfo> =
-                    if (node == null) emptyList() else listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
+                fun nodes(
+                    node: android.view.accessibility.AccessibilityNodeInfo?
+                ): List<android.view.accessibility.AccessibilityNodeInfo> =
+                    if (node == null) {
+                        emptyList()
+                    } else {
+                        listOf(node) + (0 until node.childCount).flatMap {
+                            nodes(node.getChild(it))
+                        }
+                    }
                 await("localized error dialog") {
                     nodes(instrumentation.uiAutomation.rootInActiveWindow).any {
                         it.text?.toString() in setOf("Could not complete the operation.", "操作を完了できませんでした。")

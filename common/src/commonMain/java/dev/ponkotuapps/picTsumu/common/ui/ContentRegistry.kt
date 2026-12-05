@@ -68,7 +68,11 @@ class ContentRegistry {
             // 子ダイアログにも所有者のスコープを継承し、親の待機終了とともに取消する。
             val children = CoroutineScope(currentCoroutineContext() + SupervisorJob(currentCoroutineContext()[Job]))
             val entry = Entry(
-                content = { CompositionLocalProvider(LocalDialogScope provides children) { content { result.complete(it) } } },
+                content = {
+                    CompositionLocalProvider(
+                        LocalDialogScope provides children
+                    ) { content { result.complete(it) } }
+                },
                 cancel = { result.cancel() },
                 retainOnHostRecreate = retainOnHostRecreate,
             )
@@ -96,10 +100,12 @@ internal fun dialogRegistry(
 ): ContentRegistry {
     val shared = LocalContentRegistry.current
     val local = remember { ContentRegistry() }
-    if (shared == null) CompositionLocalProvider(
-        LocalDialogEditingEnabled provides editingEnabled,
-        LocalDialogMetadataEnabled provides metadataEnabled,
-    ) { local.Compose() }
+    if (shared == null) {
+        CompositionLocalProvider(
+            LocalDialogEditingEnabled provides editingEnabled,
+            LocalDialogMetadataEnabled provides metadataEnabled,
+        ) { local.Compose() }
+    }
     return shared ?: local
 }
 

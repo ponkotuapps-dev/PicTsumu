@@ -1,17 +1,19 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.pref
 
-import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
+import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
 private enum class TestMode {
     FIRST, SECOND;
     override fun toString() = "display-$name"
 }
 
-class PrefItemEnumTest : FreeSpec({
+internal class PrefItemEnumTest : FreeSpec({
     "enum は名前で保存し不明な値には既定値を使う" {
         val store = PrefStoreMock()
         val pref = store.enumPref("mode", TestMode.FIRST, Res.string.pref_theme)

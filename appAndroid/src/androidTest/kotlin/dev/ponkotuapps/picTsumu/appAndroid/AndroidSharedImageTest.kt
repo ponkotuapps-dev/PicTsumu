@@ -1,7 +1,9 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
-import android.content.ContentValues
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
@@ -9,12 +11,12 @@ import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
-import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import java.io.File
 
-class AndroidSharedImageTest : FreeSpec({
+internal class AndroidSharedImageTest : FreeSpec({
     "初回ロード中に届いた共有画像を保留してロード後に配置待ちにする" {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "shared-loading-${System.nanoTime()}").apply { check(mkdir()) }
@@ -47,7 +49,8 @@ class AndroidSharedImageTest : FreeSpec({
                 var ready = false
                 while (!ready && SystemClock.uptimeMillis() < deadline) {
                     scenario.onActivity {
-                        ready = it.loadedUiState != null && !it.loadedUiState!!.isBusy && it.viewModel.activityState.value.pendingSharedImage == uri
+                        ready = it.loadedUiState != null && !it.loadedUiState!!.isBusy &&
+                            it.viewModel.activityState.value.pendingSharedImage == uri
                     }
                     if (!ready) SystemClock.sleep(25)
                 }
@@ -75,9 +78,15 @@ class AndroidSharedImageTest : FreeSpec({
         try {
             context.contentResolver.openOutputStream(uri)!!.use { it.write(original) }
             val resolverIntent = Intent(Intent.ACTION_SEND).setType("image/png").setPackage(context.packageName)
+
             @Suppress("DEPRECATION")
-            val handlers = context.packageManager.queryIntentActivities(resolverIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
-            check(handlers.any { it.activityInfo.name == MainActivity::class.java.name }) { "share target is not registered" }
+            val handlers = context.packageManager.queryIntentActivities(
+                resolverIntent,
+                android.content.pm.PackageManager.MATCH_DEFAULT_ONLY
+            )
+            check(
+                handlers.any { it.activityInfo.name == MainActivity::class.java.name }
+            ) { "share target is not registered" }
             val intent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_SEND
                 type = "image/png"
@@ -109,17 +118,29 @@ class AndroidSharedImageTest : FreeSpec({
                 while (!clicked && SystemClock.uptimeMillis() < end) {
                     instrumentation.waitForIdleSync()
                     val rootNode = instrumentation.uiAutomation.rootInActiveWindow
-                    val notice = find(rootNode, setOf("Choose an empty cell or an add button for the shared image.", "共有された画像を配置する空セルまたは追加ボタンを選んでください。"))
+                    val notice =
+                        find(
+                            rootNode,
+                            setOf(
+                                "Choose an empty cell or an add button for the shared image.",
+                                "共有された画像を配置する空セルまたは追加ボタンを選んでください。"
+                            )
+                        )
                     var cell = find(rootNode, setOf("Place image", "画像を配置"))
                     while (cell != null && !cell.isClickable) cell = cell.parent
                     if (notice != null) clicked = cell?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
                     if (!clicked) SystemClock.sleep(25)
                 }
                 check(clicked) { "shared image placement was not available" }
-                await { it.viewModel.activityState.value.pendingSharedImage == null && it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
+                await {
+                    it.viewModel.activityState.value.pendingSharedImage == null &&
+                        it.loadedUiState?.table?.cells?.size ==
+                        1 && it.loadedUiState?.isBusy == false
+                }
                 val stored = AndroidProjectRepository(root).load().cells.single()
                 File(stored.imageFile).readBytes().toList() shouldBe original.toList()
-                context.contentResolver.openInputStream(uri)!!.use { it.readBytes().toList() } shouldBe original.toList()
+                context.contentResolver.openInputStream(uri)!!.use { it.readBytes().toList() } shouldBe
+                    original.toList()
             }
         } finally {
             MainActivity.projectDirectoryOverride = null
@@ -135,7 +156,9 @@ class AndroidSharedImageTest : FreeSpec({
         val first = Uri.parse("content://example.invalid/first")
         val second = Uri.parse("content://example.invalid/second")
         fun share(uri: Uri) = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_SEND; type = "image/png"; putExtra(Intent.EXTRA_STREAM, uri)
+            action = Intent.ACTION_SEND
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
@@ -151,11 +174,17 @@ class AndroidSharedImageTest : FreeSpec({
                     error("Timed out waiting for shared image state")
                 }
                 await { it.loadedUiState != null && it.viewModel.activityState.value.pendingSharedImage == first }
-                context.startActivity(share(second).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                context.startActivity(
+                    share(second).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                )
                 await { it.viewModel.uiState.operationError == OperationError.SHARE_BUSY }
                 scenario.onActivity { it.viewModel.activityState.value.pendingSharedImage shouldBe first }
                 scenario.recreate()
-                await { it.viewModel.activityState.value.pendingSharedImage == first && it.viewModel.uiState.operationError == OperationError.SHARE_BUSY }
+                await {
+                    it.viewModel.activityState.value.pendingSharedImage == first &&
+                        it.viewModel.uiState.operationError ==
+                        OperationError.SHARE_BUSY
+                }
                 fun find(node: AccessibilityNodeInfo?, labels: Set<String>): AccessibilityNodeInfo? {
                     node ?: return null
                     if (node.text?.toString() in labels) return node
@@ -166,7 +195,8 @@ class AndroidSharedImageTest : FreeSpec({
                     val deadline = SystemClock.uptimeMillis() + 10_000
                     while (SystemClock.uptimeMillis() < deadline) {
                         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                        var node = find(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow, labels)
+                        var node =
+                            find(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow, labels)
                         while (node != null && !node.isClickable) node = node.parent
                         if (node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
                         SystemClock.sleep(25)
@@ -190,14 +220,19 @@ class AndroidSharedImageTest : FreeSpec({
         val root = File(context.cacheDir, "shared-invalid-${System.nanoTime()}").apply { check(mkdir()) }
         MainActivity.projectDirectoryOverride = root
         val intent = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_SEND; type = "image/png"; addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            action = Intent.ACTION_SEND
+            type = "image/png"
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                 val deadline = SystemClock.uptimeMillis() + 15_000
                 var shown = false
                 while (!shown && SystemClock.uptimeMillis() < deadline) {
-                    scenario.onActivity { shown = it.loadedUiState != null && it.viewModel.uiState.operationError == OperationError.SHARE_INVALID }
+                    scenario.onActivity {
+                        shown = it.loadedUiState != null && it.viewModel.uiState.operationError ==
+                            OperationError.SHARE_INVALID
+                    }
                     if (!shown) SystemClock.sleep(25)
                 }
                 check(shown) { "invalid share was not reported" }

@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.ui.geometry.Rect
@@ -6,12 +8,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,14 +24,27 @@ import dev.ponkotuapps.picTsumu.common.model.prepareMove
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_position
+import dev.ponkotuapps.picTsumu.common.resources.choose_move_target
+import dev.ponkotuapps.picTsumu.common.resources.move
+import dev.ponkotuapps.picTsumu.common.resources.move_here
+import dev.ponkotuapps.picTsumu.common.resources.move_image_above
+import dev.ponkotuapps.picTsumu.common.resources.move_image_below
+import dev.ponkotuapps.picTsumu.common.resources.move_image_left
+import dev.ponkotuapps.picTsumu.common.resources.move_image_right
+import dev.ponkotuapps.picTsumu.common.resources.move_overwrite_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.select_cells
+import dev.ponkotuapps.picTsumu.common.resources.selection_actions
+import dev.ponkotuapps.picTsumu.common.resources.table
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
-class TableMoveDestinationUiTest : FreeSpec({
+internal class TableMoveDestinationUiTest : FreeSpec({
     "移動先の四辺とセルはアイコン操作で選択できる" {
         val destinations = listOf(
             Res.string.move_image_above to ProjectTable.Point(0, -1),
@@ -43,17 +58,26 @@ class TableMoveDestinationUiTest : FreeSpec({
         val here = getString(Res.string.move_here)
         val cell = getString(Res.string.cell_position, "1", "1")
         for ((resource, target) in destinations) {
-            val table = ProjectTable(0, 2, 2, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 1, "/b")), emptyList())
+            val table = ProjectTable(
+                0,
+                2,
+                2,
+                listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 1, "/b")),
+                emptyList()
+            )
             val state = PicTsumuUiState(table)
             var received: ProjectTable.Point? = null
             try {
                 runComposeUiTest {
                     setContent {
-                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> },
+                        TestPicTsumuApp(
+                            state = state,
+                            onChooseImage = { _, _ -> },
                             onMoveCells = { points, destination, snapshot ->
                                 snapshot.prepareMove(points, destination).apply()
                                 received = destination
-                            })
+                            }
+                        )
                     }
                     onNodeWithContentDescription(select).performClick()
                     onNodeWithContentDescription(cell).performClick()
@@ -71,7 +95,13 @@ class TableMoveDestinationUiTest : FreeSpec({
         }
     }
     "画像のある移動先を半透明表示し、上書き確認を維持する" {
-        val table = ProjectTable(0, 2, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")), emptyList())
+        val table = ProjectTable(
+            0,
+            2,
+            1,
+            listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")),
+            emptyList()
+        )
         val state = PicTsumuUiState(table)
         val bitmap = ImageBitmap(20, 20)
         Canvas(bitmap).drawRect(Rect(0f, 0f, 20f, 20f), Paint().apply { color = Color.Red })
@@ -122,11 +152,15 @@ class TableMoveDestinationUiTest : FreeSpec({
                     })
                 }
                 onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
-                for (x in 1..2) onNodeWithContentDescription(getString(Res.string.cell_position, "1", x.toString())).performClick()
+                for (x in 1..2) onNodeWithContentDescription(
+                    getString(Res.string.cell_position, "1", x.toString())
+                ).performClick()
                 onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
                 onNodeWithText(getString(Res.string.move)).performClick()
                 onNodeWithText(getString(Res.string.choose_move_target)).assertIsDisplayed()
-                val target = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "4") + ". " + getString(Res.string.move_here))
+                val target = onNodeWithContentDescription(
+                    getString(Res.string.cell_position, "1", "4") + ". " + getString(Res.string.move_here)
+                )
                 target.performClick()
                 onNodeWithText(getString(Res.string.move_overwrite_confirmation)).assertIsDisplayed()
                 runOnIdle { state.table shouldBe table }

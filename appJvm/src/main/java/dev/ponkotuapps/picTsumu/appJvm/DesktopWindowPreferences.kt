@@ -5,6 +5,9 @@ import dev.ponkotuapps.picTsumu.common.pref.PrefStore
 import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
 
+private const val DEFAULT_WINDOW_WIDTH = 800
+private const val DEFAULT_WINDOW_HEIGHT = 600
+
 /** AWTとCompose Desktopが共通で使う論理画面座標。負の画面原点も許容する。 */
 internal data class DesktopWindowBounds(val x: Int, val y: Int, val width: Int, val height: Int) {
     val valid: Boolean get() = width > 0 && height > 0
@@ -43,8 +46,10 @@ internal fun desktopWorkAreas(): List<DesktopWindowBounds> {
         val bounds = config.bounds
         val insets = Toolkit.getDefaultToolkit().getScreenInsets(config)
         DesktopWindowBounds(
-            bounds.x + insets.left, bounds.y + insets.top,
-            bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom,
+            bounds.x + insets.left,
+            bounds.y + insets.top,
+            bounds.width - insets.left - insets.right,
+            bounds.height - insets.top - insets.bottom,
         ).takeIf { it.valid }
     }
 }
@@ -55,11 +60,15 @@ internal fun restoreDesktopWindow(
     workAreas: List<DesktopWindowBounds>,
 ): DesktopWindowGeometry {
     val areas = workAreas.filter { it.valid }
-    val primary = areas.firstOrNull() ?: DesktopWindowBounds(0, 0, 800, 600)
+    val primary = areas.firstOrNull() ?: DesktopWindowBounds(0, 0, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
     val valid = saved?.takeIf { it.bounds.valid }
-    val bounds = valid?.bounds ?: DesktopWindowBounds(primary.x, primary.y, 800, 600)
-    val overlap = if (valid == null) null else areas.maxByOrNull { bounds.intersectionArea(it) }
-        ?.takeIf { bounds.intersectionArea(it) > 0 }
+    val bounds = valid?.bounds ?: DesktopWindowBounds(primary.x, primary.y, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
+    val overlap = if (valid == null) {
+        null
+    } else {
+        areas.maxByOrNull { bounds.intersectionArea(it) }
+            ?.takeIf { bounds.intersectionArea(it) > 0 }
+    }
     return DesktopWindowGeometry(
         bounds.fitInside(overlap ?: primary, center = overlap == null),
         maximized = valid?.maximized == true,

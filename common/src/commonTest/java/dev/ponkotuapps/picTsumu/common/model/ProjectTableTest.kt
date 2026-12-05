@@ -1,18 +1,32 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.model
 
-import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
-import io.kotest.matchers.shouldBe
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
-class ProjectTableTest : FreeSpec() {
+internal class ProjectTableTest : FreeSpec() {
     private val first = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/one")), emptyList())
 
     init {
         "rejectsInvalidTableAndImagePaths" {
             val bad = listOf(
                 ProjectTable(1, 2, 1, listOf(ProjectTable.Cell(0, 0, "/one")), emptyList()),
-                ProjectTable(1, 1, 1, listOf(ProjectTable.Cell(0, 0, "/one"), ProjectTable.Cell(0, 0, "/one")), emptyList()),
-                ProjectTable(1, 2, 1, listOf(ProjectTable.Cell(0, 0, "/one")), listOf(ProjectTable.Merge(0, 0, 1, 0, null))),
+                ProjectTable(
+                    1,
+                    1,
+                    1,
+                    listOf(ProjectTable.Cell(0, 0, "/one"), ProjectTable.Cell(0, 0, "/one")),
+                    emptyList()
+                ),
+                ProjectTable(
+                    1,
+                    2,
+                    1,
+                    listOf(ProjectTable.Cell(0, 0, "/one")),
+                    listOf(ProjectTable.Merge(0, 0, 1, 0, null))
+                ),
                 first.copy(cells = listOf(ProjectTable.Cell(0, 0, "relative"))),
             )
             bad.forEach { shouldThrow<IllegalArgumentException> { it.validate() } }
@@ -28,10 +42,18 @@ class ProjectTableTest : FreeSpec() {
             table.cells.single().warnings shouldBe listOf("warning")
             table.validate()
             shouldThrow<IllegalArgumentException> {
-                first.copy(cells = listOf(first.cells.single().copy(warnings = List(ProjectTable.MAX_WARNINGS_PER_IMAGE + 1) { "x" }))).validate()
+                first.copy(
+                    cells = listOf(
+                        first.cells.single().copy(warnings = List(ProjectTable.MAX_WARNINGS_PER_IMAGE + 1) { "x" })
+                    )
+                ).validate()
             }
             shouldThrow<IllegalArgumentException> {
-                first.copy(cells = listOf(first.cells.single().copy(warnings = listOf("x".repeat(ProjectTable.MAX_WARNING_LENGTH + 1))))).validate()
+                first.copy(
+                    cells = listOf(
+                        first.cells.single().copy(warnings = listOf("x".repeat(ProjectTable.MAX_WARNING_LENGTH + 1)))
+                    )
+                ).validate()
             }
         }
 
@@ -44,7 +66,11 @@ class ProjectTableTest : FreeSpec() {
                 ProjectTable.ImageSettings(sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.AREA_FIXED, 0)),
             )
             invalid.forEach { settings ->
-                shouldThrow<IllegalArgumentException> { first.copy(cells = listOf(first.cells.single().copy(settings = settings))).validate() }
+                shouldThrow<IllegalArgumentException> {
+                    first.copy(
+                        cells = listOf(first.cells.single().copy(settings = settings))
+                    ).validate()
+                }
             }
         }
 
@@ -56,7 +82,13 @@ class ProjectTableTest : FreeSpec() {
                 ProjectTable.OutputSettings(nameTemplate = ""),
                 ProjectTable.OutputSettings(sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 0)),
             )
-            invalid.forEach { output -> shouldThrow<IllegalArgumentException> { first.copy(output = output).validate() } }
+            invalid.forEach { output ->
+                shouldThrow<IllegalArgumentException> {
+                    first.copy(
+                        output = output
+                    ).validate()
+                }
+            }
         }
     }
 }

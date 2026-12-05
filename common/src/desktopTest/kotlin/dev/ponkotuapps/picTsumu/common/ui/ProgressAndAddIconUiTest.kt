@@ -1,29 +1,50 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import dev.ponkotuapps.picTsumu.common.resources.*
+import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.add_image_above
+import dev.ponkotuapps.picTsumu.common.resources.add_image_below
+import dev.ponkotuapps.picTsumu.common.resources.add_image_left
+import dev.ponkotuapps.picTsumu.common.resources.add_image_right
+import dev.ponkotuapps.picTsumu.common.resources.cell_merged_range
+import dev.ponkotuapps.picTsumu.common.resources.cell_position
+import dev.ponkotuapps.picTsumu.common.resources.choose_image
+import dev.ponkotuapps.picTsumu.common.resources.empty
+import dev.ponkotuapps.picTsumu.common.resources.merged
+import dev.ponkotuapps.picTsumu.common.resources.move
+import dev.ponkotuapps.picTsumu.common.resources.move_here
+import dev.ponkotuapps.picTsumu.common.resources.move_image_above
+import dev.ponkotuapps.picTsumu.common.resources.move_image_below
+import dev.ponkotuapps.picTsumu.common.resources.move_image_left
+import dev.ponkotuapps.picTsumu.common.resources.move_image_right
+import dev.ponkotuapps.picTsumu.common.resources.processing_postprocess
+import dev.ponkotuapps.picTsumu.common.resources.select_cells
+import dev.ponkotuapps.picTsumu.common.resources.selection_actions
+import dev.ponkotuapps.picTsumu.common.resources.table
 import dev.ponkotuapps.picTsumu.common.ui.progress.ImageImportOverlay
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -31,18 +52,33 @@ import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 
 @OptIn(ExperimentalTestApi::class)
-class ProgressAndAddIconUiTest : FreeSpec({
+internal class ProgressAndAddIconUiTest : FreeSpec({
     "行進捗が総行数に達しても完了ではなく後処理中を表示する" {
         val label = getString(Res.string.processing_postprocess)
         val state = PicTsumuUiState()
+        state.setSaveState(SaveState.Running)
+        state.beginSave()
+        state.reportSaveProgress(2, 2)
         try {
             runComposeUiTest {
-                setContent { TestPicTsumuApp(state = state, saving = true, progress = 2L to 2L, onCancel = {}, cancelEnabled = true) }
+                setContent {
+                    TestPicTsumuApp(
+                        state = state,
+                        onCancel = {},
+                    )
+                }
                 onNodeWithText(label).assertIsDisplayed()
             }
             runComposeUiTest {
                 setContent {
-                    MaterialTheme { ImageImportOverlay(10, {}, generatingThumbnail = true, thumbnailProgress = 2L to 2L) }
+                    MaterialTheme {
+                        ImageImportOverlay(
+                            10,
+                            {},
+                            generatingThumbnail = true,
+                            thumbnailProgress = 2L to 2L
+                        )
+                    }
                 }
                 onNodeWithText(label).assertIsDisplayed()
             }
@@ -53,16 +89,28 @@ class ProgressAndAddIconUiTest : FreeSpec({
 
     "プレビューの後処理も表示し、終了後の古い通知を破棄する" {
         val label = getString(Res.string.processing_postprocess)
-        val state = PicTsumuUiState(ProjectTable(0, 1, 1, listOf(
-            ProjectTable.Cell(0, 0, "/test/source.png", sourceSize = ProjectTable.SourceSize(20, 20)),
-        ), emptyList()))
+        val state = PicTsumuUiState(
+            ProjectTable(
+                0,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(0, 0, "/test/source.png", sourceSize = ProjectTable.SourceSize(20, 20)),
+                ),
+                emptyList()
+            )
+        )
         try {
             state.select(Screen.Save)
             state.previewLoading = true
             state.reportPreviewProgress(2, 2)
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, previewEnabled = true, onPreview = { _, _ -> }, previewLoading = true)
+                    TestPicTsumuApp(
+                        state = state,
+                        previewEnabled = true,
+                        onPreview = { _, _ -> },
+                    )
                 }
                 onNodeWithText(label).assertIsDisplayed()
             }
@@ -100,9 +148,19 @@ class ProgressAndAddIconUiTest : FreeSpec({
         }
     }
     "通常・選択・対象選択のセルと外周の操作アイコンを全テーマのfgMainで描画する" {
-        for ((theme, colors) in listOf(AppTheme.Light to AppColorsLightHighContrast, AppTheme.Dark to AppColorsDarkHighContrast, AppTheme.Chic to AppColorsDarkChic, AppTheme.LightChic to AppColorsLightChic)) {
-            val table = ProjectTable(0, 4, 2, listOf(ProjectTable.Cell(0, 0, "/a")),
-                listOf(ProjectTable.Merge(2, 0, 3, 1, null)))
+        for ((theme, colors) in listOf(
+            AppTheme.Light to AppColorsLightHighContrast,
+            AppTheme.Dark to AppColorsDarkHighContrast,
+            AppTheme.Chic to AppColorsDarkChic,
+            AppTheme.LightChic to AppColorsLightChic
+        )) {
+            val table = ProjectTable(
+                0,
+                4,
+                2,
+                listOf(ProjectTable.Cell(0, 0, "/a")),
+                listOf(ProjectTable.Merge(2, 0, 3, 1, null))
+            )
             val state = PicTsumuUiState(table)
             val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
             try {
@@ -129,10 +187,18 @@ class ProgressAndAddIconUiTest : FreeSpec({
                     val empty = getString(Res.string.cell_position, "1", "2")
                     val merged = getString(Res.string.cell_merged_range, "1", "2", "3", "4")
                     val first = getString(Res.string.cell_position, "1", "1")
-                    val additions = listOf(Res.string.add_image_above, Res.string.add_image_below,
-                        Res.string.add_image_left, Res.string.add_image_right)
-                    val destinations = listOf(Res.string.move_image_above, Res.string.move_image_below,
-                        Res.string.move_image_left, Res.string.move_image_right)
+                    val additions = listOf(
+                        Res.string.add_image_above,
+                        Res.string.add_image_below,
+                        Res.string.add_image_left,
+                        Res.string.add_image_right
+                    )
+                    val destinations = listOf(
+                        Res.string.move_image_above,
+                        Res.string.move_image_below,
+                        Res.string.move_image_left,
+                        Res.string.move_image_right
+                    )
                     onNodeWithContentDescription(empty + ". " + getString(Res.string.choose_image)).assertGlyphTint()
                     onNodeWithContentDescription(merged, substring = true).assertGlyphTint()
                     for (edge in additions) onNodeWithContentDescription(getString(edge, "1")).assertGlyphTint()

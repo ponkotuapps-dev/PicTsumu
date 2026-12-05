@@ -1,0 +1,50 @@
+style:
+  MagicNumber:
+    active: false
+  ReturnCount:
+    # Preconditions and early exits avoid unnecessary nesting.
+    excludeGuardClauses: true
+  ThrowsCount:
+    excludeGuardClauses: true
+
+# Allow structured Compose layouts, platform callbacks, and cohesive repository APIs,
+# while still identifying substantially oversized functions and classes.
+complexity:
+  CyclomaticComplexMethod:
+    threshold: 40
+  ComplexCondition:
+    threshold: 8
+  LongMethod:
+    threshold: 400
+  LongParameterList:
+    active: false
+  NestedBlockDepth:
+    threshold: 6
+  LargeClass:
+    threshold: 1200
+  TooManyFunctions:
+    thresholdInFiles: 25
+    thresholdInClasses: 40
+    thresholdInInterfaces: 20
+    thresholdInObjects: 30
+    thresholdInEnums: 25
+
+libraries:
+  # PicTsumu is an application, not a published library API.
+  LibraryEntitiesShouldNotBePublic:
+    active: false
+  LibraryCodeMustSpecifyReturnType:
+    active: false
+  ForbiddenPublicDataClass:
+    active: false
+
+# Composable functions follow the Compose PascalCase convention.
+naming:
+  FunctionNaming:
+    ignoreAnnotated:
+      - Composable
+
+exceptions:
+  # Kotlin has no checked exceptions. Broad catches are necessary at application boundaries.
+  TooGenericExceptionCaught:
+    active: false

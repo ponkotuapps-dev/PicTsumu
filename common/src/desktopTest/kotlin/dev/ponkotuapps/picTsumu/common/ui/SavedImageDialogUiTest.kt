@@ -1,12 +1,29 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.close
+import dev.ponkotuapps.picTsumu.common.resources.copy_saved_file
+import dev.ponkotuapps.picTsumu.common.resources.copy_saved_file_path
+import dev.ponkotuapps.picTsumu.common.resources.open_saved_image
+import dev.ponkotuapps.picTsumu.common.resources.save_succeeded
+import dev.ponkotuapps.picTsumu.common.resources.saved_file_copied
+import dev.ponkotuapps.picTsumu.common.resources.saved_file_path_copied
+import dev.ponkotuapps.picTsumu.common.resources.saved_image_actions
+import dev.ponkotuapps.picTsumu.common.resources.share_saved_image
 import dev.ponkotuapps.picTsumu.common.ui.dialog.FullWidthTextButton
 import dev.ponkotuapps.picTsumu.common.ui.dialog.SavedImageDialog
 import io.kotest.core.spec.style.FreeSpec
@@ -16,12 +33,12 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalTestApi::class)
-class SavedImageDialogUiTest : FreeSpec({
+internal class SavedImageDialogUiTest : FreeSpec({
     "Desktopの保存完了で操作ダイアログを直接表示し、コピー結果と閉じる操作を扱う" {
         val state = PicTsumuUiState()
         var saved by mutableStateOf<String?>(null)
         var feedback by mutableStateOf<String?>(null)
-        var saving by mutableStateOf(true)
+        state.setSaveState(SaveState.Running)
         var opened = 0
         val message = getString(Res.string.save_succeeded, "/tmp/example.png")
         val copied = getString(Res.string.saved_file_copied)
@@ -30,24 +47,34 @@ class SavedImageDialogUiTest : FreeSpec({
             runSkikoComposeUiTest(size = Size(800f, 600f)) {
                 setContent {
                     TestPicTsumuApp(
-                        state = state, saving = saving, savedImageMessage = saved,
+                        state = state,
+                        savedImageMessage = saved,
                         savedImageActionMessage = feedback,
-                        onDismissSavedImage = { saved = null; feedback = null },
+                        onDismissSavedImage = {
+                            saved = null
+                            feedback = null
+                        },
                         savedImageActions = {
                             FullWidthTextButton(stringResource(Res.string.open_saved_image)) { opened++ }
                             FullWidthTextButton(stringResource(Res.string.copy_saved_file)) { feedback = copied }
-                            FullWidthTextButton(stringResource(Res.string.copy_saved_file_path)) { feedback = pathCopied }
+                            FullWidthTextButton(
+                                stringResource(Res.string.copy_saved_file_path)
+                            ) { feedback = pathCopied }
                         },
                     )
                 }
                 val result = onNode(hasText(message) and hasAnyAncestor(isDialog()))
                 val open = onNode(hasText(getString(Res.string.open_saved_image)) and hasAnyAncestor(isDialog()))
                 val copy = onNode(hasText(getString(Res.string.copy_saved_file)) and hasAnyAncestor(isDialog()))
-                val copyPath = onNode(hasText(getString(Res.string.copy_saved_file_path)) and hasAnyAncestor(isDialog()))
+                val copyPath =
+                    onNode(hasText(getString(Res.string.copy_saved_file_path)) and hasAnyAncestor(isDialog()))
                 val close = onNode(hasText(getString(Res.string.close)) and hasAnyAncestor(isDialog()))
-                runOnIdle { state.updateBusyReason(BusyReason.SAVING); saved = message }
+                runOnIdle {
+                    state.updateBusyReason(BusyReason.SAVING)
+                    saved = message
+                }
                 result.assertDoesNotExist()
-                runOnIdle { saving = false }
+                runOnIdle { state.setSaveState(SaveState.Idle) }
                 result.assertDoesNotExist()
                 runOnIdle { state.clearBusyReason(BusyReason.SAVING) }
                 result.assertIsDisplayed()
@@ -56,7 +83,10 @@ class SavedImageDialogUiTest : FreeSpec({
                 val copyBounds = copy.fetchSemanticsNode().boundsInRoot
                 val closeBounds = close.fetchSemanticsNode().boundsInRoot
                 val pathBounds = copyPath.fetchSemanticsNode().boundsInRoot
-                (openBounds.bottom <= copyBounds.top && copyBounds.bottom <= pathBounds.top && pathBounds.bottom <= closeBounds.top) shouldBe true
+                (
+                    openBounds.bottom <= copyBounds.top && copyBounds.bottom <= pathBounds.top && pathBounds.bottom <=
+                        closeBounds.top
+                    ) shouldBe true
                 pathBounds.width shouldBe closeBounds.width
                 openBounds.width shouldBe copyBounds.width
                 copyBounds.width shouldBe closeBounds.width
@@ -101,8 +131,10 @@ class SavedImageDialogUiTest : FreeSpec({
             share.assertIsDisplayed()
             extra.assertIsDisplayed()
             close.assertIsDisplayed()
-            (share.fetchSemanticsNode().boundsInRoot.bottom <= extra.fetchSemanticsNode().boundsInRoot.top) shouldBe true
-            (extra.fetchSemanticsNode().boundsInRoot.bottom <= close.fetchSemanticsNode().boundsInRoot.top) shouldBe true
+            (share.fetchSemanticsNode().boundsInRoot.bottom <= extra.fetchSemanticsNode().boundsInRoot.top) shouldBe
+                true
+            (extra.fetchSemanticsNode().boundsInRoot.bottom <= close.fetchSemanticsNode().boundsInRoot.top) shouldBe
+                true
             share.performClick()
             runOnIdle { shared shouldBe 1 }
             close.performClick()

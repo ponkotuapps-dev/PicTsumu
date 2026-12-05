@@ -1,10 +1,10 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -12,29 +12,62 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_position
+import dev.ponkotuapps.picTsumu.common.resources.choose_image
+import dev.ponkotuapps.picTsumu.common.resources.image
+import dev.ponkotuapps.picTsumu.common.resources.ok
+import dev.ponkotuapps.picTsumu.common.resources.pref_preview_max_pixels
+import dev.ponkotuapps.picTsumu.common.resources.preview
+import dev.ponkotuapps.picTsumu.common.resources.preview_reset_zoom
+import dev.ponkotuapps.picTsumu.common.resources.preview_zoom_in
+import dev.ponkotuapps.picTsumu.common.resources.preview_zoom_out
+import dev.ponkotuapps.picTsumu.common.resources.processing
+import dev.ponkotuapps.picTsumu.common.resources.processing_postprocess
+import dev.ponkotuapps.picTsumu.common.resources.save
+import dev.ponkotuapps.picTsumu.common.resources.settings
+import dev.ponkotuapps.picTsumu.common.resources.table
+import dev.ponkotuapps.picTsumu.common.test.testDispatchers
 import dev.ponkotuapps.picTsumu.common.ui.save.PreviewViewport
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
-class PreviewReuseUiTest : FreeSpec({
+internal class PreviewReuseUiTest : FreeSpec({
     "プレビュー操作アイコンは文字サイズを拡大しても図柄・サイズが変わらない" {
         val fontScale = mutableStateOf(1f)
         val image = ImageBitmap(40, 20)
@@ -73,11 +106,17 @@ class PreviewReuseUiTest : FreeSpec({
         }
     }
     "表の処理中オーバーレイは位置を変えず入力を遮断し、保存タブ切替で生成済み画像を再利用する" {
-        val table = ProjectTable(0, 3, 1, listOf(
-            ProjectTable.Cell(0, 0, "/test/first.png", sourceSize = ProjectTable.SourceSize(20, 20)),
-            ProjectTable.Cell(2, 0, "/test/last.png", sourceSize = ProjectTable.SourceSize(20, 20)),
-        ), emptyList())
-        val state = PicTsumuUiState(table, queueScope = CoroutineScope(Dispatchers.Default))
+        val table = ProjectTable(
+            0,
+            3,
+            1,
+            listOf(
+                ProjectTable.Cell(0, 0, "/test/first.png", sourceSize = ProjectTable.SourceSize(20, 20)),
+                ProjectTable.Cell(2, 0, "/test/last.png", sourceSize = ProjectTable.SourceSize(20, 20)),
+            ),
+            emptyList()
+        )
+        val state = PicTsumuUiState(table, queueScope = CoroutineScope(testDispatchers.default))
         val pref = AppPref(PrefStoreMock())
         val firstPreview = CompletableDeferred<Unit>()
         val width = mutableStateOf(600.dp)
@@ -87,7 +126,6 @@ class PreviewReuseUiTest : FreeSpec({
         try {
             runComposeUiTest {
                 setContent {
-                    val snapshot by state.snapshot.collectAsState()
                     Box(Modifier.size(width.value, height.value)) {
                         TestPicTsumuApp(
                             state = state,
@@ -109,9 +147,6 @@ class PreviewReuseUiTest : FreeSpec({
                                     state.previewImage = ImageBitmap(40, 20)
                                 }.also { if (it) requests++ }
                             },
-                            previewImage = snapshot.previewImage,
-                            previewLoading = snapshot.previewLoading,
-                            previewError = snapshot.previewError,
                         )
                     }
                 }
@@ -121,7 +156,9 @@ class PreviewReuseUiTest : FreeSpec({
                 val viewport = onNodeWithTag("table-viewport")
                 val overlay = onNodeWithTag("table-busy-overlay")
                 val processing = getString(Res.string.processing)
-                val cell = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "2") + ". " + getString(Res.string.choose_image))
+                val cell = onNodeWithContentDescription(
+                    getString(Res.string.cell_position, "1", "2") + ". " + getString(Res.string.choose_image)
+                )
                 val originalToolbar = toolbar.fetchSemanticsNode().boundsInRoot
                 val originalViewport = viewport.fetchSemanticsNode().boundsInRoot
                 saveTab.performClick()
@@ -156,7 +193,9 @@ class PreviewReuseUiTest : FreeSpec({
                 // 名前とリビジョンだけの変更では描画不要。
                 tableTab.performClick()
                 runOnIdle {
-                    state.replaceTable(state.table.copy(revision = 1, output = state.table.output.copy(nameTemplate = "new-name")))
+                    state.replaceTable(
+                        state.table.copy(revision = 1, output = state.table.output.copy(nameTemplate = "new-name"))
+                    )
                 }
                 saveTab.performClick()
                 onNodeWithContentDescription(getString(Res.string.preview)).assertIsDisplayed()
@@ -164,7 +203,9 @@ class PreviewReuseUiTest : FreeSpec({
                 // 画素に影響する編集・空行設定・画素数上限変更は再生成するが、ウィンドウサイズ変更では再生成しない。
                 tableTab.performClick()
                 runOnIdle {
-                    state.replaceTable(state.table.copy(revision = 2, output = state.table.output.copy(backgroundArgb = 0xff123456)))
+                    state.replaceTable(
+                        state.table.copy(revision = 2, output = state.table.output.copy(backgroundArgb = 0xff123456))
+                    )
                 }
                 saveTab.performClick()
                 waitUntil(timeoutMillis = 10_000) { requests == 2 && !state.isBusy }
@@ -173,7 +214,10 @@ class PreviewReuseUiTest : FreeSpec({
                 val reset = onNodeWithContentDescription(getString(Res.string.preview_reset_zoom))
                 zoomIn.performClick()
                 reset.assertIsEnabled()
-                runOnIdle { width.value = 560.dp; height.value = 440.dp }
+                runOnIdle {
+                    width.value = 560.dp
+                    height.value = 440.dp
+                }
                 reset.assertIsEnabled()
                 onNodeWithContentDescription(getString(Res.string.preview)).assertIsDisplayed()
                 runOnIdle {
@@ -182,7 +226,10 @@ class PreviewReuseUiTest : FreeSpec({
                     (state.previewImage === beforeResize) shouldBe true
                 }
                 tableTab.performClick()
-                runOnIdle { width.value = 700.dp; height.value = 550.dp }
+                runOnIdle {
+                    width.value = 700.dp
+                    height.value = 550.dp
+                }
                 saveTab.performClick()
                 onNodeWithContentDescription(getString(Res.string.preview)).assertIsDisplayed()
                 runOnIdle {

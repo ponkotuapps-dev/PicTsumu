@@ -1,17 +1,18 @@
-package dev.ponkotuapps.picTsumu.appAndroid
+@file:Suppress("MagicNumber")
 
-import dev.ponkotuapps.picTsumu.common.ui.SaveState
+package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
-import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import java.io.File
 import java.nio.file.Files
 
-class InterruptedImportRecoveryTest : FreeSpec({
+internal class InterruptedImportRecoveryTest : FreeSpec({
     "startup recovers only unreferenced app-managed images after project validation" {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "recovery-test-${System.nanoTime()}")
@@ -40,8 +41,20 @@ class InterruptedImportRecoveryTest : FreeSpec({
         val unknownWork = File(context.cacheDir, "save-custom-${System.nanoTime()}").apply { check(mkdir()) }
         val link = File(images, "20261116-123456-3")
         Files.createSymbolicLink(link.toPath(), outside.toPath())
-        val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, retained.absolutePath,
-            sourceSize = ProjectTable.SourceSize(1, 1))), emptyList())
+        val table = ProjectTable(
+            0,
+            1,
+            1,
+            listOf(
+                ProjectTable.Cell(
+                    0,
+                    0,
+                    retained.absolutePath,
+                    sourceSize = ProjectTable.SourceSize(1, 1)
+                )
+            ),
+            emptyList()
+        )
         AndroidProjectStore(File(root, "project.json")).save(table)
         MainActivity.projectDirectoryOverride = root
         try {
@@ -158,7 +171,10 @@ class InterruptedImportRecoveryTest : FreeSpec({
         MainActivity.projectDirectoryOverride = root
         // This fixture deliberately switches projects while simulating an active
         // save; only set the save state so the new test project's load can run.
-        dev.ponkotuapps.picTsumu.common.util.koin.get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>().setSaveState(SaveState.Running)
+        dev.ponkotuapps.picTsumu.common.util.koin.get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>()
+            .setSaveState(
+                SaveState.Running
+            )
         try {
             fun loadActivity() {
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->

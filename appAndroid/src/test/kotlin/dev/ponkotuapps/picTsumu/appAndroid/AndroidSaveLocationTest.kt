@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import io.kotest.assertions.throwables.shouldThrow
@@ -5,7 +7,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
 import java.io.IOException
 
-class AndroidSaveLocationTest : FreeSpec({
+internal class AndroidSaveLocationTest : FreeSpec({
     "公開前の保存先が違うと公開しない" {
         var published = false
         shouldThrow<IOException> {

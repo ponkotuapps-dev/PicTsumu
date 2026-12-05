@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import io.kotest.assertions.throwables.shouldThrow
@@ -9,14 +11,22 @@ import java.nio.file.attribute.PosixFilePermission
 import java.util.concurrent.CancellationException
 
 /** 独立した回収と中止の扱いを確認する。 */
-class AndroidTemporaryWorkTest : FreeSpec({
+internal class AndroidTemporaryWorkTest : FreeSpec({
     "回収の失敗後も他の回収を実行し失敗をまとめる" {
         val visited = mutableListOf<Int>()
         val error = shouldThrow<IOException> {
             runAndroidCleanupActions(
-                { visited.add(1); throw IOException("first") },
-                { visited.add(2) },
-                { visited.add(3); throw IOException("last") },
+                listOf(
+                    {
+                        visited.add(1)
+                        throw IOException("first")
+                    },
+                    { visited.add(2) },
+                    {
+                        visited.add(3)
+                        throw IOException("last")
+                    },
+                ),
             )
         }
         visited shouldBe listOf(1, 2, 3)
@@ -26,8 +36,10 @@ class AndroidTemporaryWorkTest : FreeSpec({
         var continued = false
         shouldThrow<CancellationException> {
             runAndroidCleanupActions(
-                { throw CancellationException("cancelled") },
-                { continued = true },
+                listOf(
+                    { throw CancellationException("cancelled") },
+                    { continued = true },
+                ),
             )
         }
         continued shouldBe false

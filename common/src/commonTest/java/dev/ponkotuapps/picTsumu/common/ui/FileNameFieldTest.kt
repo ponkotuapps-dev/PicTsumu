@@ -1,12 +1,14 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import dev.ponkotuapps.picTsumu.common.ui.dialog.insertFileNameMacro
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
-import dev.ponkotuapps.picTsumu.common.ui.dialog.insertFileNameMacro
 
-class FileNameFieldTest : FreeSpec() {
+internal class FileNameFieldTest : FreeSpec() {
     init {
         "insert replaces selected range and keeps cursor after macro" {
             val input = TextFieldValue("旅😀行", selection = TextRange(3, 1))

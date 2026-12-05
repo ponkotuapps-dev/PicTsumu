@@ -3,6 +3,12 @@ package dev.ponkotuapps.picTsumu.common.model
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.number
 
+private const val YEAR_DIGITS = 4
+private const val MAX_SERIAL_DIGITS = 9
+private const val MAX_FILENAME_LENGTH = 255
+private const val DEVICE_NAME_LENGTH = 4
+private const val MAX_SERIAL_ATTEMPTS = 100_000
+
 /** Produces a candidate only; the platform must still publish without replacing existing files. */
 object OutputName {
     /** 空でない名前を持つ ${...} だけをマクロとして扱う。 */
@@ -10,7 +16,7 @@ object OutputName {
     private val reSerialColon = """serial:([0-9]+)""".toRegex()
 
     /** 数値の桁揃え */
-    private fun Int.padStart(width: Int,padChar :Char= '0') =
+    private fun Int.padStart(width: Int, padChar: Char = '0') =
         toString().padStart(
             length = width,
             padChar = padChar,
@@ -24,8 +30,8 @@ object OutputName {
         time: LocalDateTime,
         serial: Int,
         suffix: String,
-    ): Pair<String,Boolean> {
-        val date = time.year.padStart(4) +
+    ): Pair<String, Boolean> {
+        val date = time.year.padStart(YEAR_DIGITS) +
             time.month.number.padStart(2) +
             time.day.padStart(2)
         val timeStr = time.hour.padStart(2) +
@@ -36,7 +42,7 @@ object OutputName {
             "date" to date,
             "time" to timeStr,
             "datetime" to "${date}_$timeStr",
-            "year" to time.year.padStart(4),
+            "year" to time.year.padStart(YEAR_DIGITS),
             "month" to time.month.number.padStart(2),
             "day" to time.day.padStart(2),
             "hour" to time.hour.padStart(2),
@@ -53,12 +59,14 @@ object OutputName {
                 }
                 content.startsWith("serial:") -> {
                     val width = reSerialColon.matchEntire(content)?.groupValues?.get(1)?.toIntOrNull()
-                    require(width != null && width in 1..9) { "invalid serial width" }
+                    require(width != null && width in 1..MAX_SERIAL_DIGITS) { "invalid serial width" }
                     hasSerial = true
                     serial.padStart(width)
                 }
                 content == "ext" || content == "EXT" -> {
-                    require(extension in setOf("png", "jpg", "webp")) { "extension macro requires an image output format" }
+                    require(
+                        extension in setOf("png", "jpg", "webp")
+                    ) { "extension macro requires an image output format" }
                     if (content == "EXT") extension.uppercase() else extension
                 }
                 else -> requireNotNull(values[content]) { $$"unknown macro ${$$content}" }
@@ -73,10 +81,19 @@ object OutputName {
      */
     private fun validate(name: String) {
         require(name.isNotBlank() && !name.endsWith(' ') && !name.endsWith('.')) { "invalid filename: $name" }
-        require(name.none { it.code < 32 || it.code in 127..159 || it in "<>:\"/\\|?*" }) { "invalid filename character: $name" }
-        require(name.length <= 255 && name.encodeToByteArray().size <= 255) { "filename too long: $name" }
+        require(
+            name.none { it.isISOControl() || it in "<>:\"/\\|?*" }
+        ) { "invalid filename character: $name" }
+        require(
+            name.length <= MAX_FILENAME_LENGTH && name.encodeToByteArray().size <= MAX_FILENAME_LENGTH
+        ) { "filename too long: $name" }
         val stem = name.substringBefore('.').trimEnd(' ').uppercase()
-        require(stem !in setOf("CON","PRN","AUX","NUL") && !(stem.length == 4 && stem.take(3) in setOf("COM","LPT") && stem[3] in '1'..'9')) { "reserved filename: $name" }
+        require(
+            stem !in setOf("CON", "PRN", "AUX", "NUL") && !(
+                stem.length == DEVICE_NAME_LENGTH && stem.dropLast(1) in setOf("COM", "LPT") &&
+                    stem.last() in '1'..'9'
+                )
+        ) { "reserved filename: $name" }
     }
 
     /**
@@ -86,9 +103,9 @@ object OutputName {
      * - 中括弧 `{`,`}`
      * - それらを - に置き換え、連続する`-`は `-`１つにまとめる
      */
-    private fun String.sanitize():String{
+    private fun String.sanitize(): String {
         return map { character ->
-            if (character.code < 32 || character.code in 127..159 || character in "<>:\"/\\|?*{}") '-' else character
+            if (character.isISOControl() || character in "<>:\"/\\|?*{}") '-' else character
         }.joinToString("").replace(Regex("-+"), "-")
     }
 
@@ -100,9 +117,9 @@ object OutputName {
         suffix: String = "",
         exists: (String) -> Boolean,
     ): String {
-        require(template.isNotEmpty() && template.length <= 1024)
-        for (serial in 1..100_000) {
-            val (expanded, hasSerial) = expand(template,time,serial,suffix)
+        require(template.isNotEmpty() && template.length <= ProjectTable.MAX_NAME_TEMPLATE_LENGTH)
+        for (serial in 1..MAX_SERIAL_ATTEMPTS) {
+            val (expanded, hasSerial) = expand(template, time, serial, suffix)
             val sanitized = expanded.sanitize()
             val lower = sanitized.lowercase()
             val knownExtension = listOf(".jpeg", ".webp", ".png", ".jpg").firstOrNull { lower.endsWith(it) }
@@ -112,7 +129,9 @@ object OutputName {
                     (expected == ".jpeg" && knownExtension == ".jpg")
                 require(compatible) { "filename extension $knownExtension does not match $suffix" }
                 sanitized.dropLast(knownExtension.length)
-            } else sanitized
+            } else {
+                sanitized
+            }
             validate(baseName)
             // Preserve the explicitly requested uppercase extension; literal extensions
             // continue to be normalized as before.
@@ -121,7 +140,7 @@ object OutputName {
                 knownExtension != null && template.endsWith("\${ext}") -> suffix.lowercase()
                 else -> suffix
             }
-            val name = baseName + (if (!hasSerial && serial > 1) " (${serial-1})" else "") + outputSuffix
+            val name = baseName + (if (!hasSerial && serial > 1) " (${serial - 1})" else "") + outputSuffix
             validate(name)
             if (!exists(name)) return name
         }

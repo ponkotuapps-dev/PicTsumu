@@ -1,13 +1,14 @@
 package dev.ponkotuapps.picTsumu.common.pref
 
 import dev.ponkotuapps.picTsumu.common.archive.ArchiveManifest
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ImageFileFormat
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
-import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.MAX_PREVIEW_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
+import dev.ponkotuapps.picTsumu.common.resources.desktop_output_folder
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
@@ -19,11 +20,10 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_mode
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value_desc
+import dev.ponkotuapps.picTsumu.common.resources.pref_drag_control
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_column_width
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_row_height
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_size_desc
-import dev.ponkotuapps.picTsumu.common.resources.pref_preview_max_pixels
-import dev.ponkotuapps.picTsumu.common.resources.pref_preview_max_pixels_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_jpeg_quality
 import dev.ponkotuapps.picTsumu.common.resources.pref_jpeg_quality_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_language
@@ -31,17 +31,18 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_language_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_output_format
 import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression
 import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression_desc
-import dev.ponkotuapps.picTsumu.common.resources.pref_ui_scale
-import dev.ponkotuapps.picTsumu.common.resources.pref_drag_control
+import dev.ponkotuapps.picTsumu.common.resources.pref_preview_max_pixels
+import dev.ponkotuapps.picTsumu.common.resources.pref_preview_max_pixels_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_theme
+import dev.ponkotuapps.picTsumu.common.resources.pref_ui_scale
 import dev.ponkotuapps.picTsumu.common.resources.pref_usage_statistics
 import dev.ponkotuapps.picTsumu.common.resources.pref_webp_quality
 import dev.ponkotuapps.picTsumu.common.resources.pref_webp_quality_desc
-import dev.ponkotuapps.picTsumu.common.resources.desktop_output_folder
 import dev.ponkotuapps.picTsumu.common.util.koin
 
 /** Language and appearance choices; System follows the device setting. */
 enum class AppLanguage { System, English, Japanese }
+
 // Chic は既存の保存値との互換性のため「暗いソフト」を指す。
 enum class AppTheme { System, Light, Dark, Chic, LightChic }
 
@@ -67,6 +68,7 @@ class AppPref(private val store: PrefStore) {
         defaultValue = AppTheme.System,
         titleId = Res.string.pref_theme,
     )
+
     /** 表のフロートバーで最後に選択したドラッグ操作。 */
     val dragControl = store.enumPref(
         key = "dragControl",
@@ -80,16 +82,19 @@ class AppPref(private val store: PrefStore) {
         defaultValue = DesktopUiScale.System,
         titleId = Res.string.pref_ui_scale,
     )
+
     /** Last directory containing an image approved in the Desktop image picker. */
     val desktopInputFolder = store.nullableStringPref(
         key = "desktopInputFolder",
         titleId = Res.string.choose_image,
     )
+
     /** Last desktop destination; Android keeps its Pictures-relative path in the project. */
     val desktopOutputFolder = store.nullableStringPref(
         key = "desktopOutputFolder",
         titleId = Res.string.desktop_output_folder,
     )
+
     val emptyRowHeight = store.longPref(
         key = "emptyRowHeight",
         defaultValue = 0,
@@ -192,11 +197,16 @@ class AppPref(private val store: PrefStore) {
         val mode = read(cellSizeLimitMode)
         return ProjectTable.ImageSettings(
             padding = ProjectTable.Padding(
-                left = read(cellPaddingLeft), top = read(cellPaddingTop),
-                right = read(cellPaddingRight), bottom = read(cellPaddingBottom),
+                left = read(cellPaddingLeft),
+                top = read(cellPaddingTop),
+                right = read(cellPaddingRight),
+                bottom = read(cellPaddingBottom),
             ),
             backgroundArgb = read(cellBackgroundArgb),
-            sizeLimit = ProjectTable.SizeLimit(mode, if (mode == ProjectTable.LimitMode.NONE) null else read(cellSizeLimitValue)),
+            sizeLimit = ProjectTable.SizeLimit(
+                mode,
+                if (mode == ProjectTable.LimitMode.NONE) null else read(cellSizeLimitValue)
+            ),
         ).also { it.validate() }
     }
 
@@ -255,8 +265,10 @@ class AppPref(private val store: PrefStore) {
             ImageFileFormat.WebP -> ProjectTable.OutputFormat.WEBP
         }
         return ProjectTable.OutputSettings(
-            format = format, jpegQuality = read(outImageQuality),
-            webpQuality = read(outWebpQuality), pngCompressionLevel = read(outPngCompression),
+            format = format,
+            jpegQuality = read(outImageQuality),
+            webpQuality = read(outWebpQuality),
+            pngCompressionLevel = read(outPngCompression),
         ).also { it.validate() }
     }
 }

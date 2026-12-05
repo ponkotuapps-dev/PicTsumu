@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.test.core.app.ActivityScenario
@@ -15,7 +17,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** Only runs when a synthetic probe ID is explicitly supplied. */
-class TelemetryLiveProbeTest : FreeSpec({
+internal class TelemetryLiveProbeTest : FreeSpec({
     "send synthetic event and exception through application DI" {
         val probeId = InstrumentationRegistry.getArguments().getString("pictsumuPosthogProbe")
         if (!probeId.isNullOrBlank()) {

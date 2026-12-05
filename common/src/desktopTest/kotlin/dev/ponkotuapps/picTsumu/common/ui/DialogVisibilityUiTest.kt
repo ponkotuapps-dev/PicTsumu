@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +35,7 @@ import org.jetbrains.compose.resources.getString
 import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalTestApi::class)
-class DialogVisibilityUiTest : FreeSpec(
+internal class DialogVisibilityUiTest : FreeSpec(
     {
         "ダイアログ自身が表示条件を判定して操作を通知する" {
             var error by mutableStateOf<String?>(null)
@@ -46,26 +48,28 @@ class DialogVisibilityUiTest : FreeSpec(
             val registry = ContentRegistry()
             runSkikoComposeUiTest(size = Size(800f, 600f)) {
                 setContent {
-                    MaterialTheme {
-                        ErrorDialog(
-                            message = error,
-                            showingFailureHistory = history,
-                            onDismiss = { error = null },
-                            isSaveError = true,
-                            onOpenFailureHistory = { history = true },
-                        )
-                        SavePermissionDeniedDialog(
-                            visible = permission,
-                            onDismiss = { permission = false },
-                            onOpenSettings = { openedSettings++ },
-                        )
-                        LaunchedEffect(archive) {
-                            if (archive) {
-                                if (registry.dialogConfirm(Res.string.archive_confirm)) confirmed++
-                                archive = false
+                    WithTestDispatchers {
+                        MaterialTheme {
+                            ErrorDialog(
+                                message = error,
+                                showingFailureHistory = history,
+                                onDismiss = { error = null },
+                                isSaveError = true,
+                                onOpenFailureHistory = { history = true },
+                            )
+                            SavePermissionDeniedDialog(
+                                visible = permission,
+                                onDismiss = { permission = false },
+                                onOpenSettings = { openedSettings++ },
+                            )
+                            LaunchedEffect(archive) {
+                                if (archive) {
+                                    if (registry.dialogConfirm(Res.string.archive_confirm)) confirmed++
+                                    archive = false
+                                }
                             }
+                            if (!progress) registry.Compose()
                         }
-                        if (!progress) registry.Compose()
                     }
                 }
                 onAllNodes(isDialog()).assertCountEquals(0)
@@ -83,7 +87,10 @@ class DialogVisibilityUiTest : FreeSpec(
                 runOnIdle { openedSettings shouldBe 1 }
                 onNodeWithText(getString(Res.string.cancel)).performClick()
                 onAllNodes(isDialog()).assertCountEquals(0)
-                runOnIdle { archive = true; progress = true }
+                runOnIdle {
+                    archive = true
+                    progress = true
+                }
                 onNodeWithText(getString(Res.string.archive_confirm)).assertDoesNotExist()
                 runOnIdle { progress = false }
                 onNodeWithText(getString(Res.string.archive_confirm)).assertIsDisplayed()
@@ -99,11 +106,18 @@ class DialogVisibilityUiTest : FreeSpec(
             val emptyLabel = getString(Res.string.oss_empty)
             runSkikoComposeUiTest(size = Size(800f, 600f)) {
                 setContent {
-                    MaterialTheme {
-                        if (visible) OssInfoDialog(
-                            load = { loads.incrementAndGet(); emptyList() },
-                            onDismiss = { visible = false },
-                        )
+                    WithTestDispatchers {
+                        MaterialTheme {
+                            if (visible) {
+                                OssInfoDialog(
+                                    load = {
+                                        loads.incrementAndGet()
+                                        emptyList()
+                                    },
+                                    onDismiss = { visible = false },
+                                )
+                            }
+                        }
                     }
                 }
                 runOnIdle { loads.get() shouldBe 0 }

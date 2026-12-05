@@ -1,11 +1,22 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.runtime.*
-import androidx.compose.ui.test.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
@@ -13,7 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTestApi::class)
-class ContentRegistryUiTest : FreeSpec({
+internal class ContentRegistryUiTest : FreeSpec({
     "登録したコンテンツの結果は一度だけ確定し、待機取消でも解除される" {
         val registry = ContentRegistry()
         val results = mutableListOf<Int>()
@@ -25,7 +36,10 @@ class ContentRegistryUiTest : FreeSpec({
                     Button(onClick = {
                         waiting = dialogScope.launch {
                             results += registry.await<Int> { finish ->
-                                Button(onClick = { finish(7); finish(8) }) { Text("finish") }
+                                Button(onClick = {
+                                    finish(7)
+                                    finish(8)
+                                }) { Text("finish") }
                             }
                         }
                     }) { Text("open") }
@@ -106,13 +120,22 @@ class ContentRegistryUiTest : FreeSpec({
             field.performTextReplacement("edited")
             runOnIdle { blocked = true }
             field.assertDoesNotExist()
-            runOnIdle { result shouldBe null; blocked = false }
+            runOnIdle {
+                result shouldBe null
+                blocked = false
+            }
             field.assertTextContains("edited")
             onNodeWithText("confirm draft").performClick()
-            runOnIdle { result shouldBe "edited"; blocked = true }
+            runOnIdle {
+                result shouldBe "edited"
+                blocked = true
+            }
             onNodeWithText("open draft").performClick()
             field.assertDoesNotExist()
-            runOnIdle { result shouldBe "edited"; blocked = false }
+            runOnIdle {
+                result shouldBe "edited"
+                blocked = false
+            }
             field.assertTextContains("initial")
             onNodeWithText("confirm draft").performClick()
             runOnIdle { result shouldBe "initial" }
@@ -153,9 +176,15 @@ class ContentRegistryUiTest : FreeSpec({
             onNodeWithText("finish child").performClick()
             onNodeWithText("finish child").assertDoesNotExist()
             onNodeWithText("finish parent").assertExists()
-            runOnIdle { failures shouldBe listOf(failure); completed shouldBe false }
+            runOnIdle {
+                failures shouldBe listOf(failure)
+                completed shouldBe false
+            }
             onNodeWithText("finish parent").performClick()
-            runOnIdle { completed shouldBe true; failures shouldBe listOf(failure) }
+            runOnIdle {
+                completed shouldBe true
+                failures shouldBe listOf(failure)
+            }
         }
     }
 })

@@ -1,5 +1,7 @@
 package dev.ponkotuapps.picTsumu.common.pref
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import dev.ponkotuapps.picTsumu.common.util.decodeJson
 import dev.ponkotuapps.picTsumu.common.util.encodeJson
 import kotlinx.coroutines.flow.Flow
@@ -8,6 +10,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializer
 import org.jetbrains.compose.resources.StringResource
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.enums.EnumEntries
 import kotlin.enums.enumEntries
 
@@ -38,6 +42,14 @@ abstract class PrefItem<T> {
             .map { decode(store.all().value[key]) ?: defaultValue }
             .distinctUntilChanged()
 
+    @Composable
+    fun state(
+        context: CoroutineContext = EmptyCoroutineContext,
+    ) = flow.collectAsState(
+        initial = value,
+        context = context,
+    )
+
     /** 設定値を文字列にエンコード */
     abstract fun encode(src: T): String?
 
@@ -51,7 +63,7 @@ abstract class PrefItem<T> {
     fun set(value: T) = store.update { set(key, encode(value)) }
 }
 
-//=============================================
+// =============================================
 // Non-null PrefItem implements
 
 /**
@@ -227,7 +239,7 @@ class PrefItemJson<T : Any>(
     override fun decode(src: String?) = src?.decodeJson(serializer) ?: defaultValue
 }
 
-//=============================================
+// =============================================
 // Nullable PrefItem implements
 
 /**

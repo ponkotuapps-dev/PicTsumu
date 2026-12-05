@@ -1,20 +1,21 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 import org.junit.Rule
 import java.io.File
+import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 
 /** 空表の四辺と選択状態を Compose のセマンティクスで検証する。 */
-class TableEdgeAccessibilityTest : PlatformFreeSpec() {
+internal class TableEdgeAccessibilityTest : PlatformFreeSpec() {
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -40,7 +41,9 @@ class TableEdgeAccessibilityTest : PlatformFreeSpec() {
                     for ((english, japanese) in descriptions) {
                         compose.onNode(hasContentDescription(english) or hasContentDescription(japanese)).assertExists()
                     }
-                    compose.onNode(hasContentDescription("Select cells") or hasContentDescription("セルを選択")).performClick()
+                    compose.onNode(
+                        hasContentDescription("Select cells") or hasContentDescription("セルを選択")
+                    ).performClick()
                     val cell = hasContentDescription("Row 1, column 1") or hasContentDescription("1 行目、1 列目")
                     compose.onNode(cell).performClick()
                     compose.onNode(cell).assert(

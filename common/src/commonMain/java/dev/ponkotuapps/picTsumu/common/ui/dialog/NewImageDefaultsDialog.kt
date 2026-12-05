@@ -1,14 +1,26 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
-import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.apply_to_existing
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_defaults_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.defaults_only
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_mode
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
 import org.jetbrains.compose.resources.stringResource
 
 /** 新規画像の既定値編集から既存画像への反映確認まで、順番に待機する。 */
@@ -19,16 +31,29 @@ internal suspend fun ContentRegistry.editDefaults(
 ): Triple<ProjectTable.ImageSettings, Boolean, ProjectTable>? {
     val new = await<ProjectTable.ImageSettings?> { finish ->
         CellSettingsDialog(
-            ProjectTable.Cell(0, 0, "/defaults", settings = old), null, showImage = false,
+            cell = ProjectTable.Cell(0, 0, "/defaults", settings = old),
+            image = null,
+            showImage = false,
             enabled = enabled && LocalDialogEditingEnabled.current,
-            onDismiss = { finish(null) }, onConfirm = finish,
+            onDismiss = { finish(null) },
+            onConfirm = finish,
         )
     } ?: return null
     if (old == new) return null
     val snapshot = currentTable().detached()
-    val apply = if (snapshot.cells.isEmpty()) false else await<Boolean?> { finish ->
-        ConfirmDefaultsDialog(old, new, snapshot, enabled && LocalDialogEditingEnabled.current, finish)
-    } ?: return null
+    val apply = if (snapshot.cells.isEmpty()) {
+        false
+    } else {
+        await { finish ->
+            ConfirmDefaultsDialog(
+                old = old,
+                new = new,
+                snapshot = snapshot,
+                enabled = enabled && LocalDialogEditingEnabled.current,
+                finish = finish,
+            )
+        } ?: return null
+    }
     return Triple(new, apply, snapshot)
 }
 
@@ -58,8 +83,14 @@ private fun ConfirmDefaultsDialog(
             labels.forEach { Text("• " + stringResource(it)) }
         },
         footer = {
-            TextButton(enabled = enabled, onClick = { finish(true) }) { Text(stringResource(Res.string.apply_to_existing)) }
-            TextButton(enabled = enabled, onClick = { finish(false) }) { Text(stringResource(Res.string.defaults_only)) }
+            TextButton(
+                enabled = enabled,
+                onClick = { finish(true) },
+            ) { Text(stringResource(Res.string.apply_to_existing)) }
+            TextButton(
+                enabled = enabled,
+                onClick = { finish(false) },
+            ) { Text(stringResource(Res.string.defaults_only)) }
             TextButton(onClick = { finish(null) }) { Text(stringResource(Res.string.cancel)) }
         },
     )

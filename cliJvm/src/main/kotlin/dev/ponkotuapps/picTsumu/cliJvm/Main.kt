@@ -14,17 +14,19 @@ import com.github.ajalt.clikt.parsers.CommandLineParser
 import com.github.ajalt.clikt.parsers.flatten
 import dev.ponkotuapps.picTsumu.common.AppVersion
 import dev.ponkotuapps.picTsumu.common.archive.ArchiveIO
+import dev.ponkotuapps.picTsumu.common.archive.ArchiveManifest
 import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
-import dev.ponkotuapps.picTsumu.common.model.MAX_PREVIEW_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
-import dev.ponkotuapps.picTsumu.common.model.previewPlan
+import dev.ponkotuapps.picTsumu.common.model.MAX_PREVIEW_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.TableLayout
+import dev.ponkotuapps.picTsumu.common.model.previewPlan
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.PostHogTelemetry
 import dev.ponkotuapps.picTsumu.common.stats.installUncaughtHandler
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.util.localRenderer
+import dev.ponkotuapps.picTsumu.common.util.withCleanup
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -37,6 +39,9 @@ import org.koin.core.context.stopKoin
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.system.exitProcess
+
+private const val RENDER_STOP_TIMEOUT_SECONDS = 5L
+private const val NANOS_PER_MILLISECOND = 1_000_000
 
 private val log = LogTag("PicTsumuCli")
 
@@ -68,7 +73,10 @@ internal class RenderCommand : CliktCommand(name = "picTsumuCli") {
     // Desktopと同じ縮小プレビューを出力するための物理画面寸法。
     val previewWidth by option("--previewWidth", help = "Preview maximum width").int()
     val previewHeight by option("--previewHeight", help = "Preview maximum height").int()
-    val previewMaxPixels by option("--previewMaxPixels", help = "Preview pixel limit (default: $DEFAULT_PREVIEW_MAX_PIXELS)").long()
+    val previewMaxPixels by option(
+        "--previewMaxPixels",
+        help = "Preview pixel limit (default: $DEFAULT_PREVIEW_MAX_PIXELS)"
+    ).long()
     val profile by option("--profile", help = "Profile the render subprocess: callgrind or perf")
     val profileOut by option("--profileOut", help = "Profiler result file (must not already exist)")
     val timing by option("--timing", help = "Report renderer PID and elapsed time").flag()
@@ -98,9 +106,10 @@ fun main(args: Array<String>) {
         0
     } catch (ex: CliktError) {
         ex.statusCode
-    } catch (ex: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
+        // At the CLI entry point, report any operation failure and return a failure exit code.
         telemetry.e(ex)
-        ex.printStackTrace(System.err)
+        System.err.print(ex.stackTraceToString())
         1
     } finally {
         (telemetry as? PostHogTelemetry)?.let {
@@ -125,33 +134,12 @@ internal fun runCli(command: RenderCommand) {
         "Specify exactly one of -inDir and -inZip"
     }
     val output = Path.of(outFile).toAbsolutePath().normalize()
-    val format = when (
-        output.fileName.toString().substringAfterLast('.', "").lowercase()
-    ) {
-        "png" -> ProjectTable.OutputFormat.PNG
-        "jpg", "jpeg" -> ProjectTable.OutputFormat.JPEG
-        "webp" -> ProjectTable.OutputFormat.WEBP
-        else -> error("Cannot determine output format from $output")
-    }
-    require(quality == null || format != ProjectTable.OutputFormat.PNG) {
-        "--quality is only for JPEG or WebP"
-    }
-    require(compression == null || format == ProjectTable.OutputFormat.PNG) {
-        "--pngCompression is only for PNG"
-    }
+    val format = validateOutputFormat(output, quality, compression)
     val previewWidth = command.previewWidth
     val previewHeight = command.previewHeight
     val preview = previewWidth != null || previewHeight != null || command.previewMaxPixels != null
     val maxPixels = command.previewMaxPixels ?: DEFAULT_PREVIEW_MAX_PIXELS
-    if (preview) {
-        require(previewWidth != null && previewHeight != null &&
-            previewWidth > 0 && previewHeight > 0 && maxPixels in 1L..MAX_PREVIEW_PIXELS) {
-            "Preview requires positive --previewWidth and --previewHeight and a pixel limit in 1..$MAX_PREVIEW_PIXELS"
-        }
-        require(format == ProjectTable.OutputFormat.WEBP && quality == null && compression == null) {
-            "Preview requires WebP output; its quality is fixed at 90"
-        }
-    }
+    if (preview) validatePreviewOptions(previewWidth, previewHeight, maxPixels, format, quality, compression)
     val outputParent = requireNotNull(output.parent)
     require(Files.isDirectory(outputParent)) {
         "Output directory does not exist"
@@ -161,10 +149,15 @@ internal fun runCli(command: RenderCommand) {
         val realOutput = outputParent.toRealPath().resolve(output.fileName)
         require(!realOutput.startsWith(inputDir)) { "Output cannot be inside the input directory" }
     }
-    val profile = RendererProfile.fromOptions(command.profile, command.profileOut, output, inputDir, inZip?.let { Path.of(it) })
+    val profile = RendererProfile.fromOptions(
+        command.profile,
+        command.profileOut,
+        output,
+        inputDir,
+        inZip?.let { Path.of(it) }
+    )
     val scratch = Files.createTempDirectory(outputParent, ".pictsumu-cli-")
-    var failure: Throwable? = null
-    try {
+    withCleanup(block = {
         val data = inputDir ?: scratch.resolve("input").also {
             Files.createDirectory(it)
             ArchiveIO.extract(Path.of(requireNotNull(inZip)).toFile(), it.toFile())
@@ -173,33 +166,13 @@ internal fun runCli(command: RenderCommand) {
         val executable = renderer?.takeIf { it.isNotBlank() }
             ?: (System.getenv("PICTSUMU_ENGINE_CLI")?.takeIf { it.isNotBlank() })
             ?: (localRenderer(RenderCommand::class.java)?.toString())
-            ?: ("renderer/target/debug/" + when {
-                System.getProperty("os.name").startsWith("Windows") -> "pictsumu-renderer-cli.exe"
-                else -> "pictsumu-renderer-cli"
-            })
-        val missingSizes = mutableMapOf<String, ProjectTable.SourceSize>()
-        for (cell in manifest.cells.filter { it.sourceSize == null }.distinctBy { it.image }) {
-            val thumbnail = scratch.resolve("thumbnail-${cell.image}.webp")
-            val thumbnailRequest = scratch.resolve("thumbnail-${cell.image}.json")
-            val spec = buildJsonObject {
-                put("inFile", data.resolve("images").resolve(cell.image).toAbsolutePath().toString())
-                put("outFile", thumbnail.toString())
-                put("maxWidth", 1)
-                put("maxHeight", 1)
-            }
-            Files.writeString(thumbnailRequest, spec.toString())
-            var result: ProjectTable.SourceSize? = null
-            runRenderer(executable, "thumbnail", thumbnailRequest) { line ->
-                if (line.startsWith("RESULT ")) {
-                    val json = Json.parseToJsonElement(line.removePrefix("RESULT ")).jsonObject
-                    result = ProjectTable.SourceSize(
-                        json.getValue("sourceWidth").jsonPrimitive.long,
-                        json.getValue("sourceHeight").jsonPrimitive.long,
-                    )
+            ?: (
+                "renderer/target/debug/" + when {
+                    System.getProperty("os.name").startsWith("Windows") -> "pictsumu-renderer-cli.exe"
+                    else -> "pictsumu-renderer-cli"
                 }
-            }
-            missingSizes[cell.image] = requireNotNull(result) { "Thumbnail result is missing" }
-        }
+                )
+        val missingSizes = readMissingSourceSizes(manifest, data, scratch, executable)
         val outputSettings = ProjectTable.OutputSettings(
             format = format,
             jpegQuality = if (format == ProjectTable.OutputFormat.JPEG) quality ?: 92 else 92,
@@ -225,8 +198,13 @@ internal fun runCli(command: RenderCommand) {
         )
         val request = if (preview) {
             TableLayout.previewPlan(
-                table, output.toString(), scratch.toString(),
-                requireNotNull(previewWidth), requireNotNull(previewHeight), options, maxPixels,
+                table,
+                output.toString(),
+                scratch.toString(),
+                requireNotNull(previewWidth),
+                requireNotNull(previewHeight),
+                options,
+                maxPixels,
             )
         } else {
             TableLayout.plan(table, output.toString(), scratch.toString(), options)
@@ -234,17 +212,85 @@ internal fun runCli(command: RenderCommand) {
         val requestPath = scratch.resolve("request.json")
         Files.writeString(requestPath, request.toJson())
         runRenderer(executable, "render", requestPath, profile, command.timing || profile != null) {
-            if(command.verbose) log.i(it)
+            if (command.verbose) log.i(it)
         }
-    } catch (error: Throwable) {
-        failure = error
-        throw error
-    } finally {
+    }, cleanup = {
         if (!scratch.toFile().deleteRecursively()) {
-            val cleanup = java.io.IOException("Cannot remove CLI temporary directory: $scratch")
-            if (failure != null) failure.addSuppressed(cleanup) else throw cleanup
+            throw java.io.IOException("Cannot remove CLI temporary directory: $scratch")
         }
+    })
+}
+
+/** Resolve the output format and reject incompatible compression settings. */
+private fun validateOutputFormat(output: Path, quality: Int?, compression: Int?): ProjectTable.OutputFormat {
+    val format = when (
+        output.fileName.toString().substringAfterLast('.', "").lowercase()
+    ) {
+        "png" -> ProjectTable.OutputFormat.PNG
+        "jpg", "jpeg" -> ProjectTable.OutputFormat.JPEG
+        "webp" -> ProjectTable.OutputFormat.WEBP
+        else -> error("Cannot determine output format from $output")
     }
+    require(quality == null || format != ProjectTable.OutputFormat.PNG) {
+        "--quality is only for JPEG or WebP"
+    }
+    require(compression == null || format == ProjectTable.OutputFormat.PNG) {
+        "--pngCompression is only for PNG"
+    }
+    return format
+}
+
+/** Validate the CLI preview contract before allocating working storage. */
+private fun validatePreviewOptions(
+    previewWidth: Int?,
+    previewHeight: Int?,
+    maxPixels: Long,
+    format: ProjectTable.OutputFormat,
+    quality: Int?,
+    compression: Int?,
+) {
+    require(
+        previewWidth != null && previewHeight != null &&
+            previewWidth > 0 && previewHeight > 0 && maxPixels in 1L..MAX_PREVIEW_PIXELS
+    ) {
+        "Preview requires positive --previewWidth and --previewHeight and a pixel limit in 1..$MAX_PREVIEW_PIXELS"
+    }
+    require(format == ProjectTable.OutputFormat.WEBP && quality == null && compression == null) {
+        "Preview requires WebP output; its quality is fixed at 90"
+    }
+}
+
+/** Read source dimensions only for older manifests that do not contain them. */
+private fun readMissingSourceSizes(
+    manifest: ArchiveManifest,
+    data: Path,
+    scratch: Path,
+    executable: String,
+): Map<String, ProjectTable.SourceSize> {
+    val missingSizes = mutableMapOf<String, ProjectTable.SourceSize>()
+    for (cell in manifest.cells.filter { it.sourceSize == null }.distinctBy { it.image }) {
+        val thumbnail = scratch.resolve("thumbnail-${cell.image}.webp")
+        val thumbnailRequest = scratch.resolve("thumbnail-${cell.image}.json")
+        val spec = buildJsonObject {
+            put("inFile", data.resolve("images").resolve(cell.image).toAbsolutePath().toString())
+            put("outFile", thumbnail.toString())
+            put("maxWidth", 1)
+            put("maxHeight", 1)
+        }
+        Files.writeString(thumbnailRequest, spec.toString())
+        var result: ProjectTable.SourceSize? = null
+        runRenderer(executable, "thumbnail", thumbnailRequest) { line ->
+            if (line.startsWith("RESULT ")) {
+                val json = Json.parseToJsonElement(line.removePrefix("RESULT ")).jsonObject
+                result = ProjectTable.SourceSize(
+                    json.getValue("sourceWidth").jsonPrimitive.long,
+                    json.getValue("sourceHeight").jsonPrimitive.long,
+                )
+            }
+        }
+        missingSizes[cell.image] = requireNotNull(result) { "Thumbnail result is missing" }
+    }
+    return missingSizes
 }
 
 /** renderer の各行を転送し、異常時もプロセスとプロファイラーの子を回収する。 */
@@ -261,23 +307,28 @@ private fun runRenderer(
     val process = ProcessBuilder(profile?.wrap(args) ?: args).redirectErrorStream(true).start()
     if (timing) System.err.println("RENDERER_PID ${process.pid()}")
     try {
-        process.inputStream.bufferedReader().useLines { lines -> lines.forEach { line -> println(line); onLine(line) } }
+        process.inputStream.bufferedReader().useLines { lines ->
+            lines.forEach { line ->
+                println(line)
+                onLine(line)
+            }
+        }
         check(process.waitFor() == 0) { "Renderer failed with exit code ${process.exitValue()}" }
     } finally {
         if (process.isAlive) {
             val descendants = process.descendants().use { it.toList() }
             descendants.forEach { it.destroy() }
             process.destroy()
-            if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+            if (!process.waitFor(RENDER_STOP_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)) {
                 descendants.filter { it.isAlive }.forEach { it.destroyForcibly() }
                 process.destroyForcibly()
                 process.waitFor()
             }
             descendants.filter { it.isAlive }.forEach {
                 it.destroyForcibly()
-                it.onExit().get(5, java.util.concurrent.TimeUnit.SECONDS)
+                it.onExit().get(RENDER_STOP_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
             }
         }
-        if (timing) System.err.println("RENDERER_TIME_MS ${(System.nanoTime() - started) / 1_000_000}")
+        if (timing) System.err.println("RENDERER_TIME_MS ${(System.nanoTime() - started) / NANOS_PER_MILLISECOND}")
     }
 }

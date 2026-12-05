@@ -1,14 +1,15 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
 import androidx.compose.ui.window.WindowPlacement
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
-import dev.ponkotuapps.picTsumu.common.util.DispatcherProviderImpl
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
 
-class DesktopWindowPreferencesTest : FreeSpec({
+internal class DesktopWindowPreferencesTest : FreeSpec({
     val primary = DesktopWindowBounds(0, 30, 1920, 1010)
     val left = DesktopWindowBounds(-1280, 0, 1280, 720)
     val screens = listOf(primary, left)
@@ -47,7 +48,7 @@ class DesktopWindowPreferencesTest : FreeSpec({
     "移動とリサイズを設定に保存し、最小化・最大化で通常矩形を失わない" {
         val directory = Files.createTempDirectory("pictsumu-window-pref-")
         try {
-            val dispatchers = DispatcherProviderImpl()
+            val dispatchers = SwingDispatcherProvider()
             val file = directory.resolve("prefs.json")
             val preferences = DesktopWindowPreferences(JvmPrefStore(file, dispatchers), screens)
             val moved = DesktopWindowBounds(-1100, 35, 900, 600)
@@ -61,7 +62,8 @@ class DesktopWindowPreferencesTest : FreeSpec({
             val resized = DesktopWindowBounds(120, 60, 1024, 720)
             restored.record(resized, WindowPlacement.Floating, false)
             withContext(dispatchers.io) { restored.flush() }
-            DesktopWindowPreferences(JvmPrefStore(file, dispatchers), screens).geometry shouldBe DesktopWindowGeometry(resized)
+            DesktopWindowPreferences(JvmPrefStore(file, dispatchers), screens).geometry shouldBe
+                DesktopWindowGeometry(resized)
         } finally {
             directory.toFile().deleteRecursively()
         }

@@ -1,5 +1,8 @@
 package dev.ponkotuapps.picTsumu.appJvm
 
+import dev.ponkotuapps.picTsumu.common.util.addCleanupFailure
+import dev.ponkotuapps.picTsumu.common.util.checkIo
+import dev.ponkotuapps.picTsumu.common.util.checkIoNotNull
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -24,21 +27,28 @@ internal class DesktopPreviewWork private constructor(
             var channel: FileChannel? = null
             var lock: FileLock? = null
             try {
-                channel = FileChannel.open(directory.resolve("owner.lock"), StandardOpenOption.CREATE_NEW,
-                    StandardOpenOption.READ, StandardOpenOption.WRITE)
+                channel = FileChannel.open(
+                    directory.resolve("owner.lock"), StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.READ, StandardOpenOption.WRITE
+                )
                 // Windows also blocks writes by the holder of a shared lock.
                 // The renderer's whole-file lock still overlaps this range.
                 val lockStart = MAGIC.size.toLong()
-                lock = channel.tryLock(lockStart, Long.MAX_VALUE - lockStart, true)
-                    ?: throw IOException("Preview work is locked")
-                if (!lock.isShared) throw IOException("Shared preview locks are unavailable")
+                lock = checkIoNotNull(channel.tryLock(lockStart, Long.MAX_VALUE - lockStart, true)) {
+                    "Preview work is locked"
+                }
+                checkIo(lock.isShared) { "Shared preview locks are unavailable" }
                 val bytes = ByteBuffer.wrap(MAGIC)
                 while (bytes.hasRemaining()) channel.write(bytes)
                 channel.force(true)
                 return DesktopPreviewWork(directory, channel, lock)
-            } catch (failure: Exception) {
-                try { lock?.release() } finally { channel?.close() }
-                directory.toFile().deleteRecursively()
+            } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                // Release partially acquired preview resources after any creation failure.
+                failure.addCleanupFailure { lock?.release() }
+                failure.addCleanupFailure { channel?.close() }
+                failure.addCleanupFailure {
+                    checkIo(directory.toFile().deleteRecursively()) { "Cannot remove preview work: $directory" }
+                }
                 throw failure
             }
         }

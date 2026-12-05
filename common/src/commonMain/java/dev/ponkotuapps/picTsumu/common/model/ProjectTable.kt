@@ -2,6 +2,8 @@ package dev.ponkotuapps.picTsumu.common.model
 
 import kotlinx.serialization.Serializable
 
+private const val MAX_QUARTER_TURNS = 3
+
 /**
  * 保存対象の表と出力設定。描画コマンドはレイアウト確定後に別途生成する。
  *
@@ -26,17 +28,31 @@ data class ProjectTable(
 ) {
 
     companion object {
+        /** Maximum table extent and number of imported images. */
+        const val MAX_GRID_EDGE = 1024
+        const val MAX_IMAGE_COUNT = 1000
+        const val MAX_PATH_BYTES = 4096
+        const val MAX_NAME_TEMPLATE_LENGTH = 1024
+        const val MAX_ARGB = 0xffffffffL
+
         /** １画像につき保持できる警告の最大数。 */
         const val MAX_WARNINGS_PER_IMAGE = 16
+
         /** １警告の文字数の上限。 */
         const val MAX_WARNING_LENGTH = 1024
 
         /** Absolute Unix, Windows drive or UNC path; the platform checks containment before deletion. */
         fun validImageFile(path: String): Boolean =
-            path.isNotEmpty() && path.encodeToByteArray().size <= 4096 && '\u0000' !in path &&
-                (path.startsWith('/') || path.startsWith("\\\\") ||
-                    (path.length >= 3 && (path[0] in 'a'..'z' || path[0] in 'A'..'Z') && path[1] == ':' && path[2] in "/\\"))
+            path.isNotEmpty() && path.encodeToByteArray().size <= MAX_PATH_BYTES && '\u0000' !in path &&
+                (
+                    path.startsWith('/') || path.startsWith("\\\\") ||
+                        (
+                            path.length > 2 && (path[0] in 'a'..'z' || path[0] in 'A'..'Z') && path[1] == ':' &&
+                                path[2] in "/\\"
+                            )
+                    )
     }
+
     /**
      * 表上の画像セル。
      * @property x 列位置。
@@ -48,8 +64,11 @@ data class ProjectTable(
      */
     @Serializable
     data class Cell(
-        val x: Int, val y: Int, val imageFile: String,
-        val settings: ImageSettings = ImageSettings(), val sourceSize: SourceSize? = null,
+        val x: Int,
+        val y: Int,
+        val imageFile: String,
+        val settings: ImageSettings = ImageSettings(),
+        val sourceSize: SourceSize? = null,
         val warnings: List<String> = emptyList(),
     )
 
@@ -59,12 +78,14 @@ data class ProjectTable(
      */
     @Serializable
     data class SourceSize(val width: Long, val height: Long)
+
     /** 表上のセル位置。
      * @property x 列位置。
      * @property y 行位置。
      */
     @Serializable
     data class Point(val x: Int, val y: Int)
+
     /** 結合セルの範囲。右端と下端は範囲に含む。
      * @property left 左端の列。
      * @property top 上端の行。
@@ -74,6 +95,7 @@ data class ProjectTable(
      */
     @Serializable
     data class Merge(val left: Int, val top: Int, val right: Int, val bottom: Int, val restore: Point?)
+
     /** 画像領域の切出し座標。
      * @property x0 左端。
      * @property y0 上端。
@@ -82,6 +104,7 @@ data class ProjectTable(
      */
     @Serializable
     data class Crop(val x0: Long, val y0: Long, val x1: Long, val y1: Long)
+
     /** 各辺の余白。
      * @property left 左側の余白。
      * @property top 上側の余白。
@@ -90,18 +113,22 @@ data class ProjectTable(
      */
     @Serializable
     data class Padding(val left: Long = 0, val top: Long = 0, val right: Long = 0, val bottom: Long = 0)
+
     /** 画像寸法または面積の制限方法。 */
     enum class LimitMode { NONE, LONG_WITHIN, LONG_FIXED, SHORT_WITHIN, SHORT_FIXED, AREA_WITHIN, AREA_FIXED }
+
     /** 論理寸法に適用するサイズ制限。
      * @property mode 制限方法。
      * @property value 制限値。制限なしの場合は null。
      */
     @Serializable
     data class SizeLimit(val mode: LimitMode = LimitMode.NONE, val value: Long? = null)
+
     /** 保存する画像の符号化形式。 */
     enum class OutputFormat(val defaultEncodingValue: Int, val encodingRange: IntRange) {
         PNG(6, 0..9), JPEG(92, 1..100), WEBP(85, 0..100),
     }
+
     /** 出力画像全体の背景、余白、形式、保存先に関する設定。
      * @property outer 外枠の幅。
      * @property horizontalGap セル間の水平間隔。
@@ -120,10 +147,16 @@ data class ProjectTable(
      */
     @Serializable
     data class OutputSettings(
-        val outer: Padding = Padding(), val horizontalGap: Long = 0, val verticalGap: Long = 0,
-        val backgroundArgb: Long = 0, val sizeLimit: SizeLimit = SizeLimit(),
-        val format: OutputFormat = OutputFormat.PNG, val jpegQuality: Int = OutputFormat.JPEG.defaultEncodingValue, val nameTemplate: String = "PicTsumu-\${datetime}-\${serial}.\${ext}",
-        val webpQuality: Int = OutputFormat.WEBP.defaultEncodingValue, val pngCompressionLevel: Int? = OutputFormat.PNG.defaultEncodingValue,
+        val outer: Padding = Padding(),
+        val horizontalGap: Long = 0,
+        val verticalGap: Long = 0,
+        val backgroundArgb: Long = 0,
+        val sizeLimit: SizeLimit = SizeLimit(),
+        val format: OutputFormat = OutputFormat.PNG,
+        val jpegQuality: Int = OutputFormat.JPEG.defaultEncodingValue,
+        val nameTemplate: String = "PicTsumu-\${datetime}-\${serial}.\${ext}",
+        val webpQuality: Int = OutputFormat.WEBP.defaultEncodingValue,
+        val pngCompressionLevel: Int? = OutputFormat.PNG.defaultEncodingValue,
         val outerFrameArgb: Long = 0,
         val innerFrame: Padding = Padding(),
         val innerFrameArgb: Long = 0,
@@ -131,11 +164,18 @@ data class ProjectTable(
     ) {
         /** 設定値と保存先フォルダーの形式を検証する。 */
         fun validate() {
-            require(horizontalGap >= 0 && verticalGap >= 0 && jpegQuality in 1..100 && webpQuality in 0..100 && (pngCompressionLevel == null || pngCompressionLevel in 0..9))
-            require(nameTemplate.isNotEmpty() && nameTemplate.length <= 1024 && !nameTemplate.contains('\u0000'))
+            require(
+                horizontalGap >= 0 && verticalGap >= 0 &&
+                    jpegQuality in OutputFormat.JPEG.encodingRange && webpQuality in OutputFormat.WEBP.encodingRange &&
+                    (pngCompressionLevel == null || pngCompressionLevel in OutputFormat.PNG.encodingRange)
+            )
+            require(
+                nameTemplate.isNotEmpty() && nameTemplate.length <= MAX_NAME_TEMPLATE_LENGTH &&
+                    !nameTemplate.contains('\u0000')
+            )
             ImageSettings(padding = outer, backgroundArgb = backgroundArgb, sizeLimit = sizeLimit).validate()
             ImageSettings(padding = innerFrame, backgroundArgb = innerFrameArgb).validate()
-            require(outerFrameArgb in 0..0xffffffffL)
+            require(outerFrameArgb in 0..MAX_ARGB)
             require(validAndroidOutputFolder(androidRelativeFolder)) { "invalid Android output folder" }
         }
     }
@@ -161,17 +201,22 @@ data class ProjectTable(
     ) {
         /** 回転数、色、余白、範囲、サイズ制限を検証する。 */
         fun validate() {
-            require(quarterTurns in 0..3 && backgroundArgb in 0..0xffffffffL)
+            require(quarterTurns in 0..MAX_QUARTER_TURNS && backgroundArgb in 0..MAX_ARGB)
             require(listOf(padding.left, padding.top, padding.right, padding.bottom).all { it >= 0 })
             crop?.let { require(it.x0 >= 0 && it.y0 >= 0 && it.x1 > it.x0 && it.y1 > it.y0) }
-            if (sizeLimit.mode == LimitMode.NONE) require(sizeLimit.value == null)
-            else require(sizeLimit.value != null && sizeLimit.value > 0)
+            if (sizeLimit.mode == LimitMode.NONE) {
+                require(sizeLimit.value == null)
+            } else {
+                require(sizeLimit.value != null && sizeLimit.value > 0)
+            }
         }
     }
 
     /** Check persisted structure; layout and render resource checks are separate. */
     fun validate() {
-        require(revision >= 0 && columns in 1..1024 && rows in 1..1024 && cells.size <= 1000)
+        require(
+            revision >= 0 && columns in 1..MAX_GRID_EDGE && rows in 1..MAX_GRID_EDGE && cells.size <= MAX_IMAGE_COUNT
+        )
         output.validate()
         pendingCellDefaults?.validate()
         require(merges.size <= columns * rows / 2)
@@ -181,18 +226,24 @@ data class ProjectTable(
             require(inBounds(cell.x, cell.y) && validImageFile(cell.imageFile))
             cell.settings.validate()
             cell.sourceSize?.let { require(it.width > 0 && it.height > 0) }
-            require(cell.warnings.size <= MAX_WARNINGS_PER_IMAGE && cell.warnings.all { it.isNotEmpty() && it.length <= MAX_WARNING_LENGTH }) {
+            require(
+                cell.warnings.size <= MAX_WARNINGS_PER_IMAGE && cell.warnings.all {
+                    it.isNotEmpty() && it.length <=
+                        MAX_WARNING_LENGTH
+                }
+            ) {
                 "invalid image warnings"
             }
             require(images.put(cell.x to cell.y, cell) == null)
         }
         if (cells.isEmpty()) {
-            require(columns == 1 && rows == 1 && merges.isEmpty()); return
+            require(columns == 1 && rows == 1 && merges.isEmpty())
+            return
         }
         val occupied = BooleanArray(columns * rows)
-        var minX = cells.minOf { it.x };
+        var minX = cells.minOf { it.x }
         var minY = cells.minOf { it.y }
-        var maxX = cells.maxOf { it.x };
+        var maxX = cells.maxOf { it.x }
         var maxY = cells.maxOf { it.y }
         for (merge in merges) {
             require(inBounds(merge.left, merge.top) && inBounds(merge.right, merge.bottom))
@@ -208,14 +259,17 @@ data class ProjectTable(
                 require(!occupied[index] && ((x to y) == representative || (x to y) !in images))
                 occupied[index] = true
             }
-            minX = minOf(minX, merge.left); minY = minOf(minY, merge.top)
-            maxX = maxOf(maxX, merge.right); maxY = maxOf(maxY, merge.bottom)
+            minX = minOf(minX, merge.left)
+            minY = minOf(minY, merge.top)
+            maxX = maxOf(maxX, merge.right)
+            maxY = maxOf(maxY, merge.bottom)
         }
         require(minX == 0 && minY == 0 && maxX == columns - 1 && maxY == rows - 1)
     }
 
     /** 表が参照する管理画像のパスをセル順に返す。 */
     fun references(): List<String> = cells.map { it.imageFile }
+
     /** 警告と結合セルを含むコレクションを複製した表を返す。 */
     fun detached(): ProjectTable =
         copy(cells = cells.map { it.copy(warnings = it.warnings.toList()) }, merges = merges.toList())

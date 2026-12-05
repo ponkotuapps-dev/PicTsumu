@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,11 +11,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.ui.Screen
-import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 import org.junit.Rule
 import java.io.File
+import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 
-class OssInfoUiTest : PlatformFreeSpec() {
+internal class OssInfoUiTest : PlatformFreeSpec() {
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -27,10 +29,17 @@ class OssInfoUiTest : PlatformFreeSpec() {
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                     compose.waitUntil(20_000) {
                         var ready = false
-                        scenario.onActivity { it.loadedUiState?.let { state -> state.select(Screen.Settings); ready = true } }
+                        scenario.onActivity {
+                            it.loadedUiState?.let { state ->
+                                state.select(Screen.Settings)
+                                ready = true
+                            }
+                        }
                         ready
                     }
-                    val button = compose.onNode((hasText("OSS 情報") or hasText("Open-source licenses")) and hasClickAction())
+                    val button = compose.onNode(
+                        (hasText("OSS 情報") or hasText("Open-source licenses")) and hasClickAction()
+                    )
                     button.performScrollTo().performClick()
                     compose.waitUntil(10_000) {
                         compose.onAllNodes(hasText("androidx.activity:activity")).fetchSemanticsNodes().isNotEmpty()

@@ -8,15 +8,15 @@ fun localRenderer(anchor: Class<*>): Path? {
     val os = when {
         System.getProperty("os.name").startsWith("Linux", ignoreCase = true) -> "linux"
         System.getProperty("os.name").startsWith("Windows", ignoreCase = true) -> "windows"
-        else -> return null
+        else -> null
     }
     val arch = when (System.getProperty("os.arch").lowercase()) {
         "amd64", "x86_64" -> "x64"
         "aarch64", "arm64" -> "arm64"
-        else -> return null
+        else -> null
     }
-    val jar = runCatching { Path.of(anchor.protectionDomain.codeSource.location.toURI()) }.getOrNull() ?: return null
-    if (!Files.isRegularFile(jar)) return null
+    if (os == null || arch == null) return null
+    val jar = runCatching { Path.of(anchor.protectionDomain.codeSource.location.toURI()) }.getOrNull()
     val executable = "pictsumu-renderer-$os-$arch" + if (os == "windows") ".exe" else ""
-    return jar.parent.resolve(executable).takeIf { Files.isRegularFile(it) }
+    return jar?.takeIf { Files.isRegularFile(it) }?.parent?.resolve(executable)?.takeIf { Files.isRegularFile(it) }
 }

@@ -14,6 +14,8 @@
 - [Ubuntu でのビルド](docs/BuildOnUbuntu.md)
 - [Windows でのビルド](docs/BuildOnWindows.md)
 
+共通 Kotlin/JVM・Desktop・CLI のコンパイルと JVM テストには JDK 21 の Gradle toolchain を使用する。IDE や Gradle の起動 JDK が異なっても、クラスファイルの対象を Java 21 に統一する。
+
 ## 配布パッケージ
 
 ### Desktop の配布ディレクトリ
@@ -40,6 +42,12 @@ Windows 実機での結果と、大きな画像を全画素照合する Windows 
 `./picTsumu --version` と `./picTsumuCli --version` はバージョンを表示して終了する。JVM のバージョンは `common` の `AppVersion.versionName` で定義し、Android の `versionName` と揃える。
 
 Desktopの終了停止を調査する場合は、端末から `./picTsumu 2>&1 | tee /tmp/pictsumu-exit.log` で起動する。LogTagは標準エラーにPID・日時・初期化段階（UI倍率、データ領域、DI、設定、Telemetry、Compose、プロジェクト読込み）と終了段階（レンダラー、設定書込み、IO、入力ロック、Composeの破棄、共有キュー・Telemetryのクローズ、JVM shutdown hook）を記録する。ウィンドウが閉じた後もプロセスが残る場合は、ログのPIDを指定して `jcmd <PID> Thread.print -l > /tmp/pictsumu-threads.txt` を実行しスレッドダンプを取得する。
+
+Desktop のコルーチン所有権・renderer の中止と回収の回帰試験は `./gradlew :appJvm:test --tests '*DesktopCancellationTest' --tests '*DesktopControllerTest'` で実行できる。Android の画像プロバイダー中止通知は両デバッグ APK の導入後、`adb shell am instrument -w -e class dev.ponkotuapps.picTsumu.appAndroid.AndroidImportControlTest dev.ponkotuapps.picTsumu.appAndroid.test/androidx.test.runner.AndroidJUnitRunner` で確認する。
+Controller が所有する操作キュー・派生 StateFlow・コールバックの寿命は `./gradlew :appJvm:test --tests "*DesktopPresentationStateTest"` で確認する。
+Android の派生 StateFlow と通知優先順位は `./gradlew :appAndroid:testDebugUnitTest --tests "*AndroidPresentationStateTest"` で仮想時間を使って検証する。 画像選択・保存権限要求の処理オブジェクトと、起動失敗時の予約回収は `./gradlew :appAndroid:testDebugUnitTest --tests "*AndroidImageImportControllerTest" --tests "*AndroidSaveJobStateTest"` で確認できる。
+
+Renderer のテストでは TestCoroutineScheduler 由来の RendererTestDispatcherProvider をコンストラクターへ明示注入する。実際の子プロセス・パイプ読み取り・OS の終了待機は実 IO のままとし、仮想時間でプロセスのタイムアウトを省略しない。
 
 JVM終了時にjcmdが応答しない場合は、Linuxで対象PIDのネイティブスタックを `sudo gdb -nx -batch -ex 'set pagination off' -ex 'attach <PID>' -ex 'thread apply all bt 30' -ex detach > /tmp/pictsumu-native.txt 2>&1` で取得し、デタッチを確認する。2026-12-05の実停止ではGLXの終了処理がX11待機、AWTがJVM最終Safepoint待機となっていた。UI描画の回避試験は `SKIKO_RENDER_API=SOFTWARE ./picTsumu` で実行可能。Rustによる画像出力処理とは独立しており、Softwareを既定にする変更はまだ行っていない。
 
@@ -78,6 +86,8 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 表の矩形選択とPan/Rect切替は `./gradlew :common:desktopTest --tests "*TableRectangleSelectionUiTest" --tests "*PicTsumuUiStateTest" --tests "*TableCenteringUiTest" --tests "*MergedTableCellUiTest" --tests "*TableMoveDestinationUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
 
 結合セルの単一操作領域、全座標選択、代表座標の移動先指定は `./gradlew :common:desktopTest --tests "*MergedTableCellUiTest" --tests "*PicTsumuUiStateTest"` で検証する。
+
+Desktop の表の Ctrl＋ホイールズーム（ポインター位置を維持し、通常のホイールはスクロール）は `./gradlew :common:desktopTest --tests "*TableWheelZoomUiTest"` で検証する。
 
 表の中央揃えとスクロール余白は `./gradlew :common:desktopTest --tests "*TableCenteringUiTest" --tests "*TableVisibleColumnsTest"` で検証する。
 
@@ -142,6 +152,8 @@ Android の前面状態と送信待機は `./gradlew :appAndroid:testDebugUnitTe
 
 JVM・Android ホストの単体テストでは MockK を利用できる。
 
+共通 Desktop の決定的なコルーチン試験では Kotest の `coroutineTestScope = true` を指定し、テスト本体の `testDispatcherProvider` から同一の `TestCoroutineScheduler` を共有する DispatcherProvider を取得する。時間操作は Kotest の `testScheduler` を使い、テスト用 Scope もこのディスパッチャーを使用する。実際の競合・EDT・実時間測定が目的の試験では `coroutineTestScope = false` と実ディスパッチャーの `testDispatchers` を使う。PostHogCaptureApiTest のように実DB・HTTPを伴っても、待機時間やコルーチンの実行順を検証する場合は仮想時計を使い、ファイル操作・HTTPサーバーの準備と外部I/Oのタイムアウトは実IO上に置く。例と仮想時計共有試験は `./gradlew :common:desktopTest --tests '*UiQueueTest*' --tests '*CoroutineTestDispatcherProviderTest*'` で実行できる。
+
 Gradle ApplicationプラグインのCLI配布物は `./gradlew :cliJvm:build :cliJvm:installDist` で生成する。Linuxの配布物検証は `python3 tests/integration/cli_distribution.py`（Python 3.12以上）で、Gradleの実runtime JARの元ファイル名・SHA-256とTar・Zip・installDist内の全JAR、Linux／Windows両ランチャーのクラスパス、実rendererによる同一PNG出力を照合し、同名衝突も検出する。
 
 CLI の DI と送信設定は `./gradlew :cliJvm:test --tests '*CliModuleTest'` で検証する。
@@ -191,7 +203,7 @@ Windows の親 JVM 強制終了試験は Windows 用 CLI をビルド後に `.\g
 
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory webSite` を実行し、ブラウザーで `http://127.0.0.1:8000/` を開く。狭い画面と PC 幅でアイコン・製品名・著作権リンクを確認し、ブラウザーの優先言語を変えて「準備中」と「Under construction」を確認する。`/?la=en&example=1#sample` を開き、ヘッダーの「日本語」を押すと `la` が `ja` になり、`example=1#sample` が保持される。仕様と公開構成は [Web サイト](docs/WebSite.md) を参照。
 
-Android の APK と計測試験 APK は `./gradlew :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest` で生成する。最低対応 API 29 の端末またはエミュレーターで `./gradlew :appAndroid:connectedDebugAndroidTest` を実行し、JNI と MediaStore 保存・アーカイブを確認する。
+Android の APK と計測試験 APK は `./gradlew :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest` で生成する。 JNI の描画・色空間・中止／失敗試験だけを実行する場合は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.NativeRenderTest,dev.ponkotuapps.picTsumu.appAndroid.NativeRenderColorTest,dev.ponkotuapps.picTsumu.appAndroid.NativeRenderCancellationTest` を使用する。外部 HDR 試験は NativeRenderColorTest の opt-in 引数を指定する。最低対応 API 29 の端末またはエミュレーターで `./gradlew :appAndroid:connectedDebugAndroidTest` を実行し、JNI と MediaStore 保存・アーカイブを確認する。
 
 Android 実機の JNI 資源測定では、`./gradlew -PpictsumuOptimizedDebugRenderer=true :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest` で release プロファイルの Rust をリンクしたデバッグ APK を生成し、両 APK を対象端末へ導入してから `python3 tests/stress/android_native_stress.py --serial <端末ID> --report test-reports/android-stress --tile 1024 --columns 4 --rows 10 --memory-mb 512` を実行する。メモリ制限は Android 17 以降用。試験用アプリが停止済みであることを前提とし、専用キャッシュ領域を使用して、ホストで PNG を行単位デコードして全画素照合する。
 Android 17 実機のメモリ制限は、実機では `adb shell am memory-limiter manual <PID> 512MB` のように単位付きで指定する。整数だけの `512` が `0MB` と解釈されたため、実際の制限イベントを記録する。単位付き指定の値を cgroup から直接取得できない端末では、OS のログと終了理由で確認し、PSS を cgroup の総消費量と同一視しない。
@@ -225,3 +237,29 @@ cargo test --manifest-path renderer/Cargo.toml --workspace
 cargo clippy --manifest-path renderer/Cargo.toml --workspace --all-targets -- -D warnings
 cargo fmt --manifest-path renderer/Cargo.toml --all -- --check
 ```
+
+### Kotlin 静的解析（Detekt 1.x）
+
+```sh
+./gradlew detekt
+```
+
+Detekt 1.23.8 の標準ルールに加え、公式の formatting、rules-libraries、rules-ruleauthors を登録し、原則として全ルールを有効にしている。アプリのコード検査に不要な `LibraryEntitiesShouldNotBePublic`、`LibraryCodeMustSpecifyReturnType`、`ForbiddenPublicDataClass` は無効にする。全モジュールのソースセット（試験を含む）、build-logic、tools および手書きの Gradle スクリプトを対象にする。依存取得済みなら `./gradlew detekt --offline` でも実行できる。
+
+全体検査では各 JVM/Android コンパイル単位のクラスパスと JVM target を利用して型解決する。common は Android と Desktop の両ターゲットの main/test、appAndroid は debug/release と debug の JVM/実機試験、appJvm/cliJvm は main/test を解析する。build-logic と tools の Kotlin ファイルも型解決付きで解析する。型解決に必要なコンパイルを先に実行するため、Android SDK を含む通常の開発環境が必要となる。生成コードは検査対象から除外し、コンパイル済みクラスで参照を解決する。
+
+Gradle スクリプト（`.kts`）のみ、Detekt 1.23.8 の型解決で内部例外が発生するため構文検査を行う。現行 Kotlin/Gradle は Detekt 1.x の公式検証済みバージョンより新しく、検査結果の型情報の正しさを完全に保証するものではない。
+
+- 全体 XML: `build/reports/detekt/detekt-all.xml`（ファイル・行・列・ルールが同じ指摘を重複排除）
+- 全体 SARIF: `build/reports/detekt/detekt-all.sarif`（ターゲットごとの重複も保持）
+- 個別 HTML・Markdown・XML・SARIF・TXT: 各モジュールの `build/reports/detekt/detektCompile*.*`、ルートでは `detektBuildLogic.*`、`detektTools.*` およびスクリプト用 `detekt.*`。
+
+ルートの `detekt` は全検査・レポート統合後に指摘があれば失敗する。個別検査タスクは全体集計のため指摘だけでは失敗しない。自動修正・baseline による既存指摘の除外は行わない。
+
+テストクラスは原則として Kotlin の `internal` にする。JVM 上では public クラスとなるため、Kotest および AndroidJUnitRunner で発見・実行できる。Android の試験発見だけを確認する場合は、両デバッグ APK をインストール後に `adb shell am instrument -w -r -e log true dev.ponkotuapps.picTsumu.appAndroid.test/androidx.test.runner.AndroidJUnitRunner` を実行する。
+
+Detekt の個別設定は `.config/detekt.yaml` に置く。MagicNumber は全ソースセットで無効にする。return/throw の計数では早期のガード節を除外する。Compose の宣言的 UI や明示的なコールバック引数の数を一律に制限しないため、LongParameterList は無効にする。Compose の関数名規約に合わせ、FunctionNaming の ignoreAnnotated に Composable を指定する。通常の関数の命名検査は維持する。
+
+exceptions は、既知の失敗には具体的な例外型を用いる。処理境界・外部コールバック・回収処理で広い捕捉が必要な場合だけ、該当 catch の引数に `@Suppress("TooGenericExceptionCaught")` と理由を記す。キャンセルは既存の処理結果またはコルーチンの取消として扱い、後始末の失敗によって元の例外が失われないよう `withCleanup` / `addCleanupFailure` を使用する。
+
+complexity は Compose の宣言的UI、プラットフォームのコールバック、リポジトリのまとまったAPIを考慮し、循環的複雑度30・条件数8・関数120行・引数12（コンストラクター16）・ネスト6段・クラス1200行を閾値とする。関数数の閾値もファイル25、クラス40、インタフェース20、object30、enum25に変更する。ルールは無効化せず、極端に大きい処理の指摘を維持する。

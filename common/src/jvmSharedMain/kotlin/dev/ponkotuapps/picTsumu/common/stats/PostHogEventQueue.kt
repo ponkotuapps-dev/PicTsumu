@@ -7,10 +7,10 @@ import dev.ponkotuapps.picTsumu.common.util.dispatcherProvider
 import dev.ponkotuapps.picTsumu.common.util.encodeJson
 import dev.ponkotuapps.picTsumu.common.util.jsonObject
 import dev.ponkotuapps.picTsumu.common.util.string
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -28,10 +28,16 @@ import kotlinx.serialization.json.buildJsonObject
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
-import java.util.*
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.UUID
 import java.util.concurrent.CancellationException
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
+private const val MAX_EVENT_BYTES = 1024 * 1024
+private const val EVENT_RETENTION_MS = 7L * 24 * 60 * 60 * 1000
+private const val MAX_QUEUED_EVENTS = 2000
 
 /**
  * log(...) や ex(...) でイベントを受取り、内部キュー(Channel)に蓄える。
@@ -67,10 +73,11 @@ class PostHogEventQueue(
     private val pendingLock = Any()
     private val pendingWrites = mutableSetOf<CompletableDeferred<Unit>>()
 
-    /**
-     * キューの送信端を閉じる
-     */
-    override fun close() {
+    /** 同期的な AutoCloseable 境界からは保存済みになるまで待つ。 */
+    override fun close() = runBlocking { closeSuspending() }
+
+    /** 受付済みイベントの永続化を待ち、送信通知を閉じる。スレッドを占有しない。 */
+    suspend fun closeSuspending() {
         val acceptedJobs = synchronized(pendingLock) {
             sendClosed.compareAndSet(
                 expectedValue = false,
@@ -78,16 +85,16 @@ class PostHogEventQueue(
             )
             pendingWrites.toList()
         }
-        runBlocking(dispatcherProvider.io) {
-            try {
-                acceptedJobs.joinAll()
-                mutex.withLock {
-                    notifyChannel.close()
-                }
-            } catch (ex: Throwable) {
-                if (ex is CancellationException) throw ex
-                log.e(ex, "notifyChannel.close() failed.")
+        try {
+            acceptedJobs.joinAll()
+            mutex.withLock {
+                notifyChannel.close()
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+            // Telemetry workers must isolate DAO/channel or callback failures after cancellation is handled.
+            log.e(ex, "notifyChannel.close() failed.")
         }
     }
 
@@ -114,7 +121,7 @@ class PostHogEventQueue(
                 },
             )
             val json = item.encodeJson().encodeToByteArray()
-            if (json.size > 1024 * 1024) {
+            if (json.size > MAX_EVENT_BYTES) {
                 log.w("Telemetry event exceeds size limit")
                 return
             }
@@ -127,20 +134,24 @@ class PostHogEventQueue(
                             uuid = item.uuid,
                             json = json,
                         ),
-                        now - 7L * 24 * 60 * 60 * 1000,
-                        2000,
+                        now - EVENT_RETENTION_MS,
+                        MAX_QUEUED_EVENTS,
                     )
                 }
                 persisted.complete(Unit)
                 try {
                     notifyChannel.send(Unit)
-                } catch (ex: Throwable) {
-                    if (ex is CancellationException) throw ex
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+                    // Telemetry workers must isolate DAO/channel or callback failures after cancellation is handled.
                     log.e(ex)
                 }
             }
-        } catch (ex: Throwable) {
-            if (ex is CancellationException) throw ex
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+            // Telemetry workers must isolate DAO/channel or callback failures after cancellation is handled.
             log.e(ex)
         } finally {
             persisted.complete(Unit)
@@ -209,7 +220,7 @@ class PostHogEventQueue(
     /**
      *  Array<StackTraceElement> を "frames" 用のJsonArray にする
      */
-    fun Array<StackTraceElement>.toFrames(): JsonArray = buildJsonArray {
+    fun Array<out StackTraceElement>.toFrames(): JsonArray = buildJsonArray {
         for (element in this@toFrames.reversed()) {
             addTraceElement(element)
         }
@@ -224,12 +235,12 @@ class PostHogEventQueue(
     ) = add(
         buildJsonObject {
             putStringIfNotNull("type", ex::class.qualifiedName ?: "Unknown")
-            putStringIfNotNull("value", ex.message ?: "")
+            putStringIfNotNull("value", ex.message.orEmpty())
             put(
                 "stacktrace",
                 buildJsonObject {
                     put("type", JsonPrimitive("raw"))
-                    put("frames", (ex.stackTrace ?: emptyArray()).toFrames())
+                    put("frames", ex.stackTrace.orEmpty().toFrames())
                 },
             )
             put(
@@ -326,7 +337,9 @@ class PostHogEventQueue(
                 output.write(data.toString().toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-        } catch (ex: Exception) {
+        } catch (ex: java.io.IOException) {
+            log.e(ex, "Failed to save uncaught exception")
+        } catch (ex: SecurityException) {
             log.e(ex, "Failed to save uncaught exception")
         }
     }
@@ -344,9 +357,9 @@ class PostHogEventQueue(
         } finally {
             if (file.exists() && !file.delete()) log.w("Failed to delete uncaught exception file")
         }
-        data?.let { data ->
-            val timestamp = data.string("timestamp")
-            val properties = data.jsonObject("properties")
+        data?.let { eventData ->
+            val timestamp = eventData.string("timestamp")
+            val properties = eventData.jsonObject("properties")
             if (timestamp != null && properties != null) {
                 enqueue(
                     event = $$"$exception",

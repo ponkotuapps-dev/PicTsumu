@@ -1,6 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -12,7 +11,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,12 +23,18 @@ import dev.ponkotuapps.picTsumu.common.resources.drop_wrap_result
 import dev.ponkotuapps.picTsumu.common.resources.drop_wrap_title
 import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import org.jetbrains.compose.resources.stringResource
+
+private const val DEFAULT_WRAP_COLUMNS = 5
 
 /** 折返し列数を入力する。 */
 @Composable
 private fun DropColumnsDialog(imageCount: Int, onColumns: (Int) -> Unit, onDismiss: () -> Unit) {
-    var draft by rememberDialogState("draft", imageCount) { mutableStateOf(minOf(5, imageCount).toString()) }
+    var draft by rememberDialogState(
+        "draft",
+        imageCount
+    ) { mutableStateOf(minOf(DEFAULT_WRAP_COLUMNS, imageCount).toString()) }
     val columns = draft.toIntOrNull()?.takeIf { it in 1..imageCount }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -45,15 +49,18 @@ private fun DropColumnsDialog(imageCount: Int, onColumns: (Int) -> Unit, onDismi
                     textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
                     isError = columns == null,
                     supportingText = {
-                        if (columns != null) Text(
-                            stringResource(
-                                Res.string.drop_wrap_result,
-                                imageCount.toString(),
-                                columns.toString(),
-                                ((imageCount + columns - 1) / columns).toString(),
-                            ),
-                        )
-                        else Text(stringResource(Res.string.drop_wrap_invalid, imageCount.toString()))
+                        if (columns != null) {
+                            Text(
+                                stringResource(
+                                    Res.string.drop_wrap_result,
+                                    imageCount.toString(),
+                                    columns.toString(),
+                                    ((imageCount + columns - 1) / columns).toString(),
+                                ),
+                            )
+                        } else {
+                            Text(stringResource(Res.string.drop_wrap_invalid, imageCount.toString()))
+                        }
                     },
                 )
             }

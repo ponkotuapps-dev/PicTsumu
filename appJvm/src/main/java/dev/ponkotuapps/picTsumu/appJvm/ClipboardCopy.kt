@@ -31,7 +31,6 @@ internal fun copySavedFile(path: Path, clipboard: Clipboard = Toolkit.getDefault
     )
 }
 
-
 /** 保存先の絶対ファイルパスだけをプレーンテキストとしてコピーする。 */
 internal fun copySavedFilePath(path: Path, clipboard: Clipboard = Toolkit.getDefaultToolkit().systemClipboard) {
     clipboard.setContents(StringSelection(path.toAbsolutePath().normalize().toString()), null)

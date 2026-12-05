@@ -7,6 +7,8 @@ plugins {
 
 group = "dev.ponkotuapps.picTsumu.cliJvm"
 
+kotlin { jvmToolchain(21) }
+
 dependencies {
     implementation(project(":common"))
     implementation(libs.koinCore)
@@ -35,7 +37,11 @@ tasks.named<JavaExec>("run") {
     dependsOn(buildDevelopmentRenderer)
 }
 
-tasks.test { useJUnitPlatform(); workingDir(rootProject.projectDir); dependsOn(buildDevelopmentRenderer) }
+tasks.test {
+    useJUnitPlatform()
+    workingDir(rootProject.projectDir)
+    dependsOn(buildDevelopmentRenderer)
+}
 
 // Merge service provider declarations: several runtime JARs can contribute to the same service.
 val mergedServices = tasks.register("mergeFatJarServices") {
@@ -47,12 +53,13 @@ val mergedServices = tasks.register("mergeFatJarServices") {
         val services = sortedMapOf<String, MutableSet<String>>()
         runtime.get().files.filter { it.extension == "jar" }.forEach { jar ->
             ZipFile(jar).use { zip ->
-                zip.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("META-INF/services/") }.forEach { entry ->
-                    zip.getInputStream(entry).bufferedReader().useLines { lines ->
-                        val values = services.getOrPut(entry.name.substringAfterLast('/')) { sortedSetOf() }
-                        lines.map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.forEach(values::add)
+                zip.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("META-INF/services/") }
+                    .forEach { entry ->
+                        zip.getInputStream(entry).bufferedReader().useLines { lines ->
+                            val values = services.getOrPut(entry.name.substringAfterLast('/')) { sortedSetOf() }
+                            lines.map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.forEach(values::add)
+                        }
                     }
-                }
             }
         }
         val dir = destination.get().asFile

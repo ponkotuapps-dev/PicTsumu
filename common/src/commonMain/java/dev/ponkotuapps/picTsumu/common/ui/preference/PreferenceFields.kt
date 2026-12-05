@@ -19,7 +19,6 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_within
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_none
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_fixed
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_within
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColors
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
 
@@ -32,7 +31,8 @@ internal fun SizeLimitModePreference(
 ) {
     PreferencePanel(backgroundColor = appColors().transparent) {
         PreferenceSpinner(
-            value = mode, onValueChange = onChange,
+            value = mode,
+            onValueChange = onChange,
             items = ProjectTable.LimitMode.entries,
             title = title,
             enabled = enabled,

@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -11,7 +13,7 @@ import java.io.File
 import java.io.IOException
 
 @OptIn(ExperimentalComposeUiApi::class)
-class DesktopImageDropTest : FreeSpec({
+internal class DesktopImageDropTest : FreeSpec({
     fun fileList(value: Any): Transferable = object : Transferable {
         override fun getTransferDataFlavors() = arrayOf(DataFlavor.javaFileListFlavor)
         override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.javaFileListFlavor
@@ -21,7 +23,9 @@ class DesktopImageDropTest : FreeSpec({
         val file = File("/tmp/selected image.png")
         droppedFiles({ fileList(listOf(file)) }) shouldBe DroppedFileResult.Accepted(listOf(file.toPath()))
         droppedFiles({ fileList(emptyList<File>()) }) shouldBe DroppedFileResult.Invalid
-        droppedFiles({ fileList(listOf(file, File("/tmp/second.png"))) }) shouldBe DroppedFileResult.Accepted(listOf(file.toPath(), File("/tmp/second.png").toPath()))
+        droppedFiles({
+            fileList(listOf(file, File("/tmp/second.png")))
+        }) shouldBe DroppedFileResult.Accepted(listOf(file.toPath(), File("/tmp/second.png").toPath()))
         droppedFiles({ fileList(listOf("not a file")) }) shouldBe DroppedFileResult.Invalid
         droppedFiles({ StringSelection("/tmp/image.png") }) shouldBe DroppedFileResult.Invalid
     }
@@ -32,10 +36,17 @@ class DesktopImageDropTest : FreeSpec({
             override fun isDataFlavorSupported(flavor: DataFlavor) = true
             override fun getTransferData(flavor: DataFlavor): Any = throw IOException("failed transfer")
         }
-        droppedFiles({ data }) { recorded.add(it); throw IllegalStateException("telemetry failed") } shouldBe DroppedFileResult.TransferFailed
+        droppedFiles({
+            data
+        }) {
+            recorded.add(it)
+            error("telemetry failed")
+        } shouldBe DroppedFileResult.TransferFailed
         recorded.size shouldBe 1
         recorded.single().message shouldBe "failed transfer"
-        droppedFiles({ throw IOException("transfer unavailable") }) { recorded.add(it) } shouldBe DroppedFileResult.TransferFailed
+        droppedFiles({
+            throw IOException("transfer unavailable")
+        }) { recorded.add(it) } shouldBe DroppedFileResult.TransferFailed
         recorded.last().message shouldBe "transfer unavailable"
     }
     "only copy actions may succeed, preserving the source" {

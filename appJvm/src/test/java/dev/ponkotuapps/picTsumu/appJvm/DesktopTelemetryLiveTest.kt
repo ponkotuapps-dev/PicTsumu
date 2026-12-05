@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
 import androidx.room.Room
@@ -17,7 +19,7 @@ import java.nio.file.Files
 import kotlin.time.Duration.Companion.seconds
 
 /** Sends synthetic telemetry only when a probe ID is explicitly supplied. */
-class DesktopTelemetryLiveTest : FreeSpec({
+internal class DesktopTelemetryLiveTest : FreeSpec({
     "send synthetic event and exception through desktop DI" {
         val probeId = System.getenv("PICTSUMU_POSTHOG_PROBE")
         if (!probeId.isNullOrBlank()) {
@@ -25,10 +27,12 @@ class DesktopTelemetryLiveTest : FreeSpec({
             val data = root.resolve("telemetry")
             val app = startKoin {
                 modules(
-                    desktopPrefModule(root.resolve("preferences")),
+                    desktopPrefModule(root.resolve("preferences"), JvmLogPrinter()),
                     postHogModule(data.toFile(), {
                         Files.createDirectories(data)
-                        buildTelemetryDatabase(Room.databaseBuilder<TelemetryDatabase>(data.resolve("events.db").toString()))
+                        buildTelemetryDatabase(
+                            Room.databaseBuilder<TelemetryDatabase>(data.resolve("events.db").toString())
+                        )
                     }, { !appPref.sendUsageStatistics.value }),
                 )
             }

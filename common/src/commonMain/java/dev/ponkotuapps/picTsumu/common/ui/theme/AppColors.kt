@@ -3,7 +3,6 @@ package dev.ponkotuapps.picTsumu.common.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -12,7 +11,7 @@ import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 
 /** アプリの画面配色。画像の画素やユーザー指定色とは独立する。 */
 sealed interface AppColors {
-    /// プラットフォームにテーマがライト系かダーク系か伝えるのに使われる
+    // / プラットフォームにテーマがライト系かダーク系か伝えるのに使われる
     val isDark: Boolean
 
     val transparent: Color
@@ -90,6 +89,7 @@ sealed interface AppColorsFixed {
     val bgTertiaryVariant: Color
 }
 
+@Suppress("MagicNumber") // Literal ARGB palette values.
 object AppColorFixedHighContrast : AppColorsFixed {
     override val fgAccents = arrayOf(
         Color(0xFF005ABF),
@@ -113,6 +113,7 @@ object AppColorFixedHighContrast : AppColorsFixed {
     override val bgTertiaryVariant = Color(0xFFE4E4FF)
 }
 
+@Suppress("MagicNumber") // Literal ARGB palette values.
 object AppColorsLightHighContrast : AppColors {
     override val isDark = false
     override val fixed = AppColorFixedHighContrast
@@ -162,6 +163,7 @@ object AppColorsLightHighContrast : AppColors {
     override val bgPreviewTile2 = Color(0xFF8B8B8B)
 }
 
+@Suppress("MagicNumber") // Literal ARGB palette values.
 object AppColorsDarkHighContrast : AppColors {
     override val isDark = true
     override val fixed = AppColorFixedHighContrast
@@ -201,6 +203,7 @@ object AppColorsDarkHighContrast : AppColors {
     override val bgPreviewTile2 = Color(0xFF717171)
 }
 
+@Suppress("MagicNumber") // Literal ARGB palette values.
 object AppColorsFixedChic : AppColorsFixed {
     override val fgAccents = arrayOf(
         Color(0xFF3B6185),
@@ -225,6 +228,7 @@ object AppColorsFixedChic : AppColorsFixed {
 }
 
 /** 低彩度のチャコールを基調に、操作の役割を穏やかな色差で示す。 */
+@Suppress("MagicNumber") // Literal ARGB palette values.
 object AppColorsDarkChic : AppColors {
     override val isDark = true
     override val fixed = AppColorsFixedChic
@@ -266,6 +270,7 @@ object AppColorsDarkChic : AppColors {
 }
 
 /** 温かみのあるオフホワイトを基調にしたシックのライト配色。 */
+@Suppress("MagicNumber") // Literal ARGB palette values.
 object AppColorsLightChic : AppColors {
     override val isDark = false
     override val fixed = AppColorsFixedChic
@@ -313,7 +318,7 @@ fun appColors() = LocalAppColors.current
 /** 設定とOSのテーマを監視し、プラットフォームの入口で配色を選択する。 */
 @Composable
 fun selectedAppColors(preferences: AppPref): AppColors {
-    val theme by preferences.theme.flow.collectAsState(preferences.theme.value)
+    val theme by preferences.theme.state()
     return when (theme) {
         AppTheme.System -> if (isSystemInDarkTheme()) AppColorsDarkHighContrast else AppColorsLightHighContrast
         AppTheme.Light -> AppColorsLightHighContrast

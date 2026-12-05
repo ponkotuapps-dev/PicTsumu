@@ -1,16 +1,30 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
-import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
-import io.kotest.matchers.shouldBe
-import io.kotest.assertions.throwables.shouldThrow
-
-import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntRect
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.pref.DragControl
+import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.ui.table.rectangleCellBounds
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.shouldBe
+import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
-class PicTsumuUiStateTest : FreeSpec() {
+internal class PicTsumuUiStateTest : FreeSpec() {
     init {
+        "drag control is restored from preferences and changes are persisted by UI state" {
+            val store = PrefStoreMock()
+            val pref = AppPref(store)
+            pref.dragControl.set(DragControl.Rect)
+            val state = PicTsumuUiState(preferences = pref)
+            state.dragControl.value shouldBe DragControl.Rect
+            state.setDragControl(DragControl.Pan)
+            state.dragControl.value shouldBe DragControl.Pan
+            AppPref(store).dragControl.value shouldBe DragControl.Pan
+        }
         "cleanup warnings retain earlier paths and reasons" {
             val state = PicTsumuUiState()
             state.addCleanupWarning("/first" to "first error")
@@ -32,7 +46,13 @@ class PicTsumuUiStateTest : FreeSpec() {
             state.table.output.androidRelativeFolder shouldBe "trip/2026"
         }
         "selecting any part of a merge toggles all covered cells" {
-            val table = ProjectTable(0, 3, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")), listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(1, 0))))
+            val table = ProjectTable(
+                0,
+                3,
+                1,
+                listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")),
+                listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(1, 0)))
+            )
             val state = PicTsumuUiState(table)
             state.startSelection()
             state.toggleSelection(2, 0)
@@ -42,11 +62,20 @@ class PicTsumuUiStateTest : FreeSpec() {
             state.selecting shouldBe true
         }
         "rectangle selection clips to the table and toggles every intersecting logical merge once" {
-            val table = ProjectTable(0, 4, 2, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(3, 1, "/b")),
-                listOf(ProjectTable.Merge(1, 0, 2, 1, null)))
+            val table = ProjectTable(
+                0,
+                4,
+                2,
+                listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(3, 1, "/b")),
+                listOf(ProjectTable.Merge(1, 0, 2, 1, null))
+            )
             val state = PicTsumuUiState(table)
-            val merged = setOf(ProjectTable.Point(1, 0), ProjectTable.Point(2, 0),
-                ProjectTable.Point(1, 1), ProjectTable.Point(2, 1))
+            val merged = setOf(
+                ProjectTable.Point(1, 0),
+                ProjectTable.Point(2, 0),
+                ProjectTable.Point(1, 1),
+                ProjectTable.Point(2, 1)
+            )
             val ordinary = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(0, 1))
             val bounds = rectangleCellBounds(Offset(255f, 210f), Offset(75f, 90f), 100, 100, 100, 4, 2)
             bounds shouldBe IntRect(0, 0, 2, 2)
@@ -68,17 +97,27 @@ class PicTsumuUiStateTest : FreeSpec() {
             state.updateBusyReason(BusyReason.PREVIEW)
             state.updateOutputName("new-name")
             state.updateOutputFolder("subfolder")
-            state.updateOutputSettings(state.table.output.copy(format = ProjectTable.OutputFormat.JPEG, jpegQuality = 80))
+            state.updateOutputSettings(
+                state.table.output.copy(format = ProjectTable.OutputFormat.JPEG, jpegQuality = 80)
+            )
             state.outputName shouldBe "new-name"
             state.outputFolder shouldBe "subfolder"
             state.table.output.format shouldBe ProjectTable.OutputFormat.JPEG
             state.busyReason shouldBe BusyReason.PREVIEW
-            shouldThrow<IllegalStateException> { state.updateOutputSettings(state.table.output.copy(backgroundArgb = 0xff123456)) }
+            shouldThrow<IllegalStateException> {
+                state.updateOutputSettings(
+                    state.table.output.copy(backgroundArgb = 0xff123456)
+                )
+            }
             shouldThrow<IllegalStateException> { state.startSelection() }
             state.updateBusyReason(BusyReason.SAVING)
             shouldThrow<IllegalStateException> { state.updateOutputName("blocked") }
             shouldThrow<IllegalStateException> { state.updateOutputFolder("blocked") }
-            shouldThrow<IllegalStateException> { state.updateOutputSettings(state.table.output.copy(format = ProjectTable.OutputFormat.PNG)) }
+            shouldThrow<IllegalStateException> {
+                state.updateOutputSettings(
+                    state.table.output.copy(format = ProjectTable.OutputFormat.PNG)
+                )
+            }
         }
         "selection stays active when its last cell is deselected" {
             val state = PicTsumuUiState()
@@ -126,8 +165,11 @@ class PicTsumuUiStateTest : FreeSpec() {
             for (reason in BusyReason.entries.filter { it != BusyReason.IDLE }) {
                 state.updateBusyReason(reason)
                 state.isBusy shouldBe true
-                if (reason == BusyReason.PREVIEW) state.updateOutputName("allowed")
-                else shouldThrow<IllegalStateException> { state.updateOutputName("not allowed") }
+                if (reason == BusyReason.PREVIEW) {
+                    state.updateOutputName("allowed")
+                } else {
+                    shouldThrow<IllegalStateException> { state.updateOutputName("not allowed") }
+                }
                 shouldThrow<IllegalStateException> { state.startSelection() }
                 state.clearBusyReason(BusyReason.IDLE)
                 state.busyReason shouldBe reason

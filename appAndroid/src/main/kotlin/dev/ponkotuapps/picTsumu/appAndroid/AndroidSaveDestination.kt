@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
+import dev.ponkotuapps.picTsumu.common.util.checkIo
+import dev.ponkotuapps.picTsumu.common.util.checkIoNotNull
 import java.io.IOException
 import java.io.InputStream
 
@@ -22,7 +24,8 @@ internal class IncompleteImageCleanupException(location: String, failure: Throwa
 internal fun saveCleanupFailure(location: String, failure: Throwable, remove: () -> Int): Throwable {
     val cleanupFailure = try {
         if (remove() == 1) null else IOException("The incomplete image was not removed")
-    } catch (cleanup: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") cleanup: Exception) {
+        // Preserve the original error if the cleanup callback fails.
         cleanup
     }
     return if (cleanupFailure == null) failure else IncompleteImageCleanupException(location, failure, cleanupFailure)
@@ -59,7 +62,6 @@ internal class AndroidSaveDestination(
         private fun checkCancelled(cancelled: () -> Boolean) {
             if (cancelled()) throw java.util.concurrent.CancellationException("Cancelled")
         }
-
     }
     fun publish(
         input: InputStream,
@@ -71,7 +73,7 @@ internal class AndroidSaveDestination(
         validateFolder(folder)
         require(
             name.isNotBlank() &&
-                name.none { it == '/' || it == '\\' || it.code < 32 },
+                name.none { it == '/' || it == '\\' || it < ' ' },
         )
         val relative = when {
             folder.isEmpty() -> "${Environment.DIRECTORY_PICTURES}/"
@@ -84,37 +86,42 @@ internal class AndroidSaveDestination(
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: throw IOException("Cannot create image")
+        val uri = checkIoNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)) {
+            "Cannot create image"
+        }
         try {
-            resolver.openOutputStream(uri, "w")?.use { output ->
-                copySaveOutput(input, output, cancelled)
-            } ?: throw IOException("openOutputStream returns null. uri=$uri")
+            checkIoNotNull(resolver.openOutputStream(uri, "w")) {
+                "openOutputStream returns null. uri=$uri"
+            }.use { output -> copySaveOutput(input, output, cancelled) }
             checkCancelled(cancelled)
             val reported = publishCheckedLocation(relative, query = {
-                resolver.query(
-                    uri,
-                    arrayOf(MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.RELATIVE_PATH),
-                    null, null, null,
-                )?.use { cursor ->
-                    if (!cursor.moveToFirst()) throw IOException("Empty image query: $uri")
-                    val actualName = cursor.getString(0) ?: throw IOException("Missing image name: $uri")
+                checkIoNotNull(
+                    resolver.query(
+                        uri,
+                        arrayOf(MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.RELATIVE_PATH),
+                        null,
+                        null,
+                        null,
+                    )
+                ) { "resolver.query returns null. uri=$uri" }.use { cursor ->
+                    checkIo(cursor.moveToFirst()) { "Empty image query: $uri" }
+                    val actualName = checkIoNotNull(cursor.getString(0)) { "Missing image name: $uri" }
                     actualName to cursor.getString(1)
-                } ?: throw IOException("resolver.query returns null. uri=$uri")
+                }
             }, publish = {
                 checkCancelled(cancelled)
                 val updated = resolver.update(
                     uri,
                     ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
-                    null, null,
+                    null,
+                    null,
                 )
-                if (updated != 1) throw IOException("Cannot publish image")
+                checkIo(updated == 1) { "Cannot publish image" }
             })
             return PublishedImage(uri, reported.first, reported.second)
-        } catch (failure: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
+            // The pending image must be removed for any publication failure.
             throw saveCleanupFailure(uri.toString(), failure) { resolver.delete(uri, null, null) }
         }
     }
-
-
 }

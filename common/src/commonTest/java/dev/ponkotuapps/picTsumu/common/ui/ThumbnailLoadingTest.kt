@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import dev.ponkotuapps.picTsumu.common.ui.table.loadThumbnailSafely
@@ -7,13 +9,13 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
 
 /** サムネイル読込み失敗とコルーチン中止を区別する。 */
-class ThumbnailLoadingTest : FreeSpec({
+internal class ThumbnailLoadingTest : FreeSpec({
     "読込み失敗を通知し計測失敗時も代替表示を返す" {
         val failure = IllegalStateException("thumbnail failed")
         var recorded: Throwable? = null
         val result = loadThumbnailSafely<String>(load = { throw failure }, report = {
             recorded = it
-            throw IllegalStateException("report failed")
+            error("report failed")
         })
         result shouldBe null
         recorded shouldBe failure
@@ -21,7 +23,10 @@ class ThumbnailLoadingTest : FreeSpec({
     "中止は記録せず呼び出し側へ伝える" {
         var recorded = false
         shouldThrow<CancellationException> {
-            loadThumbnailSafely<String>(load = { throw CancellationException("cancelled") }, report = { recorded = true })
+            loadThumbnailSafely<String>(
+                load = { throw CancellationException("cancelled") },
+                report = { recorded = true }
+            )
         }
         recorded shouldBe false
     }

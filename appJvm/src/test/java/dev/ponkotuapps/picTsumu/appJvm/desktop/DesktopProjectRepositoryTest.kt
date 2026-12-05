@@ -1,35 +1,47 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm.desktop
 
+import dev.ponkotuapps.picTsumu.appJvm.DesktopProjectRepository
+import dev.ponkotuapps.picTsumu.appJvm.testDesktopRender
+import dev.ponkotuapps.picTsumu.common.model.GridEdit
+import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.pref.PrefStore
+import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
-import dev.ponkotuapps.picTsumu.appJvm.DesktopProjectRepository
-import dev.ponkotuapps.picTsumu.appJvm.DesktopRender
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
-import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.model.GridEdit
-import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
-import dev.ponkotuapps.picTsumu.common.pref.AppPref
-import dev.ponkotuapps.picTsumu.common.pref.PrefStore
-import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import javax.imageio.ImageIO
 
-class DesktopProjectRepositoryTest : FreeSpec({
+internal class DesktopProjectRepositoryTest : FreeSpec({
     "cell settings are persisted only for the selected image" {
         val root = Files.createTempDirectory("pictsumu-cell-settings-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val image = root.resolve("image").toString()
-                val initial = ProjectTable(0, 2, 1, listOf(ProjectTable.Cell(0, 0, image), ProjectTable.Cell(1, 0, image)), emptyList())
+                val initial =
+                    ProjectTable(
+                        0,
+                        2,
+                        1,
+                        listOf(ProjectTable.Cell(0, 0, image), ProjectTable.Cell(1, 0, image)),
+                        emptyList()
+                    )
                 repository.save(initial)
-                val settings = ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4), backgroundArgb = 0xff123456,
-                    sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 50))
+                val settings = ProjectTable.ImageSettings(
+                    padding = ProjectTable.Padding(1, 2, 3, 4),
+                    backgroundArgb = 0xff123456,
+                    sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 50)
+                )
                 val updated = repository.updateCellSettings(0, 0, settings, initial)
                 updated.cells.first().settings shouldBe settings
                 updated.cells.last().settings shouldBe ProjectTable.ImageSettings()
@@ -42,9 +54,16 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "grid edits persist and stale snapshots are rejected" {
         val root = Files.createTempDirectory("pictsumu-grid-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
-                val initial = ProjectTable(0, 2, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")), emptyList())
+                val initial =
+                    ProjectTable(
+                        0,
+                        2,
+                        1,
+                        listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")),
+                        emptyList()
+                    )
                 repository.save(initial)
                 val inserted = repository.editGrid(GridEdit.INSERT_COLUMN, 1, initial)
                 inserted.columns shouldBe 3
@@ -61,7 +80,7 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "interrupted defaults update recovers table and changed fields" {
         val root = Files.createTempDirectory("pictsumu-default-recovery-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val backing = PrefStoreMock()
                 var fail = true
                 val store = object : PrefStore by backing {
@@ -74,7 +93,12 @@ class DesktopProjectRepositoryTest : FreeSpec({
                 val old = pref.defaultImageSettings()
                 val new = old.copy(padding = old.padding.copy(top = 9))
                 val repository = DesktopProjectRepository(root, renderer, pref)
-                val cell = ProjectTable.Cell(0, 0, "/a", ProjectTable.ImageSettings(padding = ProjectTable.Padding(3, 4, 5, 6), backgroundArgb = 7))
+                val cell = ProjectTable.Cell(
+                    0,
+                    0,
+                    "/a",
+                    ProjectTable.ImageSettings(padding = ProjectTable.Padding(3, 4, 5, 6), backgroundArgb = 7)
+                )
                 val initial = ProjectTable(0, 1, 1, listOf(cell), emptyList())
                 repository.save(initial)
                 shouldThrow<IOException> { repository.updateCellDefaults(new, old, true, initial) }
@@ -99,53 +123,100 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "bulk patch persists selected fields and rejects stale confirmation" {
         val root = Files.createTempDirectory("pictsumu-bulk-settings-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
-                val initial = ProjectTable(0, 2, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")), emptyList())
+                val initial =
+                    ProjectTable(
+                        0,
+                        2,
+                        1,
+                        listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")),
+                        emptyList()
+                    )
                 repository.save(initial)
                 val points = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
                 val updated = repository.patchCellSettings(points, ImageSettingsPatch(top = 12), initial)
                 updated.cells.map { it.settings.padding.top } shouldBe listOf(12L, 12L)
                 repository.load() shouldBe updated
-                shouldThrow<IllegalStateException> { repository.patchCellSettings(points, ImageSettingsPatch(left = 5), initial) }
+                shouldThrow<IllegalStateException> {
+                    repository.patchCellSettings(
+                        points,
+                        ImageSettingsPatch(left = 5),
+                        initial
+                    )
+                }
             }
         } finally { root.toFile().deleteRecursively() }
     }
     "bulk removal retains shared copies and rejects a stale snapshot" {
         val root = Files.createTempDirectory("pictsumu-remove-many-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val images = Files.createDirectory(root.resolve("images"))
                 val shared = Files.writeString(images.resolve("shared"), "shared")
                 val removed = Files.writeString(images.resolve("removed"), "removed")
                 val thumb = Files.writeString(images.resolve("removed.thum"), "thumbnail")
-                val initial = ProjectTable(0, 3, 1, listOf(ProjectTable.Cell(0, 0, shared.toString()),
-                    ProjectTable.Cell(1, 0, removed.toString()), ProjectTable.Cell(2, 0, shared.toString())), emptyList())
+                val initial = ProjectTable(
+                    0,
+                    3,
+                    1,
+                    listOf(
+                        ProjectTable.Cell(0, 0, shared.toString()),
+                        ProjectTable.Cell(1, 0, removed.toString()),
+                        ProjectTable.Cell(2, 0, shared.toString())
+                    ),
+                    emptyList()
+                )
                 repository.save(initial)
-                val updated = repository.removeSelectedImages(setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)), initial)
+                val updated = repository.removeSelectedImages(
+                    setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)),
+                    initial
+                )
                 updated.cells.single().imageFile shouldBe shared.toString()
                 Files.exists(shared) shouldBe true
                 Files.exists(removed) shouldBe false
                 Files.exists(thumb) shouldBe false
                 repository.load() shouldBe updated
-                shouldThrow<IllegalStateException> { repository.removeSelectedImages(setOf(ProjectTable.Point(0, 0)), initial) }
+                shouldThrow<IllegalStateException> {
+                    repository.removeSelectedImages(
+                        setOf(ProjectTable.Point(0, 0)),
+                        initial
+                    )
+                }
             }
         } finally { root.toFile().deleteRecursively() }
     }
     "reset selected cell settings persists and rejects stale confirmations" {
         val root = Files.createTempDirectory("pictsumu-reset-cell-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val old = ProjectTable.ImageSettings(padding = ProjectTable.Padding(5, 5, 5, 5))
-                val initial = ProjectTable(0, 2, 1, listOf(ProjectTable.Cell(0, 0, "/a", old), ProjectTable.Cell(1, 0, "/b", old)), emptyList())
+                val initial =
+                    ProjectTable(
+                        0,
+                        2,
+                        1,
+                        listOf(ProjectTable.Cell(0, 0, "/a", old), ProjectTable.Cell(1, 0, "/b", old)),
+                        emptyList()
+                    )
                 repository.save(initial)
-                val updated = repository.resetCellSettings(setOf(ProjectTable.Point(0, 0)), ProjectTable.ImageSettings(), initial)
+                val updated = repository.resetCellSettings(
+                    setOf(ProjectTable.Point(0, 0)),
+                    ProjectTable.ImageSettings(),
+                    initial
+                )
                 updated.cells.first().settings shouldBe ProjectTable.ImageSettings()
                 updated.cells.last().settings shouldBe old
                 repository.load() shouldBe updated
-                shouldThrow<IllegalStateException> { repository.resetCellSettings(setOf(ProjectTable.Point(1, 0)), ProjectTable.ImageSettings(), initial) }
+                shouldThrow<IllegalStateException> {
+                    repository.resetCellSettings(
+                        setOf(ProjectTable.Point(1, 0)),
+                        ProjectTable.ImageSettings(),
+                        initial
+                    )
+                }
                 repository.load() shouldBe updated
             }
         } finally { root.toFile().deleteRecursively() }
@@ -153,13 +224,19 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "reset preserves output settings, rejects stale confirmation and removes managed images" {
         val root = Files.createTempDirectory("pictsumu-reset-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val images = Files.createDirectory(root.resolve("images"))
                 val image = Files.writeString(images.resolve("a"), "source")
                 val thumbnail = Files.writeString(images.resolve("a.thum"), "thumbnail")
-                val initial = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, image.toString())), emptyList(),
-                    ProjectTable.OutputSettings(nameTemplate = "kept"))
+                val initial = ProjectTable(
+                    0,
+                    1,
+                    1,
+                    listOf(ProjectTable.Cell(0, 0, image.toString())),
+                    emptyList(),
+                    ProjectTable.OutputSettings(nameTemplate = "kept")
+                )
                 repository.save(initial)
                 shouldThrow<IllegalStateException> { repository.resetTable(initial.copy(cells = emptyList())) }
                 Files.exists(image) shouldBe true
@@ -178,34 +255,61 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "image exchange persists only image references and keeps both files" {
         val root = Files.createTempDirectory("pictsumu-swap-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val images = Files.createDirectory(root.resolve("images"))
                 val first = Files.writeString(images.resolve("a"), "source")
                 val second = Files.writeString(images.resolve("b"), "destination")
                 val thumbnail = Files.writeString(images.resolve("b.thum"), "thumbnail")
-                val a = ProjectTable.Cell(0, 0, first.toString(), ProjectTable.ImageSettings(backgroundArgb = 0xff123456))
-                val b = ProjectTable.Cell(1, 0, second.toString(), ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4)))
+                val a = ProjectTable.Cell(
+                    0,
+                    0,
+                    first.toString(),
+                    ProjectTable.ImageSettings(backgroundArgb = 0xff123456)
+                )
+                val b = ProjectTable.Cell(
+                    1,
+                    0,
+                    second.toString(),
+                    ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4))
+                )
                 val initial = ProjectTable(0, 2, 1, listOf(a, b), emptyList())
                 repository.save(initial)
                 val swapped = repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
                 swapped.cells shouldBe listOf(a.copy(imageFile = b.imageFile), b.copy(imageFile = a.imageFile))
                 repository.load() shouldBe swapped
                 listOf(first, second, thumbnail).all(Files::exists) shouldBe true
-                shouldThrow<IllegalStateException> { repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial) }
+                shouldThrow<IllegalStateException> {
+                    repository.swapImages(
+                        setOf(ProjectTable.Point(0, 0)),
+                        ProjectTable.Point(1, 0),
+                        initial
+                    )
+                }
             }
         } finally { root.toFile().deleteRecursively() }
     }
     "range image exchange persists atomically without removing managed files" {
         val root = Files.createTempDirectory("pictsumu-range-swap-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val images = Files.createDirectory(root.resolve("images"))
                 val files = List(4) { i -> Files.writeString(images.resolve("image-$i"), "image $i") }
-                val thumbnails = files.map { Files.writeString(it.resolveSibling(it.fileName.toString() + ".thum"), "thumbnail") }
-                val cells = files.mapIndexed { i, file -> ProjectTable.Cell(i, 0, file.toString(),
-                    ProjectTable.ImageSettings(backgroundArgb = i.toLong())) }
+                val thumbnails = files.map {
+                    Files.writeString(
+                        it.resolveSibling(it.fileName.toString() + ".thum"),
+                        "thumbnail"
+                    )
+                }
+                val cells = files.mapIndexed { i, file ->
+                    ProjectTable.Cell(
+                        i,
+                        0,
+                        file.toString(),
+                        ProjectTable.ImageSettings(backgroundArgb = i.toLong())
+                    )
+                }
                 val initial = ProjectTable(0, 4, 1, cells, emptyList())
                 repository.save(initial)
                 val selected = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
@@ -214,11 +318,18 @@ class DesktopProjectRepositoryTest : FreeSpec({
                 repository.load() shouldBe swapped
                 (files + thumbnails).all(Files::exists) shouldBe true
                 files.map(Files::readString) shouldBe List(4) { "image $it" }
-                shouldThrow<IllegalStateException> { repository.swapImages(selected, ProjectTable.Point(2, 0), initial) }
+                shouldThrow<IllegalStateException> {
+                    repository.swapImages(
+                        selected,
+                        ProjectTable.Point(2, 0),
+                        initial
+                    )
+                }
                 val expanded = repository.swapImages(selected, ProjectTable.Point(3, 0), swapped)
                 expanded.columns shouldBe 5
                 expanded.cells.associate { it.x to it.imageFile } shouldBe mapOf(
-                    0 to cells[1].imageFile, 2 to cells[0].imageFile, 3 to cells[2].imageFile, 4 to cells[3].imageFile)
+                    0 to cells[1].imageFile, 2 to cells[0].imageFile, 3 to cells[2].imageFile, 4 to cells[3].imageFile
+                )
                 repository.load() shouldBe expanded
                 (files + thumbnails).all(Files::exists) shouldBe true
             }
@@ -227,16 +338,22 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "confirmed cell move is persisted and a stale snapshot is rejected" {
         val root = Files.createTempDirectory("pictsumu-move-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val images = Files.createDirectory(root.resolve("images"))
                 val first = Files.writeString(images.resolve("a"), "source")
                 val overwritten = Files.writeString(images.resolve("b"), "destination")
                 val thumbnail = Files.writeString(images.resolve("b.thum"), "thumbnail")
-                val initial = ProjectTable(0, 2, 1, listOf(
-                    ProjectTable.Cell(0, 0, first.toString()),
-                    ProjectTable.Cell(1, 0, overwritten.toString()),
-                ), emptyList())
+                val initial = ProjectTable(
+                    0,
+                    2,
+                    1,
+                    listOf(
+                        ProjectTable.Cell(0, 0, first.toString()),
+                        ProjectTable.Cell(1, 0, overwritten.toString()),
+                    ),
+                    emptyList()
+                )
                 repository.save(initial)
                 val moved = repository.moveCells(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
                 moved.cells.single().imageFile shouldBe initial.cells.first().imageFile
@@ -254,15 +371,22 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "overwriting a shared image keeps its managed copy" {
         val root = Files.createTempDirectory("pictsumu-move-shared-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val images = Files.createDirectory(root.resolve("images"))
                 val first = Files.writeString(images.resolve("a"), "source")
                 val shared = Files.writeString(images.resolve("b"), "shared")
-                val initial = ProjectTable(0, 3, 1, listOf(
-                    ProjectTable.Cell(0, 0, first.toString()), ProjectTable.Cell(1, 0, shared.toString()),
-                    ProjectTable.Cell(2, 0, shared.toString()),
-                ), emptyList())
+                val initial = ProjectTable(
+                    0,
+                    3,
+                    1,
+                    listOf(
+                        ProjectTable.Cell(0, 0, first.toString()),
+                        ProjectTable.Cell(1, 0, shared.toString()),
+                        ProjectTable.Cell(2, 0, shared.toString()),
+                    ),
+                    emptyList()
+                )
                 repository.save(initial)
                 val moved = repository.moveCells(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
                 moved.cells.map { it.imageFile }.toSet() shouldBe setOf(first.toString(), shared.toString())
@@ -273,12 +397,19 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "merge and unmerge persist while removing only detached managed images" {
         val root = Files.createTempDirectory("pictsumu-merge-")
         try {
-            DesktopRender(root.resolve("unused-cli")).use { renderer ->
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val images = Files.createDirectory(root.resolve("images"))
                 val first = Files.writeString(images.resolve("a"), "first")
                 val removed = Files.writeString(images.resolve("b"), "second")
-                val initial = ProjectTable(0, 2, 1, listOf(ProjectTable.Cell(0, 0, first.toString()), ProjectTable.Cell(1, 0, removed.toString())), emptyList())
+                val initial =
+                    ProjectTable(
+                        0,
+                        2,
+                        1,
+                        listOf(ProjectTable.Cell(0, 0, first.toString()), ProjectTable.Cell(1, 0, removed.toString())),
+                        emptyList()
+                    )
                 repository.save(initial)
                 val merged = repository.mergeCells(setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)), initial)
                 merged.merges.size shouldBe 1
@@ -306,13 +437,17 @@ class DesktopProjectRepositoryTest : FreeSpec({
             val source = root.resolve("original.png")
             val bytes = image()
             Files.write(source, bytes)
-            DesktopRender(cli()).use { renderer ->
+            testDesktopRender(cli()).use { renderer ->
                 val repository = DesktopProjectRepository(root.resolve("project"), renderer)
                 val events = mutableListOf<String>()
                 val first = Files.newInputStream(source).use {
-                    repository.importAt(it, 0, 0,
+                    repository.importAt(
+                        it,
+                        0,
+                        0,
                         onThumbnailProgress = { progress -> events.add("${progress.row}/${progress.total}") },
-                        onCopyFinished = { count -> events.add("copied $count") })
+                        onCopyFinished = { count -> events.add("copied $count") }
+                    )
                 }
                 events.first() shouldBe "copied ${bytes.size}"
                 events.last() shouldBe "2/2"
@@ -340,20 +475,26 @@ class DesktopProjectRepositoryTest : FreeSpec({
         try {
             val source = Paths.get(System.getProperty("pictsumu.test.root"))
                 .resolve("appAndroid/src/androidTest/assets/input-gamma.png")
-            DesktopRender(cli()).use { renderer ->
+            testDesktopRender(cli()).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val table = Files.newInputStream(source).use { repository.importAt(it, 0, 0) }
-                table.cells.single().warnings shouldBe listOf("PNG has an unsupported color profile; RGB values are unchanged")
-                DesktopProjectRepository(root, renderer).load().cells.single().warnings shouldBe table.cells.single().warnings
+                table.cells.single().warnings shouldBe
+                    listOf("PNG has an unsupported color profile; RGB values are unchanged")
+                DesktopProjectRepository(root, renderer).load().cells.single().warnings shouldBe table.cells.single()
+                    .warnings
             }
         } finally { root.toFile().deleteRecursively() }
     }
     "無効画像や容量超過では表を変更せずコピーを回収する" {
         val root = Files.createTempDirectory("pictsumu-desktop-import-error-")
         try {
-            DesktopRender(cli()).use { renderer ->
+            testDesktopRender(cli()).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
-                shouldThrow<IOException> { ByteArrayInputStream("bad".toByteArray()).use { repository.importAt(it, 0, 0) } }
+                shouldThrow<IOException> {
+                    ByteArrayInputStream(
+                        "bad".toByteArray()
+                    ).use { repository.importAt(it, 0, 0) }
+                }
                 shouldThrow<IOException> { ByteArrayInputStream(image()).use { repository.importAt(it, 0, 0, 1) } }
                 repository.load().cells shouldBe emptyList()
                 Files.list(root.resolve("images")).use { it.count() shouldBe 0 }
@@ -363,13 +504,21 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "コピー中の中止は進捗を通知し表と管理ファイルを変更しない" {
         val root = Files.createTempDirectory("pictsumu-desktop-import-cancel-")
         try {
-            DesktopRender(cli()).use { renderer ->
+            testDesktopRender(cli()).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
                 val progress = mutableListOf<Long>()
                 var cancelled = false
                 shouldThrow<java.io.InterruptedIOException> {
-                    repository.importAt(ByteArrayInputStream(ByteArray(128 * 1024)), 0, 0,
-                        onBytesCopied = { progress.add(it); cancelled = true }, isCancelled = { cancelled })
+                    repository.importAt(
+                        ByteArrayInputStream(ByteArray(128 * 1024)),
+                        0,
+                        0,
+                        onBytesCopied = {
+                            progress.add(it)
+                            cancelled = true
+                        },
+                        isCancelled = { cancelled }
+                    )
                 }
                 progress shouldBe listOf(65536L)
                 repository.load().cells shouldBe emptyList()
@@ -380,11 +529,11 @@ class DesktopProjectRepositoryTest : FreeSpec({
     "管理コピーの後片付け失敗でも保存済みの表を返す" {
         val root = Files.createTempDirectory("pictsumu-desktop-cleanup-error-")
         try {
-            DesktopRender(cli()).use { renderer ->
+            testDesktopRender(cli()).use { renderer ->
                 val recorded = mutableListOf<Throwable>()
                 val repository = DesktopProjectRepository(root, renderer, reportCleanupFailure = {
                     recorded.add(it)
-                    throw IllegalStateException("telemetry failure")
+                    error("telemetry failure")
                 })
                 val table = ByteArrayInputStream(image()).use { repository.importAt(it, 0, 0) }
                 val path = Paths.get(table.cells.single().imageFile)
@@ -400,7 +549,8 @@ class DesktopProjectRepositoryTest : FreeSpec({
                 repository.load() shouldBe updated
                 val warnings = repository.takeCleanupWarning()!!
                 warnings.contains(thumbnail.toString()) shouldBe true
-                warnings.lines().any { it.contains(path.toString()) && !it.contains(thumbnail.toString()) } shouldBe true
+                warnings.lines().any { it.contains(path.toString()) && !it.contains(thumbnail.toString()) } shouldBe
+                    true
                 recorded.size shouldBe 2
                 recorded.all { it is IOException } shouldBe true
                 repository.takeCleanupWarning() shouldBe null
@@ -413,11 +563,10 @@ class DesktopProjectRepositoryTest : FreeSpec({
         try {
             val project = root.resolve("project.json")
             Files.writeString(project, "broken")
-            DesktopRender(cli()).use { renderer ->
+            testDesktopRender(cli()).use { renderer ->
                 shouldThrow<IOException> { DesktopProjectRepository(root, renderer).load() }
                 Files.readString(project) shouldBe "broken"
             }
         } finally { root.toFile().deleteRecursively() }
     }
-
 })

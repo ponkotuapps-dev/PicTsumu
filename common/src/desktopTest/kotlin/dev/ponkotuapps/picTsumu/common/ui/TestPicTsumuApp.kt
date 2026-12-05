@@ -1,12 +1,28 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
+import androidx.room.Room
+import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
+import dev.ponkotuapps.picTsumu.common.db.buildFailureDatabase
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
+import dev.ponkotuapps.picTsumu.common.test.testDispatchers
+import dev.ponkotuapps.picTsumu.common.ui.advanced.AdvancedScreenCallbacks
+import dev.ponkotuapps.picTsumu.common.ui.save.SaveScreenCallbacks
+import dev.ponkotuapps.picTsumu.common.ui.settings.SettingsScreenCallbacks
+import dev.ponkotuapps.picTsumu.common.ui.table.TableScreenCallbacks
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppTheme
 import dev.ponkotuapps.picTsumu.common.ui.theme.selectedAppColors
 
 /** UIの契約は本番と同じ。試験に不要な操作のスタブは、このテスト用境界にだけ置く。 */
@@ -18,7 +34,12 @@ internal fun TestPicTsumuApp(
     onChooseImage: (Int, Int) -> Unit = { _, _ -> },
     onRemoveImage: (Int, Int) -> Unit = { _, _ -> },
     onResetTable: (ProjectTable) -> Unit = {},
-    onUpdateCellDefaults: (ProjectTable.ImageSettings, ProjectTable.ImageSettings, Boolean, ProjectTable) -> Unit = { _, _, _, _ -> },
+    onUpdateCellDefaults: (
+        ProjectTable.ImageSettings,
+        ProjectTable.ImageSettings,
+        Boolean,
+        ProjectTable
+    ) -> Unit = { _, _, _, _ -> },
     onMoveCells: (Set<ProjectTable.Point>, ProjectTable.Point, ProjectTable) -> Unit = { _, _, _ -> },
     onSwapImages: (Set<ProjectTable.Point>, ProjectTable.Point, ProjectTable) -> Unit = { _, _, _ -> },
     onLoadThumbnail: (String) -> ImageBitmap? = { null },
@@ -36,70 +57,100 @@ internal fun TestPicTsumuApp(
     onSave: () -> Unit = {},
     onPreview: (Int, Int) -> Unit = { _, _ -> },
     previewEnabled: Boolean = false,
-    previewImage: ImageBitmap? = null,
-    previewLoading: Boolean = false,
-    previewError: String? = null,
     onCancel: () -> Unit = {},
-    cancelEnabled: Boolean = false,
     importCopiedBytes: Long? = null,
     onCancelImport: () -> Unit = {},
     importCancelEnabled: Boolean = false,
-    saving: Boolean = false,
-    progress: Pair<Long, Long>? = null,
+    dialogState: State<AppDialogState> = remember { mutableStateOf(AppDialogState()) },
     savedImageMessage: String? = null,
     savedImageActionMessage: String? = null,
     onDismissSavedImage: () -> Unit = {},
     savedImageActions: @Composable ColumnScope.() -> Unit = {},
-) = PicTsumuApp(
-    state = state,
-    preferences = preferences,
-    colors = selectedAppColors(preferences),
-    previewScreenSize = previewScreenSize,
-    onChooseImage = onChooseImage,
-    onRemoveImage = onRemoveImage,
-    onRemoveSelectedImages = { _, _ -> },
-    onResetTable = onResetTable,
-    onCellSettings = { _, _, _, _ -> },
-    onResetCellSettings = { _, _, _ -> },
-    onPatchCellSettings = { _, _, _ -> },
-    onUpdateCellDefaults = onUpdateCellDefaults,
-    onEditGrid = { _, _, _ -> },
-    onMoveCells = onMoveCells,
-    onSwapImages = onSwapImages,
-    onMergeCells = { _, _ -> },
-    onUnmergeCell = { _, _, _ -> },
-    onLoadThumbnail = onLoadThumbnail,
-    platformSettings = platformSettings,
-    loadOssInfo = { emptyList() },
-    onRefreshTemporaryWork = {},
-    onClearTemporaryWork = {},
-    onCheckSource = onCheckSource,
-    onWorkSpaceBytes = onWorkSpaceBytes,
-    desktopOutputDirectory = desktopOutputDirectory,
-    showDesktopOutputFolder = showDesktopOutputFolder,
-    showAndroidOutputFolder = showAndroidOutputFolder,
-    onChooseDesktopOutputDirectory = onChooseDesktopOutputDirectory,
-    onDestinationSpaceBytes = onDestinationSpaceBytes,
-    onOutputNameChange = onOutputNameChange,
-    onOutputFolderChange = onOutputFolderChange,
-    onOutputSettingsChange = onOutputSettingsChange,
-    onSave = onSave,
-    onPreview = onPreview,
-    previewEnabled = previewEnabled,
-    previewImage = previewImage,
-    previewLoading = previewLoading,
-    previewError = previewError,
-    onCancel = onCancel,
-    cancelEnabled = cancelEnabled,
-    importCopiedBytes = importCopiedBytes,
-    onCancelImport = onCancelImport,
-    importCancelEnabled = importCancelEnabled,
-    saving = saving,
-    progress = progress,
-    onExportArchive = {},
-    onChooseArchive = {},
-    savedImageMessage = savedImageMessage,
-    savedImageActionMessage = savedImageActionMessage,
-    onDismissSavedImage = onDismissSavedImage,
-    savedImageActions = savedImageActions,
-)
+) {
+    val failureDatabase = remember {
+        buildFailureDatabase(Room.inMemoryDatabaseBuilder<FailureDatabase>(), dispatchers = testDispatchers)
+    }
+    DisposableEffect(failureDatabase) {
+        onDispose { failureDatabase.close() }
+    }
+    WithTestDispatchers {
+        val colors = selectedAppColors(preferences)
+        AppTheme(colors) {
+            PicTsumuApp(
+                failureDatabase = failureDatabase,
+                state = state,
+                preferences = preferences,
+                colors = colors,
+                platformConfig = AppPlatformConfig(
+                    previewScreenSize = previewScreenSize,
+                    showDesktopOutputFolder = showDesktopOutputFolder,
+                    showAndroidOutputFolder = showAndroidOutputFolder,
+                ),
+                tableScreenCallbacks = TableScreenCallbacks(
+                    onChooseImage = onChooseImage,
+                    onRemoveImage = onRemoveImage,
+                    onRemoveSelectedImages = { _, _ -> },
+                    onResetTable = onResetTable,
+                    onCellSettings = { _, _, _, _ -> },
+                    onResetCellSettings = { _, _, _ -> },
+                    onUpdateCellDefaults = onUpdateCellDefaults,
+                    onPatchCellSettings = { _, _, _ -> },
+                    onEditGrid = { _, _, _ -> },
+                    onMoveCells = onMoveCells,
+                    onSwapImages = onSwapImages,
+                    onMergeCells = { _, _ -> },
+                    onUnmergeCell = { _, _, _ -> },
+                    onLoadThumbnail = onLoadThumbnail,
+                ),
+                settingsCallbacks = SettingsScreenCallbacks(
+                    loadOssInfo = { emptyList() },
+                    onRefreshTemporaryWork = {},
+                    onClearTemporaryWork = {},
+                    platformSettings = platformSettings,
+                ),
+                saveScreenCallbacks = SaveScreenCallbacks(
+                    onOutputNameChange = onOutputNameChange,
+                    onOutputFolderChange = onOutputFolderChange,
+                    onOutputSettingsChange = onOutputSettingsChange,
+                    onSave = onSave,
+                    onPreview = onPreview,
+                    onCheckSource = onCheckSource,
+                    onWorkSpaceBytes = onWorkSpaceBytes,
+                    onChooseDesktopOutputDirectory = onChooseDesktopOutputDirectory,
+                    onDestinationSpaceBytes = onDestinationSpaceBytes,
+                ),
+                interactionState = rememberUpdatedState(
+                    AppInteractionState(
+                        previewEnabled = previewEnabled,
+                    ),
+                ),
+                desktopOutputFolder = rememberUpdatedState(desktopOutputDirectory),
+                operationCallbacks = AppOperationCallbacks(
+                    onCancelSave = onCancel,
+                    onCancelImport = onCancelImport,
+                ),
+                imageImport = rememberUpdatedState(
+                    ImageImportProgress(
+                        copiedBytes = importCopiedBytes,
+                        cancelEnabled = importCancelEnabled,
+                    ),
+                ),
+                advancedCallbacks = AdvancedScreenCallbacks(
+                    onExport = {},
+                    onImport = {},
+                ),
+                savedImage = rememberUpdatedState(
+                    SavedImagePresentation(
+                        message = savedImageMessage?.let { UiText.Literal(it) },
+                        actionMessage = savedImageActionMessage,
+                        actions = savedImageActions,
+                    ),
+                ),
+                dialogState = dialogState,
+                dialogCallbacks = AppDialogCallbacks(
+                    onDismissSavedImage = onDismissSavedImage,
+                ),
+            )
+        }
+    }
+}

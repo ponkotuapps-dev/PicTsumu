@@ -15,16 +15,31 @@ object NativeBridge {
     }
 
     interface TextBoundsEvents : Events {
-        fun onTextBoundsResult(left: Long, top: Long, right: Long, bottom: Long, lineHeight: Long, lastBaseLine: Long, lineStarts: IntArray, lineEnds: LongArray)
+        fun onTextBoundsResult(
+            left: Long,
+            top: Long,
+            right: Long,
+            bottom: Long,
+            lineHeight: Long,
+            lastBaseLine: Long,
+            lineStarts: IntArray,
+            lineEnds: LongArray
+        )
     }
 
     @JvmStatic external fun textBounds(requestPath: String, handle: Long, events: TextBoundsEvents): Int
+
     /** Recover abandoned renderer work, retaining active and unrecognized stores. */
     @JvmStatic external fun recoverWork(directory: String): Int
+
     @JvmStatic external fun thumbnail(requestPath: String, handle: Long, events: ThumbnailEvents): Int
+
     @JvmStatic external fun createCancelHandle(): Long
+
     @JvmStatic external fun cancelHandle(handle: Long): Int
+
     @JvmStatic external fun releaseCancelHandle(handle: Long): Int
+
     @JvmStatic external fun render(requestPath: String, handle: Long, events: Events): Int
     init { System.loadLibrary("pictsumu_jni") }
 }

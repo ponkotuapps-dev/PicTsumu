@@ -1,12 +1,14 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.Telemetry
+import dev.ponkotuapps.picTsumu.common.test.testDispatchers
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
@@ -19,7 +21,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import java.util.concurrent.atomic.AtomicInteger
 
-class DialogCoroutineScopeTest : FreeSpec({
+internal class DialogCoroutineScopeTest : FreeSpec({
     "ダイアログの未捕捉例外を一度だけ計測し、計測失敗や通常のキャンセルで他の操作を止めない" {
         val logged = AtomicInteger()
         val recorded = AtomicInteger()
@@ -27,28 +29,36 @@ class DialogCoroutineScopeTest : FreeSpec({
         val failure = IllegalStateException("test dialog failure")
         val notified = CompletableDeferred<Throwable>()
         startKoin {
-            modules(module {
-                single<LogTag.Printer> {
-                    object : LogTag.Printer {
-                        override fun log(tag: String, category: String, lv: LogTag.LogLv, ex: Throwable?, message: String?) {
-                            if (category == "DialogScope" && ex != null) logged.incrementAndGet()
+            modules(
+                module {
+                    single<LogTag.Printer> {
+                        object : LogTag.Printer {
+                            override fun log(
+                                tag: String,
+                                category: String,
+                                lv: LogTag.LogLv,
+                                ex: Throwable?,
+                                message: String?
+                            ) {
+                                if (category == "DialogScope" && ex != null) logged.incrementAndGet()
+                            }
+                        }
+                    }
+                    single<Telemetry> {
+                        object : Telemetry {
+                            override fun saveUncaught(ex: Throwable) = Unit
+                            override fun close() = Unit
+                            override fun log(event: String, properties: JsonObject?) = Unit
+                            override fun e(ex: Throwable) {
+                                recorded.incrementAndGet()
+                                error("test telemetry failure")
+                            }
                         }
                     }
                 }
-                single<Telemetry> {
-                    object : Telemetry {
-                        override fun saveUncaught(ex: Throwable) = Unit
-                        override fun close() = Unit
-                        override fun log(event: String, properties: JsonObject?) = Unit
-                        override fun e(ex: Throwable) {
-                            recorded.incrementAndGet()
-                            error("test telemetry failure")
-                        }
-                    }
-                }
-            })
+            )
         }
-        val owner = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val owner = CoroutineScope(SupervisorJob() + testDispatchers.default)
         val dialogScope = createDialogScope(owner.coroutineContext) {
             notifications.incrementAndGet()
             notified.complete(it)

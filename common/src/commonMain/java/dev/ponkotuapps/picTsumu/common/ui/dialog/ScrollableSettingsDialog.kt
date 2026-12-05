@@ -57,14 +57,16 @@ internal fun ScrollableSettingsDialog(
                         )
                     }
                 }
-                if (footer != null) FlowRow(
-                    modifier = Modifier.fillMaxWidth()
-                        .testTag("scrollable-settings-footer")
-                        .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    content = footer,
-                )
+                if (footer != null) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth()
+                            .testTag("scrollable-settings-footer")
+                            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = footer,
+                    )
+                }
             }
         }
     }

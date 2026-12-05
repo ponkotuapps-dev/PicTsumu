@@ -1,18 +1,20 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isDisplayed
-import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.close
@@ -25,18 +27,24 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
-class OssInfoDesktopUiTest : FreeSpec({
+internal class OssInfoDesktopUiTest : FreeSpec({
     "３種類の一覧から依存を表示して閉じる" {
         val closeText = runBlocking { getString(Res.string.close) }
         runComposeUiTest {
             var closed = false
             setContent {
-                MaterialTheme {
-                    OssInfoDialog(load = {
-                        listOf("JvmLibrary", "RustLibrary", "NativeLibrary").map { title ->
-                            """{"schemaVersion":1,"dependencies":[{"title":"$title","version":"1.2","licenses":[]}]}"""
-                        }
-                    }, onDismiss = { closed = true })
+                WithTestDispatchers {
+                    MaterialTheme {
+                        OssInfoDialog(load = {
+                            listOf("JvmLibrary", "RustLibrary", "NativeLibrary").map { title ->
+                                """
+                                {"schemaVersion":1,"dependencies":[
+                                    {"title":"$title","version":"1.2","licenses":[]}
+                                ]}
+                                """.trimIndent()
+                            }
+                        }, onDismiss = { closed = true })
+                    }
                 }
             }
             for (title in listOf("JvmLibrary", "RustLibrary", "NativeLibrary")) {
@@ -57,21 +65,27 @@ class OssInfoDesktopUiTest : FreeSpec({
         }
         runComposeUiTest {
             setContent {
-                MaterialTheme {
-                    OssInfoDialog(load = { listOf("""{"dependencies":[$items]}""") }, onDismiss = {})
+                WithTestDispatchers {
+                    MaterialTheme {
+                        OssInfoDialog(load = { listOf("""{"dependencies":[$items]}""") }, onDismiss = {})
+                    }
                 }
             }
             waitUntil(timeoutMillis = 10_000) {
                 onAllNodes(hasText("Library-1")).fetchSemanticsNodes().isNotEmpty()
             }
             val list = onNode(hasScrollToIndexAction())
-            for (attempt in 1..40) {
+            for (ignored in 1..40) {
                 list.performMouseInput {
                     moveTo(center)
                     scroll(12f)
                 }
                 waitForIdle()
-                if (onAllNodes(hasText("Library-30")).fetchSemanticsNodes().isNotEmpty() && onNodeWithText("Library-30").isDisplayed()) break
+                if (onAllNodes(hasText("Library-30")).fetchSemanticsNodes().isNotEmpty() && onNodeWithText("Library-30")
+                        .isDisplayed()
+                ) {
+                    break
+                }
             }
             onNodeWithText("Library-30").assertIsDisplayed()
             onNodeWithText(closeText).assertIsDisplayed()
@@ -84,15 +98,17 @@ class OssInfoDesktopUiTest : FreeSpec({
         }
         runComposeUiTest {
             setContent {
-                MaterialTheme {
-                    OssInfoDialog(load = { listOf("""{"dependencies":[$items]}""") }, onDismiss = {})
+                WithTestDispatchers {
+                    MaterialTheme {
+                        OssInfoDialog(load = { listOf("""{"dependencies":[$items]}""") }, onDismiss = {})
+                    }
                 }
             }
             waitUntil(timeoutMillis = 10_000) {
                 onAllNodes(hasText("Library-1")).fetchSemanticsNodes().isNotEmpty()
             }
             val list = onNode(hasScrollToIndexAction())
-            for (attempt in 1..40) {
+            for (ignored in 1..40) {
                 list.performMouseInput {
                     moveTo(Offset(center.x, height * 0.8f))
                     press()
@@ -100,10 +116,14 @@ class OssInfoDesktopUiTest : FreeSpec({
                     release()
                 }
                 waitForIdle()
-                if (onAllNodes(hasText("Library-30")).fetchSemanticsNodes().isNotEmpty() && onNodeWithText("Library-30").isDisplayed()) break
+                if (onAllNodes(hasText("Library-30")).fetchSemanticsNodes().isNotEmpty() && onNodeWithText("Library-30")
+                        .isDisplayed()
+                ) {
+                    break
+                }
             }
             onNodeWithText("Library-30").assertIsDisplayed()
-            for (attempt in 1..40) {
+            for (ignored in 1..40) {
                 list.performMouseInput {
                     moveTo(Offset(center.x, height * 0.2f))
                     press()
@@ -111,7 +131,11 @@ class OssInfoDesktopUiTest : FreeSpec({
                     release()
                 }
                 waitForIdle()
-                if (onAllNodes(hasText("Library-1")).fetchSemanticsNodes().isNotEmpty() && onNodeWithText("Library-1").isDisplayed()) break
+                if (onAllNodes(hasText("Library-1")).fetchSemanticsNodes().isNotEmpty() && onNodeWithText("Library-1")
+                        .isDisplayed()
+                ) {
+                    break
+                }
             }
             onNodeWithText("Library-1").assertIsDisplayed()
         }
@@ -125,17 +149,27 @@ class OssInfoDesktopUiTest : FreeSpec({
         runComposeUiTest {
             val opened = mutableListOf<String>()
             setContent {
-                CompositionLocalProvider(LocalUriHandler provides object : UriHandler {
-                    override fun openUri(uri: String) { opened.add(uri) }
-                }) {
-                    MaterialTheme {
-                        OssInfoDialog(load = { listOf("""{"dependencies":[$items]}""") }, onDismiss = {})
+                WithTestDispatchers {
+                    CompositionLocalProvider(
+                        LocalUriHandler provides object : UriHandler {
+                            override fun openUri(uri: String) { opened.add(uri) }
+                        }
+                    ) {
+                        MaterialTheme {
+                            OssInfoDialog(load = { listOf("""{"dependencies":[$items]}""") }, onDismiss = {})
+                        }
                     }
                 }
             }
             val link = onNodeWithText("$url/1")
-            waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("$url/1")).fetchSemanticsNodes().isNotEmpty() && link.isDisplayed() }
-            link.performMouseInput { moveTo(center); press(); release() }
+            waitUntil(
+                timeoutMillis = 10_000
+            ) { onAllNodes(hasText("$url/1")).fetchSemanticsNodes().isNotEmpty() && link.isDisplayed() }
+            link.performMouseInput {
+                moveTo(center)
+                press()
+                release()
+            }
             runOnIdle { opened.toList() shouldBe listOf("$url/1") }
             link.performMouseInput {
                 moveTo(center)
@@ -144,7 +178,10 @@ class OssInfoDesktopUiTest : FreeSpec({
                 release()
             }
             runOnIdle { opened.toList() shouldBe listOf("$url/1") }
-            (onAllNodes(hasText("Library-1")).fetchSemanticsNodes().isNotEmpty() && onNodeWithText("Library-1").isDisplayed()) shouldBe false
+            (
+                onAllNodes(hasText("Library-1")).fetchSemanticsNodes().isNotEmpty() && onNodeWithText("Library-1")
+                    .isDisplayed()
+                ) shouldBe false
         }
     }
 
@@ -156,7 +193,11 @@ class OssInfoDesktopUiTest : FreeSpec({
         for ((catalogue, message) in cases) {
             val expected = runBlocking { getString(message) }
             runComposeUiTest {
-                setContent { MaterialTheme { OssInfoDialog(load = { listOf(catalogue) }, onDismiss = {}) } }
+                setContent {
+                    WithTestDispatchers {
+                        MaterialTheme { OssInfoDialog(load = { listOf(catalogue) }, onDismiss = {}) }
+                    }
+                }
                 waitUntil(timeoutMillis = 10_000) {
                     onAllNodes(hasText(expected)).fetchSemanticsNodes().isNotEmpty()
                 }

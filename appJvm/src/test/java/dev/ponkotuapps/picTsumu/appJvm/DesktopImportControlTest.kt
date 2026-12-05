@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
 import io.kotest.assertions.throwables.shouldThrow
@@ -5,7 +7,7 @@ import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import java.io.InterruptedIOException
 
-class DesktopImportControlTest : FreeSpec({
+internal class DesktopImportControlTest : FreeSpec({
     "cancel before thumbnail attachment cancels the thumbnail and prevents commit" {
         val control = DesktopImportControl()
         var stopped = 0

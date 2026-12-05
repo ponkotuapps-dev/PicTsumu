@@ -1,8 +1,10 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
+import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
-import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import org.koin.dsl.koinApplication
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
@@ -11,7 +13,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 
-class JvmLogPrinterTest : FreeSpec({
+internal class JvmLogPrinterTest : FreeSpec({
     "日時、各レベル、タグ、カテゴリと例外を出力する" {
         val bytes = ByteArrayOutputStream()
         val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
@@ -27,7 +29,7 @@ class JvmLogPrinterTest : FreeSpec({
         lines.any { it.contains("JvmLogPrinterTest") } shouldBe true
     }
     "起動モジュールが Desktop の Printer を供給する" {
-        val app = koinApplication { modules(desktopPrefModule(Path.of("unused"))) }
+        val app = koinApplication { modules(desktopPrefModule(Path.of("unused"), JvmLogPrinter())) }
         try { (app.koin.get<LogTag.Printer>() is JvmLogPrinter) shouldBe true } finally { app.close() }
     }
 })

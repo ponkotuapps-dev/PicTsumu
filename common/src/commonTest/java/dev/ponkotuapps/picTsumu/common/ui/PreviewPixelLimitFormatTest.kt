@@ -1,10 +1,12 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import dev.ponkotuapps.picTsumu.common.ui.settings.formatPreviewPixelLimit
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 
-class PreviewPixelLimitFormatTest : FreeSpec({
+internal class PreviewPixelLimitFormatTest : FreeSpec({
     "画素数は整数または小数1桁で正確に表せる最大の単位でのみ略記する" {
         val cases = mapOf(
             1L to "1",

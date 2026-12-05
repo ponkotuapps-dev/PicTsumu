@@ -10,18 +10,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragAndDropTransferAction
 import androidx.compose.ui.draganddrop.awtTransferable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.stats.LogTag
+import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import java.io.File
 import java.nio.file.Path
-import dev.ponkotuapps.picTsumu.common.stats.LogTag
-import dev.ponkotuapps.picTsumu.common.stats.telemetry
 
 /** セルへのファイルドロップを受け付けられなかった理由。 */
 internal enum class DropFailure { COPY_REQUIRED, FILES_REQUIRED, TRANSFER_FAILED }
@@ -34,14 +35,27 @@ internal sealed interface DroppedFileResult {
 }
 
 /** Accept a bounded ordered file list; never tell the source that its file was moved. */
-internal fun droppedFiles(data: () -> Transferable, report: (Throwable) -> Unit = ::reportDropFailure): DroppedFileResult = try {
+internal fun droppedFiles(
+    data: () -> Transferable,
+    report: (Throwable) -> Unit = ::reportDropFailure
+): DroppedFileResult = try {
     val transferable = data()
-    val paths = if (!transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) null else {
+    val paths = if (!transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+        null
+    } else {
         val files = transferable.getTransferData(DataFlavor.javaFileListFlavor) as? List<*>
-        if (files != null && files.size in 1..1000 && files.all { it is File }) files.map { (it as File).toPath() } else null
+        if (files != null && files.size in 1..ProjectTable.MAX_IMAGE_COUNT && files.all { it is File }) {
+            files.map {
+                (it as File)
+                    .toPath()
+            }
+        } else {
+            null
+        }
     }
     if (paths == null) DroppedFileResult.Invalid else DroppedFileResult.Accepted(paths)
-} catch (failure: Exception) {
+} catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+    // Transferable is supplied by another application and may throw arbitrary exceptions.
     runCatching { report(failure) }
     DroppedFileResult.TransferFailed
 }
@@ -65,8 +79,13 @@ internal fun isCopyDrop(action: DragAndDropTransferAction?): Boolean = action ==
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun rememberImageDropTarget(x: Int, y: Int, color: Color, onDrop: (List<Path>, Int, Int) -> Unit,
-    onRejected: (DropFailure) -> Unit): Modifier {
+internal fun rememberImageDropTarget(
+    x: Int,
+    y: Int,
+    color: Color,
+    onDrop: (List<Path>, Int, Int) -> Unit,
+    onRejected: (DropFailure) -> Unit
+): Modifier {
     val callback by rememberUpdatedState(onDrop)
     val reject by rememberUpdatedState(onRejected)
     var hovering by remember(x, y) { mutableStateOf(false) }
@@ -78,20 +97,36 @@ internal fun rememberImageDropTarget(x: Int, y: Int, color: Color, onDrop: (List
             override fun onEnded(event: DragAndDropEvent) { hovering = false }
             override fun onDrop(event: DragAndDropEvent): Boolean {
                 hovering = false
-                if (!isCopyDrop(event.action)) { reject(DropFailure.COPY_REQUIRED); return false }
-                val paths = when (val result = droppedFiles({ event.awtTransferable })) {
-                    is DroppedFileResult.Accepted -> result.paths
-                    DroppedFileResult.Invalid -> { reject(DropFailure.FILES_REQUIRED); return false }
-                    DroppedFileResult.TransferFailed -> { reject(DropFailure.TRANSFER_FAILED); return false }
+                if (!isCopyDrop(event.action)) {
+                    reject(DropFailure.COPY_REQUIRED)
+                    return false
                 }
-                callback(paths, x, y)
-                return true
+                return when (val result = droppedFiles({ event.awtTransferable })) {
+                    is DroppedFileResult.Accepted -> {
+                        callback(result.paths, x, y)
+                        true
+                    }
+                    DroppedFileResult.Invalid -> {
+                        reject(DropFailure.FILES_REQUIRED)
+                        false
+                    }
+                    DroppedFileResult.TransferFailed -> {
+                        reject(DropFailure.TRANSFER_FAILED)
+                        false
+                    }
+                }
             }
         }
     }
     val highlight = if (hovering) Modifier.border(2.dp, color) else Modifier
     return highlight.dragAndDropTarget(
-        shouldStartDragAndDrop = { event -> runCatching { event.awtTransferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor) }.onFailure(::reportDropFailure).getOrDefault(false) },
+        shouldStartDragAndDrop = { event ->
+            runCatching {
+                event.awtTransferable.isDataFlavorSupported(
+                    DataFlavor.javaFileListFlavor
+                )
+            }.onFailure(::reportDropFailure).getOrDefault(false)
+        },
         target = target,
     )
 }

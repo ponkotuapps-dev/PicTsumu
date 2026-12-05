@@ -1,8 +1,9 @@
 package dev.ponkotuapps.picTsumu.common.archive
 
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import java.io.File
+import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
@@ -13,7 +14,9 @@ import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import kotlinx.serialization.json.Json
+
+private const val ARCHIVE_IMAGE_NAME_DIGITS = 6
+private const val COPY_BUFFER_BYTES = 64 * 1024
 
 /** Android と JVM Desktop で共用する、逐次コピー方式の ZIP 入出力。 */
 object ArchiveIO {
@@ -21,13 +24,16 @@ object ArchiveIO {
     private const val MAX_MANIFEST_BYTES = 1024 * 1024
     private const val MAX_IMAGE_BYTES = 16L * 1024 * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 64L * 1024 * 1024 * 1024
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     /** ZIP を出力する。入力画像は変更せず、同じパスを参照するセルは同じデータを使う。 */
     fun export(output: OutputStream, table: ProjectTable, settings: ArchiveManifest.Settings) {
         val names = linkedMapOf<String, String>()
         val manifest = ArchiveManifest.fromTable(table, settings) { source ->
-            names.getOrPut(source) { names.size.toString().padStart(6, '0') }
+            names.getOrPut(source) { names.size.toString().padStart(ARCHIVE_IMAGE_NAME_DIGITS, '0') }
         }
         val encoded = json.encodeToString(ArchiveManifest.serializer(), manifest).toByteArray(Charsets.UTF_8)
         require(encoded.size <= MAX_MANIFEST_BYTES) { "Archive manifest is too large" }
@@ -38,7 +44,9 @@ object ArchiveIO {
             var total = 0L
             for ((source, name) in names) {
                 zip.putNextEntry(ZipEntry("images/$name"))
-                File(source).inputStream().use { total += copyBounded(it, zip, minOf(MAX_IMAGE_BYTES, MAX_TOTAL_BYTES - total)) }
+                File(
+                    source
+                ).inputStream().use { total += copyBounded(it, zip, minOf(MAX_IMAGE_BYTES, MAX_TOTAL_BYTES - total)) }
                 zip.closeEntry()
             }
         }
@@ -52,8 +60,14 @@ object ArchiveIO {
             val iter = zip.entries()
             while (iter.hasMoreElements()) {
                 val entry = iter.nextElement()
-                require(!entry.isDirectory && (entry.name == MANIFEST || entry.name.matches(Regex("images/[0-9]{6}")))) { "Invalid ZIP entry" }
-                require(entries.put(entry.name, entry) == null && entries.size <= 1001) { "Duplicate or excessive ZIP entries" }
+                require(
+                    !entry.isDirectory && (entry.name == MANIFEST || entry.name.matches(Regex("images/[0-9]{6}")))
+                ) {
+                    "Invalid ZIP entry"
+                }
+                require(
+                    entries.put(entry.name, entry) == null && entries.size <= ProjectTable.MAX_IMAGE_COUNT + 1
+                ) { "Duplicate or excessive ZIP entries" }
             }
             val entry = requireNotNull(entries[MANIFEST]) { "Archive manifest is missing" }
             val bytes = zip.getInputStream(entry).use { readManifest(it) }
@@ -61,7 +75,9 @@ object ArchiveIO {
             val manifest = json.decodeFromString(ArchiveManifest.serializer(), decodeUtf8(bytes))
             manifest.validate()
             val names = manifest.cells.map { it.image }.toSet()
-            require(entries.keys == names.map { "images/$it" }.toSet() + MANIFEST) { "Archive image entries do not match manifest" }
+            require(
+                entries.keys == names.map { "images/$it" }.toSet() + MANIFEST
+            ) { "Archive image entries do not match manifest" }
             val imageDir = File(directory, "images")
             check(imageDir.mkdir()) { "Cannot create image directory" }
             var total = 0L
@@ -71,7 +87,16 @@ object ArchiveIO {
                 check(imageFile.createNewFile()) { "Duplicate output image" }
                 val crc = CRC32()
                 zip.getInputStream(imageEntry).use { source ->
-                    imageFile.outputStream().use { dest -> total += copyBounded(source, dest, minOf(MAX_IMAGE_BYTES, MAX_TOTAL_BYTES - total), crc) }
+                    imageFile.outputStream().use { dest ->
+                        total += copyBounded(
+                            source, dest,
+                            minOf(
+                                MAX_IMAGE_BYTES,
+                                MAX_TOTAL_BYTES - total
+                            ),
+                            crc
+                        )
+                    }
                 }
                 require(imageEntry.crc == crc.value) { "Image CRC mismatch" }
             }
@@ -120,10 +145,14 @@ object ArchiveIO {
     }
 
     private fun copyBounded(source: InputStream, dest: OutputStream, limit: Long, crc: CRC32? = null): Long {
-        val buffer = ByteArray(64 * 1024)
+        val buffer = ByteArray(COPY_BUFFER_BYTES)
         var count = 0L
         while (true) {
-            if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException("Archive operation interrupted")
+            if (Thread.currentThread().isInterrupted) {
+                throw java.io.InterruptedIOException(
+                    "Archive operation interrupted"
+                )
+            }
             val read = source.read(buffer)
             if (read < 0) return count
             if (read == 0) continue

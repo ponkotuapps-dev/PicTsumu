@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.ui.graphics.Color
@@ -16,10 +18,22 @@ import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_position
+import dev.ponkotuapps.picTsumu.common.resources.choose_move_target
+import dev.ponkotuapps.picTsumu.common.resources.edit_cell_defaults
+import dev.ponkotuapps.picTsumu.common.resources.finish_selection
+import dev.ponkotuapps.picTsumu.common.resources.move
+import dev.ponkotuapps.picTsumu.common.resources.reset_table
+import dev.ponkotuapps.picTsumu.common.resources.reset_table_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.select_cells
+import dev.ponkotuapps.picTsumu.common.resources.selected_count
+import dev.ponkotuapps.picTsumu.common.resources.selection_actions
+import dev.ponkotuapps.picTsumu.common.resources.table
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
-import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
+import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
@@ -42,7 +56,7 @@ private fun SemanticsNodeInteraction.assertTint(expected: Color) {
 }
 
 @OptIn(ExperimentalTestApi::class)
-class TableToolbarUiTest : FreeSpec({
+internal class TableToolbarUiTest : FreeSpec({
     "通常・セル選択・移動先選択のツールバーを区別し、初期化は通常時のみ可能" {
         val reset = getString(Res.string.reset_table)
         val select = getString(Res.string.select_cells)
@@ -55,9 +69,11 @@ class TableToolbarUiTest : FreeSpec({
         val selected = getString(Res.string.selected_count, "1")
         val cell = getString(Res.string.cell_position, "1", "1")
         fun assertColor(actual: Color, expected: Color) {
-            (abs(actual.red - expected.red) < .02f &&
-                abs(actual.green - expected.green) < .02f &&
-                abs(actual.blue - expected.blue) < .02f) shouldBe true
+            (
+                abs(actual.red - expected.red) < .02f &&
+                    abs(actual.green - expected.green) < .02f &&
+                    abs(actual.blue - expected.blue) < .02f
+                ) shouldBe true
         }
         for (theme in listOf(AppTheme.Light, AppTheme.Dark, AppTheme.Chic, AppTheme.LightChic)) {
             val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
@@ -85,7 +101,11 @@ class TableToolbarUiTest : FreeSpec({
                     val toolbar = onNodeWithTag("table-toolbar")
                     val resetIcon = onNodeWithContentDescription(reset)
                     val selectButton = onNodeWithContentDescription(select)
-                    fun assertCentered(left: SemanticsNodeInteraction, right: SemanticsNodeInteraction, rightInset: Float = 0f) {
+                    fun assertCentered(
+                        left: SemanticsNodeInteraction,
+                        right: SemanticsNodeInteraction,
+                        rightInset: Float = 0f
+                    ) {
                         val center = toolbar.fetchSemanticsNode().boundsInRoot.center.x
                         val start = left.fetchSemanticsNode().boundsInRoot.left
                         val end = right.fetchSemanticsNode().boundsInRoot.right + rightInset
@@ -95,14 +115,20 @@ class TableToolbarUiTest : FreeSpec({
                     resetIcon.assertIsDisplayed()
                     selectButton.assertIsDisplayed()
                     onNodeWithText(select).assertDoesNotExist()
-                    (resetIcon.fetchSemanticsNode().boundsInRoot.left >= selectButton.fetchSemanticsNode().boundsInRoot.right) shouldBe true
+                    (
+                        resetIcon.fetchSemanticsNode().boundsInRoot.left >= selectButton.fetchSemanticsNode()
+                            .boundsInRoot.right
+                        ) shouldBe true
                     onNodeWithText(reset).assertDoesNotExist()
                     // IconButtonは48dpのレイアウト枠の内側に40dpのセマンティクス領域を持つ。
                     val buttonSlotWidth = resetIcon.fetchSemanticsNode().boundsInRoot.center.x -
                         selectButton.fetchSemanticsNode().boundsInRoot.center.x
                     val defaultsButton = onNodeWithText(getString(Res.string.edit_cell_defaults)).assertIsDisplayed()
-                    assertCentered(selectButton, defaultsButton,
-                        -(buttonSlotWidth - selectButton.fetchSemanticsNode().boundsInRoot.width) / 2f)
+                    assertCentered(
+                        selectButton,
+                        defaultsButton,
+                        -(buttonSlotWidth - selectButton.fetchSemanticsNode().boundsInRoot.width) / 2f
+                    )
                     assertColor(toolbarPixel(), colors.bgToolbarNormal)
                     selectButton.assertTint(colors.fgMain)
                     resetIcon.assertTint(colors.fgMain)
@@ -112,13 +138,20 @@ class TableToolbarUiTest : FreeSpec({
                     onNodeWithText(selected).assertIsDisplayed()
                     val finishIcon = onNodeWithContentDescription(finish).assertIsDisplayed()
                     onNodeWithText(finish).assertDoesNotExist()
-                    (finishIcon.fetchSemanticsNode().boundsInRoot.right <= onNodeWithText(selected).fetchSemanticsNode().boundsInRoot.left) shouldBe true
+                    (
+                        finishIcon.fetchSemanticsNode().boundsInRoot.right <=
+                            onNodeWithText(selected).fetchSemanticsNode()
+                                .boundsInRoot.left
+                        ) shouldBe true
                     assertColor(toolbarPixel(), colors.bgToolbarMultiSelect)
                     finishIcon.assertTint(colors.fgMain)
                     onNodeWithText(selected).assertTint(colors.fgMain)
                     val menuIcon = onNodeWithContentDescription(menu).assertIsDisplayed()
                     onNodeWithText("⋮").assertDoesNotExist()
-                    (menuIcon.fetchSemanticsNode().boundsInRoot.left >= onNodeWithText(selected).fetchSemanticsNode().boundsInRoot.right) shouldBe true
+                    (
+                        menuIcon.fetchSemanticsNode().boundsInRoot.left >= onNodeWithText(selected).fetchSemanticsNode()
+                            .boundsInRoot.right
+                        ) shouldBe true
                     menuIcon.assertTint(colors.fgMain)
                     assertCentered(finishIcon, menuIcon)
                     menuIcon.performClick()
@@ -130,8 +163,11 @@ class TableToolbarUiTest : FreeSpec({
                     onNodeWithText(cancel).assertDoesNotExist()
                     cancelIcon.assertTint(colors.fgMain)
                     onNodeWithText(moveTitle).assertTint(colors.fgMain)
-                    assertCentered(onNodeWithText(moveTitle), cancelIcon,
-                        (buttonSlotWidth - cancelIcon.fetchSemanticsNode().boundsInRoot.width) / 2f)
+                    assertCentered(
+                        onNodeWithText(moveTitle),
+                        cancelIcon,
+                        (buttonSlotWidth - cancelIcon.fetchSemanticsNode().boundsInRoot.width) / 2f
+                    )
                     cancelIcon.performClick()
                     onNodeWithContentDescription(finish).performClick()
                     resetIcon.assertIsDisplayed()
@@ -179,5 +215,4 @@ class TableToolbarUiTest : FreeSpec({
             } finally { runBlocking { state.closeQueue() } }
         }
     }
-
 })

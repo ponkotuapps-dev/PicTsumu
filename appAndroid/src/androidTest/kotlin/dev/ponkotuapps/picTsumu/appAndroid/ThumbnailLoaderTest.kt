@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.graphics.Bitmap
@@ -9,9 +11,13 @@ import java.io.File
 import java.io.IOException
 
 /** Android のサムネイル読込みで不在と破損を区別する。 */
-class ThumbnailLoaderTest : FreeSpec({
+internal class ThumbnailLoaderTest : FreeSpec({
     "サムネイルの不在・破損・正常な画像を区別する" {
-        val root = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "thumbnail-loader-${System.nanoTime()}")
+        val root =
+            File(
+                InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+                "thumbnail-loader-${System.nanoTime()}"
+            )
         check(root.mkdir())
         try {
             val image = File(root, "source")
@@ -20,8 +26,11 @@ class ThumbnailLoaderTest : FreeSpec({
             thumbnail.writeText("invalid thumbnail")
             shouldThrow<IOException> { loadAndroidThumbnail(image.path) }
             val bitmap = Bitmap.createBitmap(2, 3, Bitmap.Config.ARGB_8888)
-            try { thumbnail.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
-            finally { bitmap.recycle() }
+            try {
+                thumbnail.outputStream().use {
+                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally { bitmap.recycle() }
             val decoded = checkNotNull(loadAndroidThumbnail(image.path))
             decoded.width shouldBe 2
             decoded.height shouldBe 3

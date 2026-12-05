@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.archive
 
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
@@ -9,15 +11,33 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** アーカイブのポータビリティと不正な ZIP の拒否を確認する。 */
-class ArchiveIOTest : FreeSpec({
+internal class ArchiveIOTest : FreeSpec({
     "表の画像とレイアウトを持ち運び、出力設定は持ち込まない" {
         val root = Files.createTempDirectory("pictsumu-archive-test-").toFile()
         try {
             val image = root.resolve("image.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
-            val output = ProjectTable.OutputSettings(nameTemplate = "private-name", format = ProjectTable.OutputFormat.JPEG,
-                jpegQuality = 17, androidRelativeFolder = "private-folder", horizontalGap = 8)
-            val table = ProjectTable(1, 1, 1, listOf(ProjectTable.Cell(0, 0, image.absolutePath,
-                sourceSize = ProjectTable.SourceSize(2, 3))), emptyList(), output)
+            val output = ProjectTable.OutputSettings(
+                nameTemplate = "private-name",
+                format = ProjectTable.OutputFormat.JPEG,
+                jpegQuality = 17,
+                androidRelativeFolder = "private-folder",
+                horizontalGap = 8
+            )
+            val table = ProjectTable(
+                1,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(
+                        0,
+                        0,
+                        image.absolutePath,
+                        sourceSize = ProjectTable.SourceSize(2, 3)
+                    )
+                ),
+                emptyList(),
+                output
+            )
             val settings = ArchiveManifest.Settings(12, 13)
             val zip = root.resolve("table.zip")
             zip.outputStream().use { ArchiveIO.export(it, table, settings) }
@@ -28,9 +48,15 @@ class ArchiveIOTest : FreeSpec({
             val raw = expanded.resolve("manifest.json").readText()
             check(!raw.contains("private-name") && !raw.contains("private-folder") && !raw.contains("jpegQuality"))
             val archivedSettings = kotlinx.serialization.json.Json.parseToJsonElement(raw)
-                .let { it as kotlinx.serialization.json.JsonObject }.getValue("settings") as kotlinx.serialization.json.JsonObject
+                .let { it as kotlinx.serialization.json.JsonObject }.getValue(
+                    "settings"
+                ) as kotlinx.serialization.json.JsonObject
             archivedSettings.keys shouldBe setOf("emptyRowHeight", "emptyColumnWidth")
-            val legacy = raw.replace("\"settings\":{", "\"settings\":{\"language\":\"Japanese\",\"theme\":\"Dark\",\"sendUsageStatistics\":true,\"defaultImage\":{},")
+            val legacy = raw.replace(
+                "\"settings\":{",
+                "\"settings\":{\"language\":\"Japanese\",\"theme\":\"Dark\",\"sendUsageStatistics\":true," +
+                    "\"defaultImage\":{},"
+            )
             check(legacy != raw)
             expanded.resolve("manifest.json").writeText(legacy)
             ArchiveIO.readDirectory(expanded).settings shouldBe settings
@@ -76,8 +102,20 @@ class ArchiveIOTest : FreeSpec({
         val root = Files.createTempDirectory("pictsumu-archive-limits-").toFile()
         try {
             val source = root.resolve("image").apply { writeText("image") }
-            val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, source.absolutePath,
-                sourceSize = ProjectTable.SourceSize(1, 1))), emptyList())
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(
+                        0,
+                        0,
+                        source.absolutePath,
+                        sourceSize = ProjectTable.SourceSize(1, 1)
+                    )
+                ),
+                emptyList()
+            )
             val settings = ArchiveManifest.Settings(0, 0)
             val zip = root.resolve("valid.zip")
             zip.outputStream().use { ArchiveIO.export(it, table, settings) }
@@ -98,28 +136,60 @@ class ArchiveIOTest : FreeSpec({
         val root = Files.createTempDirectory("pictsumu-archive-corrupt-").toFile()
         try {
             val source = root.resolve("image").apply { writeText("unique-image-bytes") }
-            val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, source.absolutePath,
-                sourceSize = ProjectTable.SourceSize(1, 1))), emptyList())
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(
+                    ProjectTable.Cell(
+                        0,
+                        0,
+                        source.absolutePath,
+                        sourceSize = ProjectTable.SourceSize(1, 1)
+                    )
+                ),
+                emptyList()
+            )
             val settings = ArchiveManifest.Settings(0, 0)
             val original = root.resolve("original.zip")
             original.outputStream().use { ArchiveIO.export(it, table, settings) }
-            val manifest = java.util.zip.ZipFile(original).use { zip -> zip.getInputStream(zip.getEntry("manifest.json")).readBytes() }
+            val manifest = java.util.zip.ZipFile(
+                original
+            ).use { zip -> zip.getInputStream(zip.getEntry("manifest.json")).readBytes() }
             fun archive(file: java.io.File, extra: Boolean) {
                 ZipOutputStream(file.outputStream()).use { stream ->
-                    stream.putNextEntry(ZipEntry("manifest.json")); stream.write(manifest); stream.closeEntry()
+                    stream.putNextEntry(ZipEntry("manifest.json"))
+                    stream.write(manifest)
+                    stream.closeEntry()
                     val bytes = source.readBytes()
                     val crc = java.util.zip.CRC32().apply { update(bytes) }
-                    val image = ZipEntry("images/000000").apply { method = ZipEntry.STORED; size = bytes.size.toLong(); this.crc = crc.value }
-                    stream.putNextEntry(image); stream.write(bytes); stream.closeEntry()
-                    if (extra) { stream.putNextEntry(ZipEntry("images/000001")); stream.write(bytes); stream.closeEntry() }
+                    val image = ZipEntry(
+                        "images/000000"
+                    ).apply {
+                        method = ZipEntry.STORED
+                        size = bytes.size.toLong()
+                        this.crc = crc.value
+                    }
+                    stream.putNextEntry(image)
+                    stream.write(bytes)
+                    stream.closeEntry()
+                    if (extra) {
+                        stream.putNextEntry(
+                            ZipEntry("images/000001")
+                        )
+                        stream.write(bytes)
+                        stream.closeEntry()
+                    }
                 }
             }
             val corrupt = root.resolve("corrupt.zip")
             archive(corrupt, false)
             val originalBytes = corrupt.readBytes()
             val sequence = source.readBytes()
-            val offset = originalBytes.indices.first { index -> index + sequence.size <= originalBytes.size &&
-                originalBytes.copyOfRange(index, index + sequence.size).contentEquals(sequence) }
+            val offset = originalBytes.indices.first { index ->
+                index + sequence.size <= originalBytes.size &&
+                    originalBytes.copyOfRange(index, index + sequence.size).contentEquals(sequence)
+            }
             originalBytes[offset] = (originalBytes[offset].toInt() xor 1).toByte()
             corrupt.writeBytes(originalBytes)
             shouldThrowAny { ArchiveIO.extract(corrupt, root.resolve("crc").apply { mkdir() }) }

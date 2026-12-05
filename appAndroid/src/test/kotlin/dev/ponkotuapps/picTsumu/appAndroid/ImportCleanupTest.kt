@@ -1,10 +1,12 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
 import java.nio.file.Files
 
-class ImportCleanupTest : FreeSpec({
+internal class ImportCleanupTest : FreeSpec({
     "回収できたファイルと存在しないファイルは警告しない" {
         val directory = Files.createTempDirectory("import-cleanup").toFile()
         try {
@@ -21,7 +23,10 @@ class ImportCleanupTest : FreeSpec({
     "削除に失敗した対象と原因を知らせる" {
         val directory = Files.createTempDirectory("import-cleanup").toFile()
         try {
-            val blocked = directory.resolve("blocked").apply { mkdir(); resolve("child").writeText("test") }
+            val blocked = directory.resolve("blocked").apply {
+                mkdir()
+                resolve("child").writeText("test")
+            }
             var reported: Pair<String, String?>? = null
             cleanupImportFile(blocked) { file, error -> reported = file.path to error.message }
             reported?.first shouldBe blocked.path

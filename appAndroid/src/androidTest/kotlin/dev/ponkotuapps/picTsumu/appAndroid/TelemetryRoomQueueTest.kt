@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.room.Room
@@ -7,10 +9,10 @@ import dev.ponkotuapps.picTsumu.common.db.buildTelemetryDatabase
 import dev.ponkotuapps.picTsumu.common.stats.PostHogEventQueue
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
-import java.util.UUID
 import kotlinx.coroutines.channels.Channel
+import java.util.UUID
 
-class TelemetryRoomQueueTest : FreeSpec({
+internal class TelemetryRoomQueueTest : FreeSpec({
     "events persist across database reopen" {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "telemetry-test-${UUID.randomUUID()}.db"
@@ -18,7 +20,12 @@ class TelemetryRoomQueueTest : FreeSpec({
         try {
             val first = buildTelemetryDatabase(Room.databaseBuilder<TelemetryDatabase>(context, path))
             try {
-                val queue = PostHogEventQueue("android-test", first.events(), notifyChannel = Channel(Channel.CONFLATED), uncaughtErrorFile = context.cacheDir.resolve("$name.json"))
+                val queue = PostHogEventQueue(
+                    "android-test",
+                    first.events(),
+                    notifyChannel = Channel(Channel.CONFLATED),
+                    uncaughtErrorFile = context.cacheDir.resolve("$name.json")
+                )
                 queue.log("android-reopen").join()
                 queue.close()
             } finally { first.close() }

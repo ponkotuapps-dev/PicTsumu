@@ -6,7 +6,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 
 /** 独立した回収処理をすべて実行し、失敗を呼び出し側へまとめて返す。 */
-internal fun runDesktopCleanupActions(vararg actions: () -> Unit) {
+internal fun runDesktopCleanupActions(actions: Iterable<() -> Unit>) {
     val failures = mutableListOf<Exception>()
     for (action in actions) {
         try {
@@ -16,10 +16,16 @@ internal fun runDesktopCleanupActions(vararg actions: () -> Unit) {
             throw ex
         } catch (ex: java.util.concurrent.CancellationException) {
             throw ex
-        } catch (ex: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
+            // Independent recovery actions report all failures and continue.
             failures.add(ex)
         }
     }
+    throwCleanupFailures(failures)
+}
+
+/** Preserve the individual failures when reporting aggregate recovery errors. */
+private fun throwCleanupFailures(failures: List<Exception>) {
     if (failures.isNotEmpty()) {
         throw IOException(failures.joinToString("\n") { it.message ?: it.toString() })
             .also { error -> failures.forEach(error::addSuppressed) }
@@ -44,14 +50,18 @@ internal fun recoverDesktopTemporaryWork(
             throw ex
         } catch (ex: java.util.concurrent.CancellationException) {
             throw ex
-        } catch (ex: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
+            // Recovery callbacks are independent; report each failure without skipping the remaining paths.
             failures.add(path to ex)
         }
     }
     if (entries.any { it.fileName.toString().startsWith(".pictsumu-render-") }) attempt(root, recoverRender)
     if (entries.any {
             it.fileName.toString().startsWith(".pictsumu-output-record-") && it.fileName.toString().endsWith(".json")
-        }) attempt(root, inspectOutput)
+        }
+    ) {
+        attempt(root, inspectOutput)
+    }
     entries.filter { it.fileName.toString().matches(Regex("\\.preview-[0-9]+")) }
         .filter { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) }
         .forEach { attempt(it, recoverPreview) }
@@ -71,14 +81,24 @@ internal fun desktopTemporaryWorkBytes(root: Path): Long {
     Files.newDirectoryStream(root).use { directories ->
         for (directory in directories) {
             val name = directory.fileName.toString()
-            if (!(name.matches(Regex("\\.preview-[0-9]+")) || (name.startsWith(".pictsumu-render-") && name.endsWith(".tmp")))) continue
-            if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) continue
+            if (!(
+                    name.matches(Regex("\\.preview-[0-9]+")) || (
+                        name.startsWith(".pictsumu-render-") &&
+                            name.endsWith(".tmp")
+                        )
+                    ) ||
+                !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
+            ) {
+                continue
+            }
             Files.walk(directory).use { stream ->
                 val iterator = stream.iterator()
                 while (iterator.hasNext()) {
                     val entry = iterator.next()
-                    if (Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) total =
-                        Math.addExact(total, Files.size(entry))
+                    if (Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) {
+                        total =
+                            Math.addExact(total, Files.size(entry))
+                    }
                 }
             }
         }
@@ -95,7 +115,9 @@ internal fun desktopImportTemporaryFiles(root: Path): List<Path> {
     Files.newDirectoryStream(images).use { entries ->
         for (entry in entries) if (entry.fileName.toString().matches(Regex("\\.import-.+\\.tmp")) &&
             Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)
-        ) result.add(entry)
+        ) {
+            result.add(entry)
+        }
     }
     return result
 }
@@ -114,5 +136,5 @@ internal fun deleteDesktopImportTemporaryFiles(
             }
         }
     }
-    runDesktopCleanupActions(*actions.toTypedArray())
+    runDesktopCleanupActions(actions)
 }

@@ -7,7 +7,7 @@ import dev.ponkotuapps.picTsumu.common.ui.OperationError
  * Android 固有のダイアログ・権限・共有画像の表示状態
  */
 internal data class MainActivityState(
-    //! 保存に必要な権限を拒否されたなら真
+    // ! 保存に必要な権限を拒否されたなら真
     val permissionDenied: Boolean = false,
     /** Activity が開始した操作の失敗詳細。 */
     val activityError: String? = null,

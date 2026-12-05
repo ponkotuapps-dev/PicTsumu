@@ -34,9 +34,11 @@ internal fun ErrorDialog(
         textContentColor = appColors.fgError,
         confirmButton = {
             Row {
-                if (isSaveError) TextButton(
-                    onClick = onOpenFailureHistory,
-                ) { Text(stringResource(Res.string.failure_history)) }
+                if (isSaveError) {
+                    TextButton(
+                        onClick = onOpenFailureHistory,
+                    ) { Text(stringResource(Res.string.failure_history)) }
+                }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
             }
         },

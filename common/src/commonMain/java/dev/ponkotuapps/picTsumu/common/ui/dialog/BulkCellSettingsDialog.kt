@@ -1,6 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Checkbox
@@ -11,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +33,13 @@ import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
 import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
+import dev.ponkotuapps.picTsumu.common.util.parseArgbValue
 import org.jetbrains.compose.resources.stringResource
+
+private const val BOTTOM_PADDING_INDEX = 3
+private const val BACKGROUND_INDEX = 4
+private const val SIZE_LIMIT_INDEX = 5
 
 /** 選択対象がある場合だけ一括設定フォームを表示し、確定時に取得済みスナップショットを渡す。 */
 @Composable
@@ -62,16 +66,15 @@ internal fun BulkCellSettingsDialog(
     val checked = rememberDialogState("checked") { mutableStateListOf(false, false, false, false, false, false) }
     val values = rememberDialogState("values") { mutableStateListOf("0", "0", "0", "0", "00000000", "") }
     var mode by rememberDialogState("mode") { mutableStateOf(ProjectTable.LimitMode.NONE) }
-    val padding = values.take(4).map { it.toLongOrNull() }
-    val color = values[4].takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
-        ?.toLongOrNull(16)
-    val limit = values[5].toLongOrNull()
+    val padding = values.take(BACKGROUND_INDEX).map { it.toLongOrNull() }
+    val color = parseArgbValue(values[BACKGROUND_INDEX])
+    val limit = values[SIZE_LIMIT_INDEX].toLongOrNull()
     val valid = checked.any { it } &&
-        (0..3).all {
+        (0 until BACKGROUND_INDEX).all {
             !checked[it] || (padding[it] != null && padding[it]!! >= 0)
         } &&
-        (!checked[4] || color != null) &&
-        (!checked[5] || mode == ProjectTable.LimitMode.NONE || (limit != null && limit > 0))
+        (!checked[BACKGROUND_INDEX] || color != null) &&
+        (!checked[SIZE_LIMIT_INDEX] || mode == ProjectTable.LimitMode.NONE || (limit != null && limit > 0))
     val labels = listOf(
         Res.string.pref_cell_padding_left,
         Res.string.pref_cell_padding_top,
@@ -99,11 +102,11 @@ internal fun BulkCellSettingsDialog(
                         onCheckedChange = { checked[index] = it },
                     )
                     val invalid = when (index) {
-                        4 -> color == null
+                        BACKGROUND_INDEX -> color == null
                         else -> padding[index] == null || padding[index]!! < 0
                     }
                     when (index) {
-                        4 -> ArgbPreferenceField(
+                        BACKGROUND_INDEX -> ArgbPreferenceField(
                             draft = values[index],
                             onChange = { values[index] = it },
                             label = stringResource(label),
@@ -126,24 +129,26 @@ internal fun BulkCellSettingsDialog(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
-                    checked = checked[5],
+                    checked = checked[SIZE_LIMIT_INDEX],
                     enabled = enabled,
-                    onCheckedChange = { checked[5] = it },
+                    onCheckedChange = { checked[SIZE_LIMIT_INDEX] = it },
                 )
                 Column {
                     SizeLimitModePreference(
                         mode = mode,
                         onChange = { mode = it },
-                        enabled = enabled && checked[5],
+                        enabled = enabled && checked[SIZE_LIMIT_INDEX],
                     )
-                    if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(
-                        value = values[5],
-                        onValueChange = { values[5] = it },
-                        label = stringResource(Res.string.pref_cell_size_limit_value),
-                        enabled = enabled && checked[5],
-                        isError = checked[5] && (limit == null || limit <= 0),
-                        errorText = stringResource(Res.string.positive_integer_required),
-                    )
+                    if (mode != ProjectTable.LimitMode.NONE) {
+                        NumericPreferenceField(
+                            value = values[SIZE_LIMIT_INDEX],
+                            onValueChange = { values[SIZE_LIMIT_INDEX] = it },
+                            label = stringResource(Res.string.pref_cell_size_limit_value),
+                            enabled = enabled && checked[SIZE_LIMIT_INDEX],
+                            isError = checked[SIZE_LIMIT_INDEX] && (limit == null || limit <= 0),
+                            errorText = stringResource(Res.string.positive_integer_required),
+                        )
+                    }
                 }
             }
         },
@@ -153,24 +158,7 @@ internal fun BulkCellSettingsDialog(
                 enabled = enabled && valid,
                 onClick = {
                     onConfirm(
-                        ImageSettingsPatch(
-                            left = padding[0].takeIf { checked[0] },
-                            top = padding[1].takeIf { checked[1] },
-                            right = padding[2].takeIf { checked[2] },
-                            bottom = padding[3].takeIf { checked[3] },
-                            backgroundArgb = color.takeIf { checked[4] },
-                            sizeLimit = when {
-                                checked[5] -> ProjectTable.SizeLimit(
-                                    mode,
-                                    when (mode) {
-                                        ProjectTable.LimitMode.NONE -> null
-                                        else -> limit
-                                    },
-                                )
-
-                                else -> null
-                            },
-                        ),
+                        bulkCellPatch(checked, padding, color, mode, limit),
                     )
                 },
             ) {
@@ -179,6 +167,33 @@ internal fun BulkCellSettingsDialog(
         },
     )
 }
+
+/** Apply only the checked fields. */
+private fun bulkCellPatch(
+    checked: List<Boolean>,
+    padding: List<Long?>,
+    color: Long?,
+    mode: ProjectTable.LimitMode,
+    limit: Long?,
+): ImageSettingsPatch =
+    ImageSettingsPatch(
+        left = padding[0].takeIf { checked[0] },
+        top = padding[1].takeIf { checked[1] },
+        right = padding[2].takeIf { checked[2] },
+        bottom = padding[BOTTOM_PADDING_INDEX].takeIf { checked[BOTTOM_PADDING_INDEX] },
+        backgroundArgb = color.takeIf { checked[BACKGROUND_INDEX] },
+        sizeLimit = when {
+            checked[SIZE_LIMIT_INDEX] -> ProjectTable.SizeLimit(
+                mode,
+                when (mode) {
+                    ProjectTable.LimitMode.NONE -> null
+                    else -> limit
+                },
+            )
+
+            else -> null
+        },
+    )
 
 internal suspend fun ContentRegistry.editBulkCells(
     request: Pair<Set<ProjectTable.Point>, ProjectTable>,

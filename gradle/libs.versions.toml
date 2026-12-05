@@ -22,8 +22,12 @@ clikt = "5.2.1"
 room = "2.8.5"
 sqlite = "2.7.1"
 ksp = "2.3.12"
+detekt = "1.23.8"
 
 [libraries]
+detektFormatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
+detektRulesLibraries = { module = "io.gitlab.arturbosch.detekt:detekt-rules-libraries", version.ref = "detekt" }
+detektRulesRuleauthors = { module = "io.gitlab.arturbosch.detekt:detekt-rules-ruleauthors", version.ref = "detekt" }
 mockk = { module = "io.mockk:mockk-jvm", version.ref = "mockk" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttpCoroutines = { module = "com.squareup.okhttp3:okhttp-coroutines", version.ref = "okhttp" }
@@ -37,6 +41,7 @@ composeResources = { module = "org.jetbrains.compose.components:components-resou
 zhanghaiPreference = { module = "me.zhanghai.compose.preference:preference", version.ref = "zhanghaiPreference" }
 anyColorPickerMaterial3 = { module = "codes.side:colorpicker-material3", version.ref = "anyColorPicker" }
 composeUiTest = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "jetbrainsCompose" }
+kotlinxCoroutinesTestJvm = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm", version.ref = "kotlinxCoroutines" }
 kotlinxCoroutinesSwing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
 kotlinxCoroutinesAndroid = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 koinAndroid = { module = "io.insert-koin:koin-android", version.ref = "koin" }
@@ -60,6 +65,7 @@ kotlinxSerializationJson = { module = "org.jetbrains.kotlinx:kotlinx-serializati
 kotlinxSerializationJsonJvm = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm", version.ref = "kotlinxSerialization" }
 
 [plugins]
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 androidApplication = { id = "com.android.application", version.ref = "agp" }

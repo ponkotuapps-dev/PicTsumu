@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.material3.MaterialTheme
@@ -5,24 +7,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import dev.ponkotuapps.picTsumu.common.resources.*
-import dev.ponkotuapps.picTsumu.common.ui.advanced.DeveloperScreen
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.archive_export
+import dev.ponkotuapps.picTsumu.common.resources.archive_export_description
+import dev.ponkotuapps.picTsumu.common.resources.archive_import
+import dev.ponkotuapps.picTsumu.common.resources.archive_import_description
+import dev.ponkotuapps.picTsumu.common.ui.advanced.AdvancedScreen
+import dev.ponkotuapps.picTsumu.common.ui.advanced.AdvancedScreenCallbacks
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 
 @OptIn(ExperimentalTestApi::class)
-class AdvancedPreferencesUiTest : FreeSpec({
+internal class AdvancedPreferencesUiTest : FreeSpec({
     "特殊タブの設定行は幅を制限し、処理中はアーカイブ操作を無効にする" {
         var enabled by mutableStateOf(true)
         var exports = 0
         var imports = 0
+        val callbacks = AdvancedScreenCallbacks(onExport = { exports++ }, onImport = { imports++ })
         runSkikoComposeUiTest(size = Size(800f, 600f)) {
             setContent {
-                MaterialTheme { DeveloperScreen(enabled, { exports++ }, { imports++ }) }
+                MaterialTheme { AdvancedScreen(enabled, callbacks) }
             }
             val viewport = onNodeWithTag("advanced-scroll").fetchSemanticsNode().boundsInRoot
             val content = onNodeWithTag("advanced-content").fetchSemanticsNode().boundsInRoot
@@ -34,10 +46,17 @@ class AdvancedPreferencesUiTest : FreeSpec({
             onNodeWithText(getString(Res.string.archive_import_description)).assertIsDisplayed()
             export.performClick()
             import.performClick()
-            runOnIdle { exports shouldBe 1; imports shouldBe 1; enabled = false }
+            runOnIdle {
+                exports shouldBe 1
+                imports shouldBe 1
+                enabled = false
+            }
             export.performClick()
             import.performClick()
-            runOnIdle { exports shouldBe 1; imports shouldBe 1 }
+            runOnIdle {
+                exports shouldBe 1
+                imports shouldBe 1
+            }
         }
     }
 })

@@ -14,11 +14,14 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.coroutines.executeAsync
 import okio.BufferedSink
 import java.time.Instant
-import java.util.*
+import java.util.UUID
 import java.util.concurrent.CancellationException
 import kotlin.math.min
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val HTTP_OK = 200
+private const val MILLIS_PER_SECOND = 1000L
 
 /** PostHog Capture v1 API へのアクセスとリトライを扱う */
 class PostHogApi(
@@ -90,8 +93,8 @@ class PostHogApi(
                     )
                     .build()
                 client.newCall(request).executeAsync().use { response ->
-                    when (response.code) {
-                        200 -> {
+                    val finished = when (response.code) {
+                        HTTP_OK -> {
                             // 項目ごとのリトライ指定があれば読むが、
                             // レスポンスボディが期待と異なるなら「リトライしない」方に寄せる。
                             // サーバ側不備での無限リトライを避けるためだ
@@ -112,24 +115,29 @@ class PostHogApi(
                             pending.filter { !retryRequired.contains(it) }.forEach {
                                 completed.add(it.uuid)
                             }
-                            if (retryRequired.isEmpty()) return completed
                             pending = retryRequired
+                            retryRequired.isEmpty()
                         }
 
-                        in retryableHttpStatuses ->
+                        in retryableHttpStatuses -> {
                             log.w("retryable HTTP ${response.code}")
+                            false
+                        }
 
                         else -> {
                             log.w("rejected by HTTP ${response.code}")
                             completed.addAll(pending.map { it.uuid })
-                            return completed
+                            true
                         }
                     }
+                    if (finished) return completed
                     retryAfterMs = response.header("Retry-After")?.toLongOrNull()
-                        ?.coerceIn(0L, Long.MAX_VALUE / 1000L)?.times(1000L)
+                        ?.coerceIn(0L, Long.MAX_VALUE / MILLIS_PER_SECOND)?.times(MILLIS_PER_SECOND)
                 }
-            } catch (ex: Exception) {
-                if (ex is CancellationException) throw ex
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") ex: Exception) {
+                // HTTP transport and response/interceptor failures share the existing bounded retry policy.
                 log.w("PostHog send failed: ${ex.javaClass.simpleName}")
             }
             if (attempt < MAX_ATTEMPTS) {

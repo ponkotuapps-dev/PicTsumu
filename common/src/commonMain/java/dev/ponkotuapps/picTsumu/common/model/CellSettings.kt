@@ -1,14 +1,25 @@
 package dev.ponkotuapps.picTsumu.common.model
 
 /** Reset only image cells in the selection, preserving unrelated image properties. */
-fun ProjectTable.resetImageSettings(points: Set<ProjectTable.Point>, defaults: ProjectTable.ImageSettings): ProjectTable {
+fun ProjectTable.resetImageSettings(
+    points: Set<ProjectTable.Point>,
+    defaults: ProjectTable.ImageSettings
+): ProjectTable {
     validate()
     defaults.validate()
     require(points.isNotEmpty() && points.all { it.x in 0 until columns && it.y in 0 until rows })
     val updatedCells = cells.map { cell ->
-        if (ProjectTable.Point(cell.x, cell.y) in points) cell.copy(settings = cell.settings.copy(
-            padding = defaults.padding, backgroundArgb = defaults.backgroundArgb, sizeLimit = defaults.sizeLimit,
-        )) else cell
+        if (ProjectTable.Point(cell.x, cell.y) in points) {
+            cell.copy(
+                settings = cell.settings.copy(
+                    padding = defaults.padding,
+                    backgroundArgb = defaults.backgroundArgb,
+                    sizeLimit = defaults.sizeLimit,
+                )
+            )
+        } else {
+            cell
+        }
     }
     if (updatedCells == cells) return detached()
     check(revision < Long.MAX_VALUE) { "project revision exhausted" }
@@ -24,13 +35,21 @@ fun ProjectTable.resetImageSettings(points: Set<ProjectTable.Point>, defaults: P
  * @property sizeLimit 画像サイズ制限の更新値。
  */
 data class ImageSettingsPatch(
-    val left: Long? = null, val top: Long? = null, val right: Long? = null, val bottom: Long? = null,
-    val backgroundArgb: Long? = null, val sizeLimit: ProjectTable.SizeLimit? = null,
+    val left: Long? = null,
+    val top: Long? = null,
+    val right: Long? = null,
+    val bottom: Long? = null,
+    val backgroundArgb: Long? = null,
+    val sizeLimit: ProjectTable.SizeLimit? = null,
 ) {
     /** 非 null 項目を設定に反映し、更新後の値を検証する。 */
     fun apply(settings: ProjectTable.ImageSettings): ProjectTable.ImageSettings = settings.copy(
-        padding = settings.padding.copy(left = left ?: settings.padding.left, top = top ?: settings.padding.top,
-            right = right ?: settings.padding.right, bottom = bottom ?: settings.padding.bottom),
+        padding = settings.padding.copy(
+            left = left ?: settings.padding.left,
+            top = top ?: settings.padding.top,
+            right = right ?: settings.padding.right,
+            bottom = bottom ?: settings.padding.bottom
+        ),
         backgroundArgb = backgroundArgb ?: settings.backgroundArgb,
         sizeLimit = sizeLimit ?: settings.sizeLimit,
     ).also { it.validate() }
@@ -51,7 +70,8 @@ fun ProjectTable.patchImageSettings(points: Set<ProjectTable.Point>, patch: Imag
 
 /** The changed default fields only; unrelated cell overrides must stay untouched. */
 fun changedImageDefaults(old: ProjectTable.ImageSettings, new: ProjectTable.ImageSettings): ImageSettingsPatch {
-    old.validate(); new.validate()
+    old.validate()
+    new.validate()
     return ImageSettingsPatch(
         left = new.padding.left.takeIf { old.padding.left != it },
         top = new.padding.top.takeIf { old.padding.top != it },

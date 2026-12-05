@@ -1,11 +1,13 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.content.Intent
 import android.net.Uri
-import io.kotest.runner.junit4.FreeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.runner.junit4.FreeSpec
 
-class PublishedImageIntentTest : FreeSpec({
+internal class PublishedImageIntentTest : FreeSpec({
     "公開画像を開く・共有する Intent に対象 URI と読取権限を付ける" {
         val uri = Uri.parse("content://media/external/images/media/123")
         val image = PublishedImage(uri, "output.webp", "Pictures/")

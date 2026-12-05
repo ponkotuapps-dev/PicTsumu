@@ -41,7 +41,12 @@ internal fun DragControlBar(
                 Modifier.size(48.dp)
                     .background(if (selected) colors.bgSelection else colors.bgToolbarNormal)
                     .then(if (selected) Modifier.border(2.dp, colors.fgSelection, shape) else Modifier)
-                    .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = { onChange(mode) }),
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onChange(mode) }
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

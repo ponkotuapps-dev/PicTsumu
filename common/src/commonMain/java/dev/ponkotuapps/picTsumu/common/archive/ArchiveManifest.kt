@@ -20,7 +20,8 @@ data class ArchiveManifest(
             table.validate()
             val output = table.output
             return ArchiveManifest(
-                columns = table.columns, rows = table.rows,
+                columns = table.columns,
+                rows = table.rows,
                 cells = table.cells.map {
                     Cell(
                         it.x,
@@ -33,8 +34,14 @@ data class ArchiveManifest(
                 },
                 merges = table.merges,
                 layout = Layout(
-                    output.outer, output.horizontalGap, output.verticalGap, output.backgroundArgb,
-                    output.sizeLimit, output.outerFrameArgb, output.innerFrame, output.innerFrameArgb,
+                    output.outer,
+                    output.horizontalGap,
+                    output.verticalGap,
+                    output.backgroundArgb,
+                    output.sizeLimit,
+                    output.outerFrameArgb,
+                    output.innerFrame,
+                    output.innerFrameArgb,
                 ),
                 settings = settings,
             ).also { it.validate() }
@@ -66,9 +73,14 @@ data class ArchiveManifest(
     ) {
         /** 呼出し元の保存先・形式・品質を残して適用する。 */
         fun applyTo(output: ProjectTable.OutputSettings): ProjectTable.OutputSettings = output.copy(
-            outer = outer, horizontalGap = horizontalGap, verticalGap = verticalGap,
-            backgroundArgb = backgroundArgb, sizeLimit = sizeLimit, outerFrameArgb = outerFrameArgb,
-            innerFrame = innerFrame, innerFrameArgb = innerFrameArgb,
+            outer = outer,
+            horizontalGap = horizontalGap,
+            verticalGap = verticalGap,
+            backgroundArgb = backgroundArgb,
+            sizeLimit = sizeLimit,
+            outerFrameArgb = outerFrameArgb,
+            innerFrame = innerFrame,
+            innerFrameArgb = innerFrameArgb,
         )
     }
 
@@ -89,7 +101,9 @@ data class ArchiveManifest(
 
     /** 対象環境の管理画像パスと保持する出力設定を適用する。 */
     fun toTable(output: ProjectTable.OutputSettings, imagePath: (String) -> String): ProjectTable = ProjectTable(
-        revision = 0, columns = columns, rows = rows,
+        revision = 0,
+        columns = columns,
+        rows = rows,
         cells = cells.map {
             ProjectTable.Cell(
                 it.x,

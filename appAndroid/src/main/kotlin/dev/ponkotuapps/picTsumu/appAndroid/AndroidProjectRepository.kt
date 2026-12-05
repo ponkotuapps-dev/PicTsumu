@@ -1,11 +1,11 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
-import dev.ponkotuapps.picTsumu.common.archive.ArchiveManifest
 import dev.ponkotuapps.picTsumu.appAndroid.engine.AndroidThumbnail
 import dev.ponkotuapps.picTsumu.appAndroid.engine.NativeBridge
+import dev.ponkotuapps.picTsumu.common.archive.ArchiveManifest
+import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.GridEdit
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
-import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.changedImageDefaults
 import dev.ponkotuapps.picTsumu.common.model.editGrid
@@ -19,10 +19,15 @@ import dev.ponkotuapps.picTsumu.common.model.removeImages
 import dev.ponkotuapps.picTsumu.common.model.resetImageSettings
 import dev.ponkotuapps.picTsumu.common.model.unmergeAt
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.util.addCleanupFailure
+import dev.ponkotuapps.picTsumu.common.util.checkIo
+import dev.ponkotuapps.picTsumu.common.util.checkIoNotNull
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+
+private const val MAX_IMPORT_BYTES = 2L * 1024 * 1024 * 1024
 
 /** Single-owner coordinator. Call blocking operations off the main thread. */
 internal class AndroidProjectRepository(
@@ -43,8 +48,10 @@ internal class AndroidProjectRepository(
     fun recoverThumbnailWork() {
         try {
             runAndroidCleanupActions(
-                { recoverAndroidThumbnailWork(filesDir) },
-                { clearAndroidThumbnailRequests(filesDir) },
+                listOf(
+                    { recoverAndroidThumbnailWork(filesDir) },
+                    { clearAndroidThumbnailRequests(filesDir) },
+                ),
             )
         } catch (failure: IOException) {
             cleanupWarnings.add(recoveryWarning(filesDir, failure))
@@ -70,32 +77,42 @@ internal class AndroidProjectRepository(
             .flatMap { listOf(File(it).absoluteFile.normalize(), File("$it.thum").absoluteFile.normalize()) }.toSet()
         val managedName = Regex("[0-9]{8}-[0-9]{6}-[1-9][0-9]{0,5}(\\.thum)?")
         val temporaryName = Regex("\\.import-.+\\.tmp")
-        val directory: File
-        val files: Array<File>
-        try {
-            if (!imageRecoveryDirectoryExists(images)) return
-            directory = images.canonicalFile
-            files = images.listFiles() ?: throw IOException("Cannot list image directory")
-        } catch (failure: IOException) {
-            cleanupWarnings.add(recoveryWarning(images, failure))
-            return
-        } catch (failure: SecurityException) {
-            cleanupWarnings.add(recoveryWarning(images, failure))
-            return
-        }
+        val inspected = inspectImageDirectory<Pair<File, Array<File>>> {
+            if (imageRecoveryDirectoryExists(images)) {
+                images.canonicalFile to checkIoNotNull(images.listFiles()) { "Cannot list image directory" }
+            } else {
+                null
+            }
+        } ?: return
+        val (directory, files) = inspected
         for (file in files) {
-            if (file.absoluteFile.normalize() in retained) continue
-            if (!temporaryName.matches(file.name) && (table == null || !managedName.matches(file.name))) continue
+            if (file.absoluteFile.normalize() in retained ||
+                (!temporaryName.matches(file.name) && (table == null || !managedName.matches(file.name)))
+            ) {
+                continue
+            }
             try {
                 // Never follow an unexpected link out of the private image directory.
-                if (file.canonicalFile.parentFile != directory || !file.isFile) continue
-                if (!file.delete()) throw IOException("Cannot remove ${file.name}")
+                if (file.canonicalFile.parentFile == directory && file.isFile && !file.delete()) {
+                    throw IOException("Cannot remove ${file.name}")
+                }
             } catch (failure: IOException) {
                 cleanupWarnings.add(recoveryWarning(file, failure))
             } catch (failure: SecurityException) {
                 cleanupWarnings.add(recoveryWarning(file, failure))
             }
         }
+    }
+
+    /** Report I/O or permission failures while inspecting the private image directory. */
+    private fun <T> inspectImageDirectory(action: () -> T?): T? = try {
+        action()
+    } catch (failure: IOException) {
+        cleanupWarnings.add(recoveryWarning(images, failure))
+        null
+    } catch (failure: SecurityException) {
+        cleanupWarnings.add(recoveryWarning(images, failure))
+        null
     }
 
     /** Reclaim only app-created save/preview directories, without following links. */
@@ -114,8 +131,10 @@ internal class AndroidProjectRepository(
     /** Commit the table and recovery record first; replay preferences on the next load if interrupted. */
     @Synchronized
     fun updateCellDefaults(
-        newDefaults: ProjectTable.ImageSettings, expectedDefaults: ProjectTable.ImageSettings,
-        applyToCells: Boolean, expected: ProjectTable,
+        newDefaults: ProjectTable.ImageSettings,
+        expectedDefaults: ProjectTable.ImageSettings,
+        applyToCells: Boolean,
+        expected: ProjectTable,
     ): ProjectTable {
         newDefaults.validate()
         val before = load()
@@ -125,9 +144,11 @@ internal class AndroidProjectRepository(
         val patch = changedImageDefaults(expectedDefaults, newDefaults)
         if (patch == ImageSettingsPatch()) return before.detached()
         check(before.revision < Long.MAX_VALUE) { "project revision exhausted" }
-        val updated = if (applyToCells && before.cells.isNotEmpty())
+        val updated = if (applyToCells && before.cells.isNotEmpty()) {
             before.patchImageSettings(before.cells.map { ProjectTable.Point(it.x, it.y) }.toSet(), patch)
-        else before
+        } else {
+            before
+        }
         val prepared = updated.copy(revision = before.revision + 1, pendingCellDefaults = newDefaults)
         store.save(prepared)
         return recoverPendingDefaults(prepared).detached()
@@ -179,9 +200,14 @@ internal class AndroidProjectRepository(
     /** Validate placement before copying; the caller owns the input stream. */
     @Synchronized
     fun importAt(
-        input: InputStream, maxBytes: Long, x: Int, y: Int,
-        onBytesCopied: (Long) -> Unit = {}, isCancelled: () -> Boolean = { false },
-        control: AndroidImportControl? = null, onCopyFinished: (Long) -> Unit = {},
+        input: InputStream,
+        maxBytes: Long,
+        x: Int,
+        y: Int,
+        onBytesCopied: (Long) -> Unit = {},
+        isCancelled: () -> Boolean = { false },
+        control: AndroidImportControl? = null,
+        onCopyFinished: (Long) -> Unit = {},
         onThumbnailProgress: (Long, Long) -> Unit = { _, _ -> },
     ): ProjectTable {
         val before = load()
@@ -199,26 +225,34 @@ internal class AndroidProjectRepository(
             onCopyFinished(imported.bytes)
             val warnings = mutableListOf<String>()
             val result = run {
-                if (!work.isDirectory && !work.mkdirs())
+                if (!work.isDirectory && !work.mkdirs()) {
                     throw IOException("Cannot create thumbnail directories")
+                }
                 val output = File(imported.file.absolutePath + ".thum")
                 val request = File.createTempFile("thumbnail-request-", ".json", work)
                 try {
                     request.writeText(
                         JSONObject().put("inFile", imported.file.absolutePath).put("outFile", output.absolutePath)
-                            .put("maxPixels", preferences?.previewMaxPixels?.value?.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS).toString(),
+                            .put(
+                                "maxPixels",
+                                preferences?.previewMaxPixels?.value?.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS
+                            ).toString(),
                     )
                     val handle = NativeBridge.createCancelHandle()
-                    if (handle == 0L) throw IOException("Cannot create cancellation handle")
+                    checkIo(handle != 0L) { "Cannot create cancellation handle" }
                     try {
                         control?.attachThumbnail { NativeBridge.cancelHandle(handle) }
                         control?.checkCancelled()
                         AndroidThumbnail.generate(
-                            request.absolutePath, handle,
+                            request.absolutePath,
+                            handle,
                             object : NativeBridge.Events {
                                 override fun onProgress(row: Long, total: Long) = onThumbnailProgress(row, total)
                                 override fun onWarning(message: String) {
-                                    require(warnings.size < ProjectTable.MAX_WARNINGS_PER_IMAGE && message.isNotEmpty() && message.length <= ProjectTable.MAX_WARNING_LENGTH) { "too many or oversized image warnings" }
+                                    require(
+                                        warnings.size < ProjectTable.MAX_WARNINGS_PER_IMAGE && message.isNotEmpty() &&
+                                            message.length <= ProjectTable.MAX_WARNING_LENGTH
+                                    ) { "too many or oversized image warnings" }
                                     warnings.add(message)
                                 }
 
@@ -227,7 +261,8 @@ internal class AndroidProjectRepository(
                             },
                         )
                     } finally {
-                        control?.detachThumbnail(); NativeBridge.releaseCancelHandle(handle)
+                        control?.detachThumbnail()
+                        NativeBridge.releaseCancelHandle(handle)
                     }
                 } finally {
                     cleanupImportFile(request, reportCleanup)
@@ -237,13 +272,17 @@ internal class AndroidProjectRepository(
             val updated = before.insertImage(x, y, imported.file.absolutePath, imageSettings).let { table ->
                 table.copy(
                     cells = table.cells.map { cell ->
-                        if (cell.imageFile == imported.file.absolutePath) cell.copy(
-                            sourceSize = ProjectTable.SourceSize(
-                                result.sourceWidth,
-                                result.sourceHeight,
-                            ),
-                            warnings = warnings.toList(),
-                        ) else cell
+                        if (cell.imageFile == imported.file.absolutePath) {
+                            cell.copy(
+                                sourceSize = ProjectTable.SourceSize(
+                                    result.sourceWidth,
+                                    result.sourceHeight,
+                                ),
+                                warnings = warnings.toList(),
+                            )
+                        } else {
+                            cell
+                        }
                     },
                 )
             }
@@ -332,7 +371,12 @@ internal class AndroidProjectRepository(
 
     /** 確認後に表を空にし、画像とサムネイルを再生成して復元する。 */
     @Synchronized
-    fun restoreArchive(directory: File, manifest: ArchiveManifest, expected: ProjectTable, onCleared: (ProjectTable) -> Unit = {}): ProjectTable {
+    fun restoreArchive(
+        directory: File,
+        manifest: ArchiveManifest,
+        expected: ProjectTable,
+        onCleared: (ProjectTable) -> Unit = {}
+    ): ProjectTable {
         manifest.validate()
         val pref = checkNotNull(preferences) { "Preferences are unavailable" }
         val previousNames = expected.references().map { File(it).name }.toSet()
@@ -341,48 +385,90 @@ internal class AndroidProjectRepository(
         val imported = mutableListOf<File>()
         var committed: ProjectTable? = null
         try {
-            val copies = mutableMapOf<String, Triple<File, dev.ponkotuapps.picTsumu.common.model.ThumbnailResult, List<String>>>()
+            val copies =
+                mutableMapOf<
+                    String,
+                    Triple<
+                        File,
+                        dev.ponkotuapps.picTsumu.common.model.ThumbnailResult,
+                        List<String>
+                        >
+                    >()
             for (name in manifest.cells.map { it.image }.distinct()) {
                 val source = File(directory, "images/$name")
-                val image = source.inputStream().use { ManagedImageImport.copy(it, images, 2L * 1024 * 1024 * 1024, excludedNames = previousNames) }
+                val image = source.inputStream().use {
+                    ManagedImageImport.copy(
+                        it,
+                        images,
+                        MAX_IMPORT_BYTES,
+                        excludedNames = previousNames
+                    )
+                }
                 imported.add(image.file)
                 val warnings = mutableListOf<String>()
-                if (!work.isDirectory && !work.mkdirs()) throw IOException("Cannot create thumbnail work directory")
+                checkIo(work.isDirectory || work.mkdirs()) { "Cannot create thumbnail work directory" }
                 val request = File.createTempFile("thumbnail-request-", ".json", work)
                 val thumbnail = try {
-                    request.writeText(JSONObject().put("inFile", image.file.absolutePath)
-                        .put("outFile", image.file.absolutePath + ".thum")
-                        .put("maxPixels", pref.previewMaxPixels.value.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS).toString())
+                    request.writeText(
+                        JSONObject().put("inFile", image.file.absolutePath)
+                            .put("outFile", image.file.absolutePath + ".thum")
+                            .put(
+                                "maxPixels",
+                                pref.previewMaxPixels.value.takeIf { it > 0 } ?: DEFAULT_PREVIEW_MAX_PIXELS
+                            ).toString()
+                    )
                     val handle = NativeBridge.createCancelHandle()
-                    if (handle == 0L) throw IOException("Cannot create cancellation handle")
+                    checkIo(handle != 0L) { "Cannot create cancellation handle" }
                     try {
-                        AndroidThumbnail.generate(request.absolutePath, handle, object : NativeBridge.Events {
-                            override fun onProgress(row: Long, total: Long) = Unit
-                            override fun onWarning(message: String) { warnings.add(message) }
-                            override fun onLog(message: String) = Unit
-                            override fun onError(message: String) = Unit
-                        })
+                        AndroidThumbnail.generate(
+                            request.absolutePath,
+                            handle,
+                            object : NativeBridge.Events {
+                                override fun onProgress(row: Long, total: Long) = Unit
+                                override fun onWarning(message: String) { warnings.add(message) }
+                                override fun onLog(message: String) = Unit
+                                override fun onError(message: String) = Unit
+                            }
+                        )
                     } finally { NativeBridge.releaseCancelHandle(handle) }
-                } finally { cleanupImportFile(request) { file, failure -> cleanupWarnings.add(recoveryWarning(file, failure)) } }
+                } finally {
+                    cleanupImportFile(
+                        request
+                    ) { file, failure -> cleanupWarnings.add(recoveryWarning(file, failure)) }
+                }
                 copies[name] = Triple(image.file, thumbnail, warnings)
             }
             check(empty.revision < Long.MAX_VALUE) { "project revision exhausted" }
             val restored = manifest.toTable(empty.output) { copies.getValue(it).first.absolutePath }.let { table ->
-                table.copy(revision = empty.revision + 1, cells = table.cells.zip(manifest.cells).map { (cell, source) ->
-                    val (_, result, warnings) = copies.getValue(source.image)
-                    cell.copy(sourceSize = ProjectTable.SourceSize(result.sourceWidth, result.sourceHeight), warnings = warnings)
-                })
+                table.copy(
+                    revision = empty.revision + 1,
+                    cells = table.cells.zip(
+                        manifest.cells
+                    ).map { (cell, source) ->
+                        val (_, result, warnings) = copies.getValue(source.image)
+                        cell.copy(
+                            sourceSize = ProjectTable.SourceSize(result.sourceWidth, result.sourceHeight),
+                            warnings = warnings
+                        )
+                    }
+                )
             }
             restored.validate()
             store.save(restored)
             committed = restored
             pref.restoreArchiveSettingsDurably(manifest.settings)
             return restored.detached()
-        } catch (failure: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
+            // If reading committed references fails, retain all imported images rather than risk deleting live inputs.
             if (committed != null) {
-                try { resetTable(committed) } catch (cleanup: Throwable) { failure.addSuppressed(cleanup) }
+                failure.addCleanupFailure { resetTable(committed) }
             }
-            val retained = try { load().references().toSet() } catch (cleanup: Throwable) {
+            val retained = try { load().references().toSet() } catch (
+                @Suppress(
+                    "TooGenericExceptionCaught"
+                ) cleanup: Throwable
+            ) {
+                // Preserve the original error if the cleanup callback fails.
                 failure.addSuppressed(cleanup)
                 imported.map { it.absolutePath }.toSet()
             }
@@ -419,15 +505,7 @@ internal class AndroidProjectRepository(
         val retained = updated.references().toSet()
         val removedReferences = before.references().toSet() - retained
         if (removedReferences.isEmpty()) return
-        try {
-            if (!imageRecoveryDirectoryExists(images)) return
-        } catch (failure: IOException) {
-            cleanupWarnings.add(recoveryWarning(images, failure))
-            return
-        } catch (failure: SecurityException) {
-            cleanupWarnings.add(recoveryWarning(images, failure))
-            return
-        }
+        if (inspectImageDirectory { imageRecoveryDirectoryExists(images) } != true) return
         for (removed in removedReferences) {
             val file = File(removed)
             runCatching {
@@ -453,7 +531,11 @@ internal class AndroidProjectRepository(
 
     /** 画像だけを交換し、参照集合と描画設定を維持する。 */
     @Synchronized
-    fun swapImages(selected: Set<ProjectTable.Point>, target: ProjectTable.Point, expected: ProjectTable): ProjectTable {
+    fun swapImages(
+        selected: Set<ProjectTable.Point>,
+        target: ProjectTable.Point,
+        expected: ProjectTable
+    ): ProjectTable {
         val before = load()
         ensureSameContent(before, expected)
         val updated = before.prepareSwap(selected, target).apply()
@@ -481,7 +563,10 @@ internal class AndroidProjectRepository(
     }
 
     private fun ensureSameContent(before: ProjectTable, expected: ProjectTable) {
-        check(before.columns == expected.columns && before.rows == expected.rows && before.cells == expected.cells && before.merges == expected.merges) { "table changed while editing cells" }
+        check(
+            before.columns == expected.columns && before.rows == expected.rows && before.cells == expected.cells &&
+                before.merges == expected.merges
+        ) { "table changed while editing cells" }
     }
 
     /** Resolve only a source referenced by the last committed table. */

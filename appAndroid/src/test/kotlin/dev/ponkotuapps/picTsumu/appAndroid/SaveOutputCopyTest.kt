@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import io.kotest.assertions.throwables.shouldThrow
@@ -9,7 +11,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CancellationException
 
-class SaveOutputCopyTest : FreeSpec({
+internal class SaveOutputCopyTest : FreeSpec({
     "copies complete input and detects a stalled stream" {
         val output = ByteArrayOutputStream()
         copySaveOutput(ByteArrayInputStream(byteArrayOf(1, 2, 3)), output) { false }

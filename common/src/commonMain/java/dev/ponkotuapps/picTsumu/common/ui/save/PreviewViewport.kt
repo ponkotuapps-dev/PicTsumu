@@ -56,6 +56,9 @@ import dev.ponkotuapps.picTsumu.common.ui.icon.SelectAllIcon
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
 
+private const val MAX_PREVIEW_ZOOM = 5f
+private const val PREVIEW_ZOOM_STEP = 1.5f
+
 internal data class PreviewTransform(
     val zoom: Float = 1f,
     val pan: Offset = Offset.Zero,
@@ -63,12 +66,18 @@ internal data class PreviewTransform(
 
 /** Keep the image within the viewport while scaling around the gesture centroid. */
 internal fun PreviewTransform.adjust(
-    viewport: IntSize, image: IntSize, centroid: Offset, zoomFactor: Float, movement: Offset,
+    viewport: IntSize,
+    image: IntSize,
+    centroid: Offset,
+    zoomFactor: Float,
+    movement: Offset,
 ): PreviewTransform {
     if (viewport.width <= 0 || viewport.height <= 0 || image.width <= 0 || image.height <= 0 ||
         !zoomFactor.isFinite() || zoomFactor <= 0f
-    ) return this
-    val nextZoom = (zoom * zoomFactor).coerceIn(1f, 5f)
+    ) {
+        return this
+    }
+    val nextZoom = (zoom * zoomFactor).coerceIn(1f, MAX_PREVIEW_ZOOM)
     val relative = centroid - Offset(viewport.width / 2f, viewport.height / 2f)
     val desired = relative - (relative - pan) * (nextZoom / zoom) + movement
     val fit = minOf(viewport.width.toFloat() / image.width, viewport.height.toFloat() / image.height)
@@ -109,9 +118,6 @@ internal fun PreviewViewport(image: ImageBitmap) {
     }
 
     val imageLabel = stringResource(Res.string.preview)
-    val zoomIn = stringResource(Res.string.preview_zoom_in)
-    val zoomOut = stringResource(Res.string.preview_zoom_out)
-    val reset = stringResource(Res.string.preview_reset_zoom)
     fun zoomBy(factor: Float) {
         transform = transform.adjust(
             viewport,
@@ -130,10 +136,13 @@ internal fun PreviewViewport(image: ImageBitmap) {
             val columns = kotlin.math.ceil(size.width / edge).toInt()
             val rows = kotlin.math.ceil(size.height / edge).toInt()
             for (row in 0 until rows) for (column in 0 until columns) {
-                if ((row + column) % 2 == 0) drawRect(
-                    colors.bgPreviewTile2,
-                    topLeft = Offset(column * edge, row * edge), size = Size(edge, edge),
-                )
+                if ((row + column) % 2 == 0) {
+                    drawRect(
+                        colors.bgPreviewTile2,
+                        topLeft = Offset(column * edge, row * edge),
+                        size = Size(edge, edge),
+                    )
+                }
             }
         }.onSizeChanged {
             transform = transform.resize(viewport, it, sourceSize)
@@ -149,9 +158,11 @@ internal fun PreviewViewport(image: ImageBitmap) {
                             panImage(beyond)
                             change.consume()
                         }
-                        if (started != null) drag(started.id) { change ->
-                            panImage(change.positionChange())
-                            change.consume()
+                        if (started != null) {
+                            drag(started.id) { change ->
+                                panImage(change.positionChange())
+                                change.consume()
+                            }
                         }
                         return@awaitEachGesture
                     }
@@ -171,7 +182,8 @@ internal fun PreviewViewport(image: ImageBitmap) {
                             val zoomMotion =
                                 kotlin.math.abs(1f - accumulatedZoom) * event.calculateCentroidSize(useCurrent = false)
                             pastSlop =
-                                accumulatedPan.getDistance() > viewConfiguration.touchSlop || zoomMotion > viewConfiguration.touchSlop
+                                accumulatedPan.getDistance() > viewConfiguration.touchSlop ||
+                                zoomMotion > viewConfiguration.touchSlop
                         }
                         if (pastSlop) {
                             if (multiple) {
@@ -196,35 +208,56 @@ internal fun PreviewViewport(image: ImageBitmap) {
             image,
             contentDescription = imageLabel,
             modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = transform.zoom; scaleY = transform.zoom
-                translationX = transform.pan.x; translationY = transform.pan.y
+                scaleX = transform.zoom
+                scaleY = transform.zoom
+                translationX = transform.pan.x
+                translationY = transform.pan.y
             },
             contentScale = ContentScale.Fit,
         )
-        Surface(
+        PreviewZoomControls(
+            zoom = transform.zoom,
+            onZoom = ::zoomBy,
+            onReset = { transform = PreviewTransform() },
             modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
-            shape = MaterialTheme.shapes.small,
-            color = colors.bgMain.copy(alpha = .92f),
-        ) {
-            Row {
-                IconButton(
-                    onClick = { zoomBy(1f / 1.5f) },
-                    enabled = transform.zoom > 1f,
-                    modifier = Modifier.semantics { contentDescription = zoomOut },
-                ) { Icon(RemoveIcon, contentDescription = null) }
-                IconButton(
-                    onClick = { transform = PreviewTransform() },
-                    enabled = transform.zoom > 1f,
-                    modifier = Modifier.semantics { contentDescription = reset },
-                ) {
-                    Icon(SelectAllIcon, contentDescription = null)
-                }
-                IconButton(
-                    onClick = { zoomBy(1.5f) },
-                    enabled = transform.zoom < 5f,
-                    modifier = Modifier.semantics { contentDescription = zoomIn },
-                ) { Icon(AddIcon, contentDescription = null) }
+        )
+    }
+}
+
+/** Floating controls do not participate in the preview gesture handling. */
+@Composable
+private fun PreviewZoomControls(
+    zoom: Float,
+    onZoom: (Float) -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier,
+) {
+    val zoomIn = stringResource(Res.string.preview_zoom_in)
+    val zoomOut = stringResource(Res.string.preview_zoom_out)
+    val reset = stringResource(Res.string.preview_reset_zoom)
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = appColors().bgMain.copy(alpha = .92f),
+    ) {
+        Row {
+            IconButton(
+                onClick = { onZoom(1f / PREVIEW_ZOOM_STEP) },
+                enabled = zoom > 1f,
+                modifier = Modifier.semantics { contentDescription = zoomOut },
+            ) { Icon(RemoveIcon, contentDescription = null) }
+            IconButton(
+                onClick = onReset,
+                enabled = zoom > 1f,
+                modifier = Modifier.semantics { contentDescription = reset },
+            ) {
+                Icon(SelectAllIcon, contentDescription = null)
             }
+            IconButton(
+                onClick = { onZoom(PREVIEW_ZOOM_STEP) },
+                enabled = zoom < MAX_PREVIEW_ZOOM,
+                modifier = Modifier.semantics { contentDescription = zoomIn },
+            ) { Icon(AddIcon, contentDescription = null) }
         }
     }
 }

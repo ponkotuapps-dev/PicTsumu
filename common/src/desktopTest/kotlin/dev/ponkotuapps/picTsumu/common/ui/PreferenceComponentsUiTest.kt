@@ -1,25 +1,41 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.*
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.test.*
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import me.zhanghai.compose.preference.SwitchPreference
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.color_argb_hex
+import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
-import dev.ponkotuapps.picTsumu.common.resources.*
-import org.jetbrains.compose.resources.getString
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
+import me.zhanghai.compose.preference.SwitchPreference
+import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
-class PreferenceComponentsUiTest : FreeSpec({
+internal class PreferenceComponentsUiTest : FreeSpec({
     "スピナーは現在値に合わせて広がり、狭幅では省略せず折り返す" {
         for (size in listOf(Size(468f, 500f), Size(260f, 500f))) {
             val longValue = "システムに合わせる"
@@ -28,8 +44,12 @@ class PreferenceComponentsUiTest : FreeSpec({
                 setContent {
                     MaterialTheme {
                         PreferencePanel {
-                            PreferenceSpinner(value = value, onValueChange = { value = it },
-                                items = listOf(longValue, "ライト"), title = "テーマ")
+                            PreferenceSpinner(
+                                value = value,
+                                onValueChange = { value = it },
+                                items = listOf(longValue, "ライト"),
+                                title = "テーマ"
+                            )
                         }
                     }
                 }
@@ -84,11 +104,26 @@ class PreferenceComponentsUiTest : FreeSpec({
                 MaterialTheme {
                     Column {
                         PreferencePanel {
-                            PreferenceSpinner( value = value, onValueChange = { value = it },
-                                items = listOf("First", "Second"), title = "Choice", enabled = enabled)
-                            SwitchPreference(value = checked, onValueChange = { checked = it }, title = { Text("Switch") }, enabled = enabled)
+                            PreferenceSpinner(
+                                value = value,
+                                onValueChange = { value = it },
+                                items = listOf("First", "Second"),
+                                title = "Choice",
+                                enabled = enabled
+                            )
+                            SwitchPreference(
+                                value = checked,
+                                onValueChange = { checked = it },
+                                title = { Text("Switch") },
+                                enabled = enabled
+                            )
                         }
-                        ArgbPreferenceField(draft = color, onChange = { color = it }, label = "Color", enabled = enabled)
+                        ArgbPreferenceField(
+                            draft = color,
+                            onChange = { color = it },
+                            label = "Color",
+                            enabled = enabled
+                        )
                     }
                 }
             }

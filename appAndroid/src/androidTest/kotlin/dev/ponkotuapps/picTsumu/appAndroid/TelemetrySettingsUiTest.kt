@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.compose.ui.test.assertIsOff
@@ -11,14 +13,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.pref.appPref
 import dev.ponkotuapps.picTsumu.common.stats.PostHogTelemetry
 import dev.ponkotuapps.picTsumu.common.stats.Telemetry
-import dev.ponkotuapps.picTsumu.common.util.koin
 import dev.ponkotuapps.picTsumu.common.ui.Screen
-import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
+import dev.ponkotuapps.picTsumu.common.util.koin
 import org.junit.Rule
 import java.io.File
+import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 
 /** 設定画面と保存された送信設定を検証する。 */
-class TelemetrySettingsUiTest : PlatformFreeSpec() {
+internal class TelemetrySettingsUiTest : PlatformFreeSpec() {
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -35,7 +37,12 @@ class TelemetrySettingsUiTest : PlatformFreeSpec() {
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                     compose.waitUntil(20_000) {
                         var opened = false
-                        scenario.onActivity { it.loadedUiState?.let { state -> state.select(Screen.Settings); opened = true } }
+                        scenario.onActivity {
+                            it.loadedUiState?.let { state ->
+                                state.select(Screen.Settings)
+                                opened = true
+                            }
+                        }
                         opened
                     }
                     val control = compose.onNode(isToggleable())

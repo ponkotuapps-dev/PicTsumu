@@ -1,23 +1,47 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.moveTo
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.desktop_output_folder
+import dev.ponkotuapps.picTsumu.common.resources.destination_available
+import dev.ponkotuapps.picTsumu.common.resources.output_folder
+import dev.ponkotuapps.picTsumu.common.resources.output_layout
+import dev.ponkotuapps.picTsumu.common.resources.preview
+import dev.ponkotuapps.picTsumu.common.resources.save
+import dev.ponkotuapps.picTsumu.common.resources.table
+import dev.ponkotuapps.picTsumu.common.resources.workspace_available
+import dev.ponkotuapps.picTsumu.common.test.testDispatchers
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
@@ -25,13 +49,12 @@ import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 
 @OptIn(ExperimentalTestApi::class)
-class SaveToolbarUiTest : FreeSpec({
+internal class SaveToolbarUiTest : FreeSpec({
     "保存ツールバーは狭い画面と広い画面で中央寄せされ、スクロールしても固定される" {
         for ((theme, colors) in listOf(
             AppTheme.Light to AppColorsLightHighContrast,
@@ -39,16 +62,24 @@ class SaveToolbarUiTest : FreeSpec({
             AppTheme.LightChic to AppColorsLightChic,
             AppTheme.Chic to AppColorsDarkChic,
         )) for (width in listOf(320.dp, 800.dp)) {
-            val state = PicTsumuUiState(ProjectTable(0, 1, 1, listOf(
-                ProjectTable.Cell(0, 0, "/test/a.png", sourceSize = ProjectTable.SourceSize(20, 20)),
-            ), emptyList()), queueScope = CoroutineScope(Dispatchers.Default))
+            val state = PicTsumuUiState(
+                ProjectTable(
+                    0,
+                    1,
+                    1,
+                    listOf(
+                        ProjectTable.Cell(0, 0, "/test/a.png", sourceSize = ProjectTable.SourceSize(20, 20)),
+                    ),
+                    emptyList()
+                ),
+                queueScope = CoroutineScope(testDispatchers.default)
+            )
             val pref = AppPref(PrefStoreMock()).also { it.theme.set(theme) }
             var saved = 0
             try {
                 state.select(Screen.Save)
                 runComposeUiTest {
                     setContent {
-                        val snapshot by state.snapshot.collectAsState()
                         Box(Modifier.size(width, 380.dp)) {
                             TestPicTsumuApp(
                                 state = state,
@@ -59,8 +90,6 @@ class SaveToolbarUiTest : FreeSpec({
                                         state.previewImage = ImageBitmap(20, 20)
                                     }
                                 },
-                                previewImage = snapshot.previewImage,
-                                previewLoading = snapshot.previewLoading,
                                 onOutputSettingsChange = state::updateOutputSettings,
                                 onSave = { saved++ },
                             )
@@ -87,16 +116,18 @@ class SaveToolbarUiTest : FreeSpec({
                     toolbarBounds.width shouldBe scrollBounds.width
                     val expected = colors.bgToolbarNormal
                     val actual = toolbar.captureToImage().toPixelMap()[1, 1]
-                    (abs(actual.red - expected.red) < .02f && abs(actual.green - expected.green) < .02f &&
-                        abs(actual.blue - expected.blue) < .02f) shouldBe true
+                    (
+                        abs(actual.red - expected.red) < .02f && abs(actual.green - expected.green) < .02f &&
+                            abs(actual.blue - expected.blue) < .02f
+                        ) shouldBe true
                     fun assertTint(node: SemanticsNodeInteraction, expected: Color) {
                         val pixels = node.captureToImage().toPixelMap()
                         (0 until pixels.height).any { y ->
                             (0 until pixels.width).any { x ->
-                                val actual = pixels[x, y]
-                                abs(actual.red - expected.red) < .04f &&
-                                    abs(actual.green - expected.green) < .04f &&
-                                    abs(actual.blue - expected.blue) < .04f
+                                val pixel = pixels[x, y]
+                                abs(pixel.red - expected.red) < .04f &&
+                                    abs(pixel.green - expected.green) < .04f &&
+                                    abs(pixel.blue - expected.blue) < .04f
                             }
                         } shouldBe true
                     }
@@ -104,10 +135,17 @@ class SaveToolbarUiTest : FreeSpec({
                     assertTint(save, colors.fgAccent)
                     assertTint(save, colors.bgAccent)
                     scroll.performMouseInput {
-                        moveTo(Offset(this.width * .97f, height * .8f)); press()
-                        moveTo(Offset(this.width * .97f, height * .2f), delayMillis = 200); release()
+                        moveTo(Offset(this.width * .97f, height * .8f))
+                        press()
+                        moveTo(Offset(this.width * .97f, height * .2f), delayMillis = 200)
+                        release()
                     }
-                    (scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f) shouldBe true
+                    (
+                        scroll.fetchSemanticsNode().config[
+                            SemanticsProperties.VerticalScrollAxisRange
+                        ].value() > 0f
+                        ) shouldBe
+                        true
                     toolbar.fetchSemanticsNode().boundsInRoot shouldBe toolbarBounds
                     layout.fetchSemanticsNode().boundsInRoot shouldBe layoutBounds
                     save.fetchSemanticsNode().boundsInRoot shouldBe saveBounds
@@ -128,15 +166,22 @@ class SaveToolbarUiTest : FreeSpec({
                 state.select(Screen.Save)
                 runComposeUiTest {
                     setContent {
-                        TestPicTsumuApp(state = state, onWorkSpaceBytes = { 1L shl 30 },
+                        TestPicTsumuApp(
+                            state = state,
+                            onWorkSpaceBytes = { 1L shl 30 },
                             onDestinationSpaceBytes = { 2L shl 30 },
-                            showAndroidOutputFolder = !desktop, onOutputFolderChange = state::updateOutputFolder,
+                            showAndroidOutputFolder = !desktop,
+                            onOutputFolderChange = state::updateOutputFolder,
                             desktopOutputDirectory = if (desktop) "/test/output" else null,
-                            showDesktopOutputFolder = desktop, onChooseDesktopOutputDirectory = {})
+                            showDesktopOutputFolder = desktop,
+                            onChooseDesktopOutputDirectory = {}
+                        )
                     }
                     val work = onNodeWithText(getString(Res.string.workspace_available, "1 GiB"))
                     val destination = onNodeWithText(getString(Res.string.destination_available, "2 GiB"))
-                    val folder = onNodeWithText(getString(if (desktop) Res.string.desktop_output_folder else Res.string.output_folder))
+                    val folder = onNodeWithText(
+                        getString(if (desktop) Res.string.desktop_output_folder else Res.string.output_folder)
+                    )
                     waitUntil(timeoutMillis = 10_000) { work.isDisplayed() && destination.isDisplayed() }
                     val workBounds = work.fetchSemanticsNode().boundsInRoot
                     val destinationBounds = destination.fetchSemanticsNode().boundsInRoot
@@ -146,5 +191,4 @@ class SaveToolbarUiTest : FreeSpec({
             } finally { runBlocking { state.closeQueue() } }
         }
     }
-
 })

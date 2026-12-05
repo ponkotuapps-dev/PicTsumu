@@ -1,10 +1,12 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.stats
 
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 
 /** 例外記録用スタックの結合と置換を検証する。 */
-class StackTraceTest : FreeSpec({
+internal class StackTraceTest : FreeSpec({
     "元のスタックを保持し、記録側だけを除外して既存の記録箇所を置換する" {
         val origin = StackTraceElement("example.Origin", "run", "Origin.kt", 1)
         val excluded = StackTraceElement("ignored.Class", "call", "Class.kt", 2)

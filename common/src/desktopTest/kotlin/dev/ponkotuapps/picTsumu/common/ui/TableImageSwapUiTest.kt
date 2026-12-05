@@ -1,32 +1,68 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.moveTo
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
 import dev.ponkotuapps.picTsumu.common.model.prepareSwap
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.add_image_above
+import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_merged_range
+import dev.ponkotuapps.picTsumu.common.resources.cell_position
+import dev.ponkotuapps.picTsumu.common.resources.choose_move_target
+import dev.ponkotuapps.picTsumu.common.resources.merge
+import dev.ponkotuapps.picTsumu.common.resources.move
+import dev.ponkotuapps.picTsumu.common.resources.move_here
+import dev.ponkotuapps.picTsumu.common.resources.move_overwrite_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.select_cells
+import dev.ponkotuapps.picTsumu.common.resources.selection_actions
+import dev.ponkotuapps.picTsumu.common.resources.swap
+import dev.ponkotuapps.picTsumu.common.resources.swap_here
+import dev.ponkotuapps.picTsumu.common.resources.swap_image_right
+import dev.ponkotuapps.picTsumu.common.resources.table
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
-class TableImageSwapUiTest : FreeSpec({
+internal class TableImageSwapUiTest : FreeSpec({
     "単一画像の結合セルへの移動は上書き確認を経て実行できる" {
-        val table = ProjectTable(0, 3, 1, listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")),
-            listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(1, 0))))
+        val table = ProjectTable(
+            0,
+            3,
+            1,
+            listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1, 0, "/b")),
+            listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(1, 0)))
+        )
         val state = PicTsumuUiState(table)
         var result: ProjectTable? = null
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onMoveCells = { points, target, expected ->
+                    TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onMoveCells = { points, target,
+                                                                                                expected ->
                         result = expected.prepareMove(points, target).apply()
                     })
                 }
@@ -35,8 +71,14 @@ class TableImageSwapUiTest : FreeSpec({
                 source.performClick()
                 onNodeWithText(move).performClick()
                 // 結合範囲の読み上げ名に絞る
-                val merge = onNode(hasContentDescription(getString(Res.string.cell_merged_range, "1", "1", "2", "3"), substring = true) and
-                    hasContentDescription(getString(Res.string.move_here), substring = true))
+                val merge = onNode(
+                    hasContentDescription(
+                        getString(Res.string.cell_merged_range, "1", "1", "2", "3"),
+                        substring =
+                        true
+                    ) and
+                        hasContentDescription(getString(Res.string.move_here), substring = true)
+                )
                 merge.performMouseInput { click(Offset(width * .8f, height * .5f)) }
                 onNodeWithText(getString(Res.string.move_overwrite_confirmation)).assertIsDisplayed()
                 onNode(hasText(move) and hasAnyAncestor(isDialog())).performClick()
@@ -47,8 +89,13 @@ class TableImageSwapUiTest : FreeSpec({
     "結合セルの単一画像を空セルへ移動しても隣の画像の上書き確認は出ない" {
         val a = ProjectTable.Cell(0, 0, "/a")
         val c = ProjectTable.Cell(3, 0, "/c")
-        val table = ProjectTable(0, 4, 1, listOf(a, c),
-            listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0))))
+        val table = ProjectTable(
+            0,
+            4,
+            1,
+            listOf(a, c),
+            listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0)))
+        )
         val state = PicTsumuUiState(table)
         try {
             runComposeUiTest {
@@ -58,7 +105,10 @@ class TableImageSwapUiTest : FreeSpec({
                     }, onChooseImage = { _, _ -> })
                 }
                 onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
-                onNodeWithContentDescription(getString(Res.string.cell_merged_range, "1", "1", "1", "2"), substring = true).performClick()
+                onNodeWithContentDescription(
+                    getString(Res.string.cell_merged_range, "1", "1", "1", "2"),
+                    substring = true
+                ).performClick()
                 onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
                 onNodeWithText(getString(Res.string.move)).performClick()
                 val destination = getString(Res.string.cell_position, "1", "3") + ". " + getString(Res.string.move_here)
@@ -74,14 +124,22 @@ class TableImageSwapUiTest : FreeSpec({
     "交換先は空セルを含む別の論理セルであり、結合範囲と設定を維持する" {
         val a = ProjectTable.Cell(0, 0, "/a", ProjectTable.ImageSettings(backgroundArgb = 0xff123456))
         val b = ProjectTable.Cell(2, 0, "/b", ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4)))
-        val table = ProjectTable(0, 4, 1, listOf(a, b), listOf(ProjectTable.Merge(2, 0, 3, 0, ProjectTable.Point(3, 0))))
+        val table = ProjectTable(
+            0,
+            4,
+            1,
+            listOf(a, b),
+            listOf(ProjectTable.Merge(2, 0, 3, 0, ProjectTable.Point(3, 0)))
+        )
         val state = PicTsumuUiState(table)
         var swaps = 0
         try {
             runComposeUiTest {
                 setContent {
-                    TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { first, second, expected ->
-                        state.replaceTable(expected.prepareSwap(first, second).apply()); swaps++
+                    TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { first, second,
+                                                                                                 expected ->
+                        state.replaceTable(expected.prepareSwap(first, second).apply())
+                        swaps++
                     })
                 }
                 val source = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "1"))
@@ -98,7 +156,12 @@ class TableImageSwapUiTest : FreeSpec({
                 source.performClick()
                 onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
                 onNodeWithText(exchange).performClick()
-                val merge = onNode(hasContentDescription(mergeRange, substring = true) and hasContentDescription(targetLabel, substring = true))
+                val merge = onNode(
+                    hasContentDescription(mergeRange, substring = true) and hasContentDescription(
+                        targetLabel,
+                        substring = true
+                    )
+                )
                 merge.performMouseInput { click(Offset(width * .8f, height * .6f)) }
                 runOnIdle {
                     swaps shouldBe 1
@@ -116,8 +179,10 @@ class TableImageSwapUiTest : FreeSpec({
             runComposeUiTest {
                 setContent {
                     Box(Modifier.size(800.dp, 500.dp)) {
-                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { selected, target, expected ->
-                            state.replaceTable(expected.prepareSwap(selected, target).apply()); swaps++
+                        TestPicTsumuApp(state = state, onChooseImage = { _, _ -> }, onSwapImages = { selected, target,
+                                                                                                     expected ->
+                            state.replaceTable(expected.prepareSwap(selected, target).apply())
+                            swaps++
                         })
                     }
                 }
@@ -187,20 +252,31 @@ class TableImageSwapUiTest : FreeSpec({
                         }
                     }
                     onNodeWithContentDescription(getString(Res.string.select_cells)).performClick()
-                    for (x in 1..2) onNodeWithContentDescription(getString(Res.string.cell_position,"1",x.toString())).performClick()
+                    for (x in 1..2) onNodeWithContentDescription(
+                        getString(Res.string.cell_position, "1", x.toString())
+                    ).performClick()
                     onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
                     onNodeWithText(getString(Res.string.swap)).assertIsEnabled().performClick()
                     onNodeWithText(getString(Res.string.choose_move_target)).assertIsDisplayed()
-                    val target = if (edge) getString(Res.string.swap_image_right,"1") else
-                        getString(Res.string.cell_position,"1","3") + ". " + getString(Res.string.swap_here)
+                    val target = if (edge) {
+                        getString(Res.string.swap_image_right, "1")
+                    } else {
+                        getString(Res.string.cell_position, "1", "3") + ". " + getString(Res.string.swap_here)
+                    }
                     onNodeWithContentDescription(target).assertIsDisplayed().performClick()
                     runOnIdle {
                         state.table.references().toSet() shouldBe table.references().toSet()
                         if (edge) {
-                            state.table.cells.associate { it.x to it.imageFile } shouldBe mapOf(0 to "/2", 1 to "/0", 2 to "/1")
+                            state.table.cells.associate { it.x to it.imageFile } shouldBe mapOf(
+                                0 to "/2", 1 to "/0",
+                                2 to "/1"
+                            )
                         } else {
                             state.table.columns shouldBe 4
-                            state.table.cells.associate { it.x to it.imageFile } shouldBe mapOf(0 to "/2", 2 to "/0", 3 to "/1")
+                            state.table.cells.associate { it.x to it.imageFile } shouldBe mapOf(
+                                0 to "/2", 2 to "/0",
+                                3 to "/1"
+                            )
                         }
                     }
                 }

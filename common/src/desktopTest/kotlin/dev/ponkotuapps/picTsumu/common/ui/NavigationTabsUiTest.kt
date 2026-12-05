@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.foundation.layout.Box
@@ -7,13 +9,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.close
+import dev.ponkotuapps.picTsumu.common.resources.developer
+import dev.ponkotuapps.picTsumu.common.resources.failure_history
+import dev.ponkotuapps.picTsumu.common.resources.failure_history_empty
+import dev.ponkotuapps.picTsumu.common.resources.save
+import dev.ponkotuapps.picTsumu.common.resources.settings
+import dev.ponkotuapps.picTsumu.common.resources.table
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -21,7 +32,24 @@ import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 
 @OptIn(ExperimentalTestApi::class)
-class NavigationTabsUiTest : FreeSpec({
+internal class NavigationTabsUiTest : FreeSpec({
+    "設定から常に失敗履歴を開ける" {
+        val state = PicTsumuUiState()
+        try {
+            runComposeUiTest {
+                setContent { TestPicTsumuApp(state = state) }
+                onNodeWithContentDescription(getString(Res.string.settings)).performClick()
+                onNodeWithText(getString(Res.string.failure_history)).performScrollTo().performClick()
+                val empty = getString(Res.string.failure_history_empty)
+                waitUntil(timeoutMillis = 10_000) {
+                    onAllNodes(hasText(empty)).fetchSemanticsNodes().isNotEmpty()
+                }
+                onNodeWithText(empty).assertIsDisplayed()
+                onNodeWithText(getString(Res.string.close)).performClick()
+                onNodeWithText(empty).assertDoesNotExist()
+            }
+        } finally { runBlocking { state.closeQueue() } }
+    }
     "狭い画面でもテーブル・保存・設定・特殊の順に並び初期タブはテーブルになる" {
         val state = PicTsumuUiState()
         val tabs = listOf(

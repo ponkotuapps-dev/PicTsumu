@@ -1,8 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.preference
 
-import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
-import dev.ponkotuapps.picTsumu.common.ui.dialogScope
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -14,10 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,16 +24,23 @@ import dev.ponkotuapps.picTsumu.common.resources.cell_color_invalid
 import dev.ponkotuapps.picTsumu.common.resources.color_clear
 import dev.ponkotuapps.picTsumu.common.resources.color_select
 import dev.ponkotuapps.picTsumu.common.ui.dialog.pickArgb
+import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
+import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import dev.ponkotuapps.picTsumu.common.util.argbHex
 import dev.ponkotuapps.picTsumu.common.util.parseArgb
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** 色見本と選択・クリア操作を表示する。変更は親ダイアログのドラフトにのみ反映する。 */
 @Composable
 internal fun ArgbPreferenceField(
-    draft: String, onChange: (String) -> Unit, label: String, enabled: Boolean,
-    modifier: Modifier = Modifier.fillMaxWidth(), validate: Boolean = true,
+    draft: String,
+    onChange: (String) -> Unit,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    validate: Boolean = true,
 ) {
     val parsed = parseArgb(draft)
     val appColors = appColors()
@@ -60,7 +62,14 @@ internal fun ArgbPreferenceField(
                     contentDescription = "#${color.argbHex()}",
                 )
                 TextButton(
-                    onClick = { dialogScope.launch { registry.pickArgb(parsed, label) { currentEnabled.value }?.let(onChange) } },
+                    onClick = {
+                        dialogScope.launch {
+                            registry.pickArgb(
+                                parsed,
+                                label
+                            ) { currentEnabled.value }?.let(onChange)
+                        }
+                    },
                     enabled = enabled,
                     modifier = Modifier.testTag("argb-select"),
                 ) {

@@ -1,10 +1,12 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
-import io.kotest.core.spec.style.FreeSpec
-import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import io.kotest.core.spec.style.FreeSpec
+import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
 import org.koin.dsl.koinApplication
 import java.nio.file.Files
@@ -12,18 +14,31 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 
-class DesktopSaveCancelTest : FreeSpec({
+internal class DesktopSaveCancelTest : FreeSpec({
     "immediate cancellation never records a failure or publishes an output" {
         val root = Files.createTempDirectory("pictsumu-save-cancel-")
-        val app = koinApplication { modules(desktopPrefModule(root.resolve("prefs"))) }
+        val app = koinApplication { modules(desktopPrefModule(root.resolve("prefs"), JvmLogPrinter())) }
         val db = app.koin.get<FailureDatabase>()
         val cli = root.resolve("unused-cli")
         val project = root.resolve("project")
         val output = Files.createDirectory(root.resolve("output"))
-        DesktopRender(cli).use { renderer ->
-            DesktopProjectRepository(project, renderer).save(ProjectTable(0, 1, 1, listOf(
-                ProjectTable.Cell(0, 0, root.resolve("input.png").toString(), sourceSize = ProjectTable.SourceSize(2, 2)),
-            ), emptyList()))
+        testDesktopRender(cli).use { renderer ->
+            DesktopProjectRepository(project, renderer).save(
+                ProjectTable(
+                    0,
+                    1,
+                    1,
+                    listOf(
+                        ProjectTable.Cell(
+                            0,
+                            0,
+                            root.resolve("input.png").toString(),
+                            sourceSize = ProjectTable.SourceSize(2, 2)
+                        ),
+                    ),
+                    emptyList()
+                )
+            )
         }
         val controller = DesktopController(project, cli, failures = db)
         fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
@@ -40,10 +55,13 @@ class DesktopSaveCancelTest : FreeSpec({
         try {
             ui { controller.load() }
             until { controller.editor != null || controller.loadFailed }
-            ui { controller.save(output); controller.cancel() }
-            until { !controller.saving }
             ui {
-                controller.saveFailed shouldBe false
+                controller.outputController.save(output.toString())
+                controller.appOperationCallbacks.onCancelSave()
+            }
+            until { !controller.outputController.saving }
+            ui {
+                controller.outputController.saveFailed shouldBe false
                 controller.uiState.saveState.value shouldBe SaveState.Cancelled
             }
             Files.list(output).use { it.count() shouldBe 0 }

@@ -8,7 +8,9 @@ import dev.ponkotuapps.picTsumu.common.archive.ArchiveIO
 import dev.ponkotuapps.picTsumu.common.model.OutputName
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
-import java.io.IOException
+import dev.ponkotuapps.picTsumu.common.util.addCleanupFailure
+import dev.ponkotuapps.picTsumu.common.util.checkIo
+import dev.ponkotuapps.picTsumu.common.util.checkIoNotNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -24,16 +26,20 @@ internal fun exportAndroidArchive(context: Context, table: ProjectTable, prefere
         put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
         put(MediaStore.Downloads.IS_PENDING, 1)
     }
-    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-        ?: throw IOException("Cannot create download")
+    val uri = checkIoNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)) {
+        "Cannot create download"
+    }
     try {
-        val output = resolver.openOutputStream(uri) ?: throw IOException("Cannot open download")
+        val output = checkIoNotNull(resolver.openOutputStream(uri)) { "Cannot open download" }
         output.use { ArchiveIO.export(it, table, preferences.archiveSettings()) }
         val published = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
         check(resolver.update(uri, published, null, null) == 1) { "Cannot publish download" }
         return uri.toString()
-    } catch (failure: Throwable) {
-        try { if (resolver.delete(uri, null, null) != 1) throw IOException("Cannot delete incomplete download: $uri") } catch (cleanup: Throwable) { failure.addSuppressed(cleanup) }
+    } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
+        // Publication must roll back the pending MediaStore entry on every failure.
+        failure.addCleanupFailure {
+            checkIo(resolver.delete(uri, null, null) == 1) { "Cannot delete incomplete download: $uri" }
+        }
         throw failure
     }
 }
@@ -42,9 +48,18 @@ internal fun exportAndroidArchive(context: Context, table: ProjectTable, prefere
 internal fun androidArchiveDisplayLocation(context: Context, location: String): String {
     if (!location.startsWith("content://")) return location
     return try {
-        context.contentResolver.query(android.net.Uri.parse(location), arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
+        context.contentResolver.query(
+            android.net.Uri.parse(location), arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+            null, null, null
+        )
             ?.use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0)?.let { "${Environment.DIRECTORY_DOWNLOADS}/$it" } else null
+                if (cursor.moveToFirst()) {
+                    cursor.getString(0)?.let {
+                        "${Environment.DIRECTORY_DOWNLOADS}/$it"
+                    }
+                } else {
+                    null
+                }
             } ?: location
     } catch (_: Exception) { location }
 }

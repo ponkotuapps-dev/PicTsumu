@@ -1,14 +1,16 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
 import dev.ponkotuapps.picTsumu.common.ui.save.PreviewTransform
 import dev.ponkotuapps.picTsumu.common.ui.save.adjust
 import dev.ponkotuapps.picTsumu.common.ui.save.resize
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.IntSize
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
-class PreviewViewportTest : FreeSpec() {
+internal class PreviewViewportTest : FreeSpec() {
     init {
         "zoom uses the pinch center and pan remains inside the image" {
             val viewport = IntSize(200, 100)
@@ -24,11 +26,23 @@ class PreviewViewportTest : FreeSpec() {
         "resize retains zoom and scales and clamps pan" {
             val image = IntSize(200, 100)
             val transform = PreviewTransform(2f, Offset(80f, 40f))
-            transform.resize(IntSize(200, 100), IntSize(400, 200), image) shouldBe PreviewTransform(2f, Offset(160f, 80f))
+            transform.resize(IntSize(200, 100), IntSize(400, 200), image) shouldBe PreviewTransform(
+                2f,
+                Offset(
+                    160f,
+                    80f
+                )
+            )
             transform.resize(IntSize(200, 100), IntSize(500, 100), image) shouldBe PreviewTransform(2f, Offset(0f, 40f))
         }
         "letterboxed image does not pan outside its fitted bounds" {
-            val transform = PreviewTransform().adjust(IntSize(200, 100), IntSize(100, 100), Offset(100f, 50f), 1.5f, Offset(100f, 100f))
+            val transform = PreviewTransform().adjust(
+                IntSize(200, 100),
+                IntSize(100, 100),
+                Offset(100f, 50f),
+                1.5f,
+                Offset(100f, 100f)
+            )
             transform.pan shouldBe Offset(0f, 25f)
             transform.zoom shouldBe 1.5f
         }

@@ -43,7 +43,12 @@ internal fun <T : Any> ValidatedNumericDialog(
             TextButton(
                 enabled = enabled && parsed != null,
                 onClick = {
-                    if (enabled) parse(draft)?.let { onConfirm(it); onDismiss() }
+                    if (enabled) {
+                        parse(draft)?.let {
+                            onConfirm(it)
+                            onDismiss()
+                        }
+                    }
                 },
             ) { Text(stringResource(Res.string.ok)) }
         },

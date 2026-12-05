@@ -1,17 +1,22 @@
 package dev.ponkotuapps.picTsumu.common.ui.preference
 
-import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
-import dev.ponkotuapps.picTsumu.common.ui.dialogScope
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.ui.dialog.editNumber
+import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
+import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import dev.ponkotuapps.picTsumu.common.util.enableAlpha
+import kotlinx.coroutines.launch
 import me.zhanghai.compose.preference.Preference
 
 /** 確定可能な数値だけを通知する。現在値の略記と入力用の生の値は独立させる。 */
@@ -30,14 +35,30 @@ internal fun <T : Any> ValidatedNumericPreference(
     val dialogScope = dialogScope()
     val currentEnabled = rememberUpdatedState(enabled)
     Preference(
-        title = { Text(title) }, summary = { Text(description) },
+        title = { Text(title) },
+        summary = { Text(description) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         enabled = enabled,
-        onClick = { dialogScope.launch { registry.editNumber(inputValue, title, description, { currentEnabled.value }, errorText, parse)?.let(onConfirm) } },
+        onClick = {
+            dialogScope.launch {
+                registry.editNumber(
+                    inputValue,
+                    title,
+                    description,
+                    { currentEnabled.value },
+                    errorText,
+                    parse
+                )?.let(onConfirm)
+            }
+        },
         widgetContainer = {
-            Text(displayValue, Modifier.widthIn(max = LocalPreferencePanelWidth.current * .55f).padding(start = 12.dp, end = 4.dp),
+            Text(
+                displayValue,
+                Modifier.widthIn(max = LocalPreferencePanelWidth.current * .55f).padding(start = 12.dp, end = 4.dp),
                 color = appColors().fgMain.enableAlpha(enabled),
-                style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.End
+            )
         },
     )
 }

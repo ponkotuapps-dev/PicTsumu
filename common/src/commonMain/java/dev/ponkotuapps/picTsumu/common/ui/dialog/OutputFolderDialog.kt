@@ -40,11 +40,18 @@ internal fun OutputFolderDialog(
                 enabled = enabled,
                 singleLine = true,
                 isError = !valid,
-                supportingText = { Text(stringResource(if (valid) Res.string.output_folder_hint else Res.string.output_folder_invalid)) },
+                supportingText = {
+                    Text(
+                        stringResource(if (valid) Res.string.output_folder_hint else Res.string.output_folder_invalid)
+                    )
+                },
             )
         },
         confirmButton = {
-            TextButton(enabled = enabled && valid, onClick = { onConfirm(draft); onDismiss() }) {
+            TextButton(enabled = enabled && valid, onClick = {
+                onConfirm(draft)
+                onDismiss()
+            }) {
                 Text(stringResource(Res.string.ok))
             }
         },

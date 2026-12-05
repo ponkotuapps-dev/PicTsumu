@@ -1,29 +1,46 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
+import dev.ponkotuapps.picTsumu.common.util.DispatcherProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Process-local import state survives Activity recreation; it does not outlive the process. */
 internal object AndroidImportJob {
     /** 画像取込みの進捗。bytes はコピー済みバイト数、cancelling は中止要求中を表す。 */
-    data class Progress(val bytes: Long, val cancelling: Boolean, val generatingThumbnail: Boolean = false, val thumbnailProgress: Pair<Long, Long>? = null)
+    data class Progress(
+        val bytes: Long,
+        val cancelling: Boolean,
+        val generatingThumbnail: Boolean = false,
+        val thumbnailProgress: Pair<Long, Long>? = null
+    )
+
     /** 現在の取込みと公開する状態を保護するロック。 */
     private val lock = Any()
+
     /** 取込み進捗の更新用フロー。 */
     private val mutable = MutableStateFlow<Progress?>(null)
+
     /** 取込み中の進捗。処理がなければ null。 */
     val state: StateFlow<Progress?> = mutable
+
     /** 取込み失敗通知の更新用フロー。 */
     private val mutableFailure = MutableStateFlow(false)
+
     /** 未消費の取込み失敗通知があるかを示すフロー。 */
     val failure: StateFlow<Boolean> = mutableFailure
+
     /** 現在実行中の取込みの中止制御。 */
     private var current: AndroidImportControl? = null
 
     /** 実行中の取込みがなければ新たな中止制御を作り、進捗を初期化する。 */
-    fun start(): AndroidImportControl? = synchronized(lock) {
+    fun start(
+        dispatchers: DispatcherProvider = AndroidDispatcherProvider(),
+    ): AndroidImportControl? = synchronized(lock) {
         if (current != null) return null
-        AndroidImportControl().also { current = it; mutable.value = Progress(0, false) }
+        AndroidImportControl(dispatchers).also {
+            current = it
+            mutable.value = Progress(0, false)
+        }
     }
 
     /** 指定の取込みが実行中なら、コピー済みバイト数を更新する。 */
@@ -50,6 +67,7 @@ internal object AndroidImportJob {
     /** 指定の取込みを終了し、失敗した場合は通知を残す。 */
     fun finish(control: AndroidImportControl, failed: Boolean) = synchronized(lock) {
         if (current === control) {
+            control.finish()
             if (failed) mutableFailure.value = true
             current = null
             mutable.value = null

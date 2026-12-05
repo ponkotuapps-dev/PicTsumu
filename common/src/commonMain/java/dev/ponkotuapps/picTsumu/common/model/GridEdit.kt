@@ -18,8 +18,11 @@ fun ProjectTable.editGrid(operation: GridEdit, index: Int): ProjectTable {
     val row = operation == GridEdit.INSERT_ROW || operation == GridEdit.REMOVE_ROW
     val insertion = operation == GridEdit.INSERT_ROW || operation == GridEdit.INSERT_COLUMN
     val length = if (row) rows else columns
-    if (insertion) require(length < 1024 && index in 1 until length)
-    else require(if (row) canRemoveRow(index) else canRemoveColumn(index))
+    if (insertion) {
+        require(length < ProjectTable.MAX_GRID_EDGE && index in 1 until length)
+    } else {
+        require(if (row) canRemoveRow(index) else canRemoveColumn(index))
+    }
     fun coordinate(value: Int): Int = when {
         insertion && value >= index -> value + 1
         !insertion && value > index -> value - 1
@@ -32,10 +35,18 @@ fun ProjectTable.editGrid(operation: GridEdit, index: Int): ProjectTable {
         val restore = merge.restore?.let { point ->
             if (row) point.copy(y = coordinate(point.y)) else point.copy(x = coordinate(point.x))
         }
-        if (row) merge.copy(top = coordinate(merge.top), bottom = coordinate(merge.bottom), restore = restore)
-        else merge.copy(left = coordinate(merge.left), right = coordinate(merge.right), restore = restore)
+        if (row) {
+            merge.copy(top = coordinate(merge.top), bottom = coordinate(merge.bottom), restore = restore)
+        } else {
+            merge.copy(left = coordinate(merge.left), right = coordinate(merge.right), restore = restore)
+        }
     }
     val delta = if (insertion) 1 else -1
-    return copy(revision = revision + 1, rows = rows + if (row) delta else 0,
-        columns = columns + if (row) 0 else delta, cells = movedCells, merges = movedMerges).also { it.validate() }
+    return copy(
+        revision = revision + 1,
+        rows = rows + if (row) delta else 0,
+        columns = columns + if (row) 0 else delta,
+        cells = movedCells,
+        merges = movedMerges
+    ).also { it.validate() }
 }

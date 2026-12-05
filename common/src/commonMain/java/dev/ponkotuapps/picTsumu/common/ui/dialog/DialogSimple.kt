@@ -76,7 +76,6 @@ suspend fun ContentRegistry.dialogConfirm(
     },
 )
 
-
 /** リソースは表示時のアプリ言語で解決する。 */
 suspend fun ContentRegistry.dialogOk(
     textId: StringResource,

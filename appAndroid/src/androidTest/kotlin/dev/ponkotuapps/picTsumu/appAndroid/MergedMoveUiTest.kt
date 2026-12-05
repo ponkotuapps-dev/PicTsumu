@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.graphics.Bitmap
@@ -11,13 +13,13 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import org.junit.Rule
 import java.io.File
+import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 
 /** セル移動時の上書き確認、取消と保存結果を確認する。 */
-class MergedMoveUiTest : PlatformFreeSpec() {
+internal class MergedMoveUiTest : PlatformFreeSpec() {
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -32,33 +34,62 @@ class MergedMoveUiTest : PlatformFreeSpec() {
                     val file = File(images, "20260101-000000-$index")
                     val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
                     try {
-                        for (target in listOf(file, File(file.path + ".thum"))) target.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                        for (target in listOf(
+                            file,
+                            File(file.path + ".thum")
+                        )) target.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                     } finally { bitmap.recycle() }
                     return file
                 }
-                val red = image(1, Color.RED); val green = image(2, Color.GREEN); val magenta = image(3, Color.MAGENTA)
+                val red = image(1, Color.RED)
+                val green = image(2, Color.GREEN)
+                val magenta = image(3, Color.MAGENTA)
                 val size = ProjectTable.SourceSize(8, 8)
                 fun cell(x: Int, y: Int, file: File) = ProjectTable.Cell(x, y, file.absolutePath, sourceSize = size)
-                val original = ProjectTable(1, 2, 2, listOf(cell(0, 0, red), cell(0, 1, green), cell(1, 1, magenta)),
-                    listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0))))
+                val original = ProjectTable(
+                    1,
+                    2,
+                    2,
+                    listOf(cell(0, 0, red), cell(0, 1, green), cell(1, 1, magenta)),
+                    listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0)))
+                )
                 AndroidProjectStore(File(directory, "project.json")).save(original)
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                     fun click(en: String, ja: String) {
-                        compose.onNode((hasText(en) or hasText(ja) or hasContentDescription(en) or hasContentDescription(ja)) and hasClickAction()).performClick()
+                        compose.onNode(
+                            (hasText(en) or hasText(ja) or hasContentDescription(en) or hasContentDescription(ja)) and
+                                hasClickAction()
+                        ).performClick()
                     }
                     fun dialogClick(en: String, ja: String) {
-                        compose.onNode((hasText(en) or hasText(ja)) and hasAnyAncestor(isDialog()) and hasClickAction()).performClick()
+                        compose.onNode(
+                            (hasText(en) or hasText(ja)) and hasAnyAncestor(isDialog()) and hasClickAction()
+                        ).performClick()
                     }
                     fun tapCell(row: Int, column: Int) {
                         compose.onNode(hasCellPosition(row, column) and hasClickAction()).performClick()
                     }
                     fun awaitState(predicate: (MainActivity) -> Boolean) {
-                        compose.waitUntil(15_000) { var ready = false; scenario.onActivity { ready = predicate(it) }; ready }
+                        compose.waitUntil(
+                            15_000
+                        ) {
+                            var ready = false
+                            scenario.onActivity { ready = predicate(it) }
+                            ready
+                        }
                     }
                     awaitState { it.loadedUiState?.let { state -> !state.isBusy && state.table == original } == true }
                     click("Select cells", "セルを選択")
                     tapCell(1, 1)
-                    awaitState { it.loadedUiState?.selectedCells == setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)) }
+                    awaitState {
+                        it.loadedUiState?.selectedCells == setOf(
+                            ProjectTable.Point(0, 0),
+                            ProjectTable.Point(
+                                1,
+                                0
+                            )
+                        )
+                    }
                     click("Selection actions", "選択したセルの操作")
                     click("Move", "移動")
                     tapCell(2, 1)
@@ -68,7 +99,12 @@ class MergedMoveUiTest : PlatformFreeSpec() {
                     check(listOf(red, green, magenta).all(File::isFile))
                     tapCell(2, 1)
                     dialogClick("Move", "移動")
-                    awaitState { it.loadedUiState?.let { state -> state.table.revision > original.revision && !state.isBusy } == true }
+                    awaitState {
+                        it.loadedUiState?.let { state ->
+                            state.table.revision > original.revision &&
+                                !state.isBusy
+                        } == true
+                    }
                     val saved = AndroidProjectRepository(directory).load()
                     check(saved.columns == 2 && saved.rows == 2)
                     check(saved.cells.toSet() == setOf(cell(0, 1, red), cell(1, 1, magenta)))

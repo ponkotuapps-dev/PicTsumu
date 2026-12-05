@@ -19,7 +19,9 @@ fun signingProperties(name: String): Properties? {
 }
 val debugSigning = signingProperties("debug")
 val releaseSigning = signingProperties("release")
-val optimizedDebugRenderer = providers.gradleProperty("pictsumuOptimizedDebugRenderer").map(String::toBoolean).orElse(false)
+val optimizedDebugRenderer = providers.gradleProperty(
+    "pictsumuOptimizedDebugRenderer"
+).map(String::toBoolean).orElse(false)
 
 android {
     namespace = "dev.ponkotuapps.picTsumu.appAndroid"
@@ -61,7 +63,8 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            externalNativeBuild.cmake.arguments += "-DPICTSUMU_OPTIMIZED_DEBUG_RENDERER=${if (optimizedDebugRenderer.get()) "ON" else "OFF"}"
+            externalNativeBuild.cmake.arguments +=
+                "-DPICTSUMU_OPTIMIZED_DEBUG_RENDERER=${if (optimizedDebugRenderer.get()) "ON" else "OFF"}"
         }
         getByName("release") { signingConfig = signingConfigs.getByName("configuredRelease") }
     }
@@ -84,6 +87,7 @@ dependencies {
     implementation(libs.kotlinxSerializationJson)
     implementation(libs.androidxActivityCompose)
     testImplementation(libs.kotestRunnerJunit4)
+    testImplementation(libs.kotlinxCoroutinesTestJvm)
     testImplementation(libs.mockk)
     testImplementation(libs.kotestAssertionsCore)
     androidTestImplementation(libs.androidxTestRunner)
@@ -98,37 +102,60 @@ dependencies {
 
 val ndkPath = androidComponents.sdkComponents.ndkDirectory
 val rustTargets = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
-val rustBuilds = listOf("debug", "release").associateWith { profile -> rustTargets.map { (abi, target) ->
-    tasks.register<Exec>("buildRust${profile.replaceFirstChar(Char::uppercase)}${if (abi == "arm64-v8a") "Arm64" else "X86_64"}") {
-        description = "Build the $profile Rust renderer for $abi"
-        workingDir(rootProject.projectDir)
-        val args = mutableListOf("cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p", "xtask", "--", "build", "android", abi)
-        if (profile == "release") args.add("--release")
-        commandLine(args)
-        val ndkDirectory = providers.environmentVariable("ANDROID_NDK_HOME")
-            .orElse(ndkPath.map { it.asFile.absolutePath })
-        doFirst { environment("ANDROID_NDK_HOME", ndkDirectory.get()) }
-        val prefixVariable = if (abi == "arm64-v8a") "PICTSUMU_ANDROID_ARM64_PREFIX" else "PICTSUMU_ANDROID_X86_64_PREFIX"
-        val triplet = if (abi == "arm64-v8a") "arm64-android" else "x64-android"
-        val defaultVcpkgRoot = rootProject.layout.projectDirectory.dir("vcpkg").asFile.absolutePath
-        val defaultPrefix = providers.environmentVariable("VCPKG_ROOT").orElse(defaultVcpkgRoot)
-            .map { root -> file("$root/installed/$triplet").absolutePath }
-        val nativePrefix = providers.environmentVariable(prefixVariable).orElse(defaultPrefix)
-        inputs.property("nativePrefix", nativePrefix)
-        inputs.files(nativePrefix.map { prefix -> listOf(
-            file("$prefix/include/ft2build.h"), file("$prefix/include/freetype/freetype.h"), file("$prefix/lib/libfreetype.a"),
-            file("$prefix/include/png.h"), file("$prefix/include/jpeglib.h"),
-            file("$prefix/include/webp/decode.h"), file("$prefix/include/webp/encode.h"),
-            file("$prefix/lib/libpng16.a"), file("$prefix/lib/libjpeg.a"), file("$prefix/lib/libwebp.a"),
-            file("$prefix/lib/libsharpyuv.a"),
-        ) })
-        inputs.property("ndkDirectory", ndkDirectory)
-        inputs.files(fileTree(rootProject.file("renderer")) { exclude("target/**") })
-        outputs.file(rootProject.file("renderer/target/$target/$profile/libpictsumu_renderer_android.a"))
+val rustBuilds = listOf("debug", "release").associateWith { profile ->
+    rustTargets.map { (abi, target) ->
+        tasks.register<Exec>(
+            "buildRust${profile.replaceFirstChar(Char::uppercase)}${if (abi == "arm64-v8a") "Arm64" else "X86_64"}"
+        ) {
+            description = "Build the $profile Rust renderer for $abi"
+            workingDir(rootProject.projectDir)
+            val args =
+                mutableListOf(
+                    "cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p", "xtask", "--", "build",
+                    "android", abi
+                )
+            if (profile == "release") args.add("--release")
+            commandLine(args)
+            val ndkDirectory = providers.environmentVariable("ANDROID_NDK_HOME")
+                .orElse(ndkPath.map { it.asFile.absolutePath })
+            doFirst { environment("ANDROID_NDK_HOME", ndkDirectory.get()) }
+            val prefixVariable = if (abi ==
+                "arm64-v8a"
+            ) {
+                "PICTSUMU_ANDROID_ARM64_PREFIX"
+            } else {
+                "PICTSUMU_ANDROID_X86_64_PREFIX"
+            }
+            val triplet = if (abi == "arm64-v8a") "arm64-android" else "x64-android"
+            val defaultVcpkgRoot = rootProject.layout.projectDirectory.dir("vcpkg").asFile.absolutePath
+            val defaultPrefix = providers.environmentVariable("VCPKG_ROOT").orElse(defaultVcpkgRoot)
+                .map { root -> file("$root/installed/$triplet").absolutePath }
+            val nativePrefix = providers.environmentVariable(prefixVariable).orElse(defaultPrefix)
+            inputs.property("nativePrefix", nativePrefix)
+            inputs.files(
+                nativePrefix.map { prefix ->
+                    listOf(
+                        file(
+                            "$prefix/include/ft2build.h"
+                        ),
+                        file("$prefix/include/freetype/freetype.h"), file("$prefix/lib/libfreetype.a"),
+                        file("$prefix/include/png.h"), file("$prefix/include/jpeglib.h"),
+                        file("$prefix/include/webp/decode.h"), file("$prefix/include/webp/encode.h"),
+                        file("$prefix/lib/libpng16.a"), file("$prefix/lib/libjpeg.a"), file("$prefix/lib/libwebp.a"),
+                        file("$prefix/lib/libsharpyuv.a"),
+                    )
+                }
+            )
+            inputs.property("ndkDirectory", ndkDirectory)
+            inputs.files(fileTree(rootProject.file("renderer")) { exclude("target/**") })
+            outputs.file(rootProject.file("renderer/target/$target/$profile/libpictsumu_renderer_android.a"))
+        }
     }
-} }
+}
 tasks.configureEach {
     if (name.startsWith("configureCMake") || name.startsWith("buildCMake")) {
-        dependsOn(rustBuilds.getValue(if (name.contains("Debug") && !optimizedDebugRenderer.get()) "debug" else "release"))
+        dependsOn(
+            rustBuilds.getValue(if (name.contains("Debug") && !optimizedDebugRenderer.get()) "debug" else "release")
+        )
     }
 }

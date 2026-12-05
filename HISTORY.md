@@ -3255,3 +3255,372 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 - `python3 scripts/generate-oss-info.py --offline-gradle` と `python3 scripts/generate-renderer-oss-info.py` を実行し、Android・Linux Desktop・CLIのGradle/Rust/ネイティブ依存情報9ファイルを再生成した。Gradle runtime依存はAndroid 189、Desktop 134、CLI 142件で既存JSONと一致し、POMライセンス情報未記載は0件。
 - Rust依存にmemmap2 0.9.12（MIT OR Apache-2.0）が3製品とも追加された。Rust依存はAndroid 22、Desktop/CLI各36件。ネイティブ依存情報はAndroid 6、Linux Desktop/CLI各10件で差分なし。Linuxの既存3件（libc6、libgcc-s1、libjpeg-turbo8）のライセンス欄未記載も維持。Windows配布用の個別生成は本環境で実施していない。
 - OSS生成スクリプトの単体テスト2件成功、生成したJSON9ファイルの構文と依存同一性の重複なしを確認。変更はRust依存情報3ファイルと本記録のみ。配布版デプロイ・pushなし。
+
+## 2026-12-05 Detekt 1.x の導入と全ルール検査
+
+- Detekt 1.23.8 をルートの Gradle プラグインとして導入し、標準ルールと公式追加プラグイン formatting、rules-libraries、rules-ruleauthors を設定した。allRules=true、buildUponDefaultConfig=true、autoCorrect=false とし、baseline は設けない。全5モジュールのソースセット、tools、手書きの Gradle スクリプトを検査し、生成ソースは対象外。製品の実行時依存は変更しない。
+- `./gradlew detekt` で検査を実施。初回16025件、作業中の別途行われた import 整理を反映した最終検査は345ファイル16023件（登録ルール296、12ルールセット）。内訳は formatting 11781、style 3507、libraries 388、complexity 173、exceptions 96、naming 71、performance 5、empty-blocks 2。類似ルールの重複指摘を含む。指摘件数によりタスクは失敗したが、HTML・Markdown・XML・SARIF・TXT のレポートを正常生成した。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue` で再検査し、既存の宣言順検査は353ファイル合格（/tmp/pictsumu-detekt-1x-final.log）。全体検査は型解決なし。試験的に cliJvm main だけコンパイルクラスパスを指定すると64件から68件に増加し、型解決を要する4件の指摘を確認した。現行 Kotlin 2.4.21 / Gradle 9.9.3 は Detekt 1.x の公式対応表の検証済み構成より新しく、全ソースセットの型解決は未検証。今回は指摘の修正・製品ビルド・デプロイ・コミットは行わない。
+
+## 2026-12-05 Detekt formatting 指摘の全解消
+
+- 安定版 Detekt 1.23.8 を維持し、formatting プラグインのみを一時的な Gradle init script で自動修正対象にして複数回整形した。全ルール検査の設定、既定の autoCorrect=false、ルールの有効状態は変更していない。baseline・抑制や閾値変更による除外なし。
+- 自動修正の残りは明示 import への展開、120文字以内の折り返し（文字列・SQL・JSONの値は維持）、改行、括弧・波括弧などを修正。ワイルドカード import 展開の不足・衝突は Kotlin コンパイルで検出して修正した。ユーザーが別途変更した ArgbPickerDialog.kt の import 整理を保持。
+- 全ルールを再検査し、formatting 11781件から0件、全指摘16023件から3024件に減少（style 2276、libraries 388、complexity 188、exceptions 96、naming 71、performance 5）。未修正の別ルールにより detekt タスクは失敗扱いとなる。残存の指摘は今回対象外。
+- 最終確認: `./gradlew detekt :common:desktopTest :appJvm:compileTestKotlin :cliJvm:compileTestKotlin :appAndroid:compileDebugAndroidTestKotlin checkKotlinDeclarationOrder --offline --continue`（/tmp/pictsumu-format-final.log）。共通Desktop全273件成功、Desktop/CLI/Android全試験ソースのコンパイル成功、宣言順353ファイル合格。実機試験・Desktop/CLIの試験実行・製品配布・コミットなし。
+
+## 2026-12-05 Detekt 全体検査の型解決化
+
+- 1.23.8 と全ルール有効化を維持し、ルートの detekt から12の JVM/Android コンパイル単位（common の Android/Desktop main/test、appAndroid の debug/release と debug JVM/実機試験、appJvm/cliJvm の main/test）に分けて検査する。各 KotlinCompile の libraries・friendPaths・出力クラス・jvmTarget を利用。生成ソースそのものは対象外とし、生成された型はコンパイル済み出力から参照する。build-logic と tools もそれぞれのクラスパスを指定した。
+- Gradle の .kts を型解決付きで実行すると Detekt/Kotlin コンパイラ内部の NoDescriptorForDeclarationException が発生した（/tmp/pictsumu-detekt-typed-all.log）。8本の手書きスクリプトのみ構文検査で継続する。現行 Kotlin 2.4.21 と Detekt 1.x の公式互換性範囲の違いは引き続き留保する。
+- 14の型解決検査と1つのスクリプト検査に個別レポート名を割り当てた。全体 XML は同じファイル・行・列・ルールの指摘を重複排除、SARIF は各ターゲットの結果を結合する。全検査終了後に指摘があればルートタスクを失敗させる。別の検査のレポートを上書きせず、統合タスクの入力にも個別レポートを登録した。
+- 最終確認（/tmp/pictsumu-detekt-typed-final3.log）では全通常 Kotlin ソース354ファイルの網羅性を一時的な検査タスクで照合し、欠落・生成ソース混入なし。全15レポート生成、重複込み5892件、重複排除後3464件（style 2288、libraries 678、complexity 188、exceptions 96、naming 78、coroutines 76、potential-bugs 55、performance 5）。formatting は0件を維持。宣言順353ファイル合格。ルート detekt は指摘により期待どおり失敗した。今回は解析設定・文書のみ追加変更し、指摘の修正・実機テスト・コミットは行わない。
+
+## 2026-12-05 Detekt style 指摘の整理
+
+- 型解決付きの全ルール検査で style 2288件（MagicNumber 2201件を含む）から0件にした。色集合6 object は指示どおり各 object の @Suppress("MagicNumber") のみで色値を維持。MagicNumber の設定は既定の試験除外に desktopTest/androidHostTest を追加し、Material Symbols のベクター座標と enum エントリのデータも対象外とした。ReturnCount/ThrowsCount は早期ガード節を計数から外し、上限値自体は変更しない。他のルールはすべて有効のまま。
+- 表の寸法・画像数・出力形式の範囲、ファイル名やパス、描画要求、タイムアウト、バッファ長、表示倍率・インターバル等を意味のある定数にまとめた。Android API レベルの定数は SDK の VERSION_CODES を使用し、ARGB の書式検査・変換を共通化した。I/O の不変条件検査を checkIo/checkIoNotNull に集約し、従来の IOException とメッセージを維持。移動・交換、編集予約、ドラッグ、回収処理、テレメトリ送信の早期退出、重複条件、関数分割を整理した。不要変数、orEmpty、check/error、長い行なども修正。
+- 回帰試験の途中で、PlatformFreeSpec を非抽象化すると Kotest が基底型を試験として発見して失敗することを確認した。abstract に戻し該当クラス3個だけ UnnecessaryAbstractClass を理由付きで抑制。JSON fixture の改行時の余分な引用符と、共通 JVM target 21 の inline 関数を Android target 11 へ展開できない問題を修正し、最終状態で再試験した。
+- 最終型解決検査結果は重複排除1183件（libraries 687、complexity 185、exceptions 102、coroutines 76、naming 76、potential-bugs 52、performance 5）。style 0件、formatting 0件。残存の別ルールにより detekt は失敗扱い。全ルールの統合 XML/SARIF と個別レポートを再生成した。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest --offline --continue`（/tmp/pictsumu-style-final.log）で共通Desktop 273、Androidホスト109、appJvm 123、CLI 7、Android JVM 37、計549件すべて成功。宣言順354ファイル合格、Android実機試験ソースもコンパイル成功。試験プロセス非残留を確認し、既存ユーザー起動のデスクトップアプリは停止していない。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 テストコードの MagicNumber 抑制を明示
+
+- 全テストソースセットの181 Kotlinファイルに `@file:Suppress("MagicNumber")` を付けた。Detekt設定からテストパス単位のMagicNumber除外を削除し、テストの意図的な数値をソース上で明示する。色集合のobject単位抑制とMaterial Symbolsの座標除外は既存どおり。他ルールは変更なし。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue` を実行（/tmp/pictsumu-detekt-test-suppress.log）。型解決付き全15レポート、重複排除1183件、style/formatting 0件を維持し、テストソースのコンパイルおよび宣言順354ファイル合格。今回は注釈・設定のみの変更なので試験の再実行、コミットは行わない。
+
+## 2026-12-05 Detekt exceptions 指摘の整理
+
+- 型解決付き全体検査の exceptions 102件から0件にした。既知のI/O・不正JSON/保存データ・ストリームの失敗を具体的な例外型に整理し、保存データの検査失敗は原因を保持したIOExceptionへ変換する。テレメトリの不正JSON破棄はデコード失敗に限定した。取消と割込みは専用catch、保存や画像取込みの中止は従来の状態遷移と区別する。コルーチンの取消を伝播し、キューの独立した操作は引き続き隔離する。
+- 広い例外捕捉が必要なUI/CLI処理境界、プラットフォーム・外部コールバック、後始末、永続化・計測キューでは、個別のcatch引数に理由付き `@Suppress("TooGenericExceptionCaught")` を付ける。グローバルな無効化・除外設定なし。
+- 共通JVMのFailureCleanup.ktにwithCleanup/addCleanupFailureを追加。CLI一時ディレクトリ、Desktop共有リース復元、Androidの原子的保存・アーカイブ回収、実機ストレス試験などで、後始末の失敗が元の例外を上書きしないよう整理した。OSS読込み失敗はログに残し、試験診断・範囲外例外には原因や引数を保持。CLIの標準エラーへのスタックトレース出力と終了コードを維持した。
+- 最終検査は重複排除1083件（libraries 691、complexity 184、coroutines 76、naming 76、potential-bugs 51、performance 5）。exceptions/style/formattingはいずれも0件。全ルールの統合XML/SARIFを再生成した。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest --offline --continue`（/tmp/pictsumu-exception-final.log）で共通Desktop 280（新規7件を含む）、Androidホスト109、appJvm 123、CLI 7、Android JVM 37、計556件すべて成功。宣言順356ファイルとAndroid実機試験ソースのコンパイルも成功。試験プロセス非残留を確認。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 Detekt potential-bugs の整理
+
+- 型解決付き検査のpotential-bugs 51件（UnreachableCode 34、UnsafeCallOnNullableType 13、UnnecessarySafeCall 4）を0件にした。通常動作する到達不能指摘は、ジェネリック型・nullable型・Composeのポインターイベント型を明示し、ラベル付きreturnやファイル名予約の汎用処理を読みやすい分岐・ループへ変更した。実際にnullとなるswapSelectionのsafe callは維持。Kotlin 2.4向けでないDetekt 1.xの推論誤りに合わせて実行されるコードを削除していない。潜在不具合ルールのSuppress・除外追加なし。
+- セル設定は検証済みのImageSettingsがある場合にだけ確定可能にし、失敗履歴は不変のローカル変数でnull判定する。Material SymbolsのAdd/Remove/List/SelectAllは既存の他アイコンと同じlazy初期化に統一し、Builder以下の図柄データはHEADと空白除去後に完全一致することを確認した。
+- Androidの実測用ファイル計測は消滅したFDなどのErrnoException/SecurityExceptionだけを無視する。Androidの中断取込み回収とDesktopアーカイブ入力予約は元の検査・回収・一意名制約を維持した。セル設定に無効な色・余白から確定可能になるまでを検証する新規UI試験を追加。
+- 最終検査（/tmp/pictsumu-potential-final.log）は重複排除1034件（libraries 692、complexity 185、coroutines 76、naming 76、performance 5）。potential-bugs/formatting/style/exceptionsはいずれも0件。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest --offline --continue` で共通Desktop281（新規1件を含む）、Androidホスト109、appJvm123、CLI7、Android JVM37、計557件すべて合格。宣言順357ファイルとAndroid実機試験ソースのコンパイル成功。試験プロセス非残留を確認。Android実機での巨大画像測定・デプロイ・コミットは未実施。
+
+## 2026-12-05 Detekt complexity の閾値見直し
+
+- 設定を指定どおり `.config/detekt.yaml` に移動し、ルートと全型解決タスクで同じファイルを利用する。既存のstyle設定はそのまま移行。
+- 宣言的Compose UIやコールバック・リポジトリの引数数を考慮し、CyclomaticComplexMethod 15→30、ComplexCondition 4→8、LongMethod 60→120、LongParameterList 関数6→12/コンストラクター7→16、NestedBlockDepth 4→6、LargeClass 600→1200、TooManyFunctions ファイル11→25/クラス11→40/インタフェース11→20/object11→30/enum11→25 に変更した。指摘が残る大規模関数は後続の整理対象とし、ルール自体の無効化や個別抑制は追加しない。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue`（/tmp/pictsumu-detekt-complexity-thresholds.log）で再検査。complexity 185→39件、全体1034→888件、formatting/style/exceptions/potential-bugsは0件のまま。宣言順357ファイル合格、全対象コンパイル成功。設定・文書のみ変更したためホスト試験の再実行、コミットは行わない。
+
+## 2026-12-05 テストクラスの可視性を internal に統一
+
+- Detekt の LibraryEntitiesShouldNotBePublic に該当するテストクラス180個（180ファイル）を internal に変更した。共通の PlatformFreeSpec は expect/actual とも internal に統一。アプリ本体の宣言や検査ルールは変更していない。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest --offline --continue`（/tmp/pictsumu-test-internal-final.log）を実行。型解決付き15レポートの全指摘888→691件、LibraryEntitiesShouldNotBePublic 353→173件（テスト180→0件）。残りの指摘により detekt のみ失敗。宣言順357ファイル合格、共通Desktop281、Androidホスト109、appJvm123、CLI7、Android JVM37、計557件が従来と同数ですべて合格。両 APK の生成成功。
+- javap で internal の AndroidLogPrinterTest が JVM の public クラスおよび public コンストラクターを持つことを確認。Pixel 7a（Android 17）に既存データ保持の上でデバッグ APK とテスト APK を更新し、AndroidJUnitRunner の log-only モードで60クラスを発見、AndroidLogPrinterTest・AndroidProjectStoreTest・AndroidImportControlTest の実行9件がすべて合格。全実機試験の再実行はしていない。ホスト試験プロセスおよび実機側の試験プロセス・ウィンドウの非残留を確認。コミットなし。
+
+## 2026-12-05 アプリに不要なライブラリ公開範囲ルールの無効化
+
+- 指示に従い、`.config/detekt.yaml` で LibraryEntitiesShouldNotBePublic のみ無効にした。公開ライブラリの API を最小化するためのルールであり、PicTsumu のアプリ実装には適用しない。他のルールと既存の internal 化は維持する。README の検査方針も更新。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-public-disabled.log）で型解決付き全15レポートを再生成。全指摘691→518件、対象ルール173→0件。残存指摘により detekt は失敗扱い。宣言順検査合格。設定・文書のみの変更なのでホスト/実機試験は再実行していない。コミットなし。
+
+## 2026-12-05 Detekt LongParameterList の無効化
+
+- 指示に従い `.config/detekt.yaml` の LongParameterList を無効にした。Compose の明示的な引数・コールバックを一律の数で制限しない。従来の関数・コンストラクターの閾値設定は削除し、他のルールは維持。README の検査方針も更新。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-parameter-list-disabled.log）で型解決付き全15レポートを再生成。LongParameterList 6→0件、complexity 39→33件、全指摘518→512件。残存指摘により detekt は失敗扱い。宣言順357ファイル合格。設定・文書のみの変更のためホスト/実機試験は再実行していない。コミットなし。
+
+## 2026-12-05 表のドラッグ操作を PicTsumuUiState に移動
+
+- PicTsumuUiState に読み取り専用 StateFlow<DragControl> と setDragControl を設けた。生成時は AppPref の保存値を読み、切替時は設定への書込みと StateFlow の更新を同じ関数で行う。Android/desktop の Koin 定義から実際の AppPref を注入し、TableScreen が状態を直接監視・更新する。PicTsumuApp/ TableScreen 間のモード引数と変更コールバックを削除した。移動・交換先選択中の一時 Pan は表示・操作だけに適用し、状態と設定を書き換えない。
+- 設定復元と StateFlow/設定の同期を確認する共通試験を追加し、既存の矩形選択 UI 試験も StateFlow の値を確認するよう更新した。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-drag-control-state.log）成功。共通Desktop282、Androidホスト110、appJvm123、CLI7、Android JVM37、計559件すべて合格。宣言順357ファイル合格、Android 実機試験コンパイル成功、試験プロセス非残留。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 TableScreen のコールバックをデータクラスに集約
+
+- ui.table に TableScreenCallbacks を追加し、画像選択・配置・削除、セル設定、表編集、サムネイル読込み、ドロップターゲットなど15個のラムダを集約した。TableScreen は state、preferences、callbacks、canChooseImage、sharedImagePending の5引数に整理した。PicTsumuApp はコールバックをキーに remember して集合を再利用し、キャプチャが変わったときだけ更新する。プラットフォーム側の既存コールバック契約と操作挙動は維持した。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-table-callbacks.log）成功。共通Desktop282、Androidホスト110、appJvm123、Android JVM37の計552件合格。宣言順358ファイル合格、Android実機試験ソースのコンパイル成功。CLI試験・実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 PicTsumuApp の表コールバック引数を集約
+
+- PicTsumuApp の15個の表操作ラムダを tableCallbacks: TableScreenCallbacks に置き換え、TableScreen まで集合をそのまま渡す。TableScreenCallbacks をモジュール間で共有可能な公開データクラスにした。Android では ViewModel をキーに集合を保持し、画像選択時には最新の共有画像状態を StateFlow から読む。Desktop ではコントローラー・ウィンドウ・フォルダ・ローカライズ済み文言をキーに保持する。Android のドロップターゲットなしという従来の既定値は維持。共通テスト用の呼び出しも更新。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-app-table-callbacks.log）成功。共通Desktop282、Androidホスト110、appJvm123、Android JVM37の計552件合格。宣言順358ファイル合格、Android実機試験ソースのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 SaveScreen のコールバックを集約
+
+- ui.save に SaveScreenCallbacks を追加し、出力名・フォルダ・設定の変更、保存・プレビュー、入力の可読性と空き容量・保存先のファイル存在検査、Desktopフォルダ選択の10個のラムダを集約した。PicTsumuApp は saveCallbacks を受け取り、分解・再構成せず SaveScreen に渡す。画面の動的な値と全体の取消・結果ダイアログ用コールバックは従来どおり。Android の ViewModel と Desktop のコントローラー・ウィンドウ・保存先・表示言語文言をキーに呼び出し元で集合を保持し、従来のプラットフォーム別既定値も維持した。共通UI試験ヘルパーも更新。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-save-callbacks.log）成功。共通Desktop282、Androidホスト110、appJvm123、Android JVM37の計552件合格。宣言順359ファイル合格、Android実機試験ソースのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 SettingsScreen のコールバックを集約
+
+- ui.settings に SettingsScreenCallbacks を追加し、OSSカタログの読込み、作業領域の更新・削除、プラットフォーム固有設定・外観設定の5個のラムダを集約した。PicTsumuApp は呼び出し元で生成済みの集合を SettingsScreen にそのまま渡す。OSSダイアログの表示・非同期待機は SettingsScreen 側の共通UI処理とし、失敗履歴は保存結果やエラーからも開くアプリ共通処理なので従来の共有ダイアログ制御を維持した。
+- Android/desktop と試験ヘルパーを更新。設定画面試験では実際のOSSダイアログを開き、読込みと閉じる操作を検証するよう変更。既存の作業ツリーで進められていた DeveloperScreen→AdvancedScreen の改名に対して、PicTsumuApp の残っていた2参照も整合させた。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-settings-callbacks.log）成功。共通Desktop282、Androidホスト110、appJvm123、Android JVM37の計552件合格。宣言順360ファイル合格、実機試験ソースのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 AdvancedScreen のコールバックを集約
+
+- ui.advanced に AdvancedScreenCallbacks を追加し、エクスポートとインポートの2個のラムダを集約した。PicTsumuApp は Android/desktop 呼び出し元で生成済みの advancedCallbacks を分解せず AdvancedScreen に渡す。アーカイブ確認・結果通知はアプリ全体の状態に連動する従来の処理を維持し、テスト用呼び出しも更新した。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-advanced-callbacks.log）成功。共通Desktop282、Androidホスト110、appJvm123、Android JVM37の計552件合格。宣言順361ファイル合格、実機試験ソースのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 PicTsumuApp の引数を責務別に整理
+
+- PicTsumuApp の53引数を17引数に削減。既存の4タブのコールバック集合を維持し、AppPlatformConfig（プラットフォーム構成）、AppInteractionState（プラットフォーム固有の操作可否と保存先）、AppOperationCallbacks（中止）、AppDialogCallbacks（通知・ダイアログ操作）、ImageImportProgress（取り込み進捗）、AppDialogState（表示状態）、SavedImagePresentation（保存済み画像の文言と操作）を追加。Android/desktop 側では固定コールバック集合を remember し、変動する状態は独立して構築する。
+- プレビューの画像・進捗状態・エラー、一時領域の容量、保存状態・進捗・ログ、アーカイブ確認待ち・通知は PicTsumuUiState の既存 StateFlow から直接取得。保存中かどうか、失敗履歴の利用可否も保存状態から導出し、これらを個別引数で重複して受け取らない。共有画像、権限、保存済み画像のプラットフォーム依存表示は既存の責務を維持。UI試験も保存・プレビュー状態を実際の StateFlow から取得するよう変更した。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-app-arg-groups.log）成功。最終整形後に同コマンドへ detekt を加えて再実行（/tmp/pictsumu-app-arg-groups-final.log）。共通Desktop282、Androidホスト110、appJvm123、Android JVM37の計552件すべて合格、宣言順368ファイル合格、実機試験ソースのコンパイル成功。型解決付き Detekt は527件（既存の公開ライブラリ用ルールを含む）で失敗、今回の集約コードの整形指摘は解消した。他の既存ファイルの import 指摘3件は維持。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 Detekt 再検査
+
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-recheck.log）で型解決付き全15レポートを再生成。重複排除527件（libraries 334、naming 76、coroutines 76、complexity 33、performance 5、formatting 3）。style/exceptions/potential-bugs は0件。宣言順368ファイル合格。残存指摘により detekt のみ失敗。コード変更・テスト再実行・コミットなし。
+
+## 2026-12-05 Android の固定コールバックを Activity に保持
+
+- MainActivity の SettingsScreenCallbacks、AdvancedScreenCallbacks、AppDialogCallbacks、TableScreenCallbacks、SaveScreenCallbacks、AppOperationCallbacks を Composition 内の remember から Activity の private val by lazy に移動した。Activity ごとに一度だけ生成し、ViewModel に Activity を捕捉するラムダを持たせない。
+- 設定タブの画像閲覧権限ランチャーを既存の他のランチャーと同じ registerForActivityResult に変更し、権限状態を Activity の mutableStateOf で保持する。onCreate、権限要求結果、onResume で更新し、固定の Composable ラムダから最新の状態を読む。Compose の権限用 remember と LifecycleEventObserver は廃止した。
+- `./gradlew checkKotlinDeclarationOrder :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-android-lazy-callbacks.log）成功。Android JVM37件合格、宣言順368ファイル合格、実機試験ソースのコンパイル成功。実機での権限要求再試験・デプロイ・コミットなし。
+
+## 2026-12-05 失敗履歴データベースを必須依存に変更
+
+- Android/desktop とも Koin から必須の FailureDatabase を取得しているため、PicTsumuApp の failureDatabase: FailureDatabase? = null を非nullableの必須引数へ変更。null のガードと SettingsScreen の showFailureHistory フラグを廃止し、設定からの失敗履歴導線を常に表示する。保存エラーだけに導線を出す従来の条件は維持。
+- UI試験では Room のインメモリ FailureDatabase を生成し、Compose 破棄時に close する。設定から実際に空の失敗履歴を開き、閉じる試験を追加。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-required-failure-db.log）成功。共通Desktop283、Androidホスト110、appJvm123、Android JVM37の計553件合格、宣言順368ファイル合格、実機試験コードのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 OperationError の表示リソースを共通化
+
+- OperationError を専用ファイルに分離し、拡張プロパティ `val OperationError.textId: StringResource` を追加した。MainActivity の13分岐の対応表をそのまま移し、`uiState.operationError?.let { stringResource(it.textId) }` で参照する。エラーの表示優先順位、リソースID、enum 値は維持。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-operation-error-textid.log）成功。共通Desktop283、Androidホスト110、Android JVM37の計430件合格。宣言順369ファイル合格、実機試験コードのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 Activity の派生 State を PicTsumuApp に直接渡す
+
+- MainActivity の collectAsState を委譲プロパティから State インスタンスに変更。ロード状態・ビジー理由・共有/選択待ち・保存/取込み中・戻る操作の制限など、Activity が必要とする値だけを structuralEqualityPolicy 付き derivedStateOf として監視する。取込みバイト数などの変化ごとに Activity ルートの処理を再実行しない。既存の起動時・ピッカー結果・共有エラー・ライフサイクル処理の条件は維持。
+- PicTsumuApp の interactionState、imageImport、dialogState、savedImage を State<T> 引数に変更し、MainActivity と Desktop の派生 State を値に展開せず渡す。定常のコールバックとプラットフォーム構成は従来の引数。UI では必要なスコープで State.value を参照する。文字列解決は派生計算の外で行うため UiText（リテラル、StringResource と書式引数）を追加し、エラーメッセージと保存結果を表示時の言語で解決する。
+- AppDerivedStateUiTest で派生 State の変更による翻訳済みエラー表示・消去と、親 Composition の SideEffect 回数が増えないことを検証した。試験ヘルパーも State を渡すよう変更。
+- `./gradlew checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-derived-state-final.log）成功。共通Desktop284、Androidホスト110、appJvm123、Android JVM37の計554件合格、宣言順371ファイル合格、実機試験コードのコンパイル成功。実機再試験・再コンポーズの実機計測・デプロイ・コミットなし。
+
+## 2026-12-05 Detekt performance 指摘の確認
+
+- `./gradlew detekt --offline --continue --console=plain`（/tmp/pictsumu-detekt-performance-recheck.log）で最新の型解決付きレポートを生成し、performance 指摘箇所を確認。コード修正・コミットなし。
+
+## 2026-12-05 Detekt performance の指摘を解消
+
+- Android/Desktop の回収アクションを vararg から Iterable<() -> Unit> へ変更。既存の回収順、独立処理の継続、例外集約、割込み・キャンセル処理は維持し、4箇所の toTypedArray/スプレッドを除去した。固定アクションの呼び出しも listOf に変更。
+- TelemetryEventDao.deleteByUuid を Collection<String> に変更し、PostHogSender から既存の UUID 集合を直接渡す。Android/Desktop の Room 生成コードが集合の size と直接イテレーションでバインドすることを確認。UiText.resolve は Compose Resources の API が vararg を要求するため、理由を明記して関数単位で SpreadOperator を抑制した。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-performance-final.log）で型解決付き全15レポートを再生成。performance 6→0件、全指摘525件。残存指摘により detekt のみ失敗。共通Desktop284、Androidホスト110、appJvm123、CLI7、Android JVM37の計561件すべて合格、宣言順371ファイル合格、実機試験コードのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 Detekt の安全に修正できる指摘を整理
+
+- formatting/style 計4件を修正。FunctionNaming は Compose の命名規約に合わせて `ignoreAnnotated: [Composable]` とし、通常の命名検査は維持した。NoNameShadowing の6箇所を役割が分かる名称へ変更、TableMovement.kt→TableMove.kt、TableGridEdit.kt→GridEdit.kt として型名に一致させた。naming 76→0件。
+- suspend のテスト本体内で待機していた21箇所の Thread.sleep を delay に置換し、非 suspend ヘルパー等の待機は維持。冗長 suspend 指摘の UI試験ヘルパーは翻訳済みラベルを先に取得し通常関数にした。共有画像受付と保存前検査の長い条件式2件を責務別の条件に分け、保存前検査では一つの EditorSnapshot から状態を確認する。
+- 公開ライブラリ用の戻り値型・data class 規則（336件）、Dispatcher 注入方式（54件）、大規模構造変更が必要な complexity（31件）は今回変更しない。他のルールの無効化や一括Suppressは行っていない。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-detekt-safe-final.log）で型解決付き15レポートを再生成。全指摘525→421件。formatting/style/naming/exceptions/potential-bugs/performance は0件。残存指摘により detekt のみ失敗。共通Desktop284、Androidホスト110、appJvm123、CLI7、Android JVM37の計561件合格、宣言順371ファイル合格、実機試験ソースのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 LibraryCodeMustSpecifyReturnType の無効化
+
+- 指示に従い、`.config/detekt.yaml` で公開ライブラリの関数・プロパティに戻り値型の明示を要求する LibraryCodeMustSpecifyReturnType を無効にした。アプリでの型推論を許容し、他のルールは維持。README の検査方針も更新。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-return-type-disabled.log）で型解決付き全15レポートを再生成。対象ルール281→0件、全指摘421→140件。残存指摘により detekt のみ失敗。宣言順371ファイル合格。設定・文書のみ変更したため試験の再実行、コミットなし。
+
+## 2026-12-05 ForbiddenPublicDataClass の無効化
+
+- 指示に従い公開ライブラリのバイナリ互換性を目的とする ForbiddenPublicDataClass を `.config/detekt.yaml` で無効にした。アプリ内部の状態・コールバック集合で data class を許容し、他のルールは維持。README も更新。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-public-data-class-disabled.log）で型解決付き全15レポートを再生成。対象ルール55→0件、全指摘140→85件。残存指摘により detekt のみ失敗。宣言順371ファイル合格。設定・文書のみ変更したため試験の再実行、コミットなし。
+
+## 2026-12-05 DispatcherProvider による Dispatcher 注入
+
+- DispatcherProvider に default/unconfined を追加し、実際の Dispatcher を選ぶ責務は DispatcherProviderImpl に集約（DIの実装だけ InjectDispatcher を理由付き抑制）。CLIのProviderはこの実装へ委譲し、Main非対応の契約を保持する。Androidの前景追跡スコープ・保存失敗スコープはKoin初期化後に遅延生成する。
+- 保存画面、OSS読込み、サムネイル読込みは LocalDispatcherProvider の Koin バインディングから IO を取得する。Roomの失敗履歴/テレメトリDBは注入された Provider の IO をクエリコンテキストに使用し、ローカルKoinモジュールも get() で明示注入する。独立UI/DB/並行処理試験には実際のDispatcherを返すテストProviderを渡し、グローバルKoinの競合を作らない。既存の専用IO executorやMainコンテキストの制約は維持。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-detekt-dispatcher.log）で共通Desktop284、Androidホスト110、appJvm123、CLI7、Android JVM37の計561件すべて合格。宣言順374ファイル、実機試験コードのコンパイル成功。整形修正後 `./gradlew detekt :common:desktopTest --offline --continue --console=plain`（/tmp/pictsumu-detekt-dispatcher-clean.log）もDesktop284件合格。型解決付き全15レポートで InjectDispatcher 54→0件、全指摘85→31件（complexityのみ）。残存指摘によりdetektのみ失敗。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 NativeRenderTest の FreeSpec 移行を完成
+
+- NativeRenderTest の単一用途の旧テストメソッドを FreeSpec のテスト本文へ移し、描画基礎10件・色空間/HDR 15件（外部資料によるopt-in 2件を含む）・中止/失敗10件の3クラス（NativeRenderTest、NativeRenderColorTest、NativeRenderCancellationTest）に分割した。3種類の複数ケース共通処理はパラメータをループして名前付きテストとして直接登録する。試験名、入力、期待値、opt-in引数を維持。NativeRenderFixture に作業ディレクトリの開始・回収と描画要求生成・イベント記録を集約。ネイティブスレッドの一時FD観測の実時間ポーリングは共有非suspendヘルパーにして従来の1ms間隔を維持。
+- README.md と自動試験計画のクラス指定手順を更新。以前の実績記録は当時のクラス名のまま残した。
+- `./gradlew detekt checkKotlinDeclarationOrder :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest --offline --continue --console=plain`（/tmp/pictsumu-native-render-split-final.log）で両 APK 生成、宣言順377ファイル合格。LargeClass 1→0件、NativeRender系列の指摘6→0件、全指摘31→25件（別のcomplexityのみ）。残存指摘により detekt のみ失敗。
+- Pixel 7a/Android 17 に既存データを保持してデバッグAPK/試験APKを導入し、AndroidJUnitRunnerで3クラスの既定33試験すべて合格（12.131秒、/tmp/pictsumu-native-render-split-device.log）。開始PID・時刻を記録し、終了時に試験プロセスとウィンドウの非残留を確認。外部HDR資料を使用するopt-in 2件は再実行していない。ホスト試験再実行、コミットなし。
+
+## 2026-12-05 PicTsumuUiState の拡張関数への責務分離
+
+- セル選択4関数、表更新2関数、出力設定3関数をそれぞれ PicTsumuUiStateSelection.kt、PicTsumuUiStateTable.kt、PicTsumuUiStateOutput.kt の拡張関数へ移動した。編集可否の検査も EditorSnapshot の内部拡張関数とした。
+- MutableStateFlow は非公開のままとし、状態更新は internal な updateEditorSnapshot を経由して原子的に行う。既存の検証、選択解除、出力設定の下書き保持、ビジー制約は維持し、呼び出し側の import を更新した。キュー・ライフサイクル管理は本体に残した。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-state-extensions.log）を実行。型解決付き15レポートで PicTsumuUiState の TooManyFunctions を解消し、全指摘25→24件。残存の TooManyFunctions は DesktopController（54関数）のみ。残存指摘により detekt のみ失敗。共通Desktop284、Androidホスト110、appJvm123、CLI7、Android JVM37の計561件合格。宣言順380ファイル合格、実機試験コードのコンパイル成功。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 EDT 通知・直接スレッド起動のコルーチン移行
+
+- DesktopController に寿命を管理する CoroutineScope を置き、ダイアログ・進捗監視・回収再試行・終了処理をその子コルーチンで管理する。SwingUtilities.invokeLater をなくし、非 suspend な進捗等の通知は所有者の Main コルーチンに橋渡しし、suspend な処理の画面反映は withContext(main) を使う。Main のファイルピッカーもダイアログスコープの Main 上で起動する。回収タイマーと進捗ポーリングの待機には delay を使用する。
+- 受付済みの独立 IO 作業を子スコープに移し、既存の直列 IO Executor は CoroutineDispatcher として維持する。設定書込み完了待ちは CompletableDeferred と withTimeoutOrNull を使用する。終了時に操作スコープを中止・待機し、renderer と受付済み IO・設定書込みを回収してから入力リースを解放する。
+- DesktopRender は所有スコープでプロセスの stdout/stderr 読取り、stdin 送信、終了監視、中止通知を実行する。入出力を coroutineScope の子として完了まで待ち、出力読取り／進捗コールバック失敗時もプロセスを回収する。強制終了を含む既存の中止制御を維持し、close は所有スコープの完了まで待機する。Android の画像プロバイダー中止は取込みごとの IO スコープを所有し、取込み完了時に受付済みの通知を完了させる。DispatcherProvider は製品の DI から渡す。
+- テスト中の kotlin.concurrent.thread も coroutineScope/launch/CompletableDeferred/delay に移行。巨大画像計測の sampler は試験の子とし、計測終了を待ってから native ハンドルを解放する。JVM API が Thread を引数に要求する shutdown hook のみ明示的 Thread 生成を維持した。PLAN と README を更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-coroutine-verified2.log）を実行。進捗コールバック失敗時の子プロセス回収試験を追加し、共通Desktop284、Androidホスト110、appJvm124、CLI7、Android JVM37の計562件合格。宣言順380ファイル合格、Android実機試験コードのコンパイル成功。型解決付き15レポートの Detekt 指摘は既存の complexity 24件のみで、detekt のみ失敗。
+- デバッグAPK/試験APKの生成成功（/tmp/pictsumu-coroutine-device-build.log）。Pixel 7a/Android 17 に既存データを保持して導入し AndroidImportControlTest の3件すべて合格（0.667秒、/tmp/pictsumu-coroutine-device.log）。試験PIDを記録し終了後の試験プロセス・ウィンドウの非残留を確認。opt-in巨大画像計測、Windows実機、Desktop配布版のデプロイ、コミットは未実施。
+
+## 2026-12-05 Desktop の Swing EDT ディスパッチャー明示化
+
+- Desktop では元から kotlinx-coroutines-swing が実行時依存にあり Dispatchers.Main は EDT で動作していた。DesktopDispatcherProvider を追加して main/mainImmediate を Dispatchers.Swing と Swing.immediate に明示的に固定し、Koin のバインディング・DesktopController の既定値・共通 UI キューへ適用した。既存依存を runtimeOnly から implementation に変更しただけなので配布時の依存集合は変わらない。
+- 保存の開始・最終進捗反映を withContext(main) にし、進捗監視を保存コルーチンの子として終了前に cancelAndJoin する。取込みの同期コールバックは withContext(ioDispatcher) の子として Main に launch し、取込み完了までに待機する。汎用 launchUi ヘルパーを廃止。非suspend のリポジトリ回収通知のみ所有者スコープへ直接 launch する。クローズ時の通知抑制も維持した。
+- Swing の compile classpath 追加に伴う Detekt の誤検出を避けるため、JvmPrefStore の受信結果の型を SaveRequest と明示した。実行時の動作は変更していない。
+- `./gradlew detekt checkKotlinDeclarationOrder :appJvm:test --offline --continue --console=plain`（/tmp/pictsumu-explicit-swing-verified.log）を実行。Desktop124件すべて合格。Koin の Provider の型・Swing と Swing.immediate の同一性、io→main→io のスレッド遷移、共通UIキューのEDT実行を確認。宣言順381ファイル合格。型解決付き15レポートの既存 complexity 24件のみ、detekt のみ失敗。DesktopController の関数数54→52。PLAN 更新。Androidには変更なし、実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 DesktopController の専用 IO Executor 廃止
+
+- 共通操作キューが表の読込み・取込み・編集・設定書込み・描画を逐次実行するため、専用の newSingleThreadExecutor と asCoroutineDispatcher は不要と判断し廃止した。I/O は注入された DispatcherProvider.io 上で実行する。独立したファイル操作は IO の limitedParallelism(1) 上の子スコープで同時実行数を制限するが、専用スレッドは作成しない。
+- 終了時は renderer の中止・回収、最後の受付済み設定書込み完了を待った後、uiState.closeQueue() で操作と回収コールバックの終了を待ち、独立ファイル操作の Job も完了させてからアーカイブと入力リースを回収する。Executor の shutdown/awaitTermination/shutdownNow を廃止。確認取消済みアーカイブの一時領域回収は、終了時のキャンセルによって失われないようにした。
+- PLAN と DesktopInputLease の説明を更新。新規回帰試験で、操作キューのキャンセル後の回収が完了するまで終了コールバックを呼ばず入力リースを保持し、完了後は再取得できることを検証した。
+- `./gradlew detekt checkKotlinDeclarationOrder :appJvm:test --offline --continue --console=plain`（/tmp/pictsumu-remove-io-executor-final.log）で Desktop125件すべて合格、宣言順381ファイル合格。型解決付き15レポートの既存 complexity 24件のみ、detekt のみ失敗。appJvm 製品ソースの Executor 生成・asCoroutineDispatcher・awaitTermination・shutdownNow は0件。Android変更なし、実機再試験・デプロイ・コミットなし。
+
+## 2026-12-05 DesktopParentDeathTest のブロッキング処理整理
+
+- ファイル生成・記録・要求準備・パイプ読取りを注入された IO ディスパッチャー上で実行。親 JVM の出力読取りは専用 Executor/Future.get ではなく supervisorScope の async と withTimeout に変更し、プロセス終了は Process.onExit().await() で待つ。ハーネスの Thread.sleep も delay に移行した。
+- renderer の ProcessHandle は val とし、起動済み親プロセスの子であることを確認してから所有集合に追加。PID と開始時刻を記録する。正常終了・失敗・タイムアウト・キャンセルでは NonCancellable + IO で所有プロセスを回収し、出力読取りの Job を待ってから作業領域を削除する。既存の Gradle システムプロパティ pictsumu.test.root/classpath は名前を維持した。Detekt 1.x による supervisorScope の suspend 誤検出のみ理由付きで関数単位の抑制を追加。
+- `./gradlew detekt checkKotlinDeclarationOrder :appJvm:test --tests '*DesktopParentDeathTest*' --offline --continue --console=plain`（/tmp/pictsumu-parent-death-coroutines-verified.log）で Linux の render/thumbnail 両試験合格（計2件）、宣言順381ファイル合格、型解決付き15レポートの既存 complexity 24件のみ。試験が起動したプロセスの終了・作業ディレクトリ回収を確認。IDE の個別 Inspection の再実行、Windows 実機・全ホスト試験・コミットは未実施。
+
+## 2026-12-05 Kotest と kotlinx-coroutines-test の DispatcherProvider 連携
+
+- 共通Desktop試験に製品の coroutines と同バージョンの kotlinx-coroutines-test-jvm を明示依存として追加。Kotest 6.2.7 の coroutineTestScope = true と testScheduler を利用する CoroutineTestDispatcherProvider、TestScope.testDispatcherProvider を追加した。main/io/default は StandardTestDispatcher、unconfined は UnconfinedTestDispatcher とし、すべて同一のテストごとの TestCoroutineScheduler を共有する。仮想ディスパッチャーには実 EDT の immediate 区別がないため mainImmediate は main とする。Dispatchers.setMain によるグローバルな置換は行わない。
+- UiQueueTest の決定的な18試験を Kotest の仮想時間とテスト所有 Scope へ移した。実際の並行競合を検証する4試験だけ coroutineTestScope = false を明示し、実 Dispatcher 上の coroutineScope/async/CompletableDeferred を使う。専用 Executor・CountDownLatch・Future.get を廃止し、withTimeout の時間指定を Duration に統一。カウンター/フラグは val の Atomic 型に変更。受信開始前の中止は StandardTestDispatcher のスケジューリングで決定的に検査する。
+- PostHogCaptureApiTest は Room・ローカル HTTP・実時間 Retry-After を検証するため、仮想時間を適用せず実 IO で実行。受信開始前の close 試験にはスレッドを占有せず dispatch を保留するゲートを用い、専用 Executor・ラッチを除去した。capture は suspend API を直接呼び、runBlocking の二重使用を廃止。HTTP ハンドラーと試験間のフラグ・カウンターに Atomic 型を使い、例外ファイルの時刻の parse 結果も検証する。製品コードと送信先は変更なし。
+- README に実時間／仮想時間の選択方針と実行手順を記載。新規 Provider 試験で全5ディスパッチャーの同一 scheduler と合計5時間の仮想経過を検証（実時間約16ms）。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest --offline --continue --console=plain`（/tmp/pictsumu-test-dispatchers-verified.log）を実行。共通Desktop285件すべて合格（UiQueue22、PostHogCapture18、新規Provider1を含む）。宣言順382ファイル合格。型解決付き15レポートで既存 complexity 24件のみ、detekt のみ失敗。IDE 個別Inspection・Android実機・その他ホスト試験の再実行・コミットなし。
+
+## 2026-12-05 PostHogCaptureApiTest の実 IO 境界の明示
+
+- IDE が独自 DispatcherProvider.io の実 IO 性質を判定できない可能性に対応し、実 I/O 統合試験の外側を withContext(Dispatchers.IO) で明示した。テスト対象の DI は維持し、テストクラスの InjectDispatcher のみ理由付き抑制。冗長な修飾名を除去し、HTTP ハンドラーと試験本体で共有する記録リストを同期化した。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest --tests '*PostHogCaptureApiTest*' --offline --continue --console=plain`（/tmp/pictsumu-posthog-inspection.log）で18件合格、宣言順382ファイル合格。対象ファイルの Detekt 指摘0件。全体は既存の complexity 24件と別ファイルの RedundantSuspendModifier 1件で detekt のみ失敗。IDE 固有の Inspection 再実行・コミットなし。
+
+## 2026-12-05 PostHogCaptureApiTest の Kotest 仮想時間移行
+
+- 18試験すべて coroutineTestScope = true とし、各試験の testDispatcherProvider を Koin と Room のクエリコンテキストへ注入した。送信時刻も同一 testScheduler の経過に連動する仮想 Clock を使用する。HTTPサーバー・ファイル等の実IO境界と外部I/Oを待つタイムアウトは既存の実IOを維持する。
+- PostHogEventQueue に受付済み書込みを suspend で待てる closeSuspending() を追加し、AutoCloseable.close() は同期境界として委譲する。テストは suspend 版を使用する。専用 PausedIoDispatcher を廃止し、StandardTestDispatcher と CoroutineStart.UNDISPATCHED、testScheduler.runCurrent() で受付済みなのに未実行のイベントの終了競合を決定的に検証する。
+- 送信許可待ちでの実時間sleepを scheduler の実行制御へ変更。lazyDuration の終了時フラッシュが仮想30秒を経過せず完了すること、Retry-After: 1 が仮想時計上で正確に1秒となることを検証する。HTTP通信そのものは127.0.0.1の実サーバーを維持し、本番送信先は変更しない。README の試験指針を更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-posthog-virtual-verified.log）を実行。共通Desktop285（PostHogCaptureApiTest 18件、実時間約1.0秒）、Androidホスト110、appJvm125、CLI7、Android JVM37の計564件すべて合格。宣言順382ファイル合格、実機試験ソースのコンパイル成功。変更対象の Detekt 指摘0件、全体は既存の complexity 24件と別ファイルの RedundantSuspendModifier 1件で detekt のみ失敗。実機再試験・コミットなし。
+
+## 2026-12-05 Detekt 再検査と JVM テスト環境の修復
+
+- 共通 DispatcherProviderImpl の削除と各プラットフォーム Provider の新設に対し、残存参照を AndroidDispatcherProvider、SwingDispatcherProvider、独立した CLI Provider、共通Desktop試験用実 Provider に揃えた。DesktopRender の単独コンストラクターは Swing Provider を既定値とし、アプリの明示 DI を維持しながら Koin 未初期化の単独試験・親JVMハーネスでも動作するようにした。
+- 途中のホスト試験で Java 25（class major 69）の生成物が Java 21 JVM（major 65）へ混入し UnsupportedClassVersionError が発生した。common/appJvm/cliJvm に jvmToolchain(21) を指定し、Kotlin 出力を非インクリメンタルに再生成。古い Android Main runtime/aar/full の中間JARと appAndroid runtime JARもタスク単位で再生成した。README にJDK要件を追記。
+- `./gradlew :common:bundleAndroidMainClassesToRuntimeJar --rerun :common:syncAndroidMainLibJars --rerun :common:createFullJarAndroidMain --rerun :appAndroid:bundleDebugClassesToRuntimeJar --rerun :appJvm:test :common:desktopTest :cliJvm:test :common:testAndroidHostTest :appAndroid:testDebugUnitTest detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-jvm21-final.log）で共通Desktop285、Androidホスト110、appJvm125、CLI7、Android JVM37の計564件すべて合格。共通コンパイル対象と中間JARのclass major 65を確認。全15型解決付きDetektレポートで26件（complexity24、NoMultipleSpaces1、RedundantSuspendModifier1）残存、detekt のみ失敗。宣言順383ファイル合格、実機試験ソースのコンパイル成功。実機・デプロイ・コミットなし。
+
+## 2026-12-05 DesktopRender の DispatcherProvider 明示注入
+
+- DesktopRender の既定 Provider を廃止し、全コンストラクターで DispatcherProvider を必須引数とした。アプリ本体は従来通り Koin DI を受けた DesktopController から渡す。単独試験・親プロセス試験ハーネスではグローバル Koin に依存せずテスト側から明示注入する。
+- appJvm のテスト依存に kotlinx-coroutines-test-jvm を明示追加し、TestCoroutineScheduler に由来する RendererTestDispatcherProvider を実装。main/default/unconfined は仮想ディスパッチャー、実際の Process.waitFor・パイプ読み取りを実行する io は実 IO を使用する。全ての直接 Renderer 生成試験をテスト用 Provider の注入へ変更。DesktopRenderTest は runTest、DesktopCancellationTest は Kotest coroutineTestScope = true で試験の testScheduler を使う。OS の終了待機／タイムアウトは実時間を維持する。
+- README 更新。`./gradlew :appJvm:test detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-renderer-test-inject-final.log）で Desktop125件合格、宣言順384ファイル合格。型解決付き15レポートの既存26件のみ、detekt のみ失敗。実機・デプロイ・コミットなし。
+
+## 2026-12-05 Detekt 再検査
+
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-latest.log）を実行。型解決付き15レポートの集計結果は26件で前回と同じ（LongMethod 13、CyclomaticComplexMethod 9、TooManyFunctions 1、NestedBlockDepth 1、NoMultipleSpaces 1、RedundantSuspendModifier 1）。宣言順384ファイル合格。入力変更のない個別解析はGradleのUP-TO-DATE判定を使用。コード修正・試験再実行・コミットなし。
+
+## 2026-12-05 TableScreen と SaveScreen の責務分割
+
+- TableScreen を画面の組み立てに限定し、操作・ダイアログ待機を TableActions、ツールバーを TableToolbar、表示範囲とズーム・スクロール状態を TableViewport / TableViewportState、ジェスチャーを TableViewportGestures、セル描画を TableGridContent / TableGridContext / TableCell に分離した。選択・移動・交換・長押し・右クリック・ドラッグ操作、結合セルの描画と座標判定を維持した。矩形確定コールバックの rememberUpdatedState はイベント時に参照し、再コンポーズ中に参照して更新ループを作らないようにした。
+- SaveScreen は画面の組み立てに限定し、出力名・寸法・ディスク容量・入力読取り可否と保存直前の再検査を SaveInspection、ツールバーを SaveToolbar、プレビュー要求と表示を SavePreviewPanel、出力情報と設定項目を SaveOutputInformation / SaveOutputSettings に分離した。プレビューの再利用条件・保存の可否判定・既存コールバックを維持した。
+- 型解決付き15レポートの Detekt 指摘は19件（LongMethod 10、CyclomaticComplexMethod 6、TooManyFunctions 1、NestedBlockDepth 1、RedundantSuspendModifier 1）。分割対象のファイルに指摘なし。ルール・しきい値・抑制の追加変更なし。宣言順397ファイル合格。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-screen-split-verified.log）で共通Desktop285、Androidホスト110、appJvm125、CLI7、Android JVM37の計564件すべて合格。Android実機試験ソースのコンパイルも成功。既存指摘による detekt のみ失敗。今回の試験子プロセスの終了を確認。実機再試験・デプロイ・コミットなし。
+
+## 2026-12-06 Desktop の画面状態を Controller の StateFlow に集約
+
+- DesktopMainContent から editorSnapshot の直接購読と derivedStateOf による画面状態の組み立てを除去。DesktopController は共通 editorSnapshot の同一 StateFlow を公開し、loadStatus、interactionState、dialogState、savedImagePresentation、imageImport、desktopOutputFolder、shutdownState を公開する。Desktop が持つドロップ待機・通知・取込み進捗・終了状態は MutableStateFlow を唯一の値として保持し、旧来の同期アクセスも同じ値を参照する。派生 Flow は DesktopMain のライフサイクルスコープで Eagerly に維持する。保存完了の操作ラムダは安定したインスタンスとし、文字列は Compose 時に解決する。
+- 保存先 Flow の所有も DesktopMain から Controller に移動し、UIを購読していない間も更新する。作業中の保存先 State API と明示ライフサイクル注入への移行で残っていた SaveScreen、Android・共通UI試験の接続、および Desktop 試験のコンストラクター／保存先引数を整合させた。
+- `./gradlew :common:desktopTest :common:testAndroidHostTest :appAndroid:compileDebugKotlin :appJvm:test :appJvm:detektCompileKotlin :appJvm:detektCompileTestKotlin checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-desktop-stateflow-verified.log）を実行。共通Desktop285、Androidホスト110、Desktop126件の計521件合格、Androidコンパイル成功。最終版の Desktop126件・宣言順401ファイル等も再検査（/tmp/pictsumu-desktop-stateflow-final.log）。Desktop の型解決付き Detekt の既存指摘9件（今回追加の派生状態・試験コードに指摘なし）。新規の仮想時間試験で Composition や購読なしのロード状態・ビジー・ドロップ待機・保存完了操作・通知・保存先更新を検査（/tmp/pictsumu-desktop-stateflow-regression.log）。実機・デプロイ・コミットなし。
+
+## 2026-12-06 Desktop の AppInteractionState の算出条件を明示
+
+- 初期値と combine の更新値を同じ desktopInteractionState 関数で生成し、4項目すべて明示した。canChooseImage はロード済み・アイドル・ドロップ確認待ちでない場合のみ true。sharedImagePending は Android 固有の共有画像待機なので false、canEditOutputName と previewEnabled は Desktop の機能許可として true とする。実際の保存メタデータ編集・プレビュー起動の操作可否は既存の共通編集状態で制御する。
+- 仮想時間試験に初期値・ロード失敗・ロード完了時の4項目を検証するケースを追加。`./gradlew :appJvm:test checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-interaction-state.log）で Desktop126件、宣言順401ファイル合格。実機・コミットなし。
+
+## 2026-12-06 DesktopController のライフサイクル・画面操作の所有権統合
+
+- Controller が自身の DispatcherProvider.main から lifecycleScope を生成し、PicTsumuUiState も同じスコープを queueScope として構築する。DesktopMain のスコープ・Koin の UI state singleton を廃止。ダイアログ、独立ファイル操作、派生 StateFlow、操作キューは Controller の所有スコープに属する。終了時は従来の回収順序を守ってから所有スコープをキャンセルし、DesktopMain の finally から closeAndJoin() で終了を待つ。既に終了要求済みでも二重に処理しない。
+- DesktopMain に残っていた各種画面コールバックを Controller 所有の DesktopScreenCallbacks へ移し、画像選択・アーカイブ選択・保存先選択とウィンドウ弱参照を DesktopFilePicker へ分離。Window の DisposableEffect で参照を登録・解除する。既存のファイル選択予約・言語解決・画像選択フォルダ記憶を維持し、作業領域の容量検査は Controller の root を利用する。Controller のテスト用ライフサイクル外部注入を廃止し、テストは DispatcherProvider を供給する。
+- DesktopPresentationStateTest で仮想時間による owned queue の実行、コールバック同一性、二重終了要求、ダイアログ子スコープ終了、終了後キュー受付停止を確認。Koin 経由の EDT 試験は Controller が所有する状態を用いる。PLAN・README 更新。`./gradlew :appJvm:test :appJvm:detektCompileKotlin :appJvm:detektCompileTestKotlin checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-controller-owned-clean.log）で Desktop126件・宣言順402ファイル合格。新規ファイルに Detekt 指摘なし。closeAndJoin の suspend 誤検出は理由付き関数単位抑制。DesktopController は終了待機関数追加により53関数。実機・ネイティブピッカーの手動操作・デプロイ・コミットなし。
+
+## 2026-12-06 Desktop の単一用途コールバック委譲関数を削減
+
+- 表編集の12個の薄い Controller メソッドを廃止し、DesktopScreenCallbacks のラムダに個別のリポジトリー操作とエラーリソース・回収指定を直接記述した。editTable は共通のビジー予約・直列キュー・IO・エラー通知境界として維持し、操作を DesktopProjectRepository のレシーバーラムダで受ける。
+- 出力名・出力設定変更もコールバックに移し、persistOutputSettings は共通の書込み・終了待機境界として維持。単一用途の通知解除と保存／取込み中断も直接ラムダ化し、Controller の private な状態は外部公開しない。保存・プレビュー・アーカイブ処理、および保存開始でも使う dismissSavedImage は独立操作として維持。Controller メソッド数は53→35となり、TooManyFunctions の検出が解消した。
+- テストは廃止した委譲メソッドではなく製品と同じコールバックを実行するよう変更。既存の Main.kt のトップレベル宣言の末尾カンマを修正し、先行変更の desktopPrefModule 必須プリンター引数を試験側へ反映した。
+- `./gradlew :appJvm:test :appJvm:detektCompileKotlin :appJvm:detektCompileTestKotlin checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-desktop-callback-inline-final.log）で Desktop126件・宣言順402ファイル合格、型解決付きDesktop Detekt は既存指摘7件のみ。実機・デプロイ・コミットなし。
+
+## 2026-12-06 Detekt 再検査
+
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-20261206.log）で全15レポートを集計。重複除外後44件（Indentation 11、LongMethod 9、TooGenericExceptionCaught 6、CyclomaticComplexMethod 5、ArgumentListWrapping 5、NoUnusedImports 3、MaximumLineLength 1、MaxLineLength 1、NestedBlockDepth 1、UnusedPrivateProperty 1、RedundantSuspendModifier 1）。TooManyFunctions 0件。MainActivity.kt が20件。宣言順402ファイル合格、コンパイル成功。検査のみでコード修正・テスト実行・コミットなし。
+
+## 2026-12-06 Detekt 再検査（28件）
+
+- 現行 Controller の直接コールバックプロパティへの移行に伴うテストの旧 screenCallbacks 参照を更新。`./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-20261206-recheck-final.log）で型解決付き15レポートを集計し28件（LongMethod 9、TooGenericExceptionCaught 6、CyclomaticComplexMethod 5、NoUnusedImports 3、LargeClass 1、UnusedPrivateProperty 1、NestedBlockDepth 1、EmptyKtFile 1、RedundantSuspendModifier 1）。TooManyFunctions 0件。宣言順402ファイル合格。LargeClass は DesktopController、EmptyKtFile は DesktopScreenCallbacks.kt。
+- `./gradlew :appJvm:test --offline --console=plain`（/tmp/pictsumu-detekt-recheck-desktop-test.log）で126件合格。製品コードの修正・コミットなし。
+
+## 2026-12-06 TooGenericExceptionCaught の無効化
+
+- Kotlin では検査例外による契約がなく、アプリケーション境界では広い例外捕捉が必要なため、`.config/detekt.yaml` の exceptions.TooGenericExceptionCaught を無効化した。他の例外処理ルールと製品コードは変更しない。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-no-generic-catch.log）で型解決付き15レポートの指摘28→22件、対象ルール0件、宣言順401ファイル合格。テスト再実行・コミットなし。
+
+## 2026-12-06 容易に修正できる Detekt 指摘の整理
+
+- 未使用import3箇所とアーカイブ名のリトライ未使用変数を除去。DesktopInputLease の排他ロック下の初期化・回収を独立関数に分離し、ロックの取得と解放順序を維持。DesktopParentDeathTest の supervisorScope に対する suspend 誤検出は既存の理由コメントに対応する関数単位抑制を追加した。先行変更で削除済みの DesktopScreenCallbacks.kt の古い EmptyKtFile 指摘も全再検査で消失。
+- PreviewViewport のズームボタン、FileNameDialog のプリセット選択、CellSettingsDialog のプレビュー・寸法表示、BulkCellSettingsDialog・OutputLayoutDialog の確定値組み立てを独立関数に分離。画面の体裁・状態所有・入力検証とジェスチャーを維持する。TableLayout.plan の最終スケール計算、runCli の出力形式／プレビューオプション検証と不足寸法の取得を分離し、計算・実行順を維持した。
+- 先行変更で AppTheme が PicTsumuApp の呼び出し側へ移動したため、共通Desktop試験の TestPicTsumuApp も製品と同じテーマ適用境界に変更。初回の色検査5件の失敗は再検証で解消した。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-easy-detekt-fixes-final.log）で共通Desktop285、Androidホスト110、appJvm126、CLI7、Android JVM37の計565件すべて合格、宣言順401ファイル合格、Android実機試験コードのコンパイル成功。型解決付き15レポートの指摘22→6件（LongMethod 2、CyclomaticComplexMethod 3、LargeClass 1）。残課題は MainActivity.onCreate、PicTsumuApp、TableMove.prepareMove、DesktopController の大規模な責務分割。実機・手動表示試験・デプロイ・コミットなし。
+
+## 2026-12-06 PicTsumuApp.kt の単一関数化
+
+- ProjectLoadStatus を ProjectLoadStatus.kt、shortSnackbarMessage とその文字数定数を SnackbarMessage.kt、ナビゲーションのタブストリップと最小タブ幅定数を AppTabStrip.kt へ移動した。履歴ダイアログを開くローカル関数は同じ状態・スコープを参照するコールバックラムダへ変更。PicTsumuApp.kt の関数宣言は PicTsumuApp の1つのみ。表示順序、幅、スクロール、無効化条件、Snackbar の切り詰め、ダイアログ制御は維持。
+- `./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest :appJvm:compileKotlin :appAndroid:compileDebugKotlin --offline --continue --console=plain`（/tmp/pictsumu-app-single-function.log）で共通Desktop285・Androidホスト110の計395件合格、宣言順404ファイル合格、双方のアプリコンパイル成功。ユーザー変更後のしきい値で残るDetekt指摘は3件（MainActivity.onCreate、TableMove.prepareMove の CyclomaticComplexMethod、DesktopController の LargeClass）。分離ファイルに指摘なし。実機・デプロイ・コミットなし。
+
+## 2026-12-06 Android MainActivityContent のファイル分離
+
+- MainActivity.onCreate の setContent 内の画面構築を MainActivityContent.kt のトップレベル Composable へ抽出。ViewModel、Lifecycle、Window/WindowManager、各画面コールバック、保存済み画像の外部起動コールバックを明示引数とし、Activity の private な OS 操作やコールバックを公開しない。各状態購読、LaunchedEffect、戻る操作抑止、テーマとシステムバー、画像共有・保存結果表示の条件を維持。
+- `./gradlew detekt checkKotlinDeclarationOrder :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-main-activity-content.log）で Android JVM37件合格、宣言順405ファイル合格、実機試験コードのコンパイル成功。型解決付きDetektは3件のまま（MainActivityContent の complexity44、TableMove の complexity44、DesktopController の LargeClass）。MainActivity.onCreate の指摘は解消。最終import整理後も Android試験・コンパイル成功（/tmp/pictsumu-main-activity-content-final.log）。実機・デプロイ・コミットなし。
+
+## 2026-12-06 Android の派生画面状態を ViewModel の StateFlow に移行
+
+- MainViewModel が viewModelScope 上の AndroidPresentationState を所有し、ロード・ビジー・保存・取込み・保留画像・全画面進捗・操作可否・ダイアログ・保存済み画像の StateFlow を公開する。元の StateFlow から map/combine/stateIn(Eagerly) で生成し、初期値にも同じ投影を使用。MainActivityContent の remember/derivedStateOf による派生状態構築を除去し、collectAsState で共通 UI に State を渡す。ライフサイクル依存の LaunchedEffect と既存の受入・エラー消費条件は維持。
+- 保存完了の表示文言は UiText.Resource、操作は AndroidSavedImageActions と LocalPublishedImageLauncher に分離。ViewModel に Activity の参照を保持させず、現在の Activity を外部起動のコールバックとして Composition から提供する。Android 固有の共有画像待機と通知優先順位は維持。
+- Android JVM試験に kotlinx-coroutines-test-jvm を追加し、AndroidPresentationStateTest で Composition なし・仮想時間による2試験を実施。ロード・ビジー・保留画像・取込みの中断可否・全画面進捗・通知の優先順位・保存完了文言の更新を検証。PLAN・README 更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-android-presentation-flow-verified.log）で Android JVM39件合格、宣言順408ファイル合格、Android実機試験コードのコンパイル成功。型解決付き15レポートの指摘3→2件で MainActivityContent の complexity が解消し、残りは DesktopController の LargeClass と TableMove.prepareMove の complexity44。実機・デプロイ・コミットなし。
+
+## 2026-12-06 DesktopController の処理責務分離
+
+- DesktopController を改名せず、画像取込み・ドロップ確認・中断・進捗を DesktopImageImportController、プレビュー・出力・保存結果・履歴・出力中断を DesktopOutputController、アーカイブの検証・復元・エクスポート・一時データ回収を DesktopArchiveController に移動した。各処理オブジェクトは DesktopController が所有し、同じ PicTsumuUiState・操作キュー・既存スコープを利用する。処理の状態も担当オブジェクトに移し、画面コールバック・ファイルピッカー・テストは担当オブジェクトの操作を直接参照する。
+- DesktopController は共有資源・画面への状態提供・プロジェクト起動・終了順序・表編集と設定書込み・一時領域管理の調整を維持。renderer の終了、受付済み設定書込み、共通キュー、独立ファイル操作、保留アーカイブの回収、入力リース解放の順序を変更しない。PLAN 更新。
+- `./gradlew detekt checkKotlinDeclarationOrder :appJvm:test --offline --continue --console=plain`（/tmp/pictsumu-desktop-processing-groups-clean.log）で Desktop 126件合格、宣言順411ファイル合格。DesktopController の LargeClass は解消し、Desktop の指摘は0件。全体の残りは AndroidPresentationState の NoBlankLineBeforeRbrace、MainActivityContent の MagicNumber、TableMove.prepareMove の CyclomaticComplexMethod の3件。実機・デプロイ・コミットなし。
+
+## 2026-12-06 MainViewModel の処理責務分離
+
+- MainViewModel は改名せず、AndroidImageImportController（画像選択・共有 Intent・保留画像・取込み）、AndroidOutputController（出力設定の永続化・JNI プレビュー・保存開始・権限要求と結果処理）、AndroidArchiveController（ZIP 選択・検証・復元・出力）、AndroidProjectController（初期読込み・表編集・一時領域回収）を所有する構成に変更。MainViewModel は共通状態・画面状態・ダイアログスコープ・Bundle の保存復元・終了時設定書込みの調整を担当する。
+- Activity の Context、画像・ZIP ピッカー起動、保存権限確認・要求のコールバックは同期関数の引数で渡し、処理オブジェクトや非同期キューに保持しない。表編集操作は repository をレシーバとするラムダに変更して Activity の保持を避ける。プロセス共通キュー、AndroidSaveJob と AndroidImportJob、既存の保存権限・取込み中断・初期回復の寿命は維持。PLAN・README 更新。
+- JVM 回帰試験4件を追加（画像ピッカー予約・結果の保留・起動失敗時の解除、保存権限要求の別 Context からの結果処理・起動失敗時の要求回収）。`./gradlew detekt checkKotlinDeclarationOrder :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin --offline --continue --console=plain`（/tmp/pictsumu-android-processing-groups-final.log）で Android JVM43件すべて合格、宣言順417ファイル合格、Android 実機試験コードのコンパイル成功。型解決付き15レポートの既存指摘3件は変わらず、分割で新規指摘なし。実機・デプロイ・コミットなし。
+
+## 2026-12-06 Detekt 再検査
+
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-recheck.log）を実行。型解決付き15レポートで既存3件（AndroidPresentationState の NoBlankLineBeforeRbrace、MainActivityContent の MagicNumber、TableMove.prepareMove の CyclomaticComplexMethod 44/40）。新規指摘なし。Kotlin 宣言順417ファイル合格。コード変更・テスト再実行・コミットなし。
+
+## 2026-12-06 Detekt MagicNumber の無効化
+
+- .config/detekt.yaml の style.MagicNumber を active: false とし、全ソースセットで無効化。README の説明を更新。既存の Suppress は変更しない。
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-no-magic-number.log）で型解決付き15レポートを再検査。MagicNumber 0件、残る指摘は TableMove.prepareMove の CyclomaticComplexMethod 1件、宣言順417ファイル合格。テスト再実行・コミットなし。
+
+## 2026-12-06 行・列設定とセル配置方式の変更案の検討
+
+- 未確定の案として、表外周の tune 操作、行・列の自動／固定／最低寸法、共通画像余白、セルごとの拡縮・配置率を現行の表モデル・描画コマンド・編集 UI と照合。結合セルへの余白・間隔の配分、クリップの描画契約、空行・列の扱い、座標変更時の設定の追従、既存データの移行を検討事項として整理した。
+- 仕様確定・実装・テスト実行は行っていない。
+
+## 2026-12-06 Desktop の表の Ctrl＋ホイールズーム
+
+- 共通表ビューポートのマウス入力に Ctrl＋縦ホイールを追加。上で拡大、下で縮小し、ポインター下のセル座標を縦横とも可能な範囲で維持する。修飾キーなしのホイールは既存スクロールに渡す。処理中はズームしない。Android のタッチ・ピンチ実装は変更せず、既存50〜250dpの範囲を共有する。検討中の tune ボタン・96dp下限・出力レイアウト変更は未実装。
+- `TableWheelZoomUiTest` 2件（ズーム中心・通常スクロール・上下限）、既存 `TableVisibleColumnsTest` 4件、`TableCenteringUiTest` 4件、計10件合格。:appJvm:compileKotlin、共通Androidコンパイル、宣言順418ファイル合格。`./gradlew :common:desktopTest --tests '*TableWheelZoomUiTest' --tests '*TableVisibleColumnsTest' --tests '*TableCenteringUiTest' :appJvm:compileKotlin checkKotlinDeclarationOrder detekt --offline --continue --console=plain`（/tmp/pictsumu-wheel-recheck.log）で Detekt は従来の TableMove.prepareMove の複雑度1件のみ。試験プロセスの残留なし。実ウィンドウ、Windows 実機、Android 実機、デプロイは未実施。IDEA・README・アプリ仕様・自動試験計画を更新。
+
+## 2026-12-06 レイアウト変更案の文書化
+
+- docs/layout.md に検討中の行・列寸法、共通画像余白、リサイズトグル・11段階の拡縮／配置比率、クリップと全体リサイズ、page_info ボタンと削除時検証、データ移行の案を追記。結合セルへの寸法配分は原案と代替案を区別し、未決事項を明記した。現行仕様・コードは変更せず、テストは実行していない。
+
+## 2026-12-06 レイアウト変更案の互換性方針
+
+- 未リリースのため旧仕様の保存データ・既定値・アーカイブの移行や旧描画プロトコルとの後方互換性は不要とする方針を docs/layout.md に反映した。実装変更・テスト実行なし。
+
+## 2026-12-06 Detekt 再検査（処理責務分離後）
+
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-recheck-latest.log）で型解決付き15レポートを検査。残りは TableMove.prepareMove の CyclomaticComplexMethod（44/40）1件。宣言順418ファイル合格。AndroidTemporaryWork.kt:132 に Kotlin コンパイラーの未使用式警告あり。コード修正・テスト再実行・コミットなし。
+
+## 2026-12-06 TableMove の選択判定クラス抽出
+
+- TableSelection を追加し、明示選択座標のスナップショット、選択された結合セル、飛び地を維持する isSelected、外接矩形、単一論理セルの代表座標を集約。prepareMove と TableMove.apply が同一の選択範囲を参照するよう変更。移動先検証・上書き確認・正規化の仕様は維持。
+- TableMovementTest に結合セルの選択範囲と飛び地・元集合変更後の判定保持の回帰試験を追加。`./gradlew detekt checkKotlinDeclarationOrder :common:desktopTest :common:testAndroidHostTest --offline --continue --console=plain`（/tmp/pictsumu-table-selection-final.log）で型解決付き Detekt 0件、宣言順419ファイル、共通Desktop288件・Androidホスト111件合格。実機・デプロイ・コミットなし。
+
+## 2026-12-06 静的検査・責務分離のコミット前確認
+
+- `./gradlew detekt checkKotlinDeclarationOrder --offline --continue --console=plain`（/tmp/pictsumu-detekt-precommit.log）を再実行し、型解決付き Detekt 指摘0件、Kotlin 宣言順419ファイル合格を確認。ここまでのワークツリーをまとめてコミットする。今回の検査ではテストの再実行・実機・デプロイは行わない。

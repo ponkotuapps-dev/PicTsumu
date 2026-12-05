@@ -1,29 +1,36 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.stats
 
+import dev.ponkotuapps.picTsumu.common.test.testDispatchers
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.seconds
 
-class InstallUncaughtHandlerTest : FreeSpec({
+internal class InstallUncaughtHandlerTest : FreeSpec({
     "an uncaught coroutine exception is saved, delegated, and terminates" {
         val implementation = mockk<Telemetry>(relaxed = true)
         val original = Thread.getDefaultUncaughtExceptionHandler()
         val forwarded = CompletableDeferred<Throwable>()
         val terminated = CompletableDeferred<Unit>()
         val previous = Thread.UncaughtExceptionHandler { _, ex -> forwarded.complete(ex) }
-        val handler = uncaughtHandler(previous, implementation::saveUncaught, { terminated.complete(Unit) }, { error("unexpected reentry") })
+        val handler = uncaughtHandler(previous, implementation::saveUncaught, {
+            terminated.complete(Unit)
+        }, { error("unexpected reentry") })
         Thread.setDefaultUncaughtExceptionHandler(handler)
         try {
             val failure = IllegalStateException("uncaught coroutine")
-            val job = CoroutineScope(Dispatchers.IO).launch { throw failure }
-            withTimeout(5.seconds) { job.join(); forwarded.await() } shouldBe failure
+            val job = CoroutineScope(testDispatchers.io).launch { throw failure }
+            withTimeout(5.seconds) {
+                job.join()
+                forwarded.await()
+            } shouldBe failure
             withTimeout(5.seconds) { terminated.await() }
             verify(exactly = 1) { implementation.saveUncaught(failure) }
         } finally {
@@ -53,7 +60,8 @@ class InstallUncaughtHandlerTest : FreeSpec({
         var forwarded: Throwable? = null
         var terminated = 0
         val previous = Thread.UncaughtExceptionHandler { _, ex -> forwarded = ex }
-        val handler = uncaughtHandler(previous, { error("storage failure") }, { terminated++ }, { error("unexpected reentry") })
+        val handler =
+            uncaughtHandler(previous, { error("storage failure") }, { terminated++ }, { error("unexpected reentry") })
         handler.uncaughtException(Thread.currentThread(), failure)
         forwarded shouldBe failure
         terminated shouldBe 1

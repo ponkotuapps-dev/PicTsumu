@@ -1,6 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -13,9 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -44,14 +43,20 @@ import dev.ponkotuapps.picTsumu.common.resources.oss_empty
 import dev.ponkotuapps.picTsumu.common.resources.oss_load_failed
 import dev.ponkotuapps.picTsumu.common.resources.oss_no_license
 import dev.ponkotuapps.picTsumu.common.resources.oss_title
+import dev.ponkotuapps.picTsumu.common.stats.LogTag
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.LocalDispatcherProvider
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
+
+private val ossInfoLog = LogTag("OssInfoDialog")
+
+private const val DIALOG_WIDTH_FRACTION = 0.94f
+private const val DIALOG_HEIGHT_FRACTION = 0.88f
 
 @Serializable
 internal data class OssCatalog(val dependencies: List<OssDependency>)
@@ -79,21 +84,30 @@ internal fun OssInfoDialog(
     load: suspend () -> List<String>,
     onDismiss: () -> Unit,
 ) {
+    val ioDispatcher = LocalDispatcherProvider.current.io
     val uriHandler = LocalUriHandler.current
     var dependencies by remember { mutableStateOf<List<OssDependency>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(ioDispatcher) {
         try {
-            dependencies = withContext(Dispatchers.IO) { load().flatMap(::parseOssCatalog) }
-        } catch (ex: Exception) {
-            if (ex is CancellationException) throw ex
+            dependencies = withContext(ioDispatcher) {
+                load().flatMap(::parseOssCatalog)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+            // The platform-supplied catalogue loader can fail; show the existing error state.
+            ossInfoLog.e(ex, "Could not load OSS catalogue")
             failed = true
         }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         val appColors = appColors()
         Surface(
-            Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp).fillMaxHeight(0.88f),
+            Modifier.fillMaxWidth(DIALOG_WIDTH_FRACTION).widthIn(max = 720.dp).fillMaxHeight(DIALOG_HEIGHT_FRACTION),
             shape = MaterialTheme.shapes.extraLarge,
             color = appColors.bgDialog,
             contentColor = appColors.fgMain,
@@ -107,6 +121,7 @@ internal fun OssInfoDialog(
                         CircularProgressIndicator()
                         Text(stringResource(Res.string.loading))
                     }
+
                     else -> {
                         if (current.isEmpty()) {
                             Text(stringResource(Res.string.oss_empty), modifier = Modifier.weight(1f))
@@ -141,9 +156,11 @@ private fun Modifier.mouseDragScroll(state: LazyListState): Modifier = pointerIn
             state.dispatchRawDelta(-beyond)
             change.consume()
         }
-        if (started != null) verticalDrag(started.id) { change ->
-            state.dispatchRawDelta(-change.positionChange().y)
-            change.consume()
+        if (started != null) {
+            verticalDrag(started.id) { change ->
+                state.dispatchRawDelta(-change.positionChange().y)
+                change.consume()
+            }
         }
     }
 }
@@ -152,17 +169,28 @@ private fun Modifier.mouseDragScroll(state: LazyListState): Modifier = pointerIn
 private fun OssInfoEntry(item: OssDependency, onOpenUri: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(item.title, style = MaterialTheme.typography.titleMedium)
-        Text(listOfNotNull(item.name?.takeIf { it.isNotBlank() }, item.version).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            listOfNotNull(item.name?.takeIf { it.isNotBlank() }, item.version).joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         item.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         item.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { url ->
             TextButton(onClick = { runCatching { onOpenUri(url) } }) { Text(url) }
         }
-        if (item.licenses.isEmpty()) Text(stringResource(Res.string.oss_no_license), style = MaterialTheme.typography.bodyMedium)
+        if (item.licenses.isEmpty()) {
+            Text(
+                stringResource(Res.string.oss_no_license),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         item.licenses.forEach { license ->
             val name = license.name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.oss_no_license)
             val url = license.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            if (url == null) Text(name, style = MaterialTheme.typography.bodyMedium)
-            else TextButton(onClick = { runCatching { onOpenUri(url) } }) { Text(name) }
+            if (url == null) {
+                Text(name, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                TextButton(onClick = { runCatching { onOpenUri(url) } }) { Text(name) }
+            }
         }
     }
 }

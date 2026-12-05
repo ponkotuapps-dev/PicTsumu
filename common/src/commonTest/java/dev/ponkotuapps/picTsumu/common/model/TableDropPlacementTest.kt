@@ -1,10 +1,12 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.model
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 
-class TableDropPlacementTest : FreeSpec({
+internal class TableDropPlacementTest : FreeSpec({
     val a = ProjectTable.Cell(0, 0, "/a", ProjectTable.ImageSettings(backgroundArgb = 123))
     val table = ProjectTable(0, 1, 1, listOf(a), emptyList())
     fun images(count: Int) = List(count) { ProjectTable.Cell(0, 0, "/new-$it") }
@@ -32,8 +34,13 @@ class TableDropPlacementTest : FreeSpec({
         partial.cells.map { it.x to it.y } shouldBe listOf(0 to 0, 1 to 0, 2 to 0, 0 to 1)
     }
     "複数画像の矩形に重なる結合は未使用の末尾セルでも解除を計画する" {
-        val merged = ProjectTable(0, 4, 2, listOf(a, ProjectTable.Cell(3, 0, "/b")),
-            listOf(ProjectTable.Merge(1, 1, 2, 1, null)))
+        val merged = ProjectTable(
+            0,
+            4,
+            2,
+            listOf(a, ProjectTable.Cell(3, 0, "/b")),
+            listOf(ProjectTable.Merge(1, 1, 2, 1, null))
+        )
         val plan = merged.prepareDropPlacement(0, 0, 4, 3)
         plan.mergesToUnmerge shouldBe merged.merges
         plan.overwrittenCount shouldBe 1
@@ -43,8 +50,13 @@ class TableDropPlacementTest : FreeSpec({
     }
     "結合解除後の復元位置が配置範囲外なら画像を残し、範囲内なら上書き数に含める" {
         val b = ProjectTable.Cell(1, 0, "/b", ProjectTable.ImageSettings(backgroundArgb = 456))
-        val merged = ProjectTable(0, 4, 1, listOf(a, b, ProjectTable.Cell(3, 0, "/c")),
-            listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(2, 0))))
+        val merged = ProjectTable(
+            0,
+            4,
+            1,
+            listOf(a, b, ProjectTable.Cell(3, 0, "/c")),
+            listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(2, 0)))
+        )
         val partial = merged.prepareDropPlacement(0, 0, 2, 2)
         partial.mergesToUnmerge shouldBe merged.merges
         partial.overwrittenCount shouldBe 1
@@ -60,8 +72,13 @@ class TableDropPlacementTest : FreeSpec({
         full.apply(images(2)) shouldBe result
     }
     "単独ドロップは結合内の代表セルを置換し復元位置と設定を維持する" {
-        val merged = ProjectTable(0, 3, 1, listOf(a, ProjectTable.Cell(1, 0, "/b")),
-            listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(2, 0))))
+        val merged = ProjectTable(
+            0,
+            3,
+            1,
+            listOf(a, ProjectTable.Cell(1, 0, "/b")),
+            listOf(ProjectTable.Merge(1, 0, 2, 0, ProjectTable.Point(2, 0)))
+        )
         val plan = merged.prepareDropPlacement(2, 0, 1, 1)
         plan.overwrittenCount shouldBe 1
         val result = plan.apply(images(1))
@@ -96,10 +113,16 @@ class TableDropPlacementTest : FreeSpec({
         shouldThrow<IllegalArgumentException> { wide.prepareDropPlacement(1023, 0, 2, 2) }
     }
     "空の結合セルへ交換すると両方の結合状態を維持する" {
-        val source = ProjectTable(0, 4, 1, listOf(a), listOf(
-            ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(1, 0)),
-            ProjectTable.Merge(2, 0, 3, 0, null),
-        ))
+        val source = ProjectTable(
+            0,
+            4,
+            1,
+            listOf(a),
+            listOf(
+                ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(1, 0)),
+                ProjectTable.Merge(2, 0, 3, 0, null),
+            )
+        )
         val swapped = source.swapImages(ProjectTable.Point(1, 0), ProjectTable.Point(3, 0))
         swapped.cells.single() shouldBe a.copy(x = 2)
         swapped.merges.map { it.restore } shouldBe listOf(null, ProjectTable.Point(2, 0))

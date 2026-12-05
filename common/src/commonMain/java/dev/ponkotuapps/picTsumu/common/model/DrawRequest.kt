@@ -3,6 +3,25 @@ package dev.ponkotuapps.picTsumu.common.model
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
+/** 要求 JSON の最大バイト数。 */
+const val MAX_RENDER_REQUEST_BYTES = 1024 * 1024
+
+/** Renderer exit status for a cancelled request. */
+const val RENDERER_CANCELLED = 4
+
+private const val MAX_TEXT_CODE_UNITS = 20_000
+private const val MAX_TEXT_CODE_POINTS = 10_000
+private const val MIN_FONT_SIZE = 1f / 64f
+private const val MAX_FONT_SIZE = 4096f
+private const val MAX_ROUNDED_WIDTH = 1_048_576.5
+private const val MAX_ROUNDED_HEIGHT = 2_147_483_647.5
+private const val MAX_JPEG_EDGE = 65_000
+private const val MAX_WEBP_EDGE = 16_383
+private const val MIN_COMMAND_BYTES = 32
+private const val MAX_DRAW_COMMANDS = 100_000
+private const val HEX_RADIX = 16
+private const val ARGB_DIGITS = 8
+
 /**
  * 描画位置
  * - right,bottom は end exclusive とする
@@ -19,6 +38,7 @@ data class DrawBounds(
 ) {
     /** 右端と左端の差。 */
     val width: Float get() = right - left
+
     /** 下端と上端の差。 */
     val height: Float get() = bottom - top
 
@@ -92,9 +112,17 @@ sealed interface DrawCommand {
         val fontPath: String,
     ) : DrawCommand {
         init {
-            require(text.isNotEmpty() && text.length <= 20_000 && text.count { it !in '\uDC00'..'\uDFFF' } <= 10_000 && text.none { it.isISOControl() }) { "text must be a nonempty single line" }
-            require(listOf(bounds.left, bounds.top, bounds.right, bounds.bottom).all { kotlin.math.abs(it.toDouble()) <= 2_147_483_647.0 }) { "invalid text box" }
-            require(fontSize.isFinite() && fontSize in (1f / 64f)..4096f) { "invalid font size: $fontSize" }
+            require(
+                text.isNotEmpty() && text.length <= MAX_TEXT_CODE_UNITS && text.count {
+                    it !in '\uDC00'..'\uDFFF'
+                } <= MAX_TEXT_CODE_POINTS && text.none { it.isISOControl() }
+            ) { "text must be a nonempty single line" }
+            require(
+                listOf(bounds.left, bounds.top, bounds.right, bounds.bottom).all {
+                    kotlin.math.abs(it.toDouble()) <= Int.MAX_VALUE.toDouble()
+                }
+            ) { "invalid text box" }
+            require(fontSize.isFinite() && fontSize in MIN_FONT_SIZE..MAX_FONT_SIZE) { "invalid font size: $fontSize" }
             validatePath("fontPath", fontPath)
         }
     }
@@ -111,6 +139,7 @@ sealed interface DrawCommand {
             validatePath("filePath", filePath)
         }
     }
+
     /** 描画位置 */
     val bounds: DrawBounds?
 }
@@ -138,11 +167,6 @@ data class DrawRequest(
     val pngCompressionLevel: Int? = ProjectTable.OutputFormat.PNG.defaultEncodingValue,
 ) {
 
-    private companion object {
-        /** 要求 JSON の最大バイト数。 */
-        const val MAX_REQUEST_BYTES = 1024 * 1024
-    }
-
     /** フォントメトリクスが必要な text を含む場合は Rust の描画時まで未確定。 */
     fun outputSize(): Pair<Int, Int>? {
         if (commands.any { it is DrawCommand.Text }) return null
@@ -150,16 +174,16 @@ data class DrawRequest(
             .coerceAtLeast(0.0)
         val bottom = commands.maxOf { requireNotNull(it.bounds).bottom.toString().toDouble() }
             .coerceAtLeast(0.0)
-        require(right < 1_048_576.5) { "output width exceeds limit: $right" }
-        require(bottom < 2_147_483_647.5) { "output height exceeds limit: $bottom" }
+        require(right < MAX_ROUNDED_WIDTH) { "output width exceeds limit: $right" }
+        require(bottom < MAX_ROUNDED_HEIGHT) { "output height exceeds limit: $bottom" }
         val width = right.roundToInt()
         val height = bottom.roundToInt()
         require(width > 0) { "output width must be positive: $width" }
         require(height > 0) { "output height must be positive: $height" }
         val formatLimit = when (format) {
             ProjectTable.OutputFormat.PNG -> null
-            ProjectTable.OutputFormat.JPEG -> 65_000
-            ProjectTable.OutputFormat.WEBP -> 16_383
+            ProjectTable.OutputFormat.JPEG -> MAX_JPEG_EDGE
+            ProjectTable.OutputFormat.WEBP -> MAX_WEBP_EDGE
         }
         require(formatLimit == null || (width <= formatLimit && height <= formatLimit)) {
             "${format.name} dimensions exceed $formatLimit: ${width}x$height"
@@ -171,53 +195,81 @@ data class DrawRequest(
         // Reject obviously oversized input before constructing the full JSON string.
         var minimumBytes = outputPath.encodeToByteArray().size.toLong() + workDir.encodeToByteArray().size
         for (command in commands) {
-            minimumBytes += 32 // Every command contains a type and four coordinate fields.
+            minimumBytes += MIN_COMMAND_BYTES // Every command contains a type and four coordinate fields.
             minimumBytes += when (command) {
                 is DrawCommand.Image -> command.filePath.encodeToByteArray().size
                 is DrawCommand.Text -> command.text.encodeToByteArray().size + command.fontPath.encodeToByteArray().size
                 else -> 0
             }
-            require(minimumBytes <= MAX_REQUEST_BYTES) { "render request exceeds 1 MiB" }
+            require(minimumBytes <= MAX_RENDER_REQUEST_BYTES) { "render request exceeds 1 MiB" }
         }
         val output = when (format) {
-            ProjectTable.OutputFormat.PNG -> RenderWireOutput(outputPath, "png", compressionLevel = pngCompressionLevel ?: ProjectTable.OutputFormat.PNG.defaultEncodingValue)
+            ProjectTable.OutputFormat.PNG -> RenderWireOutput(
+                outputPath,
+                "png",
+                compressionLevel = pngCompressionLevel ?: ProjectTable.OutputFormat.PNG.defaultEncodingValue
+            )
             ProjectTable.OutputFormat.JPEG -> RenderWireOutput(outputPath, "jpeg", quality = jpegQuality)
             ProjectTable.OutputFormat.WEBP -> RenderWireOutput(outputPath, "webp", quality = webpQuality)
         }
         val drawCommands = commands.map { command ->
             val bounds = requireNotNull(command.bounds)
-            fun wire(type: String, color: String? = null, strokeTop: Float? = null,
-                strokeBottom: Float? = null, strokeLeft: Float? = null, strokeRight: Float? = null,
-                filePath: String? = null, text: String? = null, alignment: String? = null,
-                fontSize: Float? = null, fontPath: String? = null) = RenderWireCommand(
+            fun wire(
+                type: String,
+                color: String? = null,
+                strokeTop: Float? = null,
+                strokeBottom: Float? = null,
+                strokeLeft: Float? = null,
+                strokeRight: Float? = null,
+                filePath: String? = null,
+                text: String? = null,
+                alignment: String? = null,
+                fontSize: Float? = null,
+                fontPath: String? = null
+            ) = RenderWireCommand(
                 type, bounds.left, bounds.top, bounds.right, bounds.bottom, color,
                 strokeTop, strokeBottom, strokeLeft, strokeRight, filePath, text, alignment, fontSize, fontPath,
             )
             when (command) {
                 is DrawCommand.Fill -> wire("rectFill", color = color(command.argb))
-                is DrawCommand.Stroke -> wire("rectStroke", color = color(command.argb),
-                    strokeTop = command.top, strokeBottom = command.bottom,
-                    strokeLeft = command.left, strokeRight = command.right)
+                is DrawCommand.Stroke -> wire(
+                    "rectStroke",
+                    color = color(command.argb),
+                    strokeTop = command.top,
+                    strokeBottom = command.bottom,
+                    strokeLeft = command.left,
+                    strokeRight = command.right
+                )
                 is DrawCommand.Image -> wire("image", filePath = command.filePath)
-                is DrawCommand.Text -> wire("text", color = color(command.argb), text = command.text,
-                    alignment = command.alignment.name.lowercase(), fontSize = command.fontSize, fontPath = command.fontPath)
+                is DrawCommand.Text -> wire(
+                    "text",
+                    color = color(command.argb),
+                    text = command.text,
+                    alignment = command.alignment.name.lowercase(),
+                    fontSize = command.fontSize,
+                    fontPath = command.fontPath
+                )
             }
         }
         return Json.encodeToString(RenderWireRequest(1, output, workDir, drawCommands)).also {
-            require(it.encodeToByteArray().size <= MAX_REQUEST_BYTES) { "render request exceeds 1 MiB" }
+            require(it.encodeToByteArray().size <= MAX_RENDER_REQUEST_BYTES) { "render request exceeds 1 MiB" }
         }
     }
 
     private fun color(argb: UInt): String =
-        "#${argb.toString(16).uppercase().padStart(8, '0')}"
+        "#${argb.toString(HEX_RADIX).uppercase().padStart(ARGB_DIGITS, '0')}"
     init {
         validatePath("outputPath", outputPath)
         validatePath("workDir", workDir)
         require(commands.isNotEmpty()) { "draw commands must not be empty" }
-        require(commands.size <= 100_000) { "too many draw commands: ${commands.size}" }
-        require(jpegQuality in 1..100) { "JPEG quality must be in 1..100: $jpegQuality" }
-        require(webpQuality in 0..100) { "WebP quality must be in 0..100: $webpQuality" }
-        require(pngCompressionLevel == null || pngCompressionLevel in 0..9) {
+        require(commands.size <= MAX_DRAW_COMMANDS) { "too many draw commands: ${commands.size}" }
+        require(
+            jpegQuality in ProjectTable.OutputFormat.JPEG.encodingRange
+        ) { "JPEG quality must be in 1..100: $jpegQuality" }
+        require(
+            webpQuality in ProjectTable.OutputFormat.WEBP.encodingRange
+        ) { "WebP quality must be in 0..100: $webpQuality" }
+        require(pngCompressionLevel == null || pngCompressionLevel in ProjectTable.OutputFormat.PNG.encodingRange) {
             "PNG compression level must be in 0..9: $pngCompressionLevel"
         }
         // 不正な要求は作成時に拒否する。commands は変更可能な List の場合もあるため値はキャッシュしない。
@@ -227,6 +279,6 @@ data class DrawRequest(
 
 private fun validatePath(name: String, value: String) {
     require(value.isNotEmpty()) { "$name must not be empty" }
-    require(value.encodeToByteArray().size <= 4096) { "$name exceeds 4096 UTF-8 bytes" }
+    require(value.encodeToByteArray().size <= ProjectTable.MAX_PATH_BYTES) { "$name exceeds 4096 UTF-8 bytes" }
     require('\u0000' !in value) { "$name must not contain a NUL character" }
 }

@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.toString
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
@@ -43,7 +42,17 @@ import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
 import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
 import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
+import dev.ponkotuapps.picTsumu.common.util.argbHex
+import dev.ponkotuapps.picTsumu.common.util.parseArgbValue
 import org.jetbrains.compose.resources.stringResource
+
+private const val BOTTOM_OFFSET = 3
+private const val INNER_FRAME_OFFSET = 4
+private const val INNER_TOP_INDEX = INNER_FRAME_OFFSET + 1
+private const val INNER_RIGHT_INDEX = INNER_FRAME_OFFSET + 2
+private const val INNER_BOTTOM_INDEX = INNER_FRAME_OFFSET + BOTTOM_OFFSET
+private const val HORIZONTAL_GAP_INDEX = INNER_BOTTOM_INDEX + 1
+private const val VERTICAL_GAP_INDEX = HORIZONTAL_GAP_INDEX + 1
 
 /** Edit the whole-output background, frames, gaps and size limit as one transaction. */
 @Composable
@@ -81,17 +90,16 @@ internal fun OutputLayoutDialog(
     }
     val colors = rememberDialogState("colors", output) {
         mutableStateListOf(
-            output.backgroundArgb.toString(16).uppercase().padStart(8, '0'),
-            output.outerFrameArgb.toString(16).uppercase().padStart(8, '0'),
-            output.innerFrameArgb.toString(16).uppercase().padStart(8, '0'),
+            output.backgroundArgb.argbHex(),
+            output.outerFrameArgb.argbHex(),
+            output.innerFrameArgb.argbHex(),
         )
     }
     var mode by rememberDialogState("mode", output) { mutableStateOf(output.sizeLimit.mode) }
-    var limit by rememberDialogState("limit", output) { mutableStateOf(output.sizeLimit.value?.toString() ?: "") }
+    var limit by rememberDialogState("limit", output) { mutableStateOf(output.sizeLimit.value?.toString().orEmpty()) }
     val numbers = dimensions.map { it.toLongOrNull() }
     val argbs = colors.map { value ->
-        value.takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
-            ?.toLongOrNull(16)
+        parseArgbValue(value)
     }
     val limitValue = limit.toLongOrNull()
     val valid = validWidth && validHeight && numbers.all { it != null && it >= 0 } && argbs.all { it != null } &&
@@ -105,8 +113,12 @@ internal fun OutputLayoutDialog(
             fun Dimension(index: Int, label: String) {
                 val invalid = numbers[index] == null || numbers[index]!! < 0
                 NumericPreferenceField(
-                    dimensions[index], { dimensions[index] = it }, label, enabled,
-                    isError = invalid, errorText = stringResource(Res.string.nonnegative_integer_required),
+                    dimensions[index],
+                    { dimensions[index] = it },
+                    label,
+                    enabled,
+                    isError = invalid,
+                    errorText = stringResource(Res.string.nonnegative_integer_required),
                 )
             }
 
@@ -116,15 +128,21 @@ internal fun OutputLayoutDialog(
             }
             PreferenceHeading(stringResource(Res.string.output_layout_overall)) {
                 SizeLimitModePreference(
-                    mode, { mode = it }, enabled,
+                    mode,
+                    { mode = it },
+                    enabled,
                     title = stringResource(Res.string.output_size_limit),
                 )
-                if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(
-                    limit, { limit = it },
-                    stringResource(Res.string.output_size_limit_value), enabled,
-                    isError = limitValue == null || limitValue <= 0,
-                    errorText = stringResource(Res.string.positive_integer_required),
-                )
+                if (mode != ProjectTable.LimitMode.NONE) {
+                    NumericPreferenceField(
+                        limit,
+                        { limit = it },
+                        stringResource(Res.string.output_size_limit_value),
+                        enabled,
+                        isError = limitValue == null || limitValue <= 0,
+                        errorText = stringResource(Res.string.positive_integer_required),
+                    )
+                }
                 ColorField(0, stringResource(Res.string.output_background_argb))
             }
             @Composable
@@ -134,25 +152,33 @@ internal fun OutputLayoutDialog(
                     Dimension(dimensionOffset, stringResource(Res.string.output_frame_left, title))
                     Dimension(dimensionOffset + 2, stringResource(Res.string.output_frame_right, title))
                     Dimension(dimensionOffset + 1, stringResource(Res.string.output_frame_top, title))
-                    Dimension(dimensionOffset + 3, stringResource(Res.string.output_frame_bottom, title))
+                    Dimension(dimensionOffset + BOTTOM_OFFSET, stringResource(Res.string.output_frame_bottom, title))
                 }
             }
             FrameSection(stringResource(Res.string.output_outer_frame), 1, 0)
-            FrameSection(stringResource(Res.string.output_inner_frame), 2, 4)
+            FrameSection(stringResource(Res.string.output_inner_frame), 2, INNER_FRAME_OFFSET)
             PreferenceHeading(stringResource(Res.string.output_layout_gaps)) {
-                Dimension(8, stringResource(Res.string.output_horizontal_gap))
-                Dimension(9, stringResource(Res.string.output_vertical_gap))
+                Dimension(HORIZONTAL_GAP_INDEX, stringResource(Res.string.output_horizontal_gap))
+                Dimension(VERTICAL_GAP_INDEX, stringResource(Res.string.output_vertical_gap))
             }
             if (emptyColumnWidth != null && emptyRowHeight != null) {
                 PreferenceHeading(stringResource(Res.string.output_layout_empty_cells)) {
                     NumericPreferenceField(
-                        widthDraft, { widthDraft = it }, stringResource(Res.string.pref_empty_column_width), enabled,
-                        isError = !validWidth, errorText = stringResource(Res.string.nonnegative_integer_required),
+                        widthDraft,
+                        { widthDraft = it },
+                        stringResource(Res.string.pref_empty_column_width),
+                        enabled,
+                        isError = !validWidth,
+                        errorText = stringResource(Res.string.nonnegative_integer_required),
                         modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-width"),
                     )
                     NumericPreferenceField(
-                        heightDraft, { heightDraft = it }, stringResource(Res.string.pref_empty_row_height), enabled,
-                        isError = !validHeight, errorText = stringResource(Res.string.nonnegative_integer_required),
+                        heightDraft,
+                        { heightDraft = it },
+                        stringResource(Res.string.pref_empty_row_height),
+                        enabled,
+                        isError = !validHeight,
+                        errorText = stringResource(Res.string.nonnegative_integer_required),
                         modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-height"),
                         help = stringResource(Res.string.pref_empty_size_desc),
                     )
@@ -164,16 +190,7 @@ internal fun OutputLayoutDialog(
             TextButton(
                 enabled = valid && enabled,
                 onClick = {
-                    val updated = output.copy(
-                        outer = ProjectTable.Padding(numbers[0]!!, numbers[1]!!, numbers[2]!!, numbers[3]!!),
-                        innerFrame = ProjectTable.Padding(numbers[4]!!, numbers[5]!!, numbers[6]!!, numbers[7]!!),
-                        horizontalGap = numbers[8]!!, verticalGap = numbers[9]!!,
-                        backgroundArgb = argbs[0]!!, outerFrameArgb = argbs[1]!!, innerFrameArgb = argbs[2]!!,
-                        sizeLimit = ProjectTable.SizeLimit(
-                            mode,
-                            if (mode == ProjectTable.LimitMode.NONE) null else limitValue,
-                        ),
-                    ).also { it.validate() }
+                    val updated = updatedOutputLayout(output, numbers, argbs, mode, limitValue)
                     onConfirm(updated, width!!, height!!)
                     onDismiss()
                 },
@@ -181,6 +198,38 @@ internal fun OutputLayoutDialog(
         },
     )
 }
+
+/** Construct and validate the confirmed output settings from the current draft. */
+private fun updatedOutputLayout(
+    output: ProjectTable.OutputSettings,
+    numbers: List<Long?>,
+    argbs: List<Long?>,
+    mode: ProjectTable.LimitMode,
+    limitValue: Long?,
+): ProjectTable.OutputSettings =
+    output.copy(
+        outer = ProjectTable.Padding(
+            requireNotNull(numbers[0]),
+            requireNotNull(numbers[1]),
+            requireNotNull(numbers[2]),
+            requireNotNull(numbers[BOTTOM_OFFSET]),
+        ),
+        innerFrame = ProjectTable.Padding(
+            requireNotNull(numbers[INNER_FRAME_OFFSET]),
+            requireNotNull(numbers[INNER_TOP_INDEX]),
+            requireNotNull(numbers[INNER_RIGHT_INDEX]),
+            requireNotNull(numbers[INNER_BOTTOM_INDEX]),
+        ),
+        horizontalGap = requireNotNull(numbers[HORIZONTAL_GAP_INDEX]),
+        verticalGap = requireNotNull(numbers[VERTICAL_GAP_INDEX]),
+        backgroundArgb = requireNotNull(argbs[0]),
+        outerFrameArgb = requireNotNull(argbs[1]),
+        innerFrameArgb = requireNotNull(argbs[2]),
+        sizeLimit = ProjectTable.SizeLimit(
+            mode,
+            if (mode == ProjectTable.LimitMode.NONE) null else limitValue,
+        ),
+    ).also { it.validate() }
 
 internal suspend fun ContentRegistry.editOutputLayout(
     output: ProjectTable.OutputSettings,

@@ -5,11 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
+import dev.ponkotuapps.picTsumu.common.ui.LocalDispatcherProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 
 private val thumbnailLog = LogTag("ThumbnailLoading")
 
@@ -24,7 +24,8 @@ internal fun <T> loadThumbnailSafely(
     load()
 } catch (cancelled: CancellationException) {
     throw cancelled
-} catch (failure: Exception) {
+} catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+    // The platform-supplied image loader can throw decoding or I/O failures.
     runCatching { report(failure) }
     null
 }
@@ -32,9 +33,10 @@ internal fun <T> loadThumbnailSafely(
 /** ファイル名をキーにサムネイルを非同期読み込みする。 */
 @Composable
 internal fun rememberThumbnail(imageFile: String, loader: (String) -> ImageBitmap?): ImageBitmap? {
+    val ioDispatcher = LocalDispatcherProvider.current.io
     val currentLoader by rememberUpdatedState(loader)
-    val bitmap by produceState<ImageBitmap?>(null, imageFile) {
-        value = withContext(Dispatchers.IO) { loadThumbnailSafely(load = { currentLoader(imageFile) }) }
+    val bitmap by produceState<ImageBitmap?>(null, imageFile, ioDispatcher) {
+        value = withContext(ioDispatcher) { loadThumbnailSafely(load = { currentLoader(imageFile) }) }
     }
     return bitmap
 }

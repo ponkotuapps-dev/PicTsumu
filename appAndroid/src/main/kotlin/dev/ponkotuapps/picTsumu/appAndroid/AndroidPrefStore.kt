@@ -8,7 +8,9 @@ import dev.ponkotuapps.picTsumu.common.pref.PrefStoreFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.*
+import java.util.Base64
+
+private const val MAX_PREFERENCE_NAME_BYTES = 180
 
 internal class AndroidPrefStore(private val preferences: SharedPreferences) : PrefStore {
     private val lock = Any()
@@ -71,7 +73,9 @@ internal class AndroidPrefStoreFactory(
     companion object {
         internal fun prefFileName(name: String): String {
             val bytes = name.toByteArray(Charsets.UTF_8)
-            require(bytes.isNotEmpty() && bytes.size <= 180 && bytes.toString(Charsets.UTF_8) == name) { "Invalid preference store name" }
+            require(
+                bytes.isNotEmpty() && bytes.size <= MAX_PREFERENCE_NAME_BYTES && bytes.toString(Charsets.UTF_8) == name
+            ) { "Invalid preference store name" }
             return "prefs-" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         }
     }

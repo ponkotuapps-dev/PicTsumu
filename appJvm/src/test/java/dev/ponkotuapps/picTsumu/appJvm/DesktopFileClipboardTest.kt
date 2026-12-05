@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appJvm
 
 import io.kotest.assertions.throwables.shouldThrow
@@ -9,7 +11,7 @@ import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.IOException
 import java.nio.file.Files
 
-class DesktopFileClipboardTest : FreeSpec({
+internal class DesktopFileClipboardTest : FreeSpec({
     "保存画像をファイルリストとしてクリップボードに渡す" {
         val directory = Files.createTempDirectory("pictsumu-clipboard-")
         try {

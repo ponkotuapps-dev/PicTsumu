@@ -1,10 +1,12 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
 /** 通知の短縮と Unicode 境界を確認する。 */
-class SnackbarMessageTest : FreeSpec() {
+internal class SnackbarMessageTest : FreeSpec() {
     init {
         "短い通知は変更しない" {
             shortSnackbarMessage("画像😀") shouldBe "画像😀"

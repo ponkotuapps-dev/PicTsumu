@@ -1,23 +1,24 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
-import dev.ponkotuapps.picTsumu.common.ui.SaveState
-import dev.ponkotuapps.picTsumu.common.ui.OperationError
-
-import android.net.Uri
 import android.Manifest
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.ponkotuapps.picTsumu.common.ui.OperationError
+import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
 import kotlinx.coroutines.flow.update
-import io.kotest.matchers.shouldBe
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** Uses a separate project directory and the same result handler as the Photo Picker. */
-class MainActivityImportTest : FreeSpec({
+internal class MainActivityImportTest : FreeSpec({
     lateinit var directory: File
     beforeEach {
         org.koin.core.context.GlobalContext.get().get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>().apply {
@@ -26,7 +27,10 @@ class MainActivityImportTest : FreeSpec({
             temporaryWorkError = null
         }
         AndroidImportJob.takeFailure()
-        directory = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "activity-project-${System.nanoTime()}")
+        directory = File(
+            InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+            "activity-project-${System.nanoTime()}"
+        )
         directory.mkdir() shouldBe true
         MainActivity.projectDirectoryOverride = directory
     }
@@ -75,7 +79,11 @@ class MainActivityImportTest : FreeSpec({
                     state.loadStatus shouldBe dev.ponkotuapps.picTsumu.common.ui.LoadStatus.LOADING
                     state.busyReason shouldBe dev.ponkotuapps.picTsumu.common.ui.BusyReason.LOADING
                     state.isBusy shouldBe true
-                    state.enqueueBusy(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.EDIT, dev.ponkotuapps.picTsumu.common.ui.BusyReason.EDITING_TABLE) {} shouldBe false
+                    state.enqueueBusy(
+                        dev.ponkotuapps.picTsumu.common.ui.QueueItemType.EDIT,
+                        dev.ponkotuapps.picTsumu.common.ui.BusyReason.EDITING_TABLE
+                    ) {
+                    } shouldBe false
                 }
                 release.complete(Unit)
                 awaitActivity(scenario) { it.loadedUiState != null && !it.loadedUiState!!.isBusy }
@@ -99,18 +107,18 @@ class MainActivityImportTest : FreeSpec({
                         type = "image/png"
                         putExtra(android.content.Intent.EXTRA_STREAM, shared)
                     }
-                    viewModel.pendingPlacement = 1 to 2
+                    viewModel.imageImportController.pendingPlacement = 1 to 2
                     InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, incoming)
                     viewModel.activityState.value.deferredShareError shouldBe OperationError.SHARE_BUSY
-                    viewModel.pendingPlacement shouldBe (1 to 2)
-                    viewModel.pendingPlacement = null
+                    viewModel.imageImportController.pendingPlacement shouldBe (1 to 2)
+                    viewModel.imageImportController.pendingPlacement = null
                     viewModel.activityState.update { it.copy(deferredShareError = null) }
-                    viewModel.pendingPickedImage = Triple(picked, 0, 0)
+                    viewModel.imageImportController.pendingPickedImage = Triple(picked, 0, 0)
                     InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, incoming)
                     viewModel.activityState.value.deferredShareError shouldBe OperationError.SHARE_BUSY
-                    viewModel.pendingPickedImage shouldBe Triple(picked, 0, 0)
+                    viewModel.imageImportController.pendingPickedImage shouldBe Triple(picked, 0, 0)
                     viewModel.activityState.value.pendingSharedImage shouldBe null
-                    viewModel.pendingPickedImage = null
+                    viewModel.imageImportController.pendingPickedImage = null
                     viewModel.activityState.update { it.copy(deferredShareError = null) }
                 } finally {
                     // ActivityScenario は起動 Intent と現在の Intent を照合して終了を監視する。
@@ -130,9 +138,10 @@ class MainActivityImportTest : FreeSpec({
             scenario.onActivity { activity ->
                 val state = activity.viewModel.uiState
                 state.updateBusyReason(dev.ponkotuapps.picTsumu.common.ui.BusyReason.EDITING_TABLE)
-                activity.viewModel.pendingPlacement = 0 to 0
-                activity.viewModel.receivePickedImage(Uri.fromFile(source))
-                activity.viewModel.pendingPickedImage shouldBe Triple(Uri.fromFile(source), 0, 0)
+                activity.viewModel.imageImportController.pendingPlacement = 0 to 0
+                activity.viewModel.imageImportController.receivePickedImage(Uri.fromFile(source))
+                activity.viewModel.imageImportController.pendingPickedImage shouldBe
+                    Triple(Uri.fromFile(source), 0, 0)
                 state.table.cells.isEmpty() shouldBe true
                 state.clearBusyReason(dev.ponkotuapps.picTsumu.common.ui.BusyReason.EDITING_TABLE)
             }
@@ -150,17 +159,20 @@ class MainActivityImportTest : FreeSpec({
             val control = checkNotNull(AndroidImportJob.start())
             try {
                 scenario.onActivity { activity ->
-                    activity.viewModel.pendingPlacement = 0 to 0
-                    activity.viewModel.receivePickedImage(Uri.fromFile(source))
+                    activity.viewModel.imageImportController.pendingPlacement = 0 to 0
+                    activity.viewModel.imageImportController.receivePickedImage(Uri.fromFile(source))
                 }
                 SystemClock.sleep(500)
                 scenario.onActivity { activity ->
-                    activity.viewModel.pendingPickedImage shouldBe Triple(Uri.fromFile(source), 0, 0)
+                    activity.viewModel.imageImportController.pendingPickedImage shouldBe
+                        Triple(Uri.fromFile(source), 0, 0)
                     activity.viewModel.uiState.table.cells.isEmpty() shouldBe true
                 }
                 AndroidImportJob.finish(control, failed = false)
-                awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
-                scenario.onActivity { it.viewModel.pendingPickedImage shouldBe null }
+                awaitActivity(
+                    scenario
+                ) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
+                scenario.onActivity { it.viewModel.imageImportController.pendingPickedImage shouldBe null }
             } finally {
                 AndroidImportJob.finish(control, failed = false)
             }
@@ -180,15 +192,17 @@ class MainActivityImportTest : FreeSpec({
                 scenario.onActivity { activity ->
                     val model = activity.viewModel
                     model.activityState.update { it.copy(pendingSharedImage = uri) }
-                    model.acceptSharedImage(uri, 0, 0) shouldBe false
+                    model.imageImportController.acceptSharedImage(uri, 0, 0) shouldBe false
                     model.activityState.value.pendingSharedImage shouldBe uri
                 }
                 AndroidImportJob.finish(control, failed = false)
                 scenario.onActivity { activity ->
-                    activity.viewModel.acceptSharedImage(uri, 0, 0) shouldBe true
+                    activity.viewModel.imageImportController.acceptSharedImage(uri, 0, 0) shouldBe true
                     activity.viewModel.activityState.value.pendingSharedImage shouldBe null
                 }
-                awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
+                awaitActivity(
+                    scenario
+                ) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
             } finally {
                 AndroidImportJob.finish(control, failed = false)
             }
@@ -203,16 +217,21 @@ class MainActivityImportTest : FreeSpec({
         }
         val started = CountDownLatch(1)
         val release = kotlinx.coroutines.CompletableDeferred<Unit>()
-        state.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) { started.countDown(); release.await() }
+        state.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) {
+            started.countDown()
+            release.await()
+        }
         check(started.await(10, TimeUnit.SECONDS))
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity {
                     it.loadedUiState shouldBe null
-                    it.viewModel.pendingPickedImage = Triple(Uri.fromFile(source), 0, 0)
+                    it.viewModel.imageImportController.pendingPickedImage = Triple(Uri.fromFile(source), 0, 0)
                 }
                 release.complete(Unit)
-                awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
+                awaitActivity(
+                    scenario
+                ) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
             }
         } finally {
             release.complete(Unit)
@@ -229,20 +248,24 @@ class MainActivityImportTest : FreeSpec({
             scenario.onActivity { activity ->
                 val original = activity.viewModel
                 val pending = Triple(Uri.fromFile(source), 2, -1)
-                original.pendingPickedImage = pending
+                original.imageImportController.pendingPickedImage = pending
                 original.activityState.update { it.copy(pendingSharedImage = pending.first, openFailureHistory = true) }
                 val bundle = android.os.Bundle()
                 original.saveState(bundle)
-                original.pendingPickedImage = null
+                original.imageImportController.pendingPickedImage = null
                 original.activityState.update { it.copy(pendingSharedImage = null, openFailureHistory = false) }
                 original.loadOrRestore(bundle)
-                original.pendingPickedImage shouldBe null
+                original.imageImportController.pendingPickedImage shouldBe null
                 original.activityState.value.pendingSharedImage shouldBe null
                 original.activityState.value.openFailureHistory shouldBe false
-                val restored = MainViewModel(original.uiState, activity.application, directory,
-                    org.koin.core.context.GlobalContext.get().get<dev.ponkotuapps.picTsumu.common.pref.AppPref>())
+                val restored = MainViewModel(
+                    original.uiState,
+                    activity.application,
+                    directory,
+                    org.koin.core.context.GlobalContext.get().get<dev.ponkotuapps.picTsumu.common.pref.AppPref>()
+                )
                 restored.loadOrRestore(bundle)
-                restored.pendingPickedImage shouldBe pending
+                restored.imageImportController.pendingPickedImage shouldBe pending
                 restored.activityState.value.pendingSharedImage shouldBe pending.first
                 restored.activityState.value.openFailureHistory shouldBe true
             }
@@ -260,10 +283,13 @@ class MainActivityImportTest : FreeSpec({
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 awaitActivity(scenario) { it.loadedUiState != null && !it.loadedUiState!!.isBusy }
-                state.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) { started.countDown(); release.await() }
+                state.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) {
+                    started.countDown()
+                    release.await()
+                }
                 check(started.await(10, TimeUnit.SECONDS))
                 scenario.onActivity {
-                    it.viewModel.acceptPickedImage(Uri.fromFile(source), 0, 0)
+                    it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source), 0, 0)
                     state.busyReason shouldBe dev.ponkotuapps.picTsumu.common.ui.BusyReason.IMPORTING_IMAGE
                     AndroidImportJob.state.value?.bytes shouldBe 0L
                     AndroidImportJob.cancel()
@@ -293,17 +319,27 @@ class MainActivityImportTest : FreeSpec({
                 sent.countDown()
                 release.await(15, TimeUnit.SECONDS)
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 awaitActivity(scenario) { it.loadedUiState != null }
-                scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(fifo)) }
+                scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(fifo)) }
                 check(sent.await(10, TimeUnit.SECONDS))
                 val deadline = SystemClock.uptimeMillis() + 15_000
-                while ((AndroidImportJob.state.value?.bytes ?: 0) < 65536 && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(25)
+                while ((AndroidImportJob.state.value?.bytes ?: 0) < 65536 &&
+                    SystemClock.uptimeMillis() < deadline
+                    ) SystemClock.sleep(
+                        25
+                    )
                 (AndroidImportJob.state.value?.bytes ?: 0) shouldBe 65536L
                 scenario.recreate()
-                fun find(node: android.view.accessibility.AccessibilityNodeInfo?, labels: Set<String>): android.view.accessibility.AccessibilityNodeInfo? {
+                fun find(
+                    node: android.view.accessibility.AccessibilityNodeInfo?,
+                    labels: Set<String>
+                ): android.view.accessibility.AccessibilityNodeInfo? {
                     node ?: return null
                     if (node.text?.toString() in labels) return node
                     for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
@@ -317,7 +353,8 @@ class MainActivityImportTest : FreeSpec({
                     if (find(root, setOf("Importing image", "画像を取り込み中")) != null) {
                         var node = find(root, setOf("Cancel", "キャンセル"))
                         while (node != null && !node.isClickable) node = node.parent
-                        clicked = node?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
+                        clicked = node?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ==
+                            true
                     }
                     if (!clicked) SystemClock.sleep(50)
                 }
@@ -325,7 +362,10 @@ class MainActivityImportTest : FreeSpec({
                 awaitActivity(scenario) { it.loadedUiState != null && it.loadedUiState?.isBusy == false }
                 check(writer.isAlive) { "writer ended before cancellation completed" }
                 release.countDown()
-                scenario.onActivity { it.loadedUiState!!.table.cells.isEmpty() shouldBe true; it.viewModel.uiState.operationError shouldBe null }
+                scenario.onActivity {
+                    it.loadedUiState!!.table.cells.isEmpty() shouldBe true
+                    it.viewModel.uiState.operationError shouldBe null
+                }
                 AndroidProjectRepository(directory).load().cells.isEmpty() shouldBe true
                 File(directory, "images").listFiles()!!.size shouldBe 0
             }
@@ -348,12 +388,18 @@ class MainActivityImportTest : FreeSpec({
                 sent.countDown()
                 release.await(20, TimeUnit.SECONDS)
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
         lateinit var originalState: dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
         try {
             ActivityScenario.launch(MainActivity::class.java).use { first ->
                 awaitActivity(first) { it.loadedUiState != null }
-                first.onActivity { originalState = it.viewModel.uiState; it.viewModel.acceptPickedImage(Uri.fromFile(fifo)) }
+                first.onActivity {
+                    originalState = it.viewModel.uiState
+                    it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(fifo))
+                }
                 check(sent.await(10, TimeUnit.SECONDS))
             }
             ActivityScenario.launch(MainActivity::class.java).use { reopened ->
@@ -364,10 +410,16 @@ class MainActivityImportTest : FreeSpec({
                     shared.loadStatus shouldBe dev.ponkotuapps.picTsumu.common.ui.LoadStatus.READY
                     shared.isBusy shouldBe true
                     shared.busyReason shouldBe dev.ponkotuapps.picTsumu.common.ui.BusyReason.IMPORTING_IMAGE
-                    shared.enqueueBusy(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.EDIT, dev.ponkotuapps.picTsumu.common.ui.BusyReason.EDITING_TABLE) {} shouldBe false
+                    shared.enqueueBusy(
+                        dev.ponkotuapps.picTsumu.common.ui.QueueItemType.EDIT,
+                        dev.ponkotuapps.picTsumu.common.ui.BusyReason.EDITING_TABLE
+                    ) {
+                    } shouldBe false
                 }
                 release.countDown()
-                awaitActivity(reopened) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
+                awaitActivity(
+                    reopened
+                ) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
                 AndroidProjectRepository(directory).load().cells.size shouldBe 1
             }
         } finally {
@@ -385,24 +437,38 @@ class MainActivityImportTest : FreeSpec({
         val release = CountDownLatch(1)
         val writer = Thread {
             fifo.outputStream().use { output ->
-                output.write(image); output.flush(); sent.countDown()
+                output.write(image)
+                output.flush()
+                sent.countDown()
                 release.await(20, TimeUnit.SECONDS)
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
         lateinit var shared: dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 awaitActivity(scenario) { it.loadedUiState != null }
-                scenario.onActivity { shared = it.viewModel.uiState; it.viewModel.acceptPickedImage(Uri.fromFile(fifo)) }
+                scenario.onActivity {
+                    shared = it.viewModel.uiState
+                    it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(fifo))
+                }
                 check(sent.await(10, TimeUnit.SECONDS))
             }
             release.countDown()
             val end = SystemClock.uptimeMillis() + 20_000
-            while ((shared.snapshot.value.table.cells.size != 1 || shared.snapshot.value.isBusy) && SystemClock.uptimeMillis() < end) SystemClock.sleep(25)
+            while ((shared.snapshot.value.table.cells.size != 1 || shared.snapshot.value.isBusy) &&
+                SystemClock.uptimeMillis() < end
+                ) SystemClock.sleep(
+                    25
+                )
             shared.snapshot.value.table.cells.size shouldBe 1
             shared.snapshot.value.isBusy shouldBe false
         } finally {
-            release.countDown(); AndroidImportJob.cancel(); writer.join(10_000)
+            release.countDown()
+            AndroidImportJob.cancel()
+            writer.join(10_000)
         }
     }
 
@@ -416,19 +482,28 @@ class MainActivityImportTest : FreeSpec({
                 scenario.onActivity { activity ->
                     shared = activity.viewModel.uiState
                     shared.operationError = null
-                    shared.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) { started.countDown(); release.await() }
+                    shared.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) {
+                        started.countDown()
+                        release.await()
+                    }
                 }
                 check(started.await(10, TimeUnit.SECONDS))
                 scenario.onActivity { activity ->
                     val expected = activity.loadedUiState!!.table
-                    activity.viewModel.editTable(OperationError.GRID_EDIT) {
-                        activity.viewModel.repository.editGrid(dev.ponkotuapps.picTsumu.common.model.GridEdit.REMOVE_ROW, 0, expected)
+                    activity.viewModel.projectController.editTable(OperationError.GRID_EDIT) {
+                        editGrid(
+                            dev.ponkotuapps.picTsumu.common.model.GridEdit.REMOVE_ROW,
+                            0,
+                            expected
+                        )
                     }
                 }
             }
             release.complete(Unit)
             val end = SystemClock.uptimeMillis() + 20_000
-            while (shared.snapshot.value.operationError == null && SystemClock.uptimeMillis() < end) SystemClock.sleep(25)
+            while (shared.snapshot.value.operationError == null && SystemClock.uptimeMillis() < end) SystemClock.sleep(
+                25
+            )
             shared.snapshot.value.operationError shouldBe dev.ponkotuapps.picTsumu.common.ui.OperationError.GRID_EDIT
             shared.snapshot.value.isBusy shouldBe false
             ActivityScenario.launch(MainActivity::class.java).use { reopened ->
@@ -448,21 +523,30 @@ class MainActivityImportTest : FreeSpec({
         val release = CountDownLatch(1)
         val writer = Thread {
             fifo.outputStream().use { output ->
-                output.write("invalid image".toByteArray()); output.flush(); sent.countDown()
+                output.write("invalid image".toByteArray())
+                output.flush()
+                sent.countDown()
                 release.await(15, TimeUnit.SECONDS)
             }
-        }.apply { isDaemon = true; start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 awaitActivity(scenario) { it.loadedUiState != null }
-                scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(fifo)) }
+                scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(fifo)) }
                 check(sent.await(10, TimeUnit.SECONDS))
                 scenario.recreate()
                 release.countDown()
-                awaitActivity(scenario) { it.loadedUiState != null && it.viewModel.uiState.operationError == OperationError.LOAD }
+                awaitActivity(
+                    scenario
+                ) { it.loadedUiState != null && it.viewModel.uiState.operationError == OperationError.LOAD }
                 scenario.onActivity { it.loadedUiState!!.table.cells.isEmpty() shouldBe true }
                 scenario.recreate()
-                awaitActivity(scenario) { it.loadedUiState != null && it.viewModel.uiState.operationError == OperationError.LOAD }
+                awaitActivity(
+                    scenario
+                ) { it.loadedUiState != null && it.viewModel.uiState.operationError == OperationError.LOAD }
                 val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
                 fun containsError(node: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
                     node ?: return false
@@ -470,13 +554,20 @@ class MainActivityImportTest : FreeSpec({
                     return (0 until node.childCount).any { containsError(node.getChild(it)) }
                 }
                 val visibleEnd = SystemClock.uptimeMillis() + 5_000
-                while (!containsError(automation.rootInActiveWindow) && SystemClock.uptimeMillis() < visibleEnd) SystemClock.sleep(25)
-                check(containsError(automation.rootInActiveWindow)) { "import failure dialog was not shown after recreation" }
+                while (!containsError(automation.rootInActiveWindow) &&
+                    SystemClock.uptimeMillis() < visibleEnd
+                    ) SystemClock.sleep(
+                        25
+                    )
+                check(
+                    containsError(automation.rootInActiveWindow)
+                ) { "import failure dialog was not shown after recreation" }
                 AndroidProjectRepository(directory).load().cells.isEmpty() shouldBe true
                 File(directory, "images").listFiles()!!.size shouldBe 0
             }
         } finally {
-            release.countDown(); writer.join(10_000)
+            release.countDown()
+            writer.join(10_000)
             AndroidImportJob.cancel()
         }
     }
@@ -484,7 +575,11 @@ class MainActivityImportTest : FreeSpec({
     "サムネイル処理中に画面から中止して元画像と表を保持する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val source = File(directory, "progressive.jpg")
-        instrumentation.context.assets.open("progressive-cancel.jpg").use { input -> source.outputStream().use { input.copyTo(it) } }
+        instrumentation.context.assets.open("progressive-cancel.jpg").use { input ->
+            source.outputStream().use {
+                input.copyTo(it)
+            }
+        }
         val original = source.readBytes()
         val fifo = File(directory, "progressive-pipe")
         android.system.Os.mkfifo(fifo.absolutePath, 384)
@@ -492,57 +587,73 @@ class MainActivityImportTest : FreeSpec({
         val release = CountDownLatch(1)
         val writer = Thread {
             fifo.outputStream().use { output ->
-                output.write(original); output.flush(); sent.countDown(); release.await(15, TimeUnit.SECONDS)
+                output.write(original)
+                output.flush()
+                sent.countDown()
+                release.await(15, TimeUnit.SECONDS)
             }
-        }.apply { isDaemon = true; start() }
-        try { ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            awaitActivity(scenario) { it.loadedUiState != null }
-            scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(fifo)) }
-            check(sent.await(10, TimeUnit.SECONDS))
-            fun find(node: android.view.accessibility.AccessibilityNodeInfo?, labels: Set<String>): android.view.accessibility.AccessibilityNodeInfo? {
-                node ?: return null
-                if (node.text?.toString() in labels) return node
-                for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
-                return null
-            }
-            val dialogEnd = SystemClock.uptimeMillis() + 10_000
-            var root: android.view.accessibility.AccessibilityNodeInfo? = null
-            while (SystemClock.uptimeMillis() < dialogEnd) {
-                instrumentation.waitForIdleSync()
-                root = instrumentation.uiAutomation.rootInActiveWindow
-                if (find(root, setOf("Importing image", "画像を取り込み中")) != null) break
-                SystemClock.sleep(25)
-            }
-            check(find(root, setOf("Importing image", "画像を取り込み中")) != null) { "import dialog is missing" }
-            release.countDown()
-            val end = SystemClock.uptimeMillis() + 20_000
-            var observed = false
-            while (SystemClock.uptimeMillis() < end) {
-                observed = File("/proc/self/fd").listFiles().orEmpty().any { fd ->
-                    val target = try { android.system.Os.readlink(fd.absolutePath) } catch (_: Exception) { "" }
-                    target.contains("/.pictsumu-render-") && target.contains("/pictsumu-") && target.endsWith(" (deleted)")
+        }.apply {
+            isDaemon = true
+            start()
+        }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                awaitActivity(scenario) { it.loadedUiState != null }
+                scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(fifo)) }
+                check(sent.await(10, TimeUnit.SECONDS))
+                fun find(
+                    node: android.view.accessibility.AccessibilityNodeInfo?,
+                    labels: Set<String>
+                ): android.view.accessibility.AccessibilityNodeInfo? {
+                    node ?: return null
+                    if (node.text?.toString() in labels) return node
+                    for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
+                    return null
                 }
-                if (observed) break
-                if (AndroidImportJob.state.value == null) break
-                SystemClock.sleep(1)
+                val dialogEnd = SystemClock.uptimeMillis() + 10_000
+                var root: android.view.accessibility.AccessibilityNodeInfo? = null
+                while (SystemClock.uptimeMillis() < dialogEnd) {
+                    instrumentation.waitForIdleSync()
+                    root = instrumentation.uiAutomation.rootInActiveWindow
+                    if (find(root, setOf("Importing image", "画像を取り込み中")) != null) break
+                    SystemClock.sleep(25)
+                }
+                check(find(root, setOf("Importing image", "画像を取り込み中")) != null) { "import dialog is missing" }
+                release.countDown()
+                val end = SystemClock.uptimeMillis() + 20_000
+                var observed = false
+                while (SystemClock.uptimeMillis() < end) {
+                    observed = File("/proc/self/fd").listFiles().orEmpty().any { fd ->
+                        val target = try { android.system.Os.readlink(fd.absolutePath) } catch (_: Exception) { "" }
+                        target.contains("/.pictsumu-render-") && target.contains("/pictsumu-") &&
+                            target.endsWith(" (deleted)")
+                    }
+                    if (observed || AndroidImportJob.state.value == null) break
+                    SystemClock.sleep(1)
+                }
+                check(observed) { "thumbnail intermediate decode was not observed" }
+                root = instrumentation.uiAutomation.rootInActiveWindow
+                var cancel = find(root, setOf("Cancel", "キャンセル"))
+                while (cancel != null && !cancel.isClickable) cancel = cancel.parent
+                check(cancel?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true)
+                awaitActivity(scenario) { AndroidImportJob.state.value == null && it.loadedUiState?.isBusy == false }
+                scenario.onActivity {
+                    it.loadedUiState!!.table.cells.isEmpty() shouldBe true
+                    it.viewModel.uiState.operationError shouldBe null
+                }
+                source.readBytes().toList() shouldBe original.toList()
+                AndroidProjectRepository(directory).load().cells.isEmpty() shouldBe true
+                File(directory, "images").listFiles()!!.size shouldBe 0
+                File(directory, "thumbnail-work").listFiles().orEmpty().size shouldBe 0
             }
-            check(observed) { "thumbnail intermediate decode was not observed" }
-            root = instrumentation.uiAutomation.rootInActiveWindow
-            var cancel = find(root, setOf("Cancel", "キャンセル"))
-            while (cancel != null && !cancel.isClickable) cancel = cancel.parent
-            check(cancel?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true)
-            awaitActivity(scenario) { AndroidImportJob.state.value == null && it.loadedUiState?.isBusy == false }
-            scenario.onActivity { it.loadedUiState!!.table.cells.isEmpty() shouldBe true; it.viewModel.uiState.operationError shouldBe null }
-            source.readBytes().toList() shouldBe original.toList()
-            AndroidProjectRepository(directory).load().cells.isEmpty() shouldBe true
-            File(directory, "images").listFiles()!!.size shouldBe 0
-            File(directory, "thumbnail-work").listFiles().orEmpty().size shouldBe 0
-        } } finally {
+        } finally {
             release.countDown()
             AndroidImportJob.cancel()
             writer.join(10_000)
             val cleanupEnd = SystemClock.uptimeMillis() + 20_000
-            while (AndroidImportJob.state.value != null && SystemClock.uptimeMillis() < cleanupEnd) SystemClock.sleep(25)
+            while (AndroidImportJob.state.value != null && SystemClock.uptimeMillis() < cleanupEnd) SystemClock.sleep(
+                25
+            )
             check(AndroidImportJob.state.value == null) { "import did not stop during test cleanup" }
         }
     }
@@ -550,39 +661,61 @@ class MainActivityImportTest : FreeSpec({
     "保存タブから指定フォルダへ画像を保存して表を維持する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        if (Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            instrumentation.uiAutomation.grantRuntimePermission(
+                context.packageName,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        }
         val source = File(directory, "picked.png")
         instrumentation.context.assets.open("input.png").use { input -> source.outputStream().use { input.copyTo(it) } }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitActivity(scenario) { it.loadedUiState != null }
-            scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(source)) }
+            scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source)) }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
             scenario.onActivity {
-                it.viewModel.editOutputName("ui-save-${System.nanoTime()}")
-                it.viewModel.editOutputFolder("PicTsumuTest")
-                it.viewModel.editOutputSettings(it.loadedUiState!!.table.output.copy(format = dev.ponkotuapps.picTsumu.common.model.ProjectTable.OutputFormat.WEBP, webpQuality = 90,
-                    outer = dev.ponkotuapps.picTsumu.common.model.ProjectTable.Padding(1, 2, 3, 4), horizontalGap = 5))
+                it.viewModel.outputController.editOutputName("ui-save-${System.nanoTime()}")
+                it.viewModel.outputController.editOutputFolder("PicTsumuTest")
+                it.viewModel.outputController.editOutputSettings(
+                    it.loadedUiState!!.table.output.copy(
+                        format = dev.ponkotuapps.picTsumu.common.model.ProjectTable.OutputFormat.WEBP,
+                        webpQuality = 90,
+                        outer = dev.ponkotuapps.picTsumu.common.model.ProjectTable.Padding(1, 2, 3, 4),
+                        horizontalGap = 5
+                    )
+                )
                 it.loadedUiState!!.select(dev.ponkotuapps.picTsumu.common.ui.Screen.Save)
             }
-            awaitActivity(scenario) { !it.viewModel.uiState.previewLoading && it.viewModel.uiState.previewImage != null && it.loadedUiState?.isBusy == false }
+            awaitActivity(scenario) {
+                !it.viewModel.uiState.previewLoading && it.viewModel.uiState.previewImage != null &&
+                    it.loadedUiState?.isBusy == false
+            }
             scenario.onActivity { it.requestSave() }
             val deadline = SystemClock.uptimeMillis() + 30_000
-            while (AndroidSaveJob.state.value is SaveState.Running && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(20)
+            while (AndroidSaveJob.state.value is SaveState.Running &&
+                SystemClock.uptimeMillis() < deadline
+                ) SystemClock.sleep(
+                    20
+                )
             val result = AndroidSaveJob.state.value
             check(result is SaveState.Succeeded) { "Save failed: $result" }
             try {
                 result.output.relativePath shouldBe "Pictures/PicTsumuTest/"
                 result.output.displayName.endsWith(".webp") shouldBe true
-                val saved = context.contentResolver.openInputStream(result.output.uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+                val saved = context.contentResolver.openInputStream(result.output.uri)!!.use {
+                    android.graphics.BitmapFactory.decodeStream(it)
+                }
                 requireNotNull(saved).recycle()
                 awaitActivity(scenario) { it.loadedUiState?.isBusy == false }
                 scenario.onActivity { it.loadedUiState!!.table.cells.size shouldBe 1 }
                 scenario.recreate()
                 awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 }
                 scenario.onActivity {
-                    it.loadedUiState!!.table.output.format shouldBe dev.ponkotuapps.picTsumu.common.model.ProjectTable.OutputFormat.WEBP
+                    it.loadedUiState!!.table.output.format shouldBe
+                        dev.ponkotuapps.picTsumu.common.model.ProjectTable.OutputFormat.WEBP
                     it.loadedUiState!!.table.output.webpQuality shouldBe 90
-                    it.loadedUiState!!.table.output.outer shouldBe dev.ponkotuapps.picTsumu.common.model.ProjectTable.Padding(1, 2, 3, 4)
+                    it.loadedUiState!!.table.output.outer shouldBe
+                        dev.ponkotuapps.picTsumu.common.model.ProjectTable.Padding(1, 2, 3, 4)
                     it.loadedUiState!!.table.output.horizontalGap shouldBe 5L
                     it.loadedUiState!!.outputFolder shouldBe "PicTsumuTest"
                 }
@@ -597,13 +730,22 @@ class MainActivityImportTest : FreeSpec({
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitActivity(scenario) { it.loadedUiState != null }
-            scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(source)) }
+            scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source)) }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
             scenario.onActivity { it.loadedUiState!!.select(dev.ponkotuapps.picTsumu.common.ui.Screen.Save) }
-            awaitActivity(scenario) { !it.viewModel.uiState.previewLoading && (it.viewModel.uiState.previewImage != null || it.viewModel.uiState.previewError != null) }
+            awaitActivity(scenario) {
+                !it.viewModel.uiState.previewLoading && (
+                    it.viewModel.uiState.previewImage != null ||
+                        it.viewModel.uiState.previewError != null
+                    )
+            }
             scenario.onActivity {
                 it.viewModel.uiState.previewError shouldBe null
-                (it.viewModel.uiState.previewImage!!.width > 0 && it.viewModel.uiState.previewImage!!.height > 0) shouldBe true
+                (
+                    it.viewModel.uiState.previewImage!!.width > 0 &&
+                        it.viewModel.uiState.previewImage!!.height > 0
+                    ) shouldBe
+                    true
                 it.loadedUiState!!.isBusy shouldBe false
             }
         }
@@ -616,15 +758,17 @@ class MainActivityImportTest : FreeSpec({
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitActivity(scenario) { it.loadedUiState != null }
-            scenario.onActivity { it.viewModel.acceptPickedImage(null) }
+            scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(null) }
             scenario.onActivity { it.loadedUiState!!.table.cells.isEmpty() shouldBe true }
-            scenario.onActivity { it.viewModel.editOutputName("旅行-😀") }
-            scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(source)) }
+            scenario.onActivity { it.viewModel.outputController.editOutputName("旅行-😀") }
+            scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source)) }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 }
-            scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(source), -1, 0) }
+            scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source), -1, 0) }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 2 }
             scenario.recreate()
-            awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 2 && it.loadedUiState?.outputName == "旅行-😀" }
+            awaitActivity(
+                scenario
+            ) { it.loadedUiState?.table?.cells?.size == 2 && it.loadedUiState?.outputName == "旅行-😀" }
             val expected = AndroidProjectRepository(directory).load()
             expected.cells.size shouldBe 2
             expected.columns shouldBe 2
@@ -632,17 +776,23 @@ class MainActivityImportTest : FreeSpec({
             expected.cells.map { it.imageFile }.toSet().size shouldBe 2
             expected.output.nameTemplate shouldBe "旅行-😀"
             expected.cells.forEach { cell ->
-                AndroidProjectRepository(directory).imageFile(cell.imageFile).readBytes().toList() shouldBe source.readBytes().toList()
+                AndroidProjectRepository(directory).imageFile(cell.imageFile).readBytes().toList() shouldBe
+                    source.readBytes().toList()
             }
-            scenario.onActivity { it.viewModel.editTable(OperationError.REMOVE, cleanup = true) { it.viewModel.repository.removeAt(0, 0) } }
+            scenario.onActivity {
+                it.viewModel.projectController.editTable(OperationError.REMOVE, cleanup = true) { removeAt(0, 0) }
+            }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 }
             scenario.recreate()
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 }
             scenario.onActivity { it.loadedUiState!!.table.columns shouldBe 1 }
-            scenario.onActivity { it.viewModel.editTable(OperationError.REMOVE, cleanup = true) { it.viewModel.repository.removeAt(0, 0) } }
+            scenario.onActivity {
+                it.viewModel.projectController.editTable(OperationError.REMOVE, cleanup = true) { removeAt(0, 0) }
+            }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.isEmpty() == true }
             val empty = AndroidProjectRepository(directory).load()
-            empty.rows shouldBe 1; empty.columns shouldBe 1
+            empty.rows shouldBe 1
+            empty.columns shouldBe 1
             empty.output.nameTemplate shouldBe "旅行-😀"
             source.exists() shouldBe true
         }
@@ -653,9 +803,11 @@ class MainActivityImportTest : FreeSpec({
             awaitActivity(scenario) { it.loadedUiState != null && !it.loadedUiState!!.isBusy }
             val saved = CountDownLatch(1)
             scenario.onActivity {
-                it.viewModel.editOutputName("confirmed-name")
-                it.viewModel.editOutputFolder("PicTsumuTest/confirmed")
-                it.viewModel.uiState.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) { saved.countDown() }
+                it.viewModel.outputController.editOutputName("confirmed-name")
+                it.viewModel.outputController.editOutputFolder("PicTsumuTest/confirmed")
+                it.viewModel.uiState.enqueue(
+                    dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER
+                ) { saved.countDown() }
             }
             check(saved.await(10, TimeUnit.SECONDS))
             val stored = AndroidProjectRepository(directory).load()
@@ -680,7 +832,7 @@ class MainActivityImportTest : FreeSpec({
         val source = File(directory, "invalid").apply { writeText("not an image") }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitActivity(scenario) { it.loadedUiState != null }
-            scenario.onActivity { it.viewModel.acceptPickedImage(Uri.fromFile(source)) }
+            scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source)) }
             awaitActivity(scenario) { it.viewModel.uiState.operationError != null }
             scenario.onActivity { it.loadedUiState!!.table.cells.isEmpty() shouldBe true }
             AndroidProjectRepository(directory).load().cells.isEmpty() shouldBe true

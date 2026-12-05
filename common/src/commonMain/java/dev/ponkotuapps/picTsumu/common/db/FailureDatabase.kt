@@ -10,8 +10,8 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import dev.ponkotuapps.picTsumu.common.util.DispatcherProvider
+import dev.ponkotuapps.picTsumu.common.util.dispatcherProvider
 
 /** 保存に失敗した操作の履歴。
  * @property id 自動採番される履歴 ID。
@@ -55,8 +55,11 @@ expect object FailureDatabaseConstructor : RoomDatabaseConstructor<FailureDataba
     override fun initialize(): FailureDatabase
 }
 
-/** Bundled SQLite と IO ディスパッチャーを使用してデータベースを構築する。 */
-fun buildFailureDatabase(builder: RoomDatabase.Builder<FailureDatabase>): FailureDatabase =
+/** Bundled SQLite と注入された IO ディスパッチャーを使用してデータベースを構築する。 */
+fun buildFailureDatabase(
+    builder: RoomDatabase.Builder<FailureDatabase>,
+    dispatchers: DispatcherProvider = dispatcherProvider,
+): FailureDatabase =
     builder.setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
+        .setQueryCoroutineContext(dispatchers.io)
         .build()

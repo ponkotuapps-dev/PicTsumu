@@ -1,8 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
-import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
-import dev.ponkotuapps.picTsumu.common.ui.LocalDialogMetadataEnabled
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -38,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.file_name
@@ -59,7 +57,10 @@ import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.resources.output_name_example
 import dev.ponkotuapps.picTsumu.common.resources.output_name_invalid
 import dev.ponkotuapps.picTsumu.common.resources.output_name_required
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.LocalDialogMetadataEnabled
 import dev.ponkotuapps.picTsumu.common.ui.icon.ListIcon
+import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import dev.ponkotuapps.picTsumu.common.util.enableAlpha
 import org.jetbrains.compose.resources.stringResource
@@ -69,7 +70,7 @@ internal fun insertFileNameMacro(value: TextFieldValue, macro: String): TextFiel
     val start = value.selection.min.coerceIn(0, value.text.length)
     val end = value.selection.max.coerceIn(start, value.text.length)
     val text = value.text.replaceRange(start, end, macro)
-    if (text.length > 1024 || '\u0000' in text) return null
+    if (text.length > ProjectTable.MAX_NAME_TEMPLATE_LENGTH || '\u0000' in text) return null
     return TextFieldValue(text, selection = TextRange(start + macro.length))
 }
 
@@ -117,9 +118,12 @@ internal fun FileNameDialog(
                     if (it.type == KeyEventType.KeyDown && it.key == Key.Tab) menuSelection = currentValue.selection
                     false
                 }.onFocusChanged {
-                    if (it.isFocused && !fieldFocused) menuSelection = null
-                    else if (fieldFocused && !it.isFocused && menuSelection == null) menuSelection =
-                        currentValue.selection
+                    if (it.isFocused && !fieldFocused) {
+                        menuSelection = null
+                    } else if (fieldFocused && !it.isFocused && menuSelection == null) {
+                        menuSelection =
+                            currentValue.selection
+                    }
                     fieldFocused = it.isFocused
                 },
                 trailingIcon = {
@@ -163,7 +167,10 @@ internal fun FileNameDialog(
         confirmButton = {
             TextButton(
                 enabled = enabled && result.isSuccess,
-                onClick = { onConfirm(value.text); onDismiss() },
+                onClick = {
+                    onConfirm(value.text)
+                    onDismiss()
+                },
             ) {
                 Text(stringResource(Res.string.ok))
             }
@@ -175,59 +182,87 @@ internal fun FileNameDialog(
         },
     )
     if (presets) {
-        val macros = listOf(
-            Res.string.macro_date to "date",
-            Res.string.macro_time to "time",
-            Res.string.macro_datetime to "datetime",
-            Res.string.macro_year to "year",
-            Res.string.macro_month to "month",
-            Res.string.macro_day to "day",
-            Res.string.macro_hour to "hour",
-            Res.string.macro_minute to "minute",
-            Res.string.macro_second to "second",
-            Res.string.macro_serial to "serial",
-            Res.string.macro_serial_padded to "serial:3",
-            Res.string.macro_extension to "ext",
-            Res.string.macro_extension_uppercase to "EXT",
-        )
-        AlertDialog(
-            onDismissRequest = { presets = false; menuSelection = null },
-            title = { Text(presetsLabel) },
-            text = {
-                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    macros.forEach { (label, macroName) ->
-                        val macro = "\${$macroName}"
-                        TextButton(
-                            enabled = enabled,
-                            onClick = {
-                                presets = false
-                                insertFileNameMacro(
-                                    value.copy(selection = menuSelection ?: value.selection),
-                                    macro,
-                                )?.let { value = it }
-                                menuSelection = null
-                                restoreFocus = true
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(macro, style = MaterialTheme.typography.bodyLarge)
-                                Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
+        FileNamePresetsDialog(
+            title = presetsLabel,
+            enabled = enabled,
+            onDismiss = {
+                presets = false
+                menuSelection = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        presets = false; menuSelection = null
-                    },
-                ) { Text(stringResource(Res.string.cancel)) }
+            onInsert = { macro ->
+                presets = false
+                insertFileNameMacro(value.copy(selection = menuSelection ?: value.selection), macro)?.let { value = it }
+                menuSelection = null
+                restoreFocus = true
             },
         )
     }
 }
 
-internal suspend fun ContentRegistry.editFileName(name: String, validate: (String) -> Result<String>, enabled: Boolean): String? =
-    await(retainOnHostRecreate = true) { finish -> FileNameDialog(name, validate, enabled && LocalDialogMetadataEnabled.current, onDismiss = { finish(null) }, onConfirm = finish) }
+/** Display the available macros; insertion and focus restoration belong to the editor. */
+@Composable
+private fun FileNamePresetsDialog(
+    title: String,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onInsert: (String) -> Unit,
+) {
+    val macros = listOf(
+        Res.string.macro_date to "date",
+        Res.string.macro_time to "time",
+        Res.string.macro_datetime to "datetime",
+        Res.string.macro_year to "year",
+        Res.string.macro_month to "month",
+        Res.string.macro_day to "day",
+        Res.string.macro_hour to "hour",
+        Res.string.macro_minute to "minute",
+        Res.string.macro_second to "second",
+        Res.string.macro_serial to "serial",
+        Res.string.macro_serial_padded to "serial:3",
+        Res.string.macro_extension to "ext",
+        Res.string.macro_extension_uppercase to "EXT",
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                macros.forEach { (label, macroName) ->
+                    val macro = "\${$macroName}"
+                    TextButton(
+                        enabled = enabled,
+                        onClick = { onInsert(macro) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(macro, style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+            ) { Text(stringResource(Res.string.cancel)) }
+        },
+    )
+}
+
+internal suspend fun ContentRegistry.editFileName(
+    name: String,
+    validate: (String) -> Result<String>,
+    enabled: Boolean
+): String? =
+    await(
+        retainOnHostRecreate = true
+    ) { finish ->
+        FileNameDialog(
+            name,
+            validate,
+            enabled && LocalDialogMetadataEnabled.current,
+            onDismiss = { finish(null) },
+            onConfirm = finish
+        )
+    }

@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
 import dev.ponkotuapps.picTsumu.common.ui.table.TableHorizontalGeometry
@@ -7,7 +9,7 @@ import dev.ponkotuapps.picTsumu.common.ui.table.tableZoomScrollOffset
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
-class TableVisibleColumnsTest : FreeSpec() {
+internal class TableVisibleColumnsTest : FreeSpec() {
     init {
         "visible columns include both boundaries and bounded overscan" {
             tableVisibleColumns(1000, 0, 250, 100, 48) shouldBe 0..3

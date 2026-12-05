@@ -19,14 +19,17 @@ import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
-import java.util.*
+import java.util.UUID
 
 private fun cliDataDirectory(): Path {
     val windows = System.getProperty("os.name").startsWith("Windows")
-    val base = if (windows) System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
-        ?: Path.of(System.getProperty("user.home"), "AppData", "Local").toString()
-    else System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
-        ?: Path.of(System.getProperty("user.home"), ".local", "share").toString()
+    val base = if (windows) {
+        System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
+            ?: Path.of(System.getProperty("user.home"), "AppData", "Local").toString()
+    } else {
+        System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
+            ?: Path.of(System.getProperty("user.home"), ".local", "share").toString()
+    }
     return Path.of(base, "PicTsumu", "cli")
 }
 
@@ -42,10 +45,13 @@ private fun installationId(directory: Path): String {
 
 // Note: cliJvm ではメインスレッドはイベントループを持っていないので
 // main, mainImmediate へのアクセスは失敗するだろう
+@Suppress("InjectDispatcher")
 class DispatcherProviderCli : DispatcherProvider {
     override val main get() = error("main thread has no event loop.")
     override val mainImmediate get() = error("main thread has no event loop.")
-    override val io = Dispatchers.IO
+    override val io get() = Dispatchers.IO
+    override val default get() = Dispatchers.Default
+    override val unconfined get() = Dispatchers.Unconfined
 }
 
 internal fun cliModule(
@@ -65,6 +71,7 @@ internal fun cliModule(
                 directory.resolve("telemetry.db")
                     .toAbsolutePath().toString(),
             ),
+            dispatchers = get(),
         )
     } onClose { it?.close() }
     single<TelemetryEventDao> { get<TelemetryDatabase>().events() }

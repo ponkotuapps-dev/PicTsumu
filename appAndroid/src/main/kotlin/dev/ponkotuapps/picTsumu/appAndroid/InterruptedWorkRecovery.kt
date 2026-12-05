@@ -2,6 +2,7 @@ package dev.ponkotuapps.picTsumu.appAndroid
 
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
+import dev.ponkotuapps.picTsumu.common.util.checkIoNotNull
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileVisitResult
@@ -32,10 +33,14 @@ internal fun recoverInterruptedWorkDirectories(cacheDir: File): List<Pair<String
     val warnings = mutableListOf<Pair<String, String>>()
     val workName = Regex("(save|preview)-[0-9]+")
     val files = try {
-        cacheDir.listFiles()
+        checkIoNotNull(cacheDir.listFiles()) { "Cannot list work directory" }
     } catch (failure: SecurityException) {
-        return listOf(recoveryWarning(cacheDir, failure))
-    } ?: return listOf(recoveryWarning(cacheDir, IOException("Cannot list work directory")))
+        warnings.add(recoveryWarning(cacheDir, failure))
+        emptyArray()
+    } catch (failure: IOException) {
+        warnings.add(recoveryWarning(cacheDir, failure))
+        emptyArray()
+    }
     for (file in files) {
         if (!workName.matches(file.name) || !Files.isDirectory(file.toPath(), LinkOption.NOFOLLOW_LINKS)) continue
         try {

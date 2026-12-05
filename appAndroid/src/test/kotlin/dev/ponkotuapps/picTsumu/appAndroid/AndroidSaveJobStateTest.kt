@@ -1,16 +1,24 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.appAndroid
 
-import dev.ponkotuapps.picTsumu.common.ui.SaveState
-import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import android.app.Application
+import android.content.Context
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-
+import dev.ponkotuapps.picTsumu.common.pref.AppPref
+import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
+import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
-import java.util.concurrent.CountDownLatch
-import kotlin.concurrent.thread
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
-class AndroidSaveJobStateTest : FreeSpec({
+internal class AndroidSaveJobStateTest : FreeSpec({
     val ui = dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState()
     beforeSpec { org.koin.core.context.startKoin { modules(org.koin.dsl.module { single { ui } }) } }
     afterSpec { org.koin.core.context.stopKoin() }
@@ -34,16 +42,72 @@ class AndroidSaveJobStateTest : FreeSpec({
             AndroidSaveJob.complete(SaveState.Idle)
         }
     }
+    "保存権限要求はその時点の画面コールバックで起動し拒否結果を処理する" {
+        val activityState = MutableStateFlow(MainActivityState())
+        val controller = AndroidOutputController(
+            ui,
+            mockk(),
+            mockk<Application>(),
+            AppPref(PrefStoreMock()),
+            activityState,
+        )
+        val context = mockk<Context>()
+        val permissions = listOf("test.permission")
+        try {
+            var launched: List<String>? = null
+            controller.requestSave(context, { permissions }) { launched = it.toList() }
+            launched shouldBe permissions
+            ui.busyReason shouldBe BusyReason.SAVE_PERMISSION
+            checkNotNull(AndroidSaveJob.permissionRequest.value)
+            // Activity の再生成後は、結果を届けた側の引数を使用する。
+            controller.receiveSavePermissions(mockk<Context>()) { permissions }
+            activityState.value.permissionDenied shouldBe true
+            AndroidSaveJob.permissionRequest.value shouldBe null
+            ui.busyReason shouldBe BusyReason.IDLE
+        } finally {
+            AndroidSaveJob.takePermissionRequest()
+            ui.clearBusyReason(BusyReason.SAVE_PERMISSION)
+        }
+    }
+    "保存権限ピッカー起動失敗時に予約と要求を回収する" {
+        val activityState = MutableStateFlow(MainActivityState())
+        val controller = AndroidOutputController(
+            ui,
+            mockk(),
+            mockk<Application>(),
+            AppPref(PrefStoreMock()),
+            activityState,
+        )
+        try {
+            controller.requestSave(mockk<Context>(), { listOf("test.permission") }) {
+                error("permission launcher failed")
+            }
+            activityState.value.activityError shouldBe "permission launcher failed"
+            AndroidSaveJob.permissionRequest.value shouldBe null
+            ui.busyReason shouldBe BusyReason.IDLE
+        } finally {
+            AndroidSaveJob.takePermissionRequest()
+            ui.clearBusyReason(BusyReason.SAVE_PERMISSION)
+        }
+    }
     "進捗とログの同時更新でどちらも失わない" {
         try {
             repeat(200) { index ->
                 AndroidSaveJob.complete(SaveState.Running)
-                val start = CountDownLatch(1)
-                val progress = thread { start.await(); AndroidSaveJob.progress(index.toLong(), 200) }
-                val log = thread { start.await(); AndroidSaveJob.log("message-$index") }
-                start.countDown()
-                progress.join()
-                log.join()
+                coroutineScope {
+                    val start = CompletableDeferred<Unit>()
+                    val progress = launch(AndroidDispatcherProvider().default) {
+                        start.await()
+                        AndroidSaveJob.progress(index.toLong(), 200)
+                    }
+                    val log = launch(AndroidDispatcherProvider().default) {
+                        start.await()
+                        AndroidSaveJob.log("message-$index")
+                    }
+                    start.complete(Unit)
+                    progress.join()
+                    log.join()
+                }
                 val state = ui.saveProgress.value
                 state.row shouldBe index.toLong()
                 state.total shouldBe 200L
@@ -84,17 +148,23 @@ class AndroidSaveJobStateTest : FreeSpec({
         val notificationFailure = IllegalStateException("notification failed")
         var completed: SaveState? = null
         completeSaveJob(
-            state = SaveState.Failed("save failed"), foreground = true,
-            stopForeground = { throw stopFailure }, notifyResult = { throw notificationFailure },
-            report = errors::add, complete = { completed = it },
+            state = SaveState.Failed("save failed"),
+            foreground = true,
+            stopForeground = { throw stopFailure },
+            notifyResult = { throw notificationFailure },
+            report = errors::add,
+            complete = { completed = it },
         )
         errors shouldBe listOf(stopFailure, notificationFailure)
         completed shouldBe SaveState.Failed("save failed")
         var notified = false
         completeSaveJob(
-            state = SaveState.Cancelled, foreground = false,
-            stopForeground = { error("not foreground") }, notifyResult = { notified = true },
-            report = errors::add, complete = { completed = it },
+            state = SaveState.Cancelled,
+            foreground = false,
+            stopForeground = { error("not foreground") },
+            notifyResult = { notified = true },
+            report = errors::add,
+            complete = { completed = it },
         )
         notified shouldBe false
         completed shouldBe SaveState.Cancelled

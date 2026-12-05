@@ -1,6 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
-import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,6 +51,7 @@ import dev.ponkotuapps.picTsumu.common.resources.color_value
 import dev.ponkotuapps.picTsumu.common.resources.color_yellow
 import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import dev.ponkotuapps.picTsumu.common.util.argbHex
 import dev.ponkotuapps.picTsumu.common.util.parseArgb
 import org.jetbrains.compose.resources.stringResource
@@ -70,12 +69,17 @@ internal fun ArgbPickerDialog(
     // 透明黒や未設定値から色を選ぶときは、見える色から編集を始める。
     val initial = if (parsed == null || parsed.toArgb() == 0) {
         Color.hsv(hue = 0f, saturation = 0.5f, value = 0.5f, alpha = 1f)
-    } else parsed
+    } else {
+        parsed
+    }
     var invalidInput by rememberDialogState("invalidInput") { mutableStateOf<String?>(null) }
     ProvideColorPickerStrings(LocalizedPickerStrings) {
         ColorPickerDialog(
             initialColor = initial,
-            onColorSelected = { onConfirm(it.argbHex()); onDismiss() },
+            onColorSelected = {
+                onConfirm(it.argbHex())
+                onDismiss()
+            },
             onDismissRequest = onDismiss,
             spaces = pickerSpaces,
             title = { Text(stringResource(Res.string.choose_argb_color, label)) },
@@ -86,22 +90,27 @@ internal fun ArgbPickerDialog(
                     ColorComparison(
                         original = initial,
                         current = current,
-                        onRestoreOriginal = { state.revert(); invalidInput = null },
+                        onRestoreOriginal = {
+                            state.revert()
+                            invalidInput = null
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = state.isModified || invalidInput != null,
                     )
                     OutlinedTextField(
                         value = invalidInput ?: current.argbHex(),
                         onValueChange = { input ->
-                            val parsed = parseArgb(input)
-                            invalidInput = if (parsed == null) input else null
-                            if (parsed != null) state.pickerState.value = parsed.toColorValue()
+                            val inputArgb = parseArgb(input)
+                            invalidInput = if (inputArgb == null) input else null
+                            if (inputArgb != null) state.pickerState.value = inputArgb.toColorValue()
                         },
                         label = { Text(stringResource(Res.string.color_argb_hex)) },
                         isError = invalidInput != null,
                         supportingText = if (invalidInput != null) {
                             { Text(stringResource(Res.string.cell_color_invalid)) }
-                        } else null,
+                        } else {
+                            null
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("argb-hex"),
                     )
@@ -166,10 +175,12 @@ internal suspend fun ContentRegistry.pickArgb(
 ): String? = await { finish ->
     val active = enabled()
     LaunchedEffect(active) { if (!active) finish(null) }
-    if (active) ArgbPickerDialog(
-        parsed = parsed,
-        label = label,
-        onConfirm = finish,
-        onDismiss = { finish(null) },
-    )
+    if (active) {
+        ArgbPickerDialog(
+            parsed = parsed,
+            label = label,
+            onConfirm = finish,
+            onDismiss = { finish(null) },
+        )
+    }
 }

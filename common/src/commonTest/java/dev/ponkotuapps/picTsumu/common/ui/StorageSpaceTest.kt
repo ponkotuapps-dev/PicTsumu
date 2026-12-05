@@ -1,13 +1,15 @@
+@file:Suppress("MagicNumber")
+
 package dev.ponkotuapps.picTsumu.common.ui
 
-import dev.ponkotuapps.picTsumu.common.ui.save.canSaveWithWorkSpace
 import dev.ponkotuapps.picTsumu.common.ui.save.canSaveWithDestinationSpace
 import dev.ponkotuapps.picTsumu.common.ui.save.canSaveWithPreview
+import dev.ponkotuapps.picTsumu.common.ui.save.canSaveWithWorkSpace
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
-class StorageSpaceTest : FreeSpec() {
+internal class StorageSpaceTest : FreeSpec() {
     init {
         "空き容量を単位の境界と大きな値で表示する" {
             formatStorageSpace(0) shouldBe "0 B"

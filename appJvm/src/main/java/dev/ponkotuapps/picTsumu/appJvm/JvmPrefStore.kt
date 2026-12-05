@@ -25,11 +25,13 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import kotlin.coroutines.cancellation.CancellationException
 
+private const val MAX_PREFERENCE_NAME_BYTES = 180
+
 typealias StoreMap = Map<String, String?>
 
 internal class JvmPrefStore(
     private val file: Path,
-    private val dispatcherProvider: DispatcherProvider,
+    dispatcherProvider: DispatcherProvider,
 ) : PrefStore {
     companion object {
         private val log = LogTag("JvmPrefStore")
@@ -48,7 +50,9 @@ internal class JvmPrefStore(
     private val state = MutableStateFlow(
         if (Files.exists(file)) {
             Json.decodeFromString<StoreMap>(Files.readString(file))
-        } else emptyMap(),
+        } else {
+            emptyMap()
+        },
     )
     private val saveChannel = Channel<SaveRequest>(Channel.UNLIMITED)
 
@@ -72,11 +76,13 @@ internal class JvmPrefStore(
 
     override fun updateDurably(block: PrefStore.PrefUpdater.() -> Unit) = synchronized(lock) {
         val next = state.value.toMutableMap()
-        block.invoke(object : PrefStore.PrefUpdater {
-            override fun set(key: String, value: String?) {
-                if (value == null) next.remove(key) else next[key] = value
-            }
-        })
+        block.invoke(
+            object : PrefStore.PrefUpdater {
+                override fun set(key: String, value: String?) {
+                    if (value == null) next.remove(key) else next[key] = value
+                }
+            },
+        )
         val snapshot = next.toMap()
         val completion = CompletableFuture<Unit>()
         enqueue(snapshot, completion)
@@ -97,19 +103,16 @@ internal class JvmPrefStore(
     init {
         EmptyScope.launch(dispatcherProvider.io) {
             while (isActive) {
-                val request = try {
+                val request: SaveRequest = try {
                     saveChannel.receive()
-                } catch (ex: Throwable) {
-                    when (ex) {
-                        is CancellationException,
-                        is ClosedReceiveChannelException,
-                            -> break
-
-                        else -> {
-                            reportFailure(ex)
-                            continue
-                        }
-                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: ClosedReceiveChannelException) {
+                    return@launch
+                } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+                    // A channel failure other than closure/cancellation is reported before trying again.
+                    reportFailure(ex)
+                    continue
                 }
                 try {
                     Files.createDirectories(file.parent)
@@ -126,14 +129,13 @@ internal class JvmPrefStore(
                         Files.deleteIfExists(temporary)
                     }
                     request.completion?.complete(Unit)
-                } catch (ex: Throwable) {
+                } catch (cancelled: CancellationException) {
+                    request.completion?.completeExceptionally(cancelled)
+                    throw cancelled
+                } catch (@Suppress("TooGenericExceptionCaught") ex: Throwable) {
+                    // Complete the failed write without abandoning subsequent requests.
                     request.completion?.completeExceptionally(ex)
-                    when (ex) {
-                        is CancellationException -> break
-                        else -> {
-                            reportFailure(ex)
-                        }
-                    }
+                    reportFailure(ex)
                 }
             }
         }
@@ -147,7 +149,9 @@ internal class JvmPrefStoreFactory(
     companion object {
         internal fun prefFileName(name: String): String {
             val bytes = name.toByteArray(Charsets.UTF_8)
-            require(bytes.isNotEmpty() && bytes.size <= 180 && bytes.toString(Charsets.UTF_8) == name) { "Invalid preference store name" }
+            require(
+                bytes.isNotEmpty() && bytes.size <= MAX_PREFERENCE_NAME_BYTES && bytes.toString(Charsets.UTF_8) == name,
+            ) { "Invalid preference store name" }
             return "prefs-" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) + ".json"
         }
     }
