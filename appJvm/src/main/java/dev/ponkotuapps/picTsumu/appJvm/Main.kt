@@ -55,8 +55,7 @@ import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.ProjectLoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.ui.dialog.ShutdownDialog
-import dev.ponkotuapps.picTsumu.common.ui.dialog.SavedImageActionButton
-import dev.ponkotuapps.picTsumu.common.ui.dialog.BatchDropDialogs
+import dev.ponkotuapps.picTsumu.common.ui.dialog.FullWidthTextButton
 import dev.ponkotuapps.picTsumu.common.util.DispatcherProvider
 import dev.ponkotuapps.picTsumu.common.util.DispatcherProviderImpl
 import dev.ponkotuapps.picTsumu.common.util.koin
@@ -323,6 +322,8 @@ fun main(args: Array<String>) {
 
                     state == null -> AppTheme(colors) { ProjectLoadStatus(failed = false) }
                     else -> PicTsumuApp(
+                        contentRegistry = controller.contentRegistry,
+                        dialogScope = controller.dialogScope,
                         state = state,
                         preferences = appPref,
                         colors = colors,
@@ -394,18 +395,6 @@ fun main(args: Array<String>) {
                         onDismissArchive = controller::dismissArchive,
                         archiveMessage = archiveState.message?.let { stringResource(Res.string.archive_exported, it) },
                         onDismissArchiveMessage = { controller.uiState.archive.update { it.copy(message = null) } },
-                        platformDialogs = {
-                            val pendingDrop = controller.pendingDrop
-                            BatchDropDialogs(
-                                imageCount = pendingDrop?.takeIf { it.plan == null }?.paths?.size,
-                                overwrittenCount = pendingDrop?.plan?.overwrittenCount,
-                                confirmUnmerge = pendingDrop?.requiresUnmergeConfirmation == true,
-                                onColumns = controller::chooseDropColumns,
-                                onConfirmUnmerge = controller::confirmDropUnmerge,
-                                onConfirm = controller::confirmDropReplacement,
-                                onDismiss = controller::dismissDrop,
-                            )
-                        },
                         onImageDropTarget = { x, y, color ->
                             rememberImageDropTarget(
                                 x,
@@ -472,9 +461,9 @@ fun main(args: Array<String>) {
                         onDismissSavedImage = controller::dismissSavedImage,
                         savedImageActions = {
                             if (controller.savedImage != null) {
-                                SavedImageActionButton(stringResource(Res.string.open_saved_image), controller::openSavedImage)
-                                SavedImageActionButton(stringResource(Res.string.copy_saved_file), controller::copySavedImage)
-                                SavedImageActionButton(stringResource(Res.string.copy_saved_file_path), controller::copySavedImagePath)
+                                FullWidthTextButton(stringResource(Res.string.open_saved_image), controller::openSavedImage)
+                                FullWidthTextButton(stringResource(Res.string.copy_saved_file), controller::copySavedImage)
+                                FullWidthTextButton(stringResource(Res.string.copy_saved_file_path), controller::copySavedImagePath)
                             }
                         },
                         onSave = { outputDirectory?.let(controller::save) },

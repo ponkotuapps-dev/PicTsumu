@@ -52,6 +52,28 @@ class PreferenceComponentsUiTest : FreeSpec({
             }
         }
     }
+    "透明黒と未設定色のピッカー初期値は不透明な赤で、確定まで元の色を保持する" {
+        var draft by mutableStateOf("00000000")
+        runSkikoComposeUiTest(size = Size(400f, 650f)) {
+            setContent {
+                MaterialTheme {
+                    ArgbPreferenceField(draft, { draft = it }, "Color", enabled = true, validate = false)
+                }
+            }
+            for (original in listOf("00000000", "", "00123456", "FF000000", "80123456")) {
+                runOnIdle { draft = original }
+                val expected = if (original.isEmpty() || original == "00000000") "FF804040" else original
+                onNodeWithTag("argb-select").performClick()
+                onNodeWithTag("argb-hex").assertTextEquals(getString(Res.string.color_argb_hex), expected)
+                runOnIdle { draft shouldBe original }
+                onNodeWithText(getString(Res.string.cancel)).performClick()
+                runOnIdle { draft shouldBe original }
+                onNodeWithTag("argb-select").performClick()
+                onNodeWithText(getString(Res.string.ok)).performClick()
+                runOnIdle { draft shouldBe expected }
+            }
+        }
+    }
     "zhanghaiの外部状態・Spinner・スイッチとanyColorPickerをCompose共通UIで利用できる" {
         var value by mutableStateOf("First")
         var checked by mutableStateOf(false)

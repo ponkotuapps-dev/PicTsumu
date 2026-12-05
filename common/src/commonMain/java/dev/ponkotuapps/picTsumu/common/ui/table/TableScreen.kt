@@ -1,5 +1,20 @@
 package dev.ponkotuapps.picTsumu.common.ui.table
 
+import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
+import dev.ponkotuapps.picTsumu.common.resources.merge_invalid
+import dev.ponkotuapps.picTsumu.common.resources.move_invalid
+import dev.ponkotuapps.picTsumu.common.resources.close
+import dev.ponkotuapps.picTsumu.common.resources.invalid_cell_defaults
+import dev.ponkotuapps.picTsumu.common.resources.reset_table_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.remove_selected_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.remove_image_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.merge_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.move_overwrite_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.reset_action
+import dev.ponkotuapps.picTsumu.common.resources.reset_cell_settings_confirmation
+import dev.ponkotuapps.picTsumu.common.ui.dialog.*
+import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
+import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -37,14 +52,10 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -60,7 +71,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -107,8 +117,6 @@ import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.GridEdit
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.model.canRemoveColumn
-import dev.ponkotuapps.picTsumu.common.model.canRemoveRow
 import dev.ponkotuapps.picTsumu.common.model.prepareMerge
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
 import dev.ponkotuapps.picTsumu.common.model.prepareSwapSelection
@@ -125,27 +133,15 @@ import dev.ponkotuapps.picTsumu.common.resources.cell_merged_range
 import dev.ponkotuapps.picTsumu.common.resources.cell_not_selected
 import dev.ponkotuapps.picTsumu.common.resources.cell_position
 import dev.ponkotuapps.picTsumu.common.resources.cell_selected
-import dev.ponkotuapps.picTsumu.common.resources.cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
 import dev.ponkotuapps.picTsumu.common.resources.choose_move_target
-import dev.ponkotuapps.picTsumu.common.resources.close
 import dev.ponkotuapps.picTsumu.common.resources.edit_cell_defaults
 import dev.ponkotuapps.picTsumu.common.resources.empty
 import dev.ponkotuapps.picTsumu.common.resources.finish_selection
-import dev.ponkotuapps.picTsumu.common.resources.grid_insert_above
-import dev.ponkotuapps.picTsumu.common.resources.grid_insert_below
-import dev.ponkotuapps.picTsumu.common.resources.grid_insert_left
-import dev.ponkotuapps.picTsumu.common.resources.grid_insert_right
-import dev.ponkotuapps.picTsumu.common.resources.grid_remove_column
-import dev.ponkotuapps.picTsumu.common.resources.grid_remove_row
 import dev.ponkotuapps.picTsumu.common.resources.image
 import dev.ponkotuapps.picTsumu.common.resources.image_warning_accessible
-import dev.ponkotuapps.picTsumu.common.resources.image_warnings
 import dev.ponkotuapps.picTsumu.common.resources.image_with_warning
-import dev.ponkotuapps.picTsumu.common.resources.invalid_cell_defaults
 import dev.ponkotuapps.picTsumu.common.resources.merge
-import dev.ponkotuapps.picTsumu.common.resources.merge_confirmation
-import dev.ponkotuapps.picTsumu.common.resources.merge_invalid
 import dev.ponkotuapps.picTsumu.common.resources.merged
 import dev.ponkotuapps.picTsumu.common.resources.move
 import dev.ponkotuapps.picTsumu.common.resources.move_here
@@ -153,17 +149,10 @@ import dev.ponkotuapps.picTsumu.common.resources.move_image_above
 import dev.ponkotuapps.picTsumu.common.resources.move_image_below
 import dev.ponkotuapps.picTsumu.common.resources.move_image_left
 import dev.ponkotuapps.picTsumu.common.resources.move_image_right
-import dev.ponkotuapps.picTsumu.common.resources.move_invalid
-import dev.ponkotuapps.picTsumu.common.resources.move_overwrite_confirmation
 import dev.ponkotuapps.picTsumu.common.resources.processing
 import dev.ponkotuapps.picTsumu.common.resources.remove
-import dev.ponkotuapps.picTsumu.common.resources.remove_image_confirmation
-import dev.ponkotuapps.picTsumu.common.resources.remove_selected_confirmation
-import dev.ponkotuapps.picTsumu.common.resources.reset_action
 import dev.ponkotuapps.picTsumu.common.resources.reset_cell_settings
-import dev.ponkotuapps.picTsumu.common.resources.reset_cell_settings_confirmation
 import dev.ponkotuapps.picTsumu.common.resources.reset_table
-import dev.ponkotuapps.picTsumu.common.resources.reset_table_confirmation
 import dev.ponkotuapps.picTsumu.common.resources.select_cells
 import dev.ponkotuapps.picTsumu.common.resources.selected_count
 import dev.ponkotuapps.picTsumu.common.resources.selection_actions
@@ -175,11 +164,7 @@ import dev.ponkotuapps.picTsumu.common.resources.swap_image_above
 import dev.ponkotuapps.picTsumu.common.resources.swap_image_below
 import dev.ponkotuapps.picTsumu.common.resources.swap_image_left
 import dev.ponkotuapps.picTsumu.common.resources.swap_image_right
-import dev.ponkotuapps.picTsumu.common.resources.unmerge
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
-import dev.ponkotuapps.picTsumu.common.ui.dialog.BulkCellSettingsDialog
-import dev.ponkotuapps.picTsumu.common.ui.dialog.CellSettingsDialog
-import dev.ponkotuapps.picTsumu.common.ui.dialog.NewImageDefaultsDialog
 import dev.ponkotuapps.picTsumu.common.ui.icon.AddBoxIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.CellMergeIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.CheckIcon
@@ -192,9 +177,7 @@ import dev.ponkotuapps.picTsumu.common.ui.icon.SelectCheckBoxIcon
 import dev.ponkotuapps.picTsumu.common.ui.renderProgressText
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import dev.ponkotuapps.picTsumu.common.util.enableAlpha
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -259,7 +242,6 @@ internal fun TableScreen(
         if (ProjectTable.Point(merge.left, merge.top) in editorSnapshot.selectedCells)
             (merge.right - merge.left + 1) * (merge.bottom - merge.top + 1) - 1 else 0
     }
-    var selected by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var moving by remember { mutableStateOf<Set<ProjectTable.Point>?>(null) }
     var swapping by remember(table.revision) { mutableStateOf<Set<ProjectTable.Point>?>(null) }
     val choosingMove = moving != null
@@ -283,118 +265,23 @@ internal fun TableScreen(
         else if (previewTarget == point) previewTarget = null
     }
 
-    var pendingMerge by remember { mutableStateOf<Pair<Set<ProjectTable.Point>, ProjectTable>?>(null) }
-    var mergeError by remember { mutableStateOf(false) }
+    val registry = dialogRegistry(!editorSnapshot.isBusy)
+    val dialogScope = dialogScope()
     var selectionMenu by remember { mutableStateOf(false) }
-    var pendingMove by remember {
-        mutableStateOf<Triple<Set<ProjectTable.Point>, ProjectTable.Point, ProjectTable>?>(null)
-    }
-    var moveError by remember { mutableStateOf(false) }
-    var bulkEditing by remember { mutableStateOf<Pair<Set<ProjectTable.Point>, ProjectTable>?>(null) }
-    bulkEditing?.let { (points, snapshot) ->
-        BulkCellSettingsDialog(
-            points.size, enabled = !editorSnapshot.isBusy, onDismiss = { bulkEditing = null },
-            onConfirm = { patch ->
-                bulkEditing = null
-                onPatchCellSettings(points, patch, snapshot)
-            },
-        )
-    }
-    var removingSelection by remember { mutableStateOf<Pair<Set<ProjectTable.Point>, ProjectTable>?>(null) }
-    removingSelection?.let { (points, snapshot) ->
-        AlertDialog(
-            onDismissRequest = { removingSelection = null },
-            text = { Text(stringResource(Res.string.remove_selected_confirmation, points.size.toString())) },
-            confirmButton = {
-                TextButton(
-                    enabled = !editorSnapshot.isBusy,
-                    onClick = { removingSelection = null; onRemoveSelectedImages(points, snapshot) },
-                ) {
-                    Text(stringResource(Res.string.remove))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        removingSelection = null
-                    },
-                ) { Text(stringResource(Res.string.cancel)) }
-            },
-        )
-    }
-    var removing by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var resetCells by remember {
-        mutableStateOf<Triple<Set<ProjectTable.Point>, ProjectTable.ImageSettings, ProjectTable>?>(null)
-    }
-    var invalidDefaults by remember { mutableStateOf(false) }
-    var editingDefaults by remember { mutableStateOf<ProjectTable.ImageSettings?>(null) }
-    editingDefaults?.let { old ->
-        NewImageDefaultsDialog(
-            old = old, currentTable = { state.table }, enabled = !editorSnapshot.isBusy,
-            onDismiss = { editingDefaults = null }, onUpdate = onUpdateCellDefaults,
-        )
-    }
     fun requestResetCells(points: Set<ProjectTable.Point>) {
         val actual = points.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
         if (actual.isEmpty()) return
         val defaults = runCatching { requireNotNull(preferences).defaultImageSettings() }
-        defaults.fold(
-            onSuccess = { resetCells = Triple(actual, it, table.detached()) },
-            onFailure = { invalidDefaults = true },
-        )
-    }
-    if (invalidDefaults) AlertDialog(
-        onDismissRequest = { invalidDefaults = false },
-        text = { Text(stringResource(Res.string.invalid_cell_defaults)) },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    invalidDefaults = false
+        dialogScope.launch {
+            defaults.fold(
+                onSuccess = { value ->
+                    val snapshot = table.detached()
+                    if (registry.dialogConfirm(Res.string.reset_cell_settings_confirmation, actual.size.toString(), confirmId = Res.string.reset_action, confirmEnabled = { LocalDialogEditingEnabled.current }))
+                        onResetCellSettings(actual, value, snapshot)
                 },
-            ) { Text(stringResource(Res.string.close)) }
-        },
-    )
-    resetCells?.let { (points, defaults, snapshot) ->
-        AlertDialog(
-            onDismissRequest = { resetCells = null },
-            text = { Text(stringResource(Res.string.reset_cell_settings_confirmation, points.size.toString())) },
-            confirmButton = {
-                TextButton(
-                    enabled = !editorSnapshot.isBusy,
-                    onClick = { resetCells = null; onResetCellSettings(points, defaults, snapshot) },
-                ) {
-                    Text(stringResource(Res.string.reset_action))
-                }
-            },
-            dismissButton = { TextButton(onClick = { resetCells = null }) { Text(stringResource(Res.string.cancel)) } },
-        )
-    }
-    var editingCell by remember { mutableStateOf<Pair<ProjectTable.Cell, ProjectTable>?>(null) }
-    editingCell?.let { (cell, snapshot) ->
-        val thumbnail = rememberThumbnail(cell.imageFile, onLoadThumbnail)
-        CellSettingsDialog(
-            cell, thumbnail, enabled = !editorSnapshot.isBusy, onDismiss = { editingCell = null },
-            onConfirm = { settings ->
-                editingCell = null
-                onCellSettings(cell.x, cell.y, settings, snapshot)
-            },
-        )
-    }
-    var resetting by remember { mutableStateOf<ProjectTable?>(null) }
-    resetting?.let { snapshot ->
-        AlertDialog(
-            onDismissRequest = { resetting = null },
-            text = { Text(stringResource(Res.string.reset_table_confirmation)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !editorSnapshot.isBusy,
-                    onClick = {
-                        resetting = null; onResetTable(snapshot)
-                    },
-                ) { Text(stringResource(Res.string.reset_table)) }
-            },
-            dismissButton = { TextButton(onClick = { resetting = null }) { Text(stringResource(Res.string.cancel)) } },
-        )
+                onFailure = { registry.dialogOk(Res.string.invalid_cell_defaults, confirmId = Res.string.close) },
+            )
+        }
     }
     fun chooseDestination(x: Int, y: Int) {
         swapping?.let { source ->
@@ -411,12 +298,16 @@ internal fun TableScreen(
         result.fold(
             onSuccess = { move ->
                 val request = Triple(points, target, snapshot)
-                if (move.overwrittenImages.isNotEmpty()) pendingMove = request
+                if (move.overwrittenImages.isNotEmpty()) dialogScope.launch {
+                    if (registry.dialogConfirm(Res.string.move_overwrite_confirmation, confirmId = Res.string.move, confirmEnabled = { LocalDialogEditingEnabled.current })) {
+                        moving = null; onMoveCells(request.first, request.second, request.third)
+                    }
+                }
                 else {
                     moving = null; onMoveCells(request.first, request.second, request.third)
                 }
             },
-            onFailure = { moveError = true },
+            onFailure = { dialogScope.launch { registry.dialogOk(Res.string.move_invalid, confirmId = Res.string.close) } },
         )
     }
 
@@ -425,213 +316,31 @@ internal fun TableScreen(
         val snapshot = table.detached()
         runCatching { snapshot.prepareMerge(points) }.fold(
             onSuccess = { proposal ->
-                if (proposal.removedImages.isNotEmpty()) pendingMerge = points to snapshot
+                if (proposal.removedImages.isNotEmpty()) dialogScope.launch {
+                    if (registry.dialogConfirm(Res.string.merge_confirmation, confirmId = Res.string.merge, confirmEnabled = { LocalDialogEditingEnabled.current })) onMergeCells(points, snapshot)
+                }
                 else onMergeCells(points, snapshot)
             },
-            onFailure = { mergeError = true },
+            onFailure = { dialogScope.launch { registry.dialogOk(Res.string.merge_invalid, confirmId = Res.string.close) } },
         )
     }
-    if (mergeError) AlertDialog(
-        onDismissRequest = { mergeError = false },
-        text = { Text(stringResource(Res.string.merge_invalid)) },
-        confirmButton = { TextButton(onClick = { mergeError = false }) { Text(stringResource(Res.string.close)) } },
-    )
-    pendingMerge?.let { (points, snapshot) ->
-        AlertDialog(
-            onDismissRequest = { pendingMerge = null },
-            text = { Text(stringResource(Res.string.merge_confirmation)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !editorSnapshot.isBusy,
-                    onClick = {
-                        pendingMerge = null; onMergeCells(
-                        points,
-                        snapshot,
-                    )
-                    },
-                ) { Text(stringResource(Res.string.merge)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        pendingMerge = null
-                    },
-                ) { Text(stringResource(Res.string.cancel)) }
-            },
-        )
-    }
-    if (moveError) AlertDialog(
-        onDismissRequest = { moveError = false },
-        text = { Text(stringResource(Res.string.move_invalid)) },
-        confirmButton = { TextButton(onClick = { moveError = false }) { Text(stringResource(Res.string.close)) } },
-    )
-    pendingMove?.let { request ->
-        AlertDialog(
-            onDismissRequest = { pendingMove = null },
-            text = { Text(stringResource(Res.string.move_overwrite_confirmation)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !editorSnapshot.isBusy,
-                    onClick = {
-                        pendingMove = null; moving = null; onMoveCells(
-                        request.first,
-                        request.second,
-                        request.third,
-                    )
-                    },
-                ) { Text(stringResource(Res.string.move)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        pendingMove = null
-                    },
-                ) { Text(stringResource(Res.string.cancel)) }
-            },
-        )
-    }
-    removing?.let { (x, y) ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            text = { Text(stringResource(Res.string.remove_image_confirmation)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !editorSnapshot.isBusy,
-                    onClick = {
-                        removing = null; onRemoveImage(
-                        x,
-                        y,
-                    )
-                    },
-                ) { Text(stringResource(Res.string.remove)) }
-            },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(Res.string.cancel)) } },
-        )
-    }
-    selected?.let { (x, y) ->
-        val selectedCell = cells[x to y]
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            text = {
-                Column(modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                    if (!selectedCell?.warnings.isNullOrEmpty()) {
-                        Text(stringResource(Res.string.image_warnings), style = MaterialTheme.typography.titleMedium)
-                        selectedCell.warnings.forEach { Text(it) }
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    if (selectedCell == null) TextButton(
-                        enabled = !editorSnapshot.isBusy,
-                        onClick = {
-                            selected = null; onChooseImage(
-                            x,
-                            y,
-                        )
-                        },
-                    ) { Text(stringResource(if (sharedImagePending) Res.string.shared_image_place else Res.string.choose_image)) }
-                    if (selectedCell != null) TextButton(
-                        enabled = !editorSnapshot.isBusy,
-                        onClick = { selected = null; editingCell = selectedCell to table.detached() },
-                    ) {
-                        Text(stringResource(Res.string.cell_settings))
-                    }
-                    if (selectedCell != null && preferences != null) TextButton(
-                        enabled = !editorSnapshot.isBusy,
-                        onClick = { selected = null; requestResetCells(setOf(ProjectTable.Point(x, y))) },
-                    ) {
-                        Text(stringResource(Res.string.reset_cell_settings))
-                    }
-                    TextButton(
-                        enabled = !editorSnapshot.isBusy,
-                        onClick = { selected = null; moving = setOf(ProjectTable.Point(x, y)) },
-                    ) {
-                        Text(stringResource(Res.string.move))
-                    }
-                    if (selectedCell != null)
-                        TextButton(
-                            enabled = !editorSnapshot.isBusy,
-                            onClick = {
-                                selected = null; swapping = setOf(ProjectTable.Point(x, y))
-                            },
-                        ) { Text(stringResource(Res.string.swap)) }
-                    if (table.merges.any { x in it.left..it.right && y in it.top..it.bottom }) TextButton(
-                        enabled = !editorSnapshot.isBusy,
-                        onClick = {
-                            selected = null; onUnmergeCell(
-                            x,
-                            y,
-                            table.detached(),
-                        )
-                        },
-                    ) { Text(stringResource(Res.string.unmerge)) }
-                    if (selectedCell != null) TextButton(
-                        enabled = !editorSnapshot.isBusy,
-                        onClick = { selected = null; removing = x to y },
-                    ) { Text(stringResource(Res.string.remove)) }
-                    run {
-                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                        fun edit(operation: GridEdit, index: Int) {
-                            selected = null; onEditGrid(operation, index, table.detached())
-                        }
-                        if (y > 0 && table.rows < 1024) TextButton(
-                            enabled = !editorSnapshot.isBusy,
-                            onClick = {
-                                edit(
-                                    GridEdit.INSERT_ROW,
-                                    y,
-                                )
-                            },
-                        ) { Text(stringResource(Res.string.grid_insert_above)) }
-                        if (y < table.rows - 1 && table.rows < 1024) TextButton(
-                            enabled = !editorSnapshot.isBusy,
-                            onClick = {
-                                edit(
-                                    GridEdit.INSERT_ROW,
-                                    y + 1,
-                                )
-                            },
-                        ) { Text(stringResource(Res.string.grid_insert_below)) }
-                        if (table.canRemoveRow(y)) TextButton(
-                            enabled = !editorSnapshot.isBusy,
-                            onClick = {
-                                edit(
-                                    GridEdit.REMOVE_ROW,
-                                    y,
-                                )
-                            },
-                        ) { Text(stringResource(Res.string.grid_remove_row)) }
-                        if (x > 0 && table.columns < 1024) TextButton(
-                            enabled = !editorSnapshot.isBusy,
-                            onClick = {
-                                edit(
-                                    GridEdit.INSERT_COLUMN,
-                                    x,
-                                )
-                            },
-                        ) { Text(stringResource(Res.string.grid_insert_left)) }
-                        if (x < table.columns - 1 && table.columns < 1024) TextButton(
-                            enabled = !editorSnapshot.isBusy,
-                            onClick = {
-                                edit(
-                                    GridEdit.INSERT_COLUMN,
-                                    x + 1,
-                                )
-                            },
-                        ) { Text(stringResource(Res.string.grid_insert_right)) }
-                        if (table.canRemoveColumn(x)) TextButton(
-                            enabled = !editorSnapshot.isBusy,
-                            onClick = {
-                                edit(
-                                    GridEdit.REMOVE_COLUMN,
-                                    x,
-                                )
-                            },
-                        ) { Text(stringResource(Res.string.grid_remove_column)) }
-                    }
+    fun openCellMenu(x: Int, y: Int) {
+        dialogScope.launch {
+            val snapshot = table.detached()
+            when (val action = registry.chooseCellAction(x to y, snapshot, !editorSnapshot.isBusy, preferences != null, sharedImagePending)) {
+                CellMenuAction.Choose -> onChooseImage(x, y)
+                is CellMenuAction.Edit -> registry.editCell(action.cell to action.table, onLoadThumbnail, !editorSnapshot.isBusy)?.let {
+                    onCellSettings(action.cell.x, action.cell.y, it, action.table)
                 }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { selected = null }) { Text(stringResource(Res.string.cancel)) } },
-        )
+                is CellMenuAction.Reset -> requestResetCells(action.points)
+                is CellMenuAction.Move -> moving = action.points
+                is CellMenuAction.Swap -> swapping = action.points
+                is CellMenuAction.Unmerge -> onUnmergeCell(action.x, action.y, action.table)
+                CellMenuAction.Remove -> if (registry.dialogConfirm(Res.string.remove_image_confirmation, confirmId = Res.string.remove, confirmEnabled = { LocalDialogEditingEnabled.current })) onRemoveImage(x, y)
+                is CellMenuAction.Grid -> onEditGrid(action.operation, action.index, action.table)
+                null -> Unit
+            }
+        }
     }
     Column(modifier = Modifier.fillMaxSize()) {
         val toolbarColor = when {
@@ -681,7 +390,8 @@ internal fun TableScreen(
                                     selectionMenu = false
                                     val points =
                                         editorSnapshot.selectedCells.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
-                                    removingSelection = points to table.detached()
+                                    val snapshot = table.detached()
+                                    dialogScope.launch { if (registry.dialogConfirm(Res.string.remove_selected_confirmation, points.size.toString(), confirmId = Res.string.remove, confirmEnabled = { LocalDialogEditingEnabled.current })) onRemoveSelectedImages(points, snapshot) }
                                 },
                             )
                             DropdownMenuItem(
@@ -691,7 +401,8 @@ internal fun TableScreen(
                                     selectionMenu = false
                                     val points =
                                         editorSnapshot.selectedCells.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
-                                    bulkEditing = points to table.detached()
+                                    val snapshot = table.detached()
+                                    dialogScope.launch { registry.editBulkCells(points to snapshot, !editorSnapshot.isBusy)?.let { onPatchCellSettings(points, it, snapshot) } }
                                 },
                             )
                             if (preferences != null) DropdownMenuItem(
@@ -729,7 +440,7 @@ internal fun TableScreen(
                         Icon(SelectCheckBoxIcon, contentDescription = stringResource(Res.string.select_cells))
                     }
                     IconButton(
-                        onClick = { resetting = table.detached() },
+                        onClick = { val snapshot = table.detached(); dialogScope.launch { if (registry.dialogConfirm(Res.string.reset_table_confirmation, confirmId = Res.string.reset_table, confirmEnabled = { LocalDialogEditingEnabled.current })) onResetTable(snapshot) } },
                         enabled = !editorSnapshot.isBusy && canChooseImage && table.cells.isNotEmpty(),
                     ) {
                         Icon(DeleteIcon, contentDescription = stringResource(Res.string.reset_table))
@@ -738,8 +449,10 @@ internal fun TableScreen(
                         TextButton(
                             onClick = {
                                 runCatching { preferences.defaultImageSettings() }.fold(
-                                    onSuccess = { editingDefaults = it },
-                                    onFailure = { invalidDefaults = true },
+                                    onSuccess = { old -> dialogScope.launch {
+                                        registry.editDefaults(old, { state.table }, !editorSnapshot.isBusy)?.let { (new, apply, snapshot) -> onUpdateCellDefaults(new, old, apply, snapshot) }
+                                    } },
+                                    onFailure = { dialogScope.launch { registry.dialogOk(Res.string.invalid_cell_defaults, confirmId = Res.string.close) } },
                                 )
                             },
                             enabled = !editorSnapshot.isBusy && canChooseImage,
@@ -1108,7 +821,7 @@ internal fun TableScreen(
                                                         ) else Modifier,
                                                     )
                                                     .cellMenuOnSecondaryClick(canChooseImage && !editorSnapshot.isBusy) {
-                                                        selected = x to y
+                                                        openCellMenu(x, y)
                                                     }
                                                     .combinedClickable(
                                                         enabled = canChooseImage && !editorSnapshot.isBusy,
@@ -1116,9 +829,9 @@ internal fun TableScreen(
                                                             if (cell == null) onChooseImage(
                                                                 x,
                                                                 y,
-                                                            ) else selected = x to y
+                                                            ) else openCellMenu(x, y)
                                                         },
-                                                        onLongClick = { if (!rectangleActive) selected = x to y },
+                                                        onLongClick = { if (!rectangleActive) openCellMenu(x, y) },
                                                     ),
                                                 contentAlignment = Alignment.Center,
                                             ) {
@@ -1240,10 +953,9 @@ internal fun TableScreen(
                                 val cell = cells[merge.left to merge.top]
                                 val enabled = canChooseImage && !editorSnapshot.isBusy
                                 val normalClick: () -> Unit = {
-                                    if (cell == null) onChooseImage(point.x, point.y) else selected =
-                                        point.x to point.y
+                                    if (cell == null) onChooseImage(point.x, point.y) else openCellMenu(point.x, point.y)
                                 }
-                                val openMenu = { selected = point.x to point.y }
+                                val openMenu = { openCellMenu(point.x, point.y) }
                                 MergedTableCell(
                                     merge = merge,
                                     bounds = bounds,
@@ -1385,15 +1097,6 @@ private fun CellThumbnail(cell: ProjectTable.Cell, loader: (String) -> ImageBitm
             color = appColors().fgError,
         )
     }
-}
-
-@Composable
-private fun rememberThumbnail(imageFile: String, loader: (String) -> ImageBitmap?): ImageBitmap? {
-    val currentLoader by rememberUpdatedState(loader)
-    val bitmap by produceState<ImageBitmap?>(null, imageFile) {
-        value = withContext(Dispatchers.IO) { loadThumbnailSafely(load = { currentLoader(imageFile) }) }
-    }
-    return bitmap
 }
 
 /** 結合セルは可視矩形に一つだけ配置し、サムネイル・枠・アイコンを全体座標で描画する。 */

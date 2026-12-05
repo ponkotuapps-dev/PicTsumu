@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dev.ponkotuapps.picTsumu.appAndroid.engine.NativeBridge
 import dev.ponkotuapps.picTsumu.appAndroid.util.toUriOrNull
 import dev.ponkotuapps.picTsumu.common.archive.ArchiveIO
@@ -18,6 +19,7 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import dev.ponkotuapps.picTsumu.common.ui.createDialogScope
 import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.PendingArchive
@@ -68,6 +70,11 @@ internal class MainViewModel(
         private const val MAX_IMPORT_BYTES = 2L * 1024 * 1024 * 1024
     }
 
+    val contentRegistry = dev.ponkotuapps.picTsumu.common.ui.ContentRegistry()
+    val dialogScope = createDialogScope(viewModelScope.coroutineContext) {
+        uiState.operationError = OperationError.DIALOG
+    }
+
     /** アプリ内の表・管理画像・サムネイルを読み書きする */
     internal val repository = AndroidProjectRepository(projectRoot, appPref)
 
@@ -93,6 +100,7 @@ internal class MainViewModel(
 
     /** 保存に失敗した出力設定があれば最後に再試行する。 */
     override fun onCleared() {
+        contentRegistry.cancelAll()
         savePendingOutputSettings()
         super.onCleared()
     }

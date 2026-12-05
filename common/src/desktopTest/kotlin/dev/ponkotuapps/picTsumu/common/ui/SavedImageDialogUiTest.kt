@@ -7,7 +7,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.resources.*
-import dev.ponkotuapps.picTsumu.common.ui.dialog.SavedImageActionButton
+import dev.ponkotuapps.picTsumu.common.ui.dialog.FullWidthTextButton
 import dev.ponkotuapps.picTsumu.common.ui.dialog.SavedImageDialog
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
@@ -34,9 +34,9 @@ class SavedImageDialogUiTest : FreeSpec({
                         savedImageActionMessage = feedback,
                         onDismissSavedImage = { saved = null; feedback = null },
                         savedImageActions = {
-                            SavedImageActionButton(stringResource(Res.string.open_saved_image)) { opened++ }
-                            SavedImageActionButton(stringResource(Res.string.copy_saved_file)) { feedback = copied }
-                            SavedImageActionButton(stringResource(Res.string.copy_saved_file_path)) { feedback = pathCopied }
+                            FullWidthTextButton(stringResource(Res.string.open_saved_image)) { opened++ }
+                            FullWidthTextButton(stringResource(Res.string.copy_saved_file)) { feedback = copied }
+                            FullWidthTextButton(stringResource(Res.string.copy_saved_file_path)) { feedback = pathCopied }
                         },
                     )
                 }
@@ -90,8 +90,8 @@ class SavedImageDialogUiTest : FreeSpec({
                     actionMessage = null,
                     onDismiss = { dismissed = true },
                     actions = {
-                        SavedImageActionButton(stringResource(Res.string.share_saved_image)) { shared++ }
-                        SavedImageActionButton("Extra action") {}
+                        FullWidthTextButton(stringResource(Res.string.share_saved_image)) { shared++ }
+                        FullWidthTextButton("Extra action") {}
                     },
                 )
             }

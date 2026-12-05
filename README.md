@@ -44,6 +44,8 @@ Desktopの終了停止を調査する場合は、端末から `./picTsumu 2>&1 |
 JVM終了時にjcmdが応答しない場合は、Linuxで対象PIDのネイティブスタックを `sudo gdb -nx -batch -ex 'set pagination off' -ex 'attach <PID>' -ex 'thread apply all bt 30' -ex detach > /tmp/pictsumu-native.txt 2>&1` で取得し、デタッチを確認する。2026-12-05の実停止ではGLXの終了処理がX11待機、AWTがJVM最終Safepoint待機となっていた。UI描画の回避試験は `SKIKO_RENDER_API=SOFTWARE ./picTsumu` で実行可能。Rustによる画像出力処理とは独立しており、Softwareを既定にする変更はまだ行っていない。
 
 
+ContentRegistry の結果待機・二重確定・取消時の解除は `./gradlew :common:desktopTest --tests "*ContentRegistryUiTest"` で検証する。Android でレイアウト編集中の回転と入力維持は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.OutputLayoutUiTest` で確認する。 共通の確認・通知ダイアログは `./gradlew :common:desktopTest --tests "*DialogSimpleUiTest"` で確定可否・取消・リソース表示を検証する。 ダイアログ操作の未捕捉例外・通常キャンセル・計測失敗は `./gradlew :common:desktopTest --tests "*DialogCoroutineScopeTest" --tests "*ContentRegistryUiTest" :appJvm:test --tests "*DesktopFailureReportingTest"` で検証する。
+
 セルの右クリック・長押し・通常クリックは `./gradlew :common:desktopTest --tests "*TableCellMenuUiTest"` で検証する。
 
 各保存形式の品質・圧縮レベルの設定行、ダイアログ内の検証・取消・確定と空欄の既定値適用は `./gradlew :common:desktopTest --tests "*SaveQualityDefaultsUiTest" --tests "*RenderWireTest" --tests "*AppPrefTest"` で検証する。
@@ -55,7 +57,7 @@ JVM終了時にjcmdが応答しない場合は、Linuxで対象PIDのネイテ�
 ComposePreferenceの選択・anyColorPickerの5色空間切替・色入力（透過を含む）・特殊タブの操作は `./gradlew :common:desktopTest --tests "*PreferenceComponentsUiTest" --tests "*AdvancedPreferencesUiTest" --tests "*SettingsSectionsUiTest"` で確認する。Androidの既定値・カラーピッカーは端末接続後に `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.CellDefaultsUiTest` で確認する。
 zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証・取消は端末接続後に `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.PreferenceMigrationUiTest` で確認する。
 
-取込み・アーカイブ・画像出力の全画面進捗表示とプレビューの操作は `./gradlew :common:desktopTest --tests "*WindowProgressUiTest" --tests "*PreviewReuseUiTest" --tests "*PreviewOutputMetadataUiTest"` で確認する。Android実機では `MainActivityImportTest` と `SaveProcessLogUiTest` を実行する。
+取込み・アーカイブ・画像出力の同一ウィンドウ進捗オーバーレイ（背面入力遮断・中止・他ダイアログの抑止）とプレビューの操作は `./gradlew :common:desktopTest --tests "*WindowProgressUiTest" --tests "*PreviewReuseUiTest" --tests "*PreviewOutputMetadataUiTest"` で確認する。Android実機では `MainActivityImportTest` と `SaveProcessLogUiTest` を実行する。
 
 設定タブのセクション順序・設定内容・狭い画面での操作は `./gradlew :common:desktopTest --tests "*SettingsSectionsUiTest"` で確認する。
 

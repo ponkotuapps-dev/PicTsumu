@@ -1,4 +1,4 @@
-package dev.ponkotuapps.picTsumu.common.ui.dialog
+package dev.ponkotuapps.picTsumu.common.ui.progress
 
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -9,11 +9,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /** アーカイブのインポート・エクスポート中の不定進捗を表示する。 */
 @Composable
-internal fun ArchiveProgressDialog(
+internal fun ArchiveProgressOverlay(
     kind: WindowProgressKind?,
 ) {
     if (kind != WindowProgressKind.ARCHIVE_IMPORT && kind != WindowProgressKind.ARCHIVE_EXPORT) return
-    WindowProgressDialog(
+    WindowProgressOverlay(
         title = stringResource(
             when (kind) {
                 WindowProgressKind.ARCHIVE_IMPORT -> Res.string.importing_archive

@@ -1,5 +1,7 @@
 package dev.ponkotuapps.picTsumu.appJvm
 
+import dev.ponkotuapps.picTsumu.common.resources.drop_overwrite_confirm
+import dev.ponkotuapps.picTsumu.common.resources.drop_unmerge_confirm
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +21,7 @@ import dev.ponkotuapps.picTsumu.common.model.prepareDropPlacement
 import dev.ponkotuapps.picTsumu.common.model.previewPlan
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.dialog_operation_failed
 import dev.ponkotuapps.picTsumu.common.resources.archive_failed
 import dev.ponkotuapps.picTsumu.common.resources.cell_settings_failed
 import dev.ponkotuapps.picTsumu.common.resources.cleanup_deferred
@@ -55,12 +58,16 @@ import dev.ponkotuapps.picTsumu.common.resources.warning_label
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
+import dev.ponkotuapps.picTsumu.common.ui.createDialogScope
 import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.PendingArchive
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.QueueItemType
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.ui.SavedOutput
+import dev.ponkotuapps.picTsumu.common.ui.dialog.askDropColumns
+import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogConfirm
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.update
@@ -123,6 +130,11 @@ internal class DesktopController(
     private val copyImagePath: (Path) -> Unit = { path -> copySavedFilePath(path) },
     internal val uiState: PicTsumuUiState = PicTsumuUiState().apply { beginLoading() },
 ) {
+    val contentRegistry = dev.ponkotuapps.picTsumu.common.ui.ContentRegistry()
+    val dialogScope = createDialogScope(kotlinx.coroutines.Dispatchers.Main.immediate) {
+        post { error = message(Res.string.dialog_operation_failed) }
+    }
+
     private val renderer = DesktopRender(
         cli,
         System.getProperty("os.name").startsWith("Windows"),
@@ -479,7 +491,21 @@ internal class DesktopController(
         if (state.isBusy || pendingDrop != null) return
         if (paths.size !in 1..1000) { rejectDrop(DropFailure.FILES_REQUIRED); return }
         pendingDrop = PendingDesktopDrop(paths.toList(), x, y, state.table.detached())
-        if (paths.size < 6) chooseDropColumns(paths.size)
+        dialogScope.launch {
+            try {
+                val columns = if (paths.size < 6) paths.size else contentRegistry.askDropColumns(paths.size) ?: return@launch
+                chooseDropColumns(columns)
+                if (pendingDrop?.requiresUnmergeConfirmation == true) {
+                    if (!contentRegistry.dialogConfirm(Res.string.drop_unmerge_confirm)) return@launch
+                    confirmDropUnmerge()
+                }
+                val count = pendingDrop?.plan?.overwrittenCount ?: return@launch
+                if (count > 0 && !contentRegistry.dialogConfirm(Res.string.drop_overwrite_confirm, count.toString())) return@launch
+                confirmDropReplacement()
+            } finally {
+                dismissDrop()
+            }
+        }
     }
 
     fun chooseDropColumns(columns: Int) {
@@ -1005,6 +1031,7 @@ internal class DesktopController(
             return
         }
         closing = true
+        dialogScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         shutdownInProgress = true
         log.i("Close requested: busy=${uiState.busyReason}, saving=$saving, importActive=${importControl != null}")
         if (saving) cancelRequested.set(true)

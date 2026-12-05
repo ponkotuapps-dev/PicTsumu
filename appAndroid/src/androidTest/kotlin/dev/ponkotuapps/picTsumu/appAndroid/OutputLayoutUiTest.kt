@@ -1,5 +1,7 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
 import android.graphics.Rect
@@ -114,18 +116,28 @@ class OutputLayoutUiTest : FreeSpec({
                 var opened = false
                 waitFor("layout button") {
                     val current = allNodes()
-                    val button = current.firstOrNull { it.text?.toString() in setOf("Image layout", "画像全体のレイアウト") }
+                    val button = current.firstOrNull { it.text?.toString() in setOf("Image layout", "出力画像のレイアウト") }
                     if (button != null) opened = click(button)
                     if (!opened) current.filter { it.isScrollable }.any { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
                     opened
                 }
-                fun editableFields() = allNodes().filter { it.isEditable }
-                waitFor("layout fields") {
-                    allNodes().any { it.text?.toString() in setOf("Left width", "左の幅") } && editableFields().size >= 2
+                val leftLabels = setOf("Outer frame 1 left width", "外枠1の左辺の幅")
+                fun leftField(): AccessibilityNodeInfo? = allNodes().firstOrNull { node ->
+                    node.isEditable && leftLabels.any { label ->
+                        node.text?.toString()?.contains(label) == true || node.hintText?.toString() == label ||
+                            nodes(node).any { it.text?.toString() == label }
+                    }
+                }
+                waitFor("outer left width") {
+                    if (leftField() != null) true
+                    else {
+                        allNodes().filter { it.isScrollable }.any { it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) }
+                        false
+                    }
                 }
                 fun setLeft(value: String) {
                     val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
-                    check(editableFields()[1].performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) { "cannot edit outer left width" }
+                    check(leftField()?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true) { "cannot edit outer left width" }
                 }
                 setLeft("-1")
                 waitFor("invalid width disables OK") {
@@ -134,6 +146,45 @@ class OutputLayoutUiTest : FreeSpec({
                 setLeft("12")
                 waitFor("valid width enables OK") {
                     allNodes().any { it.text?.toString() == "OK" && it.isEnabled && it.parent?.isEnabled != false }
+                }
+                // 回転しても同じActivity・同じ待機中ダイアログと未確定入力を維持する。
+                lateinit var originalActivity: MainActivity
+                var originalRequested = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                var originalOrientation = Configuration.ORIENTATION_UNDEFINED
+                scenario.onActivity {
+                    originalActivity = it
+                    originalRequested = it.requestedOrientation
+                    originalOrientation = it.resources.configuration.orientation
+                }
+                try {
+                    val target = if (originalOrientation == Configuration.ORIENTATION_LANDSCAPE)
+                        Configuration.ORIENTATION_PORTRAIT else Configuration.ORIENTATION_LANDSCAPE
+                    scenario.onActivity {
+                        it.requestedOrientation = if (target == Configuration.ORIENTATION_LANDSCAPE)
+                            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    }
+                    waitFor("rotation while editing") {
+                        var rotated = false
+                        scenario.onActivity {
+                            check(it === originalActivity) { "Activity recreated during rotation" }
+                            rotated = it.resources.configuration.orientation == target
+                        }
+                        rotated && leftField()?.text?.toString()?.contains("12") == true
+                    }
+                    scenario.onActivity {
+                        it.requestedOrientation = if (originalOrientation == Configuration.ORIENTATION_LANDSCAPE)
+                            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    }
+                    waitFor("rotation back while editing") {
+                        var rotated = false
+                        scenario.onActivity {
+                            check(it === originalActivity)
+                            rotated = it.resources.configuration.orientation == originalOrientation
+                        }
+                        rotated && leftField()?.text?.toString()?.contains("12") == true
+                    }
+                } finally {
+                    scenario.onActivity { it.requestedOrientation = originalRequested }
                 }
                 check(click(allNodes().first { it.text?.toString() == "OK" }))
                 waitFor("persisted width") { store.load()?.output?.outer?.left == 12L }

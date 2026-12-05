@@ -1,5 +1,8 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
+import dev.ponkotuapps.picTsumu.common.ui.dialogScope
+import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,15 +35,14 @@ import kotlin.time.Instant
 
 @Composable
 internal fun FailureHistoryDialog(
-    database: FailureDatabase?,
-    visible: Boolean,
+    database: FailureDatabase,
     onDismiss: () -> Unit,
 ) {
-    if (!visible || database == null) return
     val scope = rememberCoroutineScope()
     var entries by remember(database) { mutableStateOf<List<SaveFailure>?>(null) }
     var error by remember(database) { mutableStateOf<String?>(null) }
-    var detail by remember { mutableStateOf<SaveFailure?>(null) }
+    val registry = dialogRegistry()
+    val dialogScope = dialogScope()
     suspend fun refresh() {
         runCatching { database.failures().list() }.fold({ entries = it; error = null }, { error = it.message ?: it.toString() })
     }
@@ -57,7 +59,19 @@ internal fun FailureHistoryDialog(
                     items(entries!!, key = { it.id }) { failure ->
                         Row(modifier = Modifier.fillMaxWidth()) {
                             val timestamp = runCatching { Instant.fromEpochMilliseconds(failure.timestampMillis).toLocalDateTime(TimeZone.currentSystemDefault()).toString().replace('T', ' ') }.getOrElse { failure.timestampMillis.toString() }
-                            TextButton(onClick = { detail = failure }, modifier = Modifier.weight(1f)) { Text(timestamp) }
+                            TextButton(onClick = {
+                                dialogScope.launch {
+                                    registry.dialogOk(
+                                        title = { Text(stringResource(Res.string.failure_detail)) },
+                                        text = {
+                                            Column(modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                                                SelectionContainer { Text(failure.errorDetail) }
+                                            }
+                                        },
+                                        confirm = { onClick -> TextButton(onClick = onClick) { Text(stringResource(Res.string.close)) } },
+                                    )
+                                }
+                            }, modifier = Modifier.weight(1f)) { Text(timestamp) }
                             TextButton(onClick = { scope.launch { runCatching { database.failures().delete(failure.id); refresh() }.onFailure { error = it.message ?: it.toString() } } }) { Text(stringResource(Res.string.remove)) }
                         }
                     }
@@ -66,12 +80,8 @@ internal fun FailureHistoryDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
-    detail?.let { failure ->
-        AlertDialog(
-            onDismissRequest = { detail = null },
-            title = { Text(stringResource(Res.string.failure_detail)) },
-            text = { Column(modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) { SelectionContainer { Text(failure.errorDetail) } } },
-            confirmButton = { TextButton(onClick = { detail = null }) { Text(stringResource(Res.string.close)) } },
-        )
-    }
+
 }
+
+internal suspend fun ContentRegistry.showFailureHistory(database: FailureDatabase): Unit =
+    await { finish -> FailureHistoryDialog(database, onDismiss = { finish(Unit) }) }

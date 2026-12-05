@@ -21,7 +21,15 @@ internal fun SavePermissionDeniedDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(stringResource(Res.string.save_permission_denied)) },
-        confirmButton = { TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.open_settings)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        confirmButton = {
+            TextButton(onClick = onOpenSettings) {
+                Text(stringResource(Res.string.open_settings))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(Res.string.cancel))
+            }
+        },
     )
 }

@@ -1,4 +1,5 @@
 <resources>
+    <string name="dialog_operation_failed">Could not complete the operation.</string>
     <string name="importing_archive">Importing archive</string>
     <string name="exporting_archive">Exporting archive</string>
     <string name="saving_image">Saving image</string>
@@ -137,17 +138,20 @@
     <string name="destination_available">Output folder free space: %1$s</string>
     <string name="destination_full">No free space is available in the output folder.</string>
     <string name="output_layout">Image layout</string>
-    <string name="output_background_argb">Overall background</string>
+    <string name="output_layout_overall">Overall</string>
+    <string name="output_layout_gaps">Image gaps</string>
+    <string name="output_layout_empty_cells">Empty cells</string>
+    <string name="output_background_argb">Output image background color</string>
     <string name="output_outer_frame">Outer frame 1</string>
     <string name="output_inner_frame">Outer frame 2</string>
-    <string name="output_frame_left">Left width</string>
-    <string name="output_frame_top">Top width</string>
-    <string name="output_frame_right">Right width</string>
-    <string name="output_frame_bottom">Bottom width</string>
-    <string name="output_frame_color_argb">Frame color</string>
+    <string name="output_frame_left">%1$s left width</string>
+    <string name="output_frame_top">%1$s top width</string>
+    <string name="output_frame_right">%1$s right width</string>
+    <string name="output_frame_bottom">%1$s bottom width</string>
+    <string name="output_frame_color_argb">%1$s color</string>
     <string name="output_horizontal_gap">Horizontal gap</string>
     <string name="output_vertical_gap">Vertical gap</string>
-    <string name="output_size_limit">Overall image size limit</string>
+    <string name="output_size_limit">Output image size limit</string>
     <string name="output_size_limit_value">Overall size limit value</string>
     <string name="grid_insert_above">Insert row above</string>
     <string name="grid_insert_below">Insert row below</string>
@@ -179,6 +183,9 @@
     <string name="choose_argb_color">Choose color: %1$s</string>
     <string name="cell_color_invalid">Enter exactly eight hexadecimal digits.</string>
     <string name="positive_integer_required">Enter a positive integer.</string>
+    <string name="cell_section_size_limit">Size limit</string>
+    <string name="cell_section_color">Color</string>
+    <string name="cell_section_padding">Padding</string>
     <string name="cell_background_argb">Background</string>
     <string name="cell_settings_failed">Could not change cell settings</string>
     <string name="ok">OK</string>

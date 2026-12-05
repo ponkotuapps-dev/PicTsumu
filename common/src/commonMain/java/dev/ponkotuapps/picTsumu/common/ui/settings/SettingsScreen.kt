@@ -1,15 +1,18 @@
 package dev.ponkotuapps.picTsumu.common.ui.settings
 
+import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
+import dev.ponkotuapps.picTsumu.common.resources.temporary_work_confirm
+import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
+import dev.ponkotuapps.picTsumu.common.ui.dialogScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,6 +27,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.em
+import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogConfirm
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceInfo
 import me.zhanghai.compose.preference.SwitchPreference
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceButton
@@ -35,7 +39,6 @@ import dev.ponkotuapps.picTsumu.common.AppVersion
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.AppTheme
 import dev.ponkotuapps.picTsumu.common.resources.Res
-import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.failure_history
 import dev.ponkotuapps.picTsumu.common.resources.oss_title
 import dev.ponkotuapps.picTsumu.common.resources.pref_system
@@ -52,7 +55,6 @@ import dev.ponkotuapps.picTsumu.common.resources.settings_maintenance
 import dev.ponkotuapps.picTsumu.common.resources.settings_usage_statistics
 import dev.ponkotuapps.picTsumu.common.resources.settings_version
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_clear
-import dev.ponkotuapps.picTsumu.common.resources.temporary_work_confirm
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_description
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_size
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_size_checking
@@ -73,28 +75,10 @@ internal fun SettingsScreen(
     onOssInfo: () -> Unit,
     showFailureHistory: Boolean = true,
 ) {
-    var confirmingTemporaryWork by remember { mutableStateOf(false) }
+    val registry = dialogRegistry(editingEnabled = enabled)
+    val dialogScope = dialogScope()
     val refreshTemporaryWork by rememberUpdatedState(onRefreshTemporaryWork)
     LaunchedEffect(Unit) { refreshTemporaryWork() }
-    if (confirmingTemporaryWork) AlertDialog(
-        onDismissRequest = { confirmingTemporaryWork = false },
-        text = { Text(stringResource(Res.string.temporary_work_confirm)) },
-        confirmButton = {
-            TextButton(
-                enabled = enabled,
-                onClick = {
-                    confirmingTemporaryWork = false; onClearTemporaryWork()
-                },
-            ) { Text(stringResource(Res.string.temporary_work_clear)) }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    confirmingTemporaryWork = false
-                },
-            ) { Text(stringResource(Res.string.cancel)) }
-        },
-    )
     PreferenceTab("settings-scroll", "settings-content") {
         PreferenceHeading(stringResource(Res.string.settings_about)) {
             PreferenceInfo(title = stringResource(Res.string.settings_version, AppVersion.versionName))
@@ -153,7 +137,7 @@ internal fun SettingsScreen(
                 },
             )
             PreferenceAction(title = stringResource(Res.string.temporary_work_clear),
-                onClick = { confirmingTemporaryWork = true },
+                onClick = { dialogScope.launch { if (registry.dialogConfirm(Res.string.temporary_work_confirm, confirmId = Res.string.temporary_work_clear, confirmEnabled = { enabled && LocalDialogEditingEnabled.current })) onClearTemporaryWork() } },
                 enabled = (enabled && temporaryWorkBytes != null && temporaryWorkBytes > 0))
             platformSettings(enabled)
         }

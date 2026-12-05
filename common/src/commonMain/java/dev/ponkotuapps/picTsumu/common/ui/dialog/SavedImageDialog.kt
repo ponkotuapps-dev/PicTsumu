@@ -23,20 +23,21 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SavedImageDialog(
     message: String?,
-    saving: Boolean = false,
     hasError: Boolean = false,
     actionMessage: String?,
     onDismiss: () -> Unit,
     actions: @Composable ColumnScope.() -> Unit,
 ) {
-    if (message == null || saving || hasError) return
+    if (message == null || hasError) return
     AlertDialog(
         onDismissRequest = onDismiss,
         text = {
             Column {
                 Text(
                     message,
-                    modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .heightIn(max = 240.dp)
+                        .verticalScroll(rememberScrollState()),
                 )
                 actionMessage?.let {
                     Spacer(Modifier.height(12.dp))
@@ -47,17 +48,23 @@ internal fun SavedImageDialog(
         confirmButton = {
             Column(Modifier.fillMaxWidth()) {
                 actions()
-                SavedImageActionButton(stringResource(Res.string.close), onDismiss)
+                FullWidthTextButton(
+                    label = stringResource(Res.string.close),
+                    onClick = onDismiss,
+                )
             }
         },
     )
 }
 
-
 /** 保存操作リストに追加する、全幅の共通スタイルのボタン。 */
 @Composable
-fun SavedImageActionButton(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(label)
-    }
+fun FullWidthTextButton(
+    label: String,
+    onClick: () -> Unit,
+) = TextButton(
+    onClick = onClick,
+    modifier = Modifier.fillMaxWidth(),
+) {
+    Text(label)
 }

@@ -1,5 +1,12 @@
 package dev.ponkotuapps.picTsumu.common.ui.table
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import kotlinx.coroutines.CancellationException
@@ -20,4 +27,14 @@ internal fun <T> loadThumbnailSafely(
 } catch (failure: Exception) {
     runCatching { report(failure) }
     null
+}
+
+/** ファイル名をキーにサムネイルを非同期読み込みする。 */
+@Composable
+internal fun rememberThumbnail(imageFile: String, loader: (String) -> ImageBitmap?): ImageBitmap? {
+    val currentLoader by rememberUpdatedState(loader)
+    val bitmap by produceState<ImageBitmap?>(null, imageFile) {
+        value = withContext(Dispatchers.IO) { loadThumbnailSafely(load = { currentLoader(imageFile) }) }
+    }
+    return bitmap
 }

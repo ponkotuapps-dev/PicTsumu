@@ -1,4 +1,4 @@
-package dev.ponkotuapps.picTsumu.common.ui.dialog
+package dev.ponkotuapps.picTsumu.common.ui.progress
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LinearProgressIndicator
@@ -10,7 +10,7 @@ import dev.ponkotuapps.picTsumu.common.ui.isPostProcessing
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun ImageImportDialog(
+fun ImageImportOverlay(
     bytes: Long?,
     onCancel: () -> Unit,
     generatingThumbnail: Boolean = false,
@@ -19,7 +19,7 @@ fun ImageImportDialog(
     visible: Boolean = true,
 ) {
     if (!visible) return
-    WindowProgressDialog(
+    WindowProgressOverlay(
         title = stringResource(Res.string.importing_image),
         onCancel = onCancel,
         showCancel = bytes != null,

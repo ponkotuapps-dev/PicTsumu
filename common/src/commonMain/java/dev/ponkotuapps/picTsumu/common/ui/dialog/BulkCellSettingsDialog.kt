@@ -1,5 +1,6 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
+import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Checkbox
@@ -29,10 +30,27 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
 import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
 import org.jetbrains.compose.resources.stringResource
+
+/** 選択対象がある場合だけ一括設定フォームを表示し、確定時に取得済みスナップショットを渡す。 */
+@Composable
+internal fun BulkCellSettingsDialog(
+    request: Pair<Set<ProjectTable.Point>, ProjectTable>,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<ProjectTable.Point>, ImageSettingsPatch, ProjectTable) -> Unit,
+) {
+    val (points, snapshot) = request
+    BulkCellSettingsDialog(points.size, enabled, onDismiss) { patch ->
+        onConfirm(points, patch, snapshot)
+        onDismiss()
+    }
+}
 
 @Composable
 internal fun BulkCellSettingsDialog(
@@ -41,9 +59,9 @@ internal fun BulkCellSettingsDialog(
     onDismiss: () -> Unit,
     onConfirm: (ImageSettingsPatch) -> Unit,
 ) {
-    val checked = remember { mutableStateListOf(false, false, false, false, false, false) }
-    val values = remember { mutableStateListOf("0", "0", "0", "0", "00000000", "") }
-    var mode by remember { mutableStateOf(ProjectTable.LimitMode.NONE) }
+    val checked = rememberDialogState("checked") { mutableStateListOf(false, false, false, false, false, false) }
+    val values = rememberDialogState("values") { mutableStateListOf("0", "0", "0", "0", "00000000", "") }
+    var mode by rememberDialogState("mode") { mutableStateOf(ProjectTable.LimitMode.NONE) }
     val padding = values.take(4).map { it.toLongOrNull() }
     val color = values[4].takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
         ?.toLongOrNull(16)
@@ -159,5 +177,17 @@ internal fun BulkCellSettingsDialog(
                 Text(stringResource(Res.string.ok))
             }
         },
+    )
+}
+
+internal suspend fun ContentRegistry.editBulkCells(
+    request: Pair<Set<ProjectTable.Point>, ProjectTable>,
+    enabled: Boolean,
+): ImageSettingsPatch? = await { finish ->
+    BulkCellSettingsDialog(
+        request = request,
+        enabled = enabled && LocalDialogEditingEnabled.current,
+        onConfirm = { _, patch, _ -> finish(patch) },
+        onDismiss = { finish(null) },
     )
 }

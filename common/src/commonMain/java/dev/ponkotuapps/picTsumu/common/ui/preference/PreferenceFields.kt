@@ -28,12 +28,13 @@ internal fun SizeLimitModePreference(
     mode: ProjectTable.LimitMode,
     onChange: (ProjectTable.LimitMode) -> Unit,
     enabled: Boolean,
+    title: String = stringResource(Res.string.pref_cell_size_limit_mode),
 ) {
     PreferencePanel(backgroundColor = appColors().transparent) {
         PreferenceSpinner(
             value = mode, onValueChange = onChange,
             items = ProjectTable.LimitMode.entries,
-            title = stringResource(Res.string.pref_cell_size_limit_mode),
+            title = title,
             enabled = enabled,
             itemTextProvider = { limitModeName(it) },
         )

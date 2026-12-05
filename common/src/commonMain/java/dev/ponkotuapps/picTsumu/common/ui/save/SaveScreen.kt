@@ -1,5 +1,7 @@
 package dev.ponkotuapps.picTsumu.common.ui.save
 
+import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
+import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +68,7 @@ import dev.ponkotuapps.picTsumu.common.resources.workspace_checking
 import dev.ponkotuapps.picTsumu.common.resources.workspace_full
 import dev.ponkotuapps.picTsumu.common.resources.workspace_unknown
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
-import dev.ponkotuapps.picTsumu.common.ui.dialog.OutputLayoutDialog
+import dev.ponkotuapps.picTsumu.common.ui.dialog.editOutputLayout
 import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
 import dev.ponkotuapps.picTsumu.common.ui.formatStorageSpace
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
@@ -236,19 +238,8 @@ internal fun SaveScreen(
             sourceFiles.all { runCatching { onCheckSource(it) }.getOrDefault(false) }
         }
     }
-    var editingLayout by remember { mutableStateOf<ProjectTable.OutputSettings?>(null) }
-    editingLayout?.let { snapshot ->
-        OutputLayoutDialog(
-            snapshot, enabled = !editorSnapshot.isBusy, onDismiss = { editingLayout = null },
-            emptyColumnWidth = preferences?.let { emptyColumn },
-            emptyRowHeight = preferences?.let { emptyRow },
-            onConfirm = { updated, width, height ->
-                editingLayout = null
-                if (width != emptyColumn || height != emptyRow) preferences?.setEmptyCellMinimums(width, height)
-                if (updated != snapshot) onOutputSettingsChange(updated)
-            },
-        )
-    }
+    val registry = dialogRegistry(!editorSnapshot.isBusy)
+    val dialogScope = dialogScope()
     val requested = editorSnapshot.previewRequestKey == previewKey
     val currentPreviewRequested by rememberUpdatedState(requested)
     LaunchedEffect(previewKey, previewEnabled) {
@@ -284,7 +275,15 @@ internal fun SaveScreen(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(
-                onClick = { editingLayout = output },
+                onClick = {
+                    dialogScope.launch {
+                        registry.editOutputLayout(output, !editorSnapshot.isBusy,
+                            preferences?.let { emptyColumn }, preferences?.let { emptyRow })?.let { (updated, width, height) ->
+                            if (width != emptyColumn || height != emptyRow) preferences?.setEmptyCellMinimums(width, height)
+                            if (updated != output) onOutputSettingsChange(updated)
+                        }
+                    }
+                },
                 enabled = !editorSnapshot.isBusy,
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = appColors.fgMain,

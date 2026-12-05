@@ -81,7 +81,7 @@ enum class BusyReason {
 enum class LoadStatus { LOADING, READY, FAILED }
 
 /** Errors that must remain visible when a platform screen is recreated. */
-enum class OperationError { SAVE_NAME, PICKER, LOAD, REMOVE, MOVE, SWAP, MERGE, RESET, CELL_SETTINGS, GRID_EDIT, SHARE_INVALID, SHARE_BUSY }
+enum class OperationError { SAVE_NAME, PICKER, LOAD, REMOVE, MOVE, SWAP, MERGE, RESET, CELL_SETTINGS, GRID_EDIT, SHARE_INVALID, SHARE_BUSY, DIALOG }
 
 /**
  * 編集画面とその派生表示に必要な状態を、一貫した値として保持する。

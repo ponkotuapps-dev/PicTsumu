@@ -23,7 +23,7 @@ import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
-import dev.ponkotuapps.picTsumu.common.ui.dialog.ImageImportDialog
+import dev.ponkotuapps.picTsumu.common.ui.progress.ImageImportOverlay
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -42,7 +42,7 @@ class ProgressAndAddIconUiTest : FreeSpec({
             }
             runComposeUiTest {
                 setContent {
-                    MaterialTheme { ImageImportDialog(10, {}, generatingThumbnail = true, thumbnailProgress = 2L to 2L) }
+                    MaterialTheme { ImageImportOverlay(10, {}, generatingThumbnail = true, thumbnailProgress = 2L to 2L) }
                 }
                 onNodeWithText(label).assertIsDisplayed()
             }

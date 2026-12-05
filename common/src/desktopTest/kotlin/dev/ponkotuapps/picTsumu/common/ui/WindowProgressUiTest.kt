@@ -4,9 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.resources.*
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -31,6 +34,7 @@ class WindowProgressUiTest : FreeSpec({
                     }
                     val overlay = onNodeWithTag("window-progress-overlay")
                     val settingsTab = onNodeWithContentDescription(getString(Res.string.settings))
+                    val settingsCenter = settingsTab.fetchSemanticsNode().boundsInRoot.center
                     val reasons = listOf(
                         BusyReason.IMPORTING_IMAGE to Res.string.importing_image,
                         BusyReason.IMPORTING_ARCHIVE to Res.string.importing_archive,
@@ -43,18 +47,22 @@ class WindowProgressUiTest : FreeSpec({
                         (abs(bounds.width - size.width) <= 1f) shouldBe true
                         (abs(bounds.height - size.height) <= 1f) shouldBe true
                         onNodeWithText(getString(title)).assertIsDisplayed()
-                        settingsTab.assertIsNotEnabled()
+                        // A separate Dialog root must not be created, and the background must not be exposed.
+                        onAllNodes(isDialog()).assertCountEquals(0)
+                        settingsTab.assertDoesNotExist()
+                        onRoot().performMouseInput { click(Offset(settingsCenter.x, settingsCenter.y)) }
+                        overlay.performKeyInput { pressKey(Key.Tab); pressKey(Key.Enter) }
                         runOnIdle { state.snapshot.value.screen shouldBe Screen.Table }
                         if (reason == BusyReason.IMPORTING_IMAGE) {
                             runOnIdle { bytes = 123 }
                             onNodeWithText(getString(Res.string.import_copied_bytes, "123")).assertIsDisplayed()
-                            onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
+                            onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(hasTestTag("window-progress-overlay"))).performTouchInput { click(center) }
                             runOnIdle { bytes = null }
                         }
                         if (reason == BusyReason.SAVING) {
                             runOnIdle { saving = true; progress = 20L to 20L }
                             onNodeWithText(getString(Res.string.processing_postprocess)).assertIsDisplayed()
-                            onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
+                            onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(hasTestTag("window-progress-overlay"))).performKeyInput { pressKey(Key.Enter) }
                             runOnIdle { saving = false; progress = null }
                         }
                         runOnIdle { state.clearBusyReason(reason) }
@@ -80,4 +88,27 @@ class WindowProgressUiTest : FreeSpec({
             } finally { runBlocking { state.closeQueue() } }
         }
     }
+    "進捗中は既に開いていた確認ダイアログを隠し、終了後に再表示する" {
+        val state = PicTsumuUiState(ProjectTable(0, 1, 1,
+            listOf(ProjectTable.Cell(0, 0, "/test/a.png")), emptyList()))
+        try {
+            runSkikoComposeUiTest(size = Size(640f, 640f)) {
+                setContent { TestPicTsumuApp(state = state, onResetTable = {}) }
+                val reset = onNodeWithContentDescription(getString(Res.string.reset_table))
+                val confirmation = onNodeWithText(getString(Res.string.reset_table_confirmation))
+                reset.performClick()
+                confirmation.assertIsDisplayed()
+                runOnIdle { state.updateBusyReason(BusyReason.IMPORTING_IMAGE) }
+                onNodeWithTag("window-progress-overlay").assertIsDisplayed()
+                confirmation.assertDoesNotExist()
+                onAllNodes(isDialog()).assertCountEquals(0)
+                runOnIdle { state.clearBusyReason(BusyReason.IMPORTING_IMAGE) }
+                confirmation.assertIsDisplayed()
+                onNode(hasText(getString(Res.string.cancel)) and hasAnyAncestor(isDialog())).performClick()
+                confirmation.assertDoesNotExist()
+                reset.assertIsEnabled()
+            }
+        } finally { runBlocking { state.closeQueue() } }
+    }
+
 })

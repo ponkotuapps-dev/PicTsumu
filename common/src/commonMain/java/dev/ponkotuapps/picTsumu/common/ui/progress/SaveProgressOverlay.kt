@@ -1,4 +1,4 @@
-package dev.ponkotuapps.picTsumu.common.ui.dialog
+package dev.ponkotuapps.picTsumu.common.ui.progress
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -21,7 +21,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** 画像保存中の進捗、後処理、ログ、中止操作を表示する。 */
 @Composable
-internal fun SaveProgressDialog(
+internal fun SaveProgressOverlay(
     visible: Boolean,
     progress: Pair<Long, Long>?,
     processLog: String?,
@@ -32,7 +32,7 @@ internal fun SaveProgressDialog(
     if (!visible) return
     val logScroll = rememberScrollState()
     LaunchedEffect(processLog) { logScroll.scrollTo(logScroll.maxValue) }
-    WindowProgressDialog(
+    WindowProgressOverlay(
         title = stringResource(Res.string.saving_image),
         onCancel = onCancel,
         showCancel = showCancel,

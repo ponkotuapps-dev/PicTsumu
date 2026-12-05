@@ -114,6 +114,12 @@
 - MFlisar/ComposePreferences 3.0.0 のSpinner・スイッチ・ARGBカラーピッカーの試作と依存解決が合格したため採用。設定・特殊タブ（共通スタイル）、保存タブ、レイアウト・セル設定ダイアログを移行。既存の数値入力・設定保持・確定条件を維持。保存品質はPreferenceInputText、プレビュー画素数上限はPreferenceInputNumber<Long>の現在値付き設定行から、ComposeDialogsの検証付き標準ダイアログで編集する。色入力はユーザーの評価によりanyColorPicker 2.0.0へ差し替え、RGB／Okhsl／OkLCh／HSV／CMYKとアルファ・直接ARGB入力を提供する。
 - 具体的な部品選定、移行範囲、不変条件、受入試験は [ComposePreference UI移行計画](docs/decisions/0005-compose-preference-ui.md) を参照。Linux Desktop・Android 17 Pixel 7aで検証済み。Windows実機は未検証。
 
+## P4.2 ダイアログの非同期待機
+
+- common の ContentRegistry に一時的な Composable を登録し、PicTsumuApp の共通ホストで登録順に Compose する。ダイアログの suspend 拡張関数は確定値または取消を返し、待機終了・キャンセルで登録を解除する。Android は MainViewModel.viewModelScope の子スコープ、Desktop は DesktopController の UI スコープを使用し、共通CoroutineExceptionHandlerで操作失敗をログ・例外計測・画面通知へ渡す。
+- 設定・セルメニュー・編集・削除・移動・結合・アーカイブ確認・Desktop の複数画像ドロップを逐次待機に移行。 単純な通知・確認はDialogSimple.ktのdialogOk/dialogConfirmを直接使用し、個別の表示関数は設けない。保存完了・エラー・進捗など実処理状態を表す表示は引き続き状態から描画する。直列IOキューでユーザー回答を待たない。
+- ダイアログの永続化は行わない。画面回転・サイズ変更は Manifest の configChanges と再レイアウトで状態を維持する。画面の Composition 自体が実際に破棄された場合は古い UI 参照を残さないように原則待機を取消する。保存名・Android保存先は ViewModel の結果処理とRegistryのプロセス内の下書きを使い、同じ ViewModel での Activity 再生成時には維持する。全画面進捗中のダイアログ表示はPicTsumuAppのホストで一括抑止し、登録と編集中の値はRegistryに保持する。確定済みプロジェクト・処理状態の既存の回復処理は維持する。
+
 ## P5 利用状況・例外の計測
 
 - 例外メッセージやスタックトレースに含まれるファイル名・パスなどを、例外の発生・送信箇所ごとにレビューし、検証時・リリース後に必要に応じて減らす。

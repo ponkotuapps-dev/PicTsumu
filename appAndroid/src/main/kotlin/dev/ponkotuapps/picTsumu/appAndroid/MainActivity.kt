@@ -11,6 +11,10 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +41,7 @@ import dev.ponkotuapps.picTsumu.common.pref.appPref
 import dev.ponkotuapps.picTsumu.common.resources.archive_failed
 import dev.ponkotuapps.picTsumu.common.resources.archive_exported
 import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.dialog_operation_failed
 import dev.ponkotuapps.picTsumu.common.resources.cell_settings_failed
 import dev.ponkotuapps.picTsumu.common.resources.cleanup_failed
 import dev.ponkotuapps.picTsumu.common.resources.grid_edit_failed
@@ -64,8 +69,9 @@ import dev.ponkotuapps.picTsumu.common.resources.temporary_work_failed
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
-import dev.ponkotuapps.picTsumu.common.ui.dialog.ImageImportDialog
-import dev.ponkotuapps.picTsumu.common.ui.dialog.SavedImageActionButton
+import dev.ponkotuapps.picTsumu.common.ui.progress.ImageImportOverlay
+import dev.ponkotuapps.picTsumu.common.ui.progress.isWindowProgressActive
+import dev.ponkotuapps.picTsumu.common.ui.dialog.FullWidthTextButton
 import dev.ponkotuapps.picTsumu.common.ui.LoadStatus
 import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuApp
@@ -190,6 +196,8 @@ class MainActivity : ComponentActivity() {
             val importFailed by AndroidImportJob.failure.collectAsState()
             val lifecycleState by lifecycle.currentStateFlow.collectAsState()
             val saving = saveState is SaveState.Running
+            // 進捗表示はActivity内のレイヤーなので、Androidの戻る操作を明示的に抑止する。
+            BackHandler(enabled = isWindowProgressActive(saving, imageImport?.bytes, editorSnapshot.busyReason)) {}
             val published = (saveState as? SaveState.Succeeded)?.output?.let {
                 PublishedImage(it.location.toUri(), it.displayName, it.relativePath)
             }
@@ -255,19 +263,23 @@ class MainActivity : ComponentActivity() {
             when {
                 editorSnapshot.loadStatus == LoadStatus.FAILED -> AppTheme(colors) { ProjectLoadStatus(failed = true) }
                 editorState == null -> AppTheme(colors) {
-                    ProjectLoadStatus(failed = false)
-                    imageImport?.let {
-                        ImageImportDialog(
-                            it.bytes,
-                            AndroidImportJob::cancel,
-                            cancelEnabled = !it.cancelling,
-                            generatingThumbnail = it.generatingThumbnail,
-                            thumbnailProgress = it.thumbnailProgress,
-                        )
+                    Box(Modifier.fillMaxSize()) {
+                        ProjectLoadStatus(failed = false)
+                        imageImport?.let {
+                            ImageImportOverlay(
+                                it.bytes,
+                                AndroidImportJob::cancel,
+                                cancelEnabled = !it.cancelling,
+                                generatingThumbnail = it.generatingThumbnail,
+                                thumbnailProgress = it.thumbnailProgress,
+                            )
+                        }
                     }
                 }
 
                 else -> PicTsumuApp(
+                    contentRegistry = viewModel.contentRegistry,
+                    dialogScope = viewModel.dialogScope,
                     state = editorState,
                     preferences = appPref,
                     colors = colors,
@@ -452,8 +464,8 @@ class MainActivity : ComponentActivity() {
                     importThumbnailProgress = imageImport?.thumbnailProgress,
                     onCancelImport = AndroidImportJob::cancel,
                     importCancelEnabled = imageImport != null && imageImport?.cancelling == false,
-                    onOutputNameChange = { viewModel.editOutputName(it) },
-                    onOutputFolderChange = { viewModel.editOutputFolder(it) },
+                    onOutputNameChange = viewModel::editOutputName,
+                    onOutputFolderChange = viewModel::editOutputFolder,
                     showAndroidOutputFolder = true,
                     onOutputSettingsChange = { viewModel.editOutputSettings(it) },
                     onSave = ::requestSave,
@@ -492,10 +504,10 @@ class MainActivity : ComponentActivity() {
                     onDismissSavedImage = AndroidSaveJob::dismiss,
                     savedImageActions = {
                         published?.let { image ->
-                            SavedImageActionButton(stringResource(Res.string.open_saved_image)) {
+                            FullWidthTextButton(stringResource(Res.string.open_saved_image)) {
                                 launchPublishedImage(image, false, openFailed)
                             }
-                            SavedImageActionButton(stringResource(Res.string.share_saved_image)) {
+                            FullWidthTextButton(stringResource(Res.string.share_saved_image)) {
                                 launchPublishedImage(image, true, shareFailed)
                             }
                         }
@@ -533,6 +545,7 @@ class MainActivity : ComponentActivity() {
                             OperationError.GRID_EDIT -> stringResource(Res.string.grid_edit_failed)
                             OperationError.SHARE_INVALID -> stringResource(Res.string.shared_image_invalid)
                             OperationError.SHARE_BUSY -> stringResource(Res.string.shared_image_busy)
+                            OperationError.DIALOG -> stringResource(Res.string.dialog_operation_failed)
                             null -> null
                         },
                     onDismissError = {

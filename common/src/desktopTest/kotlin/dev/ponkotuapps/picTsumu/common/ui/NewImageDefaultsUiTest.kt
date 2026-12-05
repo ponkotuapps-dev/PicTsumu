@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
@@ -63,10 +64,21 @@ class NewImageDefaultsUiTest : FreeSpec({
                     val topLabel = getString(Res.string.pref_cell_padding_top)
                     val dialogTitle = getString(Res.string.cell_defaults_title)
                     val buttonLabel = getString(Res.string.edit_cell_defaults)
+                    val headings = listOf(Res.string.cell_defaults_title, Res.string.cell_section_size_limit,
+                        Res.string.cell_section_color, Res.string.cell_section_padding).map { getString(it) }
+                    val fields = listOf(Res.string.pref_cell_size_limit_mode, Res.string.cell_background_argb,
+                        Res.string.pref_cell_padding_left, Res.string.pref_cell_padding_right,
+                        Res.string.pref_cell_padding_top, Res.string.pref_cell_padding_bottom).map { getString(it) }
                     fun edit(value: String) {
                         button.performClick()
                         onNode(hasText(dialogTitle) and hasAnyAncestor(isDialog())).assertIsDisplayed()
                         onNode(hasText(buttonLabel) and hasAnyAncestor(isDialog())).assertDoesNotExist()
+                        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasAnyAncestor(isDialog()))
+                            .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single().text } shouldBe headings
+                        val positions = fields.map { label ->
+                            onNode(hasText(label) and hasAnyAncestor(isDialog())).fetchSemanticsNode().positionInRoot.y
+                        }
+                        positions.zipWithNext().all { (a, b) -> a < b } shouldBe true
                         onNode(hasSetTextAction() and hasText(topLabel))
                             .performScrollTo().performTextReplacement(value)
                     }

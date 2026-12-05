@@ -1,6 +1,10 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.ui.geometry.Size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsProperties
+import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.ui.dialog.OutputLayoutDialog
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
@@ -14,6 +18,37 @@ import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
 class OutputLayoutMinimumsUiTest : FreeSpec({
+    "全体レイアウトの見出しと項目の順序を統一し、左右上下を正しく保存する" {
+        var confirmed: ProjectTable.OutputSettings? = null
+        runSkikoComposeUiTest(size = Size(400f, 640f)) {
+            setContent {
+                MaterialTheme {
+                    OutputLayoutDialog(ProjectTable.OutputSettings(), true, {}, 0, 0) { output, _, _ ->
+                        confirmed = output
+                    }
+                }
+            }
+            val headings = listOf(Res.string.output_layout, Res.string.output_layout_overall,
+                Res.string.output_outer_frame, Res.string.output_inner_frame,
+                Res.string.output_layout_gaps, Res.string.output_layout_empty_cells).map { getString(it) }
+            onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasAnyAncestor(isDialog()))
+                .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single().text } shouldBe headings
+            for ((frame, base) in listOf(Res.string.output_outer_frame to 10, Res.string.output_inner_frame to 20)) {
+                val name = getString(frame)
+                onNodeWithText(getString(Res.string.output_frame_color_argb, name)).performScrollTo().assertIsDisplayed()
+                for ((index, field) in listOf(Res.string.output_frame_left, Res.string.output_frame_right,
+                    Res.string.output_frame_top, Res.string.output_frame_bottom).withIndex()) {
+                    onNode(hasText(getString(field, name)) and hasSetTextAction())
+                        .performScrollTo().performTextReplacement((base + index).toString())
+                }
+            }
+            onNodeWithText(getString(Res.string.ok)).performClick()
+            runOnIdle {
+                confirmed!!.outer shouldBe ProjectTable.Padding(10, 12, 11, 13)
+                confirmed!!.innerFrame shouldBe ProjectTable.Padding(20, 22, 21, 23)
+            }
+        }
+    }
     "空セルの最低寸法は全体レイアウトで確定した時だけ更新される" {
         val pref = AppPref(PrefStoreMock())
         pref.setEmptyCellMinimums(12, 34)
@@ -37,8 +72,8 @@ class OutputLayoutMinimumsUiTest : FreeSpec({
                 val height = onNodeWithTag("empty-cell-min-height")
                 val ok = onNodeWithText(getString(Res.string.ok))
                 layout.performClick()
-                width.assertTextContains("12")
-                height.assertTextContains("34")
+                width.performScrollTo().assertTextContains("12")
+                height.performScrollTo().assertTextContains("34")
                 width.performTextReplacement("56")
                 height.performTextReplacement("-1")
                 ok.assertIsNotEnabled()
@@ -48,13 +83,13 @@ class OutputLayoutMinimumsUiTest : FreeSpec({
                 onNodeWithText(getString(Res.string.cancel)).performClick()
                 runOnIdle { pref.layoutOptions() shouldBe LayoutOptions(34f, 12f) }
                 layout.performClick()
-                width.assertTextContains("12").performTextReplacement("56")
-                height.assertTextContains("34").performTextReplacement("78")
+                width.performScrollTo().assertTextContains("12").performTextReplacement("56")
+                height.performScrollTo().assertTextContains("34").performTextReplacement("78")
                 ok.performClick()
                 runOnIdle { pref.layoutOptions() shouldBe LayoutOptions(78f, 56f) }
                 layout.performClick()
-                width.assertTextContains("56")
-                height.assertTextContains("78")
+                width.performScrollTo().assertTextContains("56")
+                height.performScrollTo().assertTextContains("78")
                 onNodeWithText(getString(Res.string.cancel)).performClick()
             }
         } finally {

@@ -3157,3 +3157,95 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 - 前回コミット以降のダイアログ共通化、出力ファイル名拡張子マクロ、テーマ配色・表示名・表示言語別ソート、Material Symbolsとツールバー配色の変更を集約。
 - `./gradlew :common:desktopTest :appJvm:test :cliJvm:test :appAndroid:testDebugUnitTest checkKotlinDeclarationOrder` 成功。共通Desktop 264件、appJvm 122件、cliJvm 7件、Androidホスト37件（合計430件、失敗・スキップなし）、宣言順345ファイル。差分の空白検査も成功（/tmp/pictsumu-commit-20261205.log）。
 - Android実機は上記の個別検証を実施済みだが、今回の総合検証では再実行していない。終了停止問題の実デスクトップ長期検証、および最新のテーマソート・保存ツールバー変更のデプロイは未実施。
+
+## 2026-12-05 カラーピッカーの未設定色初期値
+
+- 共通ArgbPreferenceFieldで透明黒 #00000000 または未設定値から開く場合のみ、HSVの色相0°・彩度50%・明度50%・不透明度100%（8bit ARGB #FF804040）を編集初期値にする。色見本・保存値は確定まで変更せず、取消では元の値を保つ。他の設定済みARGB（透明非黒も含む）は従来どおり。
+- PreferenceComponentsUiTest 3件成功。透明黒・未設定・既存色の初期値、確定・取消を検証。Kotlin宣言順検査成功（/tmp/pictsumu-picker-initial.log）。今回はAndroid実機・別途目視・デプロイ未実施。
+
+## 2026-12-05 出力画像のレイアウトダイアログの分類
+
+- 区切り線付きPreferenceHeadingを使い、全体（出力サイズ制限・背景色）、外枠1、外枠2（各色・左辺・右辺・上辺・下辺）、画像間隔（既存の左右・上下）、空セル（最低幅・最低高さ）の順に整理。各枠のラベルに枠名を付け、日英リソースを更新。寸法値と保存モデルの対応は維持。
+- OutputLayoutMinimumsUiTest、SaveToolbarUiTest、ScrollIndicatorUiTest計9件と宣言順345ファイル、Androidテストコンパイル、Desktop JAR生成成功。Pixel 7a Android 17 OutputLayoutUiTestも旧日本語ボタン名による初回失敗を修正後に成功。端末はホーム画面に戻りプロセス非残留（/tmp/pictsumu-output-layout-sections*.log）。
+- 隔離Desktopの800×800英語ダーク・320×640日本語ライトでダイアログの見出し・折返し・入力欄・フッターを目視確認（test-reports/output-layout-sections/）。両試験プロセス通常終了。デプロイ未実施。
+
+## 2026-12-05 新しい画像の既定値ダイアログの分類
+
+- 共通セル編集フォームの既定値表示（showImage=false）をサイズ制限、色、余白の3ブロックに分類し、区切り線付きPreferenceHeadingを使用。余白は左、右、上、下の順。日英リソース追加、確定・取消・既存画像への変更適用は維持。個別セル設定の表示順は変更しない。
+- NewImageDefaultsUiTest、ScrollIndicatorUiTest、PreferenceComponentsUiTest計10件成功。Androidテストコンパイル、Kotlin宣言順345ファイル、Desktop JAR生成成功（/tmp/pictsumu-cell-default-sections-retry.log）。隔離Desktopの800×800英語ダーク・320×640日本語ライトで目視確認（test-reports/cell-default-sections/）。試験2プロセス正常終了。Android実機・デプロイ未実施。
+
+## 2026-12-05 表タブのダイアログ実装分離
+
+- TableScreenの直接のAlertDialog 10個をui.dialogサブパッケージの個別ファイルへ抽出。CellMenuDialog、RemoveImageDialog、RemoveSelectedImagesDialog、ResetTableDialog、ResetCellSettingsDialog、InvalidCellDefaultsDialog、MergeCellsDialog、MergeInvalidDialog、MoveOverwriteDialog、MoveInvalidDialog。TableScreenには表示状態と確定・取消による操作処理を残す。表示文言・条件・ボタン順・無効化・スナップショットの扱いを維持し、TableScreen内のAlertDialog直接呼び出しを解消。
+- 共通Desktop全件266件、Androidテストコンパイル、Kotlin宣言順355ファイル検査成功（/tmp/pictsumu-table-dialog-extract.log）。構造整理のみのため別途目視・Android実機・デプロイ未実施。
+
+## 2026-12-05 表ダイアログの表示判定を各関数へ移動
+
+- PicTsumuAppと同様、TableScreenから各ダイアログを無条件に呼び出し、nullableな要求データまたはvisibleフラグに応じてダイアログ内部で早期returnする構成に変更。確定時の要求データ展開と閉じる操作も各ダイアログ内で実行。TableScreenは要求発行と表操作の状態・コールバックを保持。個別セル編集のサムネイル読込みは表示時だけ行い、既存ヘルパーをThumbnailLoading.ktへ移動して共有。
+- 共通Desktop全266件、Androidテストコンパイル、Kotlin宣言順355ファイル合格（/tmp/pictsumu-table-dialog-visibility.log）。表示・操作仕様は変更なし。別途Android実機・目視・デプロイ未実施。
+
+## 2026-12-05 設定・保存タブと共通設定部品のダイアログ整理
+
+- SettingsScreenの一時作業データ削除確認、ArgbPreferenceFieldのカラーピッカー、ValidatedNumericPreferenceの数値入力をそれぞれClearTemporaryWorkDialog.kt、ArgbPickerDialog.kt、ValidatedNumericDialog.ktに抽出。ARGB変換ヘルパーはColorUtils.ktで共用し、数値入力のドラフトと検証はダイアログ内に保持。
+- OutputLayoutDialog・FileNameDialog・OutputFolderDialogの表示判定も内部へ移動し、呼び出し側は表示要求・操作コールバックのみ保持。共通mainのui.dialog外にAlertDialog、BasicAlertDialog、Dialog、ColorPickerDialogの直接呼び出しがないことを検索で確認。
+- 共通Desktop全266件、Androidテストコンパイル、Kotlin宣言順358ファイル成功（/tmp/pictsumu-other-dialog-extract.log）。表示・入力・確定仕様は変更なし。別途目視・Android実機・デプロイ未実施。
+
+## 2026-12-05 全画面進捗を同一ウィンドウのOverlayへ移行
+
+- WindowProgressDialog、SaveProgressDialog、ImageImportDialog、ArchiveProgressDialogをWindowProgressOverlay、SaveProgressOverlay、ImageImportOverlay、ArchiveProgressOverlayへ改名しui.progressに移動。ネイティブDialogを廃止し、PicTsumuAppの最前面の同一ウィンドウ内に進捗を描画。優先順・受付直後の不定進捗・中止・後処理・ログを保持。Androidのプロジェクト読込み待ち中の取込み表示も同様に変更。
+- 進捗中は背面のポインター、キー操作、フォーカス、セマンティクス／アクセシビリティを遮断し、オーバーレイ内のスクロールと中止操作を許可。LocalWindowProgressActiveにより別ウィンドウの確認・設定・エラーダイアログも一時的に抑止する。AndroidはActivityのBackHandlerで戻る操作を処理中のみ抑止。
+- 共通Desktop全267件成功（実タッチによる中止、キーボード中止、物理クリックによる背面タブ切替の遮断、別Dialogルートなし、既存ダイアログの一時非表示と再表示を含む）。Desktop・Androidコンパイル、Kotlin宣言順358ファイル成功（/tmp/pictsumu-window-overlay-full-retry.log）。
+- Pixel 7a Android 17 MainActivityTest、SaveProcessLogUiTest、MainActivityImportTest計26件成功。同一アクセシビリティウィンドウID、戻る操作によるActivity終了抑止、Activity再生成と保存進捗・取込み中止の維持を検証（/tmp/pictsumu-window-overlay-android-retry.log）。初回のウィンドウ未準備時のテスト失敗は取得待ち追加で解消。ホームに戻り試験プロセス非残留。
+- 隔離Linux Desktop 800×600日本語ライトで9画像の実保存（4608×3584）を実行、進捗が同一ウィンドウ全面を覆うこと、保存成功後の操作ダイアログを撮影・目視確認。X11ウィンドウツリーにも別進捗ウィンドウなし。アプリとrendererの試験プロセス正常終了・非残留（test-reports/window-progress-overlay/、/tmp/pictsumu-window-overlay-visual.log）。Windows未試験、デプロイ未実施。
+
+## 2026-12-05 ダイアログの非同期待機と状態復元の設計検討
+
+- 現状のPicTsumuApp・TableScreen・各編集ダイアログのremember状態と、Android MainViewModelのBundle保存・復元、DesktopControllerの寿命を確認した。ダイアログの表示要求と引数、編集中の値、結果処理を分離する必要がある。
+- 既存候補としてCircuitのOverlayHost（suspend showと型付き結果、プロセス破棄には非対応）、Decompose Child Slot、Compose Navigationのdialog destinationとNavigation 3を公式文書で比較した。PicTsumuでは画面遷移基盤の全面導入より、復元可能な型付き要求を保持する小規模DialogHostと、復元不要な一時要求向けのsuspend APIを分離する案を推奨する。
+- 復元可能な操作は要求ID・操作段階・対象参照・下書き等から再構成し、コールバックや継続を永続化しない。既存の表復元と処理状態を照合し、古い確認結果や重複実行を拒否する。ネイティブウィンドウの表示終了とComposeの破棄のタイミング、回転、バックグラウンド時の進捗優先、親子ダイアログの扱いを先行試作で検証する。現段階は設計検討のみで、依存追加・実装・実機試験は未実施。
+- 追記（ユーザー指摘）：Adaptive app quality Tier 3 の Config_Changes / Config_Combinations は回転・折り畳み・ウィンドウリサイズ時の状態維持を対象とする。MainActivityの現行ManifestにはconfigChanges指定がない。まず orientation|screenSize|smallestScreenSize|screenLayout の指定と実際の状態維持を検証する方針に修正。ダイアログ要求・コルーチン段階のプロセス破棄後の完全復元は初期移行の必須条件から外す。ただしTier 3の前提となるCore app qualityのState_Preservationと既存の確定済みプロジェクト・処理回復は維持し、未確定編集の復元は別途評価する。Manifest変更・実装・試験はまだ行っていない。
+
+## 2026-12-05 Androidのサイズ変更時のActivity再生成抑止
+
+- MainActivityのManifestに `android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"` を追加。回転・折り畳み・マルチウィンドウのサイズ変更をActivity再生成ではなく構成変更として扱う。
+- `./gradlew :appAndroid:processDebugMainManifest` 成功。実機での表示状態・入力状態維持の検証は未実施。
+
+## 2026-12-05 ContentRegistryによるダイアログ非同期待機
+
+- common/ui/ContentRegistry.kt を追加。登録の同一性を key(entry) で維持し、PicTsumuApp の共通ホストが登録順に Compose する。型付き結果の await は Main dispatcher 上の CompletableDeferred を用い、二重完了を拒否し、呼び出し元のキャンセルでも finally で登録解除する。親待機に従属する子のスコープも終了時に取消する。
+- Android は MainViewModel にRegistryを保持して viewModelScope を dialogScope として渡す。Desktop は DesktopController の SupervisorJob + Dispatchers.Main.immediate を使用し終了時に取消。ユーザー回答待機は既存IOキューを占有しない。ダイアログの永続化は追加しない。
+- セルメニュー、表の各種確認・設定、出力レイアウト・ファイル名・Android保存先・数値入力・色選択、一時作業データ削除、OSS情報・失敗履歴、アーカイブ確認を個別のsuspend拡張関数で開く。新規画像の既定値とDesktopの複数画像ドロップは複数の確認をコルーチン内で順次待機する。保存完了・エラー・進捗など実処理状態から派生する通知表示は既存の状態駆動を維持。ネイティブDialogのUIやアニメーション指定は変更しない。
+- 既存の処理中の編集制限を動的に参照し、プレビュー中に許される出力メタデータ編集は維持する。通常の構成変更はconfigChangesで同一画面を維持し、Compositionが実際に破棄された場合は古いUI参照を持つ待機を取消。既存の保存名・保存先のActivity再生成時の下書き・選択位置復元は、同一ViewModelの登録と既存のrememberSaveable、ViewModelメソッド参照で維持する。プロセス破棄後のダイアログ復元は対象外。
+- 共通Desktop全試験成功（従来267件＋新規Registry試験2件、/tmp/pictsumu-registry-desktop-final.log）。二重確定、待機取消、親待機取消による子の解除と、suspend版ドロップの折返し・結合解除・上書き確認の3件再試験成功。appJvmの取込み・コントローラ・アーカイブ18件、Kotlin宣言順360ファイル、Android/desktopコンパイルとデバッグAPK生成も成功（/tmp/pictsumu-registry-drop-tests.log、/tmp/pictsumu-registry-final4.log）。
+- Pixel 7a Android 17実機で6クラス29件成功（/tmp/pictsumu-registry-android-final.log）。全体レイアウト編集の未確定入力を保持して縦横往復し、Activityの同一性と確定後の保存を検証。保存名の文字選択・保存先の下書きの強制Activity再生成時の復元、親子カラーピッカー、保存進捗・取込み・中止の回帰も合格。初回の処理中OKボタンの回帰を動的制限に修正した。試験ハンドル・PIDを追跡して終了後に回収。折り畳み・分割画面リサイズ、フレーム単位のフェードアニメーション、Windows目視検証は未実施。製品配布版のデプロイ・コミットなし。
+
+## 2026-12-05 Registry登録型ダイアログの表示条件整理
+
+- Registry登録自体を表示条件とするため、登録型ダイアログのvisible・pendingフラグと表示条件専用のnullable引数を削除。必要な入力値・操作対象・DBは非nullとし、処理中の表示抑止や編集許可、実際に任意の設定値と取消結果のnullableは維持。状態駆動の保存権限通知は従来どおり。
+- Desktopの複数画像ドロップで段階選択用のnullable引数と未使用コールバックを渡す共通関数を廃止し、折返し入力と確認用Composableに分離。表示検証試験も登録/Composeの有無と進捗による抑止を検証する形へ調整。
+- 共通Desktop全269件、Android・Desktopコンパイル、Kotlin宣言順360ファイル成功。初回は増分コンパイルの生成クラス欠落によるNoClassDefFoundErrorが発生したため、commonのビルド成果物をクリーン再生成しincremental=falseで再試験（/tmp/pictsumu-dialog-visibility-cleanup-retry.log）。実機再試験・デプロイは未実施。
+
+## 2026-12-05 全画面進捗によるダイアログ抑止の集約
+
+- 個別ダイアログのLocalWindowProgressActiveチェックを廃止し、PicTsumuAppの単一の `if (!windowProgress)` 内でRegistry・プラットフォーム・状態駆動ダイアログの表示をまとめて管理する。保存完了ダイアログへの常にfalseになるsaving引数も削除した。
+- 進捗開始時に既存の待機要求を取り消さず、新規要求も表示せずに保留する。一時的にComposeしない間に編集値が失われないよう、Registryの各EntryにドラフトのStateをプロセス内だけで保持するrememberDialogStateを導入した。親子ダイアログが同じState参照を使えるようにし、状態の永続化は追加しない。既存の保存名・保存先の同一ViewModelでのActivity再生成対応もこの仕組みを利用する。
+- 共通Desktop全270件（新規の表示抑止中の待機とドラフト維持試験を含む）とappJvmコンパイル成功。ただし作業中に別途作成された未完成のDialogSimple.ktは変更せず、試験時のみGradle init scriptによりDesktopソース対象から除外した（/tmp/pictsumu-dialog-progress-host-desktop.log）。同ファイルには構文エラー・重複宣言・廃止したLocalへの参照が残るため、除外なしの全体ビルド、Android最終ビルド・実機検証は未完了。
+
+## 2026-12-05 単純な確認・通知ダイアログの共通化
+
+- ユーザーが作成したDialogSimple.ktのdialogOk/dialogConfirmで単純なダイアログを共通化。Booleanの結果型を明示し、表示時のアプリ言語で解決するStringResource・書式引数・ボタン名・動的確定可否のオーバーロードを追加した。タイトル付きのClose通知も既存体裁を維持して表示可能。
+- 表初期化、単一/複数画像削除、セル設定初期化、結合・移動上書き、一時作業データ削除、アーカイブ確認、結合/移動/既定値エラー通知の11個別ファイルを廃止し、呼び出し側から共通suspend関数を直接使用する。Desktopドロップの結合解除・上書き確認と失敗履歴の詳細も移行。操作対象と確定処理は呼び出し側に保持し、独自入力・複数操作・状態駆動の特殊表示は維持。
+- 共通Desktop全271件成功（共通ダイアログの書式文言、動的な確定可否、取消・確定・Closeの結果試験を追加）。Android・Desktopコンパイル、デバッグAPKと試験APK生成、Kotlin宣言順351ファイル成功。前回保留していた全体ビルドも除外なしで成功（/tmp/pictsumu-simple-dialog-final.log、/tmp/pictsumu-simple-dialog-migration.log）。
+- Pixel 7a Android 17実機で10クラス16件成功。移動・結合セル・行列編集・アーカイブ確認・一時作業データ削除・保存ログ・画面回転・ファイル名/保存先のActivity再生成・親子カラーピッカーを確認（/tmp/pictsumu-simple-dialog-android.log）。試験プロセスを回収し終了後の非残留を確認。配布版デプロイ・コミットなし。
+
+## 2026-12-05 ダイアログコルーチンの例外計測と通知
+
+- common/ui/DialogCoroutineScope.kt を追加し、所有者のCoroutineContextに従属するSupervisorJobと共通CoroutineExceptionHandlerを用意した。AndroidはMainViewModel.viewModelScopeの子、DesktopはMain dispatcher上のコントローラ所有スコープ、単独Compose部品はComposition所有スコープの子を利用する。Registryの子ダイアログにもハンドラを継承する。
+- 未捕捉のlaunch例外をLogTag("DialogScope")と既存Telemetry.eに一度渡し、両OSの既存ErrorDialogへ翻訳済みの操作失敗通知を出す。通常のCancellationExceptionは通知・計測せず、Telemetry側の送信設定とIOException除外方針を維持。計測や通知側の例外でハンドラが再失敗しないよう隔離する。プロセス全体の未捕捉例外処理は従来どおり。
+- 共通Desktop全273件、appJvmの例外記録試験2件成功。モック計測の例外でも画面通知と兄弟・後続操作が継続し、子ダイアログの結果処理例外が一度通知され親が維持されること、所有者終了・通常取消で計測されないことを検証。Android/Desktopコンパイル、宣言順353ファイル、デバッグAPK生成成功（/tmp/pictsumu-dialog-exception-final-retry.log、/tmp/pictsumu-dialog-exception-android-build.log）。途中のFullWidthTextButtonへの改名にAndroidの旧呼出し名も合わせた。
+- Pixel 7a Android 17 MainActivityTest全4件成功。試験用プロジェクトと送信OFFを使用して合成例外を発生させ、Activityが終了せず翻訳済みエラーダイアログと後続処理を維持することを確認。送信設定はfinallyで復元し、合成例外を外部送信しない状態で検証した。試験PIDを追跡・回収し非残留確認（/tmp/pictsumu-dialog-exception-android.log）。配布版デプロイ・コミットなし。
+
+## 2026-12-05 ダイアログ関連変更のコミット前確認
+
+- カラーピッカー初期値、設定ダイアログのセクション化、ダイアログ抽出、全画面進捗の同一ウィンドウ化、AndroidのconfigChanges、ContentRegistryによる非同期待機と共通確認・通知、例外計測および関連試験・文書をまとめてコミットする。
+- コミット対象の最新ワークツリーで共通Desktop全273件、appJvmの例外記録試験2件、Androidコンパイル、Kotlin宣言順353ファイルを再確認し成功（/tmp/pictsumu-precommit-verification.log）。実機結果と未検証事項は各作業節に記録済み。今回はデプロイ・pushを行わない。

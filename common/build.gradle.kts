@@ -68,6 +68,7 @@ kotlin {
         getByName("desktopTest") {
             dependencies {
                 implementation(libs.composeUiTest)
+                runtimeOnly(libs.kotlinxCoroutinesSwing)
                 implementation(libs.mockk)
                 implementation(libs.kotestRunnerJunit5)
                 runtimeOnly(libs.junitPlatformLauncher)

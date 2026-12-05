@@ -1,7 +1,7 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.koin.core.context.GlobalContext
 import java.io.File
 
-/** 保存中のダイアログと保存後の処理ログ保持を確認する。 */
+/** 保存中のオーバーレイと保存後の処理ログ保持を確認する。 */
 class SaveProcessLogUiTest : PlatformFreeSpec() {
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -34,7 +34,7 @@ class SaveProcessLogUiTest : PlatformFreeSpec() {
                     AndroidSaveJob.complete(SaveState.Running)
                     AndroidSaveJob.progress(1, 10)
                     AndroidSaveJob.log("warning from renderer test")
-                    val log = hasText("warning from renderer test", substring = true) and hasAnyAncestor(isDialog())
+                    val log = hasText("warning from renderer test", substring = true) and hasAnyAncestor(hasTestTag("window-progress-overlay"))
                     compose.waitUntil(15_000) { compose.onAllNodes(log).fetchSemanticsNodes().isNotEmpty() }
                     compose.onNode(log).assertExists()
                     AndroidSaveJob.complete(SaveState.Cancelled)

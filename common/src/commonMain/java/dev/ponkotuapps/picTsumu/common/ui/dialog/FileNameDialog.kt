@@ -1,5 +1,8 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
+import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.LocalDialogMetadataEnabled
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -80,7 +82,7 @@ internal fun FileNameDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+    var value by rememberDialogState("value") {
         mutableStateOf(
             TextFieldValue(
                 name,
@@ -88,9 +90,9 @@ internal fun FileNameDialog(
             ),
         )
     }
-    var presets by rememberSaveable { mutableStateOf(false) }
-    var restoreFocus by remember { mutableStateOf(false) }
-    var menuSelection by remember { mutableStateOf<TextRange?>(null) }
+    var presets by rememberDialogState("presets") { mutableStateOf(false) }
+    var restoreFocus by rememberDialogState("restoreFocus") { mutableStateOf(false) }
+    var menuSelection by rememberDialogState("menuSelection") { mutableStateOf<TextRange?>(null) }
     var fieldFocused by remember { mutableStateOf(false) }
     val currentValue by rememberUpdatedState(value)
     val focusRequester = remember { FocusRequester() }
@@ -161,7 +163,7 @@ internal fun FileNameDialog(
         confirmButton = {
             TextButton(
                 enabled = enabled && result.isSuccess,
-                onClick = { onConfirm(value.text) },
+                onClick = { onConfirm(value.text); onDismiss() },
             ) {
                 Text(stringResource(Res.string.ok))
             }
@@ -226,3 +228,6 @@ internal fun FileNameDialog(
         )
     }
 }
+
+internal suspend fun ContentRegistry.editFileName(name: String, validate: (String) -> Result<String>, enabled: Boolean): String? =
+    await(retainOnHostRecreate = true) { finish -> FileNameDialog(name, validate, enabled && LocalDialogMetadataEnabled.current, onDismiss = { finish(null) }, onConfirm = finish) }

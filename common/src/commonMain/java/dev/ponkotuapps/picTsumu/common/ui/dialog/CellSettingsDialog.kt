@@ -1,5 +1,6 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
+import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -33,12 +34,15 @@ import dev.ponkotuapps.picTsumu.common.model.TableLayout
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.cell_background_argb
+import dev.ponkotuapps.picTsumu.common.resources.cell_defaults_title
 import dev.ponkotuapps.picTsumu.common.resources.cell_limited_dimensions
 import dev.ponkotuapps.picTsumu.common.resources.cell_limited_dimensions_unavailable
+import dev.ponkotuapps.picTsumu.common.resources.cell_section_color
+import dev.ponkotuapps.picTsumu.common.resources.cell_section_padding
+import dev.ponkotuapps.picTsumu.common.resources.cell_section_size_limit
 import dev.ponkotuapps.picTsumu.common.resources.cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.cell_source_dimensions
 import dev.ponkotuapps.picTsumu.common.resources.cell_source_dimensions_unavailable
-import dev.ponkotuapps.picTsumu.common.resources.cell_defaults_title
 import dev.ponkotuapps.picTsumu.common.resources.image
 import dev.ponkotuapps.picTsumu.common.resources.nonnegative_integer_required
 import dev.ponkotuapps.picTsumu.common.resources.ok
@@ -49,18 +53,32 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_fixed
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_within
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_fixed
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_within
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_none
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_fixed
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_within
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
+import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
 import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
 import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
 import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.table.rememberThumbnail
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
+
+/** 編集対象がある場合だけサムネイルを読み込み、セル設定フォームを表示する。 */
+@Composable
+internal fun CellSettingsDialog(
+    request: Pair<ProjectTable.Cell, ProjectTable>,
+    onLoadThumbnail: (String) -> ImageBitmap?,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int, ProjectTable.ImageSettings, ProjectTable) -> Unit,
+) {
+    val (cell, snapshot) = request
+    val thumbnail = rememberThumbnail(cell.imageFile, onLoadThumbnail)
+    CellSettingsDialog(cell, thumbnail, enabled = enabled, onDismiss = onDismiss) { settings ->
+        onConfirm(cell.x, cell.y, settings, snapshot)
+        onDismiss()
+    }
+}
 
 /** Edits one cell's own settings; the caller commits only after confirmation. */
 @Composable
@@ -73,18 +91,18 @@ internal fun CellSettingsDialog(
     onConfirm: (ProjectTable.ImageSettings) -> Unit,
 ) {
     val initial = cell.settings
-    var left by remember(cell) { mutableStateOf(initial.padding.left.toString()) }
-    var top by remember(cell) { mutableStateOf(initial.padding.top.toString()) }
-    var right by remember(cell) { mutableStateOf(initial.padding.right.toString()) }
-    var bottom by remember(cell) { mutableStateOf(initial.padding.bottom.toString()) }
-    var background by remember(cell) {
+    var left by rememberDialogState("left", cell) { mutableStateOf(initial.padding.left.toString()) }
+    var top by rememberDialogState("top", cell) { mutableStateOf(initial.padding.top.toString()) }
+    var right by rememberDialogState("right", cell) { mutableStateOf(initial.padding.right.toString()) }
+    var bottom by rememberDialogState("bottom", cell) { mutableStateOf(initial.padding.bottom.toString()) }
+    var background by rememberDialogState("background", cell) {
         mutableStateOf(
             initial.backgroundArgb.toString(16).uppercase().padStart(8, '0'),
         )
     }
-    var mode by remember(cell) { mutableStateOf(initial.sizeLimit.mode) }
-    var limit by remember(cell) { mutableStateOf(initial.sizeLimit.value?.toString() ?: "") }
-    var zoom by remember(cell) { mutableFloatStateOf(1f) }
+    var mode by rememberDialogState("mode", cell) { mutableStateOf(initial.sizeLimit.mode) }
+    var limit by rememberDialogState("limit", cell) { mutableStateOf(initial.sizeLimit.value?.toString() ?: "") }
+    var zoom by rememberDialogState("zoom", cell) { mutableFloatStateOf(1f) }
     val padding = listOf(left, top, right, bottom).map { it.toLongOrNull() }
     val color = background.takeIf { it.length == 8 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' } }
         ?.toLongOrNull(16)
@@ -95,9 +113,11 @@ internal fun CellSettingsDialog(
         scrollTag = "cell-settings-scroll",
         onDismissRequest = onDismiss,
         content = {
-            SettingsDialogHeading(stringResource(
-                if (showImage) Res.string.cell_settings else Res.string.cell_defaults_title,
-            ))
+            SettingsDialogHeading(
+                stringResource(
+                    if (showImage) Res.string.cell_settings else Res.string.cell_defaults_title,
+                ),
+            )
             if (showImage) Box(
                 Modifier
                     .fillMaxWidth()
@@ -145,24 +165,43 @@ internal fun CellSettingsDialog(
                     errorText = stringResource(Res.string.nonnegative_integer_required),
                 )
             }
-            PaddingField(top, { top = it }, stringResource(Res.string.pref_cell_padding_top))
-            PaddingField(bottom, { bottom = it }, stringResource(Res.string.pref_cell_padding_bottom))
-            PaddingField(left, { left = it }, stringResource(Res.string.pref_cell_padding_left))
-            PaddingField(right, { right = it }, stringResource(Res.string.pref_cell_padding_right))
-            ArgbPreferenceField(
-                background,
-                { background = it },
-                stringResource(Res.string.cell_background_argb),
-                enabled,
-            )
-            Spacer(Modifier.height(8.dp))
-            SizeLimitModePreference(mode, { mode = it }, enabled)
-            if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(
-                limit, { limit = it },
-                stringResource(Res.string.pref_cell_size_limit_value), enabled,
-                isError = limitValue == null || limitValue <= 0,
-                errorText = stringResource(Res.string.positive_integer_required),
-            )
+
+            @Composable
+            fun BackgroundField() {
+                ArgbPreferenceField(
+                    background, { background = it },
+                    stringResource(Res.string.cell_background_argb), enabled,
+                )
+            }
+
+            @Composable
+            fun SizeLimitFields() {
+                SizeLimitModePreference(mode, { mode = it }, enabled)
+                if (mode != ProjectTable.LimitMode.NONE) NumericPreferenceField(
+                    limit, { limit = it },
+                    stringResource(Res.string.pref_cell_size_limit_value), enabled,
+                    isError = limitValue == null || limitValue <= 0,
+                    errorText = stringResource(Res.string.positive_integer_required),
+                )
+            }
+            if (showImage) {
+                PaddingField(top, { top = it }, stringResource(Res.string.pref_cell_padding_top))
+                PaddingField(bottom, { bottom = it }, stringResource(Res.string.pref_cell_padding_bottom))
+                PaddingField(left, { left = it }, stringResource(Res.string.pref_cell_padding_left))
+                PaddingField(right, { right = it }, stringResource(Res.string.pref_cell_padding_right))
+                BackgroundField()
+                Spacer(Modifier.height(8.dp))
+                SizeLimitFields()
+            } else {
+                PreferenceHeading(stringResource(Res.string.cell_section_size_limit)) { SizeLimitFields() }
+                PreferenceHeading(stringResource(Res.string.cell_section_color)) { BackgroundField() }
+                PreferenceHeading(stringResource(Res.string.cell_section_padding)) {
+                    PaddingField(left, { left = it }, stringResource(Res.string.pref_cell_padding_left))
+                    PaddingField(right, { right = it }, stringResource(Res.string.pref_cell_padding_right))
+                    PaddingField(top, { top = it }, stringResource(Res.string.pref_cell_padding_top))
+                    PaddingField(bottom, { bottom = it }, stringResource(Res.string.pref_cell_padding_bottom))
+                }
+            }
             if (showImage) {
                 Spacer(Modifier.height(8.dp))
                 val source = cell.sourceSize
@@ -222,5 +261,19 @@ internal fun CellSettingsDialog(
                 },
             ) { Text(stringResource(Res.string.ok)) }
         },
+    )
+}
+
+internal suspend fun ContentRegistry.editCell(
+    request: Pair<ProjectTable.Cell, ProjectTable>,
+    onLoadThumbnail: (String) -> ImageBitmap?,
+    enabled: Boolean,
+): ProjectTable.ImageSettings? = await { finish ->
+    CellSettingsDialog(
+        request = request,
+        onLoadThumbnail = onLoadThumbnail,
+        enabled = enabled && LocalDialogEditingEnabled.current,
+        onDismiss = { finish(null) },
+        onConfirm = { _, _, settings, _ -> finish(settings) },
     )
 }

@@ -1,5 +1,6 @@
 package dev.ponkotuapps.picTsumu.common.ui.dialog
 
+import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -76,10 +77,8 @@ internal fun parseOssCatalog(json: String): List<OssDependency> =
 @Composable
 internal fun OssInfoDialog(
     load: suspend () -> List<String>,
-    visible: Boolean = true,
     onDismiss: () -> Unit,
 ) {
-    if (!visible) return
     val uriHandler = LocalUriHandler.current
     var dependencies by remember { mutableStateOf<List<OssDependency>?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -167,3 +166,6 @@ private fun OssInfoEntry(item: OssDependency, onOpenUri: (String) -> Unit) {
         }
     }
 }
+
+internal suspend fun ContentRegistry.showOssInfo(load: suspend () -> List<String>): Unit =
+    await { finish -> OssInfoDialog(load, onDismiss = { finish(Unit) }) }

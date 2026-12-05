@@ -57,7 +57,8 @@ class SavePreviewRaceUiTest : FreeSpec({
                     runCatching { save.assertIsEnabled() }.isSuccess
                 }
                 runOnIdle { state.updateBusyReason(BusyReason.IMPORTING_IMAGE) }
-                save.assertIsNotEnabled()
+                save.assertDoesNotExist()
+                onNodeWithTag("window-progress-overlay").assertExists()
                 saves.get() shouldBe 0
                 runOnIdle {
                     state.operationError = OperationError.LOAD
