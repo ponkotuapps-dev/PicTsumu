@@ -3249,3 +3249,9 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 
 - カラーピッカー初期値、設定ダイアログのセクション化、ダイアログ抽出、全画面進捗の同一ウィンドウ化、AndroidのconfigChanges、ContentRegistryによる非同期待機と共通確認・通知、例外計測および関連試験・文書をまとめてコミットする。
 - コミット対象の最新ワークツリーで共通Desktop全273件、appJvmの例外記録試験2件、Androidコンパイル、Kotlin宣言順353ファイルを再確認し成功（/tmp/pictsumu-precommit-verification.log）。実機結果と未検証事項は各作業節に記録済み。今回はデプロイ・pushを行わない。
+
+## 2026-12-05 OSS情報の再生成
+
+- `python3 scripts/generate-oss-info.py --offline-gradle` と `python3 scripts/generate-renderer-oss-info.py` を実行し、Android・Linux Desktop・CLIのGradle/Rust/ネイティブ依存情報9ファイルを再生成した。Gradle runtime依存はAndroid 189、Desktop 134、CLI 142件で既存JSONと一致し、POMライセンス情報未記載は0件。
+- Rust依存にmemmap2 0.9.12（MIT OR Apache-2.0）が3製品とも追加された。Rust依存はAndroid 22、Desktop/CLI各36件。ネイティブ依存情報はAndroid 6、Linux Desktop/CLI各10件で差分なし。Linuxの既存3件（libc6、libgcc-s1、libjpeg-turbo8）のライセンス欄未記載も維持。Windows配布用の個別生成は本環境で実施していない。
+- OSS生成スクリプトの単体テスト2件成功、生成したJSON9ファイルの構文と依存同一性の重複なしを確認。変更はRust依存情報3ファイルと本記録のみ。配布版デプロイ・pushなし。

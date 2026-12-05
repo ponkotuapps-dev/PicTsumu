@@ -132,6 +132,19 @@
       ]
     },
     {
+      "title": "memmap2",
+      "version": "0.9.12",
+      "name": "memmap2",
+      "description": "Cross-platform Rust API for memory-mapped file IO",
+      "url": "https://github.com/RazrFalcon/memmap2-rs",
+      "licenses": [
+        {
+          "name": "MIT OR Apache-2.0",
+          "url": null
+        }
+      ]
+    },
+    {
       "title": "moxcms",
       "version": "0.9.2",
       "name": "moxcms",
