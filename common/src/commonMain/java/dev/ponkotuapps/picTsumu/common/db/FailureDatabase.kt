@@ -50,7 +50,7 @@ abstract class FailureDatabase : RoomDatabase() {
 }
 
 /** 各プラットフォームの Room 生成実装への入口。 */
-@Suppress("NO_ACTUAL_FOR_EXPECT")
+@Suppress("NO_ACTUAL_FOR_EXPECT", "KotlinNoActualForExpect")
 expect object FailureDatabaseConstructor : RoomDatabaseConstructor<FailureDatabase> {
     override fun initialize(): FailureDatabase
 }

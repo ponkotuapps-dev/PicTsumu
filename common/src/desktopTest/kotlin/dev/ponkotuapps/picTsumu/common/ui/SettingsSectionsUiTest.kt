@@ -3,7 +3,6 @@
 package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -16,7 +15,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -59,6 +57,8 @@ import dev.ponkotuapps.picTsumu.common.resources.settings_version
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_clear
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_description
 import dev.ponkotuapps.picTsumu.common.resources.temporary_work_size
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceDescription
 import dev.ponkotuapps.picTsumu.common.ui.settings.DesktopAppearanceSettings
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
@@ -98,6 +98,7 @@ internal class SettingsSectionsUiTest : FreeSpec({
             var oss = 0
             var history = 0
             var refreshed = 0
+            var permissionActions = 0
             runSkikoComposeUiTest(size = size) {
                 setContent {
                     WithTestDispatchers {
@@ -112,7 +113,14 @@ internal class SettingsSectionsUiTest : FreeSpec({
                                 },
                                 onRefreshTemporaryWork = { refreshed++ },
                                 onClearTemporaryWork = {},
-                                platformSettings = { Text("Permission control") },
+                                platformSettings = { enabled ->
+                                    PreferenceDescription("Permission control")
+                                    PreferenceAction(
+                                        title = "Permission action",
+                                        enabled = enabled,
+                                        onClick = { permissionActions++ },
+                                    )
+                                },
                                 appearanceSettings = { DesktopAppearanceSettings(pref, it) },
                             )
                         }
@@ -128,12 +136,19 @@ internal class SettingsSectionsUiTest : FreeSpec({
                 if (size.width > 320f) {
                     val order = listOf(
                         headings[0], version, labels[0], headings[1], labels[1], labels[2], labels[3],
-                        headings[2], labels[4], headings[3], labels[5], "Permission control", headings[4], labels[6],
-                        stats
+                        headings[2], labels[4], headings[3], labels[5], "Permission control", "Permission action",
+                        headings[4], labels[6], stats
                     )
                     val positions = order.map { onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
                     positions.zipWithNext().all { (a, b) -> a < b } shouldBe true
                 }
+                val permissionLeft = onNodeWithText("Permission control").performScrollTo()
+                    .fetchSemanticsNode().boundsInRoot.left
+                val versionLeft = onNodeWithText(version).performScrollTo().fetchSemanticsNode().boundsInRoot.left
+                (abs(permissionLeft - versionLeft) <= 1f) shouldBe true
+                val permissionAction = onNodeWithText("Permission action")
+                permissionAction.performScrollTo().assertIsEnabled().performClick()
+                runOnIdle { permissionActions shouldBe 1 }
                 // 画面に表示済みの現在値ではなく、Spinnerの項目から選択する。
                 onNodeWithText(labels[1]).performScrollTo().performClick()
                 onNode(

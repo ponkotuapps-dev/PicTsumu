@@ -126,7 +126,12 @@ internal class TableImageSwapUiTest : FreeSpec({
     }
     "交換先は空セルを含む別の論理セルであり、結合範囲と設定を維持する" {
         val a = ProjectTable.Cell(0, 0, "/a", ProjectTable.ImageSettings(backgroundArgb = 0xff123456))
-        val b = ProjectTable.Cell(2, 0, "/b", ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4)))
+        val b = ProjectTable.Cell(
+            2,
+            0,
+            "/b",
+            ProjectTable.ImageSettings(horizontalAlign = 1, verticalAlign = 2, scaleRatio = 3)
+        )
         val table = ProjectTable(
             0,
             4,
@@ -171,7 +176,7 @@ internal class TableImageSwapUiTest : FreeSpec({
                 merge.performMouseInput { click(Offset(width * .8f, height * .6f)) }
                 runOnIdle {
                     swaps shouldBe 1
-                    state.table.cells shouldBe listOf(a.copy(imageFile = b.imageFile), b.copy(imageFile = a.imageFile))
+                    state.table.cells shouldBe listOf(b.copy(x = a.x, y = a.y), a.copy(x = b.x, y = b.y))
                     state.table.merges shouldBe table.merges
                 }
             }

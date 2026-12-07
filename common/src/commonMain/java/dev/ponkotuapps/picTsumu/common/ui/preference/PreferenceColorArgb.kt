@@ -11,9 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,15 +30,24 @@ import dev.ponkotuapps.picTsumu.common.util.parseArgb
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** 色見本と選択・クリア操作を表示する。変更は親ダイアログのドラフトにのみ反映する。 */
+/**
+ * タイトル、色見本、選択ボタン、クリアボタンのある設定行。
+ * 変更は親ダイアログのドラフトにのみ反映する。
+ */
 @Composable
-internal fun ArgbPreferenceField(
-    draft: String,
-    onChange: (String) -> Unit,
-    label: String,
+internal fun PreferenceColorArgb(
+    // 有効?
     enabled: Boolean,
-    modifier: Modifier = Modifier.fillMaxWidth(),
+    // タイトル
+    label: String,
+    // 色見本に表示する色
+    draft: String,
+    // draftのパース失敗時にエラー表示する?
     validate: Boolean = true,
+    // 更新
+    onChange: (String) -> Unit,
+    @Suppress("ModifierParameter")
+    modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
     val parsed = parseArgb(draft)
     val appColors = appColors()
@@ -54,11 +61,15 @@ internal fun ArgbPreferenceField(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, Modifier.weight(1f).widthIn(min = 90.dp), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = label,
+                modifier = Modifier.weight(1f).widthIn(min = 90.dp),
+                style = MaterialTheme.typography.bodyMedium
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ColorSwatch(
-                    color,
-                    Modifier.size(32.dp).testTag("argb-sample"),
+                    color = color,
+                    modifier = Modifier.size(32.dp).testTag("argb-sample"),
                     contentDescription = "#${color.argbHex()}",
                 )
                 TextButton(

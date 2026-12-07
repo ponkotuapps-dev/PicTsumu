@@ -97,7 +97,7 @@ internal class TableCenteringUiTest : FreeSpec({
                 val cell = onNodeWithContentDescription(firstDescription).fetchSemanticsNode().boundsInRoot
                 val padding = cell.width * .16f
                 (abs(left.left - viewport.left - padding) <= 1f) shouldBe true
-                (abs(left.center.y - viewport.center.y) <= 1f) shouldBe true
+                (abs(left.center.y + left.height / 2 - viewport.center.y) <= 1f) shouldBe true
                 repeat(8) {
                     list.performMouseInput {
                         moveTo(Offset(width * .9f, center.y))
@@ -108,7 +108,7 @@ internal class TableCenteringUiTest : FreeSpec({
                 }
                 val right = onNodeWithContentDescription(rightDescription).fetchSemanticsNode().boundsInRoot
                 (abs(viewport.right - right.right - padding) <= 1f) shouldBe true
-                (abs(right.center.y - viewport.center.y) <= 1f) shouldBe true
+                (abs(right.center.y + right.height / 2 - viewport.center.y) <= 1f) shouldBe true
                 val lastCell = onNodeWithContentDescription(getString(Res.string.cell_position, "1", "12"))
                 val before = lastCell.fetchSemanticsNode().boundsInRoot
                 runOnIdle { state.startSelection() }
@@ -147,13 +147,13 @@ internal class TableCenteringUiTest : FreeSpec({
                 val list = onNodeWithTag("table-viewport")
                 val viewport = list.fetchSemanticsNode().boundsInRoot
                 val above = onNodeWithContentDescription(aboveDescription).fetchSemanticsNode().boundsInRoot
-                val padding = above.width * .16f
+                val padding = above.width / 3f
                 (abs(above.top - viewport.top - padding) <= 1f) shouldBe true
-                (abs(above.center.x - viewport.center.x) <= 1f) shouldBe true
+                (abs(above.center.x + above.width / 2 - viewport.center.x) <= 1f) shouldBe true
                 list.performScrollToIndex(13)
                 val below = onNodeWithContentDescription(belowDescription).fetchSemanticsNode().boundsInRoot
                 (abs(viewport.bottom - below.bottom - padding) <= 1f) shouldBe true
-                (abs(below.center.x - viewport.center.x) <= 1f) shouldBe true
+                (abs(below.center.x + below.width / 2 - viewport.center.x) <= 1f) shouldBe true
                 val lastCell = onNodeWithContentDescription(getString(Res.string.cell_position, "12", "1"))
                 val before = lastCell.fetchSemanticsNode().boundsInRoot
                 runOnIdle { state.startSelection() }

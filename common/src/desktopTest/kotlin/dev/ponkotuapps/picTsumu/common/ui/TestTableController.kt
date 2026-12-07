@@ -9,6 +9,8 @@ import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.PicTsumuController
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.TableController
+import dev.ponkotuapps.picTsumu.common.model.editGrid
+import dev.ponkotuapps.picTsumu.common.model.updateAxisSize
 
 /** UI テストのための明示的な操作スタブ。 */
 internal class TestTableController(
@@ -59,7 +61,13 @@ internal class TestTableController(
         expected: ProjectTable,
     ) = Unit
 
-    override fun onEditGrid(operation: GridEdit, index: Int, expected: ProjectTable) = Unit
+    override fun onAxisSize(row: Boolean, index: Int, size: ProjectTable.AxisSize, expected: ProjectTable) {
+        picTsumuController.uiState.replaceTable(expected.updateAxisSize(row, index, size))
+    }
+
+    override fun onEditGrid(operation: GridEdit, index: Int, expected: ProjectTable) {
+        picTsumuController.uiState.replaceTable(expected.editGrid(operation, index))
+    }
 
     override fun onMoveCells(
         selected: Set<ProjectTable.Point>,

@@ -50,6 +50,8 @@ class TableMove internal constructor(
                 rows = 1,
                 cells = emptyList(),
                 merges = emptyList(),
+                rowSizes = emptyMap(),
+                columnSizes = emptyMap(),
             ).also { it.validate() }
         }
         val updatedMerges = source.merges.mapNotNull { merge ->
@@ -79,6 +81,8 @@ class TableMove internal constructor(
             revision = source.revision + 1,
             columns = maxX - minX + 1,
             rows = maxY - minY + 1,
+            rowSizes = source.rowSizes.normalizedAxis(minY, maxY),
+            columnSizes = source.columnSizes.normalizedAxis(minX, maxX),
             cells = moved.map { it.copy(x = it.x - minX, y = it.y - minY) },
             merges = updatedMerges.map { merge ->
                 merge.copy(

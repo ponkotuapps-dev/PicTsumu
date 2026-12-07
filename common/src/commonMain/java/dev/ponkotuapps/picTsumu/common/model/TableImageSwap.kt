@@ -6,7 +6,7 @@ class TableSwap internal constructor(
     internal val pairs: List<Pair<ProjectTable.Point, ProjectTable.Point>>,
     private val addedMerges: List<ProjectTable.Merge> = emptyList(),
 ) {
-    /** 画像情報だけを同時に交換し、画像があるセル同士では描画設定を維持する。 */
+    /** 画像と描画設定を同時に交換する。 */
     fun apply(): ProjectTable {
         val old = source.cells.associateBy { ProjectTable.Point(it.x, it.y) }
         val exchange = buildMap {
@@ -23,6 +23,7 @@ class TableSwap internal constructor(
                 old[counterpart]?.let { incoming ->
                     cell.copy(
                         imageFile = incoming.imageFile,
+                        settings = incoming.settings,
                         sourceSize = incoming.sourceSize,
                         warnings = incoming.warnings.toList(),
                     )

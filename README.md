@@ -41,6 +41,8 @@ Windows 実機での結果と、大きな画像を全画素照合する Windows 
 
 `./picTsumu --version` と `./picTsumuCli --version` はバージョンを表示して終了する。JVM のバージョンは `common` の `AppVersion.versionName` で定義し、Android の `versionName` と揃える。
 
+Desktop ではコンソールの Ctrl+C（SIGINT）でも通常のウィンドウ終了経路を使用し、レンダラー、受付済み設定・IO、ウィンドウ状態、Telemetry の終了完了後に JVM が終了する。Linux では配布物生成後に `xvfb-run -a -s '-screen 0 1280x900x24' python3 tests/integration/desktop_shutdown_dialog.py --sigint` で実アプリと終了を遅らせる試験用 renderer の回収を検証できる。
+
 Desktopの終了停止を調査する場合は、端末から `./picTsumu 2>&1 | tee /tmp/pictsumu-exit.log` で起動する。LogTagは標準エラーにPID・日時・初期化段階（UI倍率、データ領域、DI、設定、Telemetry、Compose、プロジェクト読込み）と終了段階（レンダラー、設定書込み、IO、入力ロック、Composeの破棄、共有キュー・Telemetryのクローズ、JVM shutdown hook）を記録する。ウィンドウが閉じた後もプロセスが残る場合は、ログのPIDを指定して `jcmd <PID> Thread.print -l > /tmp/pictsumu-threads.txt` を実行しスレッドダンプを取得する。
 
 Desktop のコルーチン所有権・renderer の中止と回収の回帰試験は `./gradlew :appJvm:test --tests '*DesktopCancellationTest' --tests '*DesktopControllerTest'` で実行できる。Android の画像プロバイダー中止通知は両デバッグ APK の導入後、`adb shell am instrument -w -e class dev.ponkotuapps.picTsumu.appAndroid.AndroidImportControlTest dev.ponkotuapps.picTsumu.appAndroid.test/androidx.test.runner.AndroidJUnitRunner` で確認する。
@@ -67,7 +69,7 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 
 取込み・アーカイブ・画像出力の同一ウィンドウ進捗オーバーレイ（背面入力遮断・中止・他ダイアログの抑止）とプレビューの操作は `./gradlew :common:desktopTest --tests "*WindowProgressUiTest" --tests "*PreviewReuseUiTest" --tests "*PreviewOutputMetadataUiTest"` で確認する。Android実機では `MainActivityImportTest` と `SaveProcessLogUiTest` を実行する。
 
-設定タブのセクション順序・設定内容・狭い画面での操作は `./gradlew :common:desktopTest --tests "*SettingsSectionsUiTest"` で確認する。
+設定タブのセクション順序・設定内容・プラットフォーム固有行と共通行の水平位置・狭い画面での操作は `./gradlew :common:desktopTest --tests "*SettingsSectionsUiTest"` で確認する。
 
 新しい画像の既定値の表ツールバーからの編集と既存画像への適用確認は `./gradlew :common:desktopTest --tests "*NewImageDefaultsUiTest"` で検証する。
 
@@ -75,7 +77,7 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 
 出力ファイル名の日時・連番・拡張子マクロと形式不一致の検証は `./gradlew :common:desktopTest --tests "*OutputNameTest" --tests "*FileNameFieldUiTest"` で確認する。Androidのプリセット挿入・永続化は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.FileNameMacroUiTest` で確認する。
 
-保存ツールバーの固定表示・中央寄せ・操作は `./gradlew :common:desktopTest --tests "*SaveToolbarUiTest"` で検証する。
+保存ツールバーの固定表示・中央寄せ・操作と保存設定行の水平位置は `./gradlew :common:desktopTest --tests "*SaveToolbarUiTest"` で検証する。
 
 高コントラスト／シックそれぞれのライト・ダークの共通配色、明暗ペアのFixed色、テーマ変更時の Material 3 配色および市松模様、ツールバーとスクロールインジケーターの描画は `./gradlew :common:desktopTest --tests "*AppColorsTest" --tests "*TableToolbarUiTest" --tests "*SaveToolbarUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
 
@@ -91,9 +93,11 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 
 Desktop の表の Ctrl＋ホイールズーム（ポインター位置を維持し、通常のホイールはスクロール）は `./gradlew :common:desktopTest --tests "*TableWheelZoomUiTest"` で検証する。
 
+新レイアウトの軸寸法・画像余白・拡大縮小許可・拡縮比率・クリップ・アーカイブ往復と四辺の設定操作は `./gradlew :common:desktopTest --tests "*AxisLayoutTest" --tests "*AxisSettingsUiTest" --tests "*CellSettingsValidationUiTest" --tests "*LayoutRequirementsTest" :appJvm:test --tests "*DrawRequestIntegrationTest"` で検証する。Rust の画素試験は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --test draw --offline`、JNI は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.LayoutRenderTest,dev.ponkotuapps.picTsumu.appAndroid.GridEditingUiTest` で確認する。
+
 表の中央揃えとスクロール余白は `./gradlew :common:desktopTest --tests "*TableCenteringUiTest" --tests "*TableVisibleColumnsTest"` で検証する。
 
-設定ダイアログのドラッグ・タイトルのスクロール・固定フッター（nullで非表示）と表・設定系UIの非操作型スクロールインジケーターは `./gradlew :common:desktopTest --tests "*ScrollIndicatorUiTest"` で検証する。
+設定ダイアログのドラッグ・タイトルのスクロール・固定フッター（nullで非表示）・設定パネルの適用範囲と表・設定系UIの非操作型スクロールインジケーターは `./gradlew :common:desktopTest --tests "*ScrollIndicatorUiTest"` で検証する。
 
 設定・保存・特殊タブのマウスドラッグとプレビューのパン残量・ピンチ操作は `./gradlew :common:desktopTest --tests "*DragScrollUiTest" --tests "*PreviewViewportTest"` で検証する。
 

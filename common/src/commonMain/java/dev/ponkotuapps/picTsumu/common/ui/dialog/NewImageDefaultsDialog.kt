@@ -11,14 +11,14 @@ import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.apply_to_existing
 import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_allow_downscale
+import dev.ponkotuapps.picTsumu.common.resources.cell_allow_upscale
 import dev.ponkotuapps.picTsumu.common.resources.cell_defaults_confirmation
+import dev.ponkotuapps.picTsumu.common.resources.cell_horizontal_align
+import dev.ponkotuapps.picTsumu.common.resources.cell_scale
+import dev.ponkotuapps.picTsumu.common.resources.cell_vertical_align
 import dev.ponkotuapps.picTsumu.common.resources.defaults_only
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_mode
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
 import org.jetbrains.compose.resources.stringResource
@@ -67,12 +67,12 @@ private fun ConfirmDefaultsDialog(
     finish: (Boolean?) -> Unit,
 ) {
     val labels = listOfNotNull(
-        Res.string.pref_cell_padding_left.takeIf { new.padding.left != old.padding.left },
-        Res.string.pref_cell_padding_top.takeIf { new.padding.top != old.padding.top },
-        Res.string.pref_cell_padding_right.takeIf { new.padding.right != old.padding.right },
-        Res.string.pref_cell_padding_bottom.takeIf { new.padding.bottom != old.padding.bottom },
         Res.string.pref_cell_background.takeIf { new.backgroundArgb != old.backgroundArgb },
-        Res.string.pref_cell_size_limit_mode.takeIf { new.sizeLimit != old.sizeLimit },
+        Res.string.cell_allow_upscale.takeIf { new.allowUpscale != old.allowUpscale },
+        Res.string.cell_allow_downscale.takeIf { new.allowDownscale != old.allowDownscale },
+        Res.string.cell_scale.takeIf { new.scaleRatio != old.scaleRatio },
+        Res.string.cell_horizontal_align.takeIf { new.horizontalAlign != old.horizontalAlign },
+        Res.string.cell_vertical_align.takeIf { new.verticalAlign != old.verticalAlign },
     )
     ScrollableSettingsDialog(
         onDismissRequest = { finish(null) },

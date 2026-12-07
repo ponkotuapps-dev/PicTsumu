@@ -69,7 +69,7 @@ internal class TableMovementTest : FreeSpec() {
             move.apply().cells.map { it.imageFile } shouldBe listOf("/a", "/b")
         }
         "a single image can replace an occupied merge without destroying the merge" {
-            val settings = ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4))
+            val settings = ProjectTable.ImageSettings(horizontalAlign = 1, verticalAlign = 2, scaleRatio = 3)
             val table = ProjectTable(
                 0,
                 3,
@@ -222,12 +222,12 @@ internal class TableMovementTest : FreeSpec() {
                 table.prepareMove(setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)), ProjectTable.Point(2, 0))
             }
         }
-        "image exchange preserves cell settings and merges while swapping image metadata" {
+        "image exchange moves settings with images and preserves merges" {
             val a = ProjectTable.Cell(
                 0,
                 0,
                 "/a",
-                ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4)),
+                ProjectTable.ImageSettings(horizontalAlign = 1, verticalAlign = 2, scaleRatio = 3),
                 ProjectTable.SourceSize(80, 60),
                 listOf("warning a")
             )
@@ -243,8 +243,8 @@ internal class TableMovementTest : FreeSpec() {
                 ProjectTable(0, 4, 1, listOf(a, b), listOf(ProjectTable.Merge(2, 0, 3, 0, ProjectTable.Point(3, 0))))
             val exchanged = table.swapImages(ProjectTable.Point(0, 0), ProjectTable.Point(3, 0))
             exchanged.cells shouldBe listOf(
-                a.copy(imageFile = b.imageFile, sourceSize = b.sourceSize, warnings = b.warnings),
-                b.copy(imageFile = a.imageFile, sourceSize = a.sourceSize, warnings = a.warnings)
+                b.copy(x = a.x, y = a.y),
+                a.copy(x = b.x, y = b.y)
             )
             exchanged.merges shouldBe table.merges
             exchanged.columns shouldBe table.columns

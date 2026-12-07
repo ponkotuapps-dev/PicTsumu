@@ -1,5 +1,6 @@
 package dev.ponkotuapps.picTsumu.common.model
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
@@ -30,6 +31,7 @@ private const val ARGB_DIGITS = 8
  * @property right 右端の X 座標（範囲外）。
  * @property bottom 下端の Y 座標（範囲外）。
  */
+@Serializable
 data class DrawBounds(
     val left: Float,
     val top: Float,
@@ -134,14 +136,28 @@ sealed interface DrawCommand {
     data class Image(
         override val bounds: DrawBounds,
         val filePath: String,
+        val clipBounds: DrawBounds? = null,
     ) : DrawCommand {
+        override val visibleBounds: DrawBounds get() = clipBounds?.let {
+            DrawBounds(
+                maxOf(bounds.left, it.left),
+                maxOf(bounds.top, it.top),
+                minOf(bounds.right, it.right),
+                minOf(bounds.bottom, it.bottom),
+            )
+        } ?: bounds
+
         init {
             validatePath("filePath", filePath)
+            visibleBounds
         }
     }
 
     /** 描画位置 */
     val bounds: DrawBounds?
+
+    /** Actual visible placement used for output extent; image sampling retains bounds. */
+    val visibleBounds: DrawBounds? get() = bounds
 }
 
 /**
@@ -170,9 +186,9 @@ data class DrawRequest(
     /** フォントメトリクスが必要な text を含む場合は Rust の描画時まで未確定。 */
     fun outputSize(): Pair<Int, Int>? {
         if (commands.any { it is DrawCommand.Text }) return null
-        val right = commands.maxOf { requireNotNull(it.bounds).right.toString().toDouble() }
+        val right = commands.maxOf { requireNotNull(it.visibleBounds).right.toString().toDouble() }
             .coerceAtLeast(0.0)
-        val bottom = commands.maxOf { requireNotNull(it.bounds).bottom.toString().toDouble() }
+        val bottom = commands.maxOf { requireNotNull(it.visibleBounds).bottom.toString().toDouble() }
             .coerceAtLeast(0.0)
         require(right < MAX_ROUNDED_WIDTH) { "output width exceeds limit: $right" }
         require(bottom < MAX_ROUNDED_HEIGHT) { "output height exceeds limit: $bottom" }
@@ -225,10 +241,12 @@ data class DrawRequest(
                 text: String? = null,
                 alignment: String? = null,
                 fontSize: Float? = null,
-                fontPath: String? = null
+                fontPath: String? = null,
+                clipBounds: DrawBounds? = null,
             ) = RenderWireCommand(
                 type, bounds.left, bounds.top, bounds.right, bounds.bottom, color,
-                strokeTop, strokeBottom, strokeLeft, strokeRight, filePath, text, alignment, fontSize, fontPath,
+                strokeTop, strokeBottom, strokeLeft, strokeRight,
+                filePath, text, alignment, fontSize, fontPath, clipBounds,
             )
             when (command) {
                 is DrawCommand.Fill -> wire("rectFill", color = color(command.argb))
@@ -240,7 +258,7 @@ data class DrawRequest(
                     strokeLeft = command.left,
                     strokeRight = command.right
                 )
-                is DrawCommand.Image -> wire("image", filePath = command.filePath)
+                is DrawCommand.Image -> wire("image", filePath = command.filePath, clipBounds = command.clipBounds)
                 is DrawCommand.Text -> wire(
                     "text",
                     color = color(command.argb),

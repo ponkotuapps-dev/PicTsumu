@@ -11,15 +11,22 @@ fun ProjectTable.canRemoveRow(row: Int): Boolean = rows > 1 && row in 0 until ro
 fun ProjectTable.canRemoveColumn(column: Int): Boolean = columns > 1 && column in 0 until columns &&
     cells.none { it.x == column } && merges.none { column in it.left..it.right }
 
+fun ProjectTable.canInsertRow(index: Int): Boolean =
+    rows < ProjectTable.MAX_GRID_EDGE && index in 1 until rows &&
+        merges.none { it.top < index && index <= it.bottom }
+
+fun ProjectTable.canInsertColumn(index: Int): Boolean =
+    columns < ProjectTable.MAX_GRID_EDGE && index in 1 until columns &&
+        merges.none { it.left < index && index <= it.right }
+
 /** Insert only inside the current table; deleting a merge reference is not allowed. */
 fun ProjectTable.editGrid(operation: GridEdit, index: Int): ProjectTable {
     validate()
     require(revision < Long.MAX_VALUE)
     val row = operation == GridEdit.INSERT_ROW || operation == GridEdit.REMOVE_ROW
     val insertion = operation == GridEdit.INSERT_ROW || operation == GridEdit.INSERT_COLUMN
-    val length = if (row) rows else columns
     if (insertion) {
-        require(length < ProjectTable.MAX_GRID_EDGE && index in 1 until length)
+        require(if (row) canInsertRow(index) else canInsertColumn(index))
     } else {
         require(if (row) canRemoveRow(index) else canRemoveColumn(index))
     }
@@ -41,11 +48,15 @@ fun ProjectTable.editGrid(operation: GridEdit, index: Int): ProjectTable {
             merge.copy(left = coordinate(merge.left), right = coordinate(merge.right), restore = restore)
         }
     }
+    fun remap(sizes: Map<Int, ProjectTable.AxisSize>) =
+        sizes.filterKeys { insertion || it != index }.mapKeys { coordinate(it.key) }
     val delta = if (insertion) 1 else -1
     return copy(
         revision = revision + 1,
         rows = rows + if (row) delta else 0,
         columns = columns + if (row) 0 else delta,
+        rowSizes = if (row) remap(rowSizes) else rowSizes,
+        columnSizes = if (row) columnSizes else remap(columnSizes),
         cells = movedCells,
         merges = movedMerges
     ).also { it.validate() }

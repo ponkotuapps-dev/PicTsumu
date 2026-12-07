@@ -5,9 +5,9 @@ package dev.ponkotuapps.picTsumu.appJvm.desktop
 import dev.ponkotuapps.picTsumu.appJvm.DesktopController
 import dev.ponkotuapps.picTsumu.appJvm.DesktopProjectRepository
 import dev.ponkotuapps.picTsumu.appJvm.SwingDispatcherProvider
-import dev.ponkotuapps.picTsumu.appJvm.desktopSaveController
-import dev.ponkotuapps.picTsumu.appJvm.desktopTableController
+import dev.ponkotuapps.picTsumu.appJvm.saveControllerJvm
 import dev.ponkotuapps.picTsumu.appJvm.saveTestOutput
+import dev.ponkotuapps.picTsumu.appJvm.tableControllerJvm
 import dev.ponkotuapps.picTsumu.appJvm.testDesktopRender
 import dev.ponkotuapps.picTsumu.common.model.ImageFileFormat
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
@@ -17,7 +17,6 @@ import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -55,7 +54,7 @@ internal class DesktopControllerTest : FreeSpec({
                 ui { controller.load() }
                 until { controller.editor != null }
                 if (operation != "import") {
-                    ui { controller.desktopTableController.importImage(source, 0, 0) }
+                    ui { controller.tableControllerJvm.importImage(source, 0, 0) }
                     until { controller.editor?.isBusy == false && controller.editor?.table?.cells?.size == 1 }
                 }
                 controller.uiState.enqueue(
@@ -67,7 +66,7 @@ internal class DesktopControllerTest : FreeSpec({
                 check(entered.await(10, TimeUnit.SECONDS))
                 ui {
                     when (operation) {
-                        "import" -> controller.desktopTableController.importImage(source, 0, 0)
+                        "import" -> controller.tableControllerJvm.importImage(source, 0, 0)
                         "preview" -> controller.picTsumuController.saveController.onPreview(40, 40)
                         else -> controller.saveTestOutput(output.toString())
                     }
@@ -77,15 +76,15 @@ internal class DesktopControllerTest : FreeSpec({
                 ui {
                     controller.uiState.isBusy shouldBe false
                     when (operation) {
-                        "import" -> controller.desktopTableController.importCopiedBytes shouldBe null
+                        "import" -> controller.tableControllerJvm.importCopiedBytes shouldBe null
                         "preview" -> {
-                            controller.desktopSaveController.previewLoading shouldBe false
+                            controller.saveControllerJvm.previewLoading shouldBe false
                             check(
-                                controller.desktopSaveController.previewError != null
+                                controller.saveControllerJvm.previewError != null
                             )
                         }
                         else -> {
-                            controller.desktopSaveController.saving shouldBe false
+                            controller.saveControllerJvm.saving shouldBe false
                             controller.uiState.saveState.value shouldBe SaveState.Cancelled
                         }
                     }
@@ -123,7 +122,7 @@ internal class DesktopControllerTest : FreeSpec({
         try {
             ui { controller.load() }
             until { controller.editor != null }
-            ui { controller.desktopTableController.importImage(source, 0, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false && controller.editor?.table?.cells?.size == 1 }
             controller.uiState.enqueue(
                 dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER
@@ -134,14 +133,14 @@ internal class DesktopControllerTest : FreeSpec({
             check(entered.await(10, TimeUnit.SECONDS))
             ui {
                 controller.saveTestOutput(output.toString())
-                controller.desktopSaveController.saving shouldBe true
+                controller.saveControllerJvm.saving shouldBe true
             }
             val finished = CountDownLatch(1)
             ui { controller.close { finished.countDown() } }
             check(finished.await(10, TimeUnit.SECONDS))
             closed = true
             release.complete(Unit)
-            until { !controller.desktopSaveController.saving && !controller.uiState.isBusy }
+            until { !controller.saveControllerJvm.saving && !controller.uiState.isBusy }
             controller.uiState.saveState.value shouldBe SaveState.Cancelled
             controller.uiState.table.cells.size shouldBe 1
             Files.list(output).use { it.count() shouldBe 0L }
@@ -178,7 +177,7 @@ internal class DesktopControllerTest : FreeSpec({
         try {
             ui { controller.load() }
             until { controller.editor != null }
-            ui { controller.desktopTableController.importImage(source, 0, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false && controller.editor?.table?.cells?.size == 1 }
             controller.uiState.enqueue(
                 dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER
@@ -194,7 +193,7 @@ internal class DesktopControllerTest : FreeSpec({
                 controller.picTsumuController.operationController.onCancelSave()
             }
             release.complete(Unit)
-            until { !controller.desktopSaveController.saving && !controller.uiState.isBusy }
+            until { !controller.saveControllerJvm.saving && !controller.uiState.isBusy }
             controller.uiState.saveState.value shouldBe SaveState.Cancelled
             controller.uiState.table.cells.size shouldBe 1
             Files.list(output).use { it.count() shouldBe 0L }
@@ -271,17 +270,17 @@ internal class DesktopControllerTest : FreeSpec({
             }
             check(entered.await(10, TimeUnit.SECONDS))
             ui {
-                controller.desktopTableController.importImage(source, 0, 0)
+                controller.tableControllerJvm.importImage(source, 0, 0)
                 controller.uiState.busyReason shouldBe BusyReason.IMPORTING_IMAGE
-                controller.desktopTableController.importCopiedBytes shouldBe 0L
+                controller.tableControllerJvm.importCopiedBytes shouldBe 0L
                 controller.picTsumuController.operationController.onCancelImport()
-                controller.desktopTableController.importCancelling shouldBe true
+                controller.tableControllerJvm.importCancelling shouldBe true
             }
             controller.uiState.table.cells.size shouldBe 0
             release.complete(Unit)
             until {
                 controller.uiState.busyReason == BusyReason.IDLE &&
-                    controller.desktopTableController.importCopiedBytes == null
+                    controller.tableControllerJvm.importCopiedBytes == null
             }
             controller.uiState.table.cells.size shouldBe 0
             testDesktopRender(cli).use { DesktopProjectRepository(project, it).load().cells.size shouldBe 0 }
@@ -326,7 +325,7 @@ internal class DesktopControllerTest : FreeSpec({
                     }
                 }
             }
-            ui { controller.desktopTableController.importImage(source, 0, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false && controller.editor?.table?.cells?.size == 1 }
             seenBusy.get() shouldBe true
             staleIdle.get() shouldBe false
@@ -360,7 +359,7 @@ internal class DesktopControllerTest : FreeSpec({
         try {
             ui { controller.load() }
             until { controller.editor != null }
-            ui { controller.desktopTableController.importImage(source, 0, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false && controller.editor?.table?.cells?.size == 1 }
             controller.uiState.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) {
                 entered.countDown()
@@ -408,7 +407,7 @@ internal class DesktopControllerTest : FreeSpec({
         try {
             ui { controller.load() }
             until { controller.editor != null }
-            ui { controller.desktopTableController.importImage(source, 0, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false && controller.editor?.table?.cells?.size == 1 }
             controller.uiState.enqueue(dev.ponkotuapps.picTsumu.common.ui.QueueItemType.OTHER) {
                 entered.countDown()
@@ -465,13 +464,13 @@ internal class DesktopControllerTest : FreeSpec({
                 controller.endImageSelection()
                 controller.editor!!.busyReason shouldBe BusyReason.IDLE
             }
-            ui { controller.desktopTableController.importImage(source, 0, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false }
             ui { controller.saveTestOutput(output.toString()) }
-            until { !controller.desktopSaveController.saving }
+            until { !controller.saveControllerJvm.saving }
             ui {
                 check(
-                    controller.desktopSaveController.saveLogSnapshot?.warnings?.any {
+                    controller.saveControllerJvm.saveLogSnapshot?.warnings?.any {
                         it.contains("unsupported color profile")
                     } == true,
                 )
@@ -479,12 +478,12 @@ internal class DesktopControllerTest : FreeSpec({
                 check(controller.uiState.saveProgress.value.log.contains("unsupported color profile"))
                 (controller.uiState === controller.editor) shouldBe true
             }
-            ui { controller.desktopTableController.importImage(source, 1, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 1, 0) }
             until { controller.editor?.isBusy == false }
             ui {
-                controller.desktopSaveController.snapshot shouldBe null
+                controller.saveControllerJvm.snapshot shouldBe null
                 check(
-                    controller.desktopSaveController.saveLogSnapshot?.warnings?.any {
+                    controller.saveControllerJvm.saveLogSnapshot?.warnings?.any {
                         it.contains("unsupported color profile")
                     } == true,
                 )
@@ -527,14 +526,14 @@ internal class DesktopControllerTest : FreeSpec({
             try {
                 ui { controller.load() }
                 until { controller.editor != null }
-                ui { controller.desktopTableController.importImage(source, 0, 0) }
+                ui { controller.tableControllerJvm.importImage(source, 0, 0) }
                 until {
                     Files.exists(started) &&
-                        controller.desktopTableController.importCopiedBytes == original.size.toLong()
+                        controller.tableControllerJvm.importCopiedBytes == original.size.toLong()
                 }
                 ui { controller.editor!!.busyReason shouldBe BusyReason.IMPORTING_IMAGE }
                 ui { controller.picTsumuController.operationController.onCancelImport() }
-                until { controller.desktopTableController.importCopiedBytes == null }
+                until { controller.tableControllerJvm.importCopiedBytes == null }
                 ui {
                     controller.editor!!.table.cells shouldBe emptyList()
                     controller.editor!!.isBusy shouldBe false
@@ -707,6 +706,8 @@ internal class DesktopControllerTest : FreeSpec({
             outImageFormat.set(ImageFileFormat.Png)
             emptyColumnWidth.set(10)
             emptyRowHeight.set(8)
+            cellAllowUpscale.set(false)
+            cellAllowDownscale.set(false)
         }
         val opened = java.util.concurrent.LinkedBlockingQueue<java.nio.file.Path>()
         val copied = java.util.concurrent.LinkedBlockingQueue<java.nio.file.Path>()
@@ -737,7 +738,7 @@ internal class DesktopControllerTest : FreeSpec({
             ui { controller.load() }
             until { controller.editor != null || controller.loadFailed }
             controller.loadFailed shouldBe false
-            ui { controller.desktopTableController.importImage(source, 0, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false }
             ui {
                 controller.error shouldBe null
@@ -747,38 +748,38 @@ internal class DesktopControllerTest : FreeSpec({
             }
             until { controller.editor?.isBusy == false }
             ui {
-                controller.desktopSaveController.saveMessage shouldBe null
-                controller.desktopSaveController.savedImageMessage!!.contains(output.toString()) shouldBe true
+                controller.saveControllerJvm.saveMessage shouldBe null
+                controller.saveControllerJvm.savedImageMessage!!.contains(output.toString()) shouldBe true
             }
             val saved = output.resolve("sample.png")
             Files.exists(saved) shouldBe true
             ui {
-                controller.desktopSaveController.savedImage shouldBe saved.toAbsolutePath()
-                controller.desktopSaveController.openSavedImage()
+                controller.saveControllerJvm.savedImage shouldBe saved.toAbsolutePath()
+                controller.saveControllerJvm.openSavedImage()
             }
             opened.poll(10, TimeUnit.SECONDS) shouldBe saved.toAbsolutePath()
             until { controller.error != null }
             ui {
                 controller.error!!.contains("viewer unavailable") shouldBe true
-                controller.desktopSaveController.savedImageMessage!!.contains(output.toString()) shouldBe true
+                controller.saveControllerJvm.savedImageMessage!!.contains(output.toString()) shouldBe true
                 controller.picTsumuController.dialogController.onDismissError()
-                controller.desktopSaveController.copySavedImage()
+                controller.saveControllerJvm.copySavedImage()
             }
             copied.poll(10, TimeUnit.SECONDS) shouldBe saved.toAbsolutePath()
-            until { controller.desktopSaveController.savedImageActionMessage != null }
-            val fileCopyMessage = controller.desktopSaveController.savedImageActionMessage
-            ui { controller.desktopSaveController.copySavedImagePath() }
+            until { controller.saveControllerJvm.savedImageActionMessage != null }
+            val fileCopyMessage = controller.saveControllerJvm.savedImageActionMessage
+            ui { controller.saveControllerJvm.copySavedImagePath() }
             copiedPath.poll(10, TimeUnit.SECONDS) shouldBe saved.toAbsolutePath()
             until {
-                controller.desktopSaveController.savedImageActionMessage != null &&
-                    controller.desktopSaveController.savedImageActionMessage != fileCopyMessage
+                controller.saveControllerJvm.savedImageActionMessage != null &&
+                    controller.saveControllerJvm.savedImageActionMessage != fileCopyMessage
             }
             ui {
-                controller.desktopSaveController.saveMessage shouldBe null
-                controller.desktopSaveController.dismissSavedImage()
-                controller.desktopSaveController.savedImageMessage shouldBe null
-                controller.desktopSaveController.savedImageActionMessage shouldBe null
-                controller.desktopSaveController.savedImage shouldBe saved.toAbsolutePath()
+                controller.saveControllerJvm.saveMessage shouldBe null
+                controller.saveControllerJvm.dismissSavedImage()
+                controller.saveControllerJvm.savedImageMessage shouldBe null
+                controller.saveControllerJvm.savedImageActionMessage shouldBe null
+                controller.saveControllerJvm.savedImage shouldBe saved.toAbsolutePath()
             }
             val result = ImageIO.read(saved.toFile())
             result.width shouldBe 10
@@ -844,13 +845,13 @@ internal class DesktopControllerTest : FreeSpec({
                 until { controller.editor != null || controller.loadFailed }
                 ui { controller.saveTestOutput(output.toString()) }
                 until {
-                    controller.desktopSaveController.snapshot?.progress != null || controller.editor?.isBusy == false
+                    controller.saveControllerJvm.snapshot?.progress != null || controller.editor?.isBusy == false
                 }
-                ui { (controller.desktopSaveController.snapshot?.progress != null) shouldBe true }
+                ui { (controller.saveControllerJvm.snapshot?.progress != null) shouldBe true }
                 val closed = CountDownLatch(1)
                 ui { controller.close { closed.countDown() } }
                 closed.await(10, TimeUnit.SECONDS) shouldBe true
-                until { !controller.desktopSaveController.saving && !controller.uiState.isBusy }
+                until { !controller.saveControllerJvm.saving && !controller.uiState.isBusy }
                 controller.uiState.saveState.value shouldBe SaveState.Cancelled
                 controller.uiState.table.cells.size shouldBe 1
                 Files.list(output).use { it.count() shouldBe 0 }

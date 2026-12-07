@@ -65,7 +65,7 @@ private data class ImportCallbacks(
 )
 
 /** Desktop の画像選択・ドロップ・表編集・取込みジョブ。 */
-internal class DesktopTableController(
+internal class TableControllerJvm(
     picTsumuController: PicTsumuController,
     private val owner: DesktopController,
     private val repository: DesktopProjectRepository,
@@ -275,7 +275,7 @@ internal class DesktopTableController(
     private fun startImport(operation: (DesktopImportControl, ImportCallbacks) -> ProjectTable) {
         val state = editor ?: return
         if (state.isBusy) return
-        (picTsumuController.saveController as DesktopSaveController).clearSnapshot()
+        (picTsumuController.saveController as SaveControllerJvm).clearSnapshot()
         val control = DesktopImportControl()
         importControl = control
         importCopiedBytes = 0L

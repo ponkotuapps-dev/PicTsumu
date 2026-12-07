@@ -16,13 +16,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /** Desktop の保存通知とエラー表示を共通ダイアログへ接続する。 */
-internal class DesktopDialogController(
+internal class DialogControllerJvm(
     parent: PicTsumuController,
     private val errorFlow: StateFlow<String?>,
     scope: CoroutineScope,
     private val clearError: () -> Unit,
 ) : DialogController(parent) {
-    private val saveController get() = picTsumuController.saveController as DesktopSaveController
+    private val saveController get() = picTsumuController.saveController as SaveControllerJvm
 
     override val dialogState: StateFlow<AppDialogState> by lazy {
         combine(

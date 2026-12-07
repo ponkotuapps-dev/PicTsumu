@@ -76,6 +76,8 @@ pub enum DrawCommand {
         bottom: f64,
         #[serde(rename = "filePath")]
         file_path: String,
+        #[serde(rename = "clipBounds")]
+        clip_bounds: Option<Bounds>,
     },
 }
 
@@ -203,7 +205,9 @@ impl DrawCommand {
                 right,
                 bottom,
                 file_path,
+                clip_bounds,
             } => Ok(Command::Image {
+                clip_bounds,
                 bounds: Bounds {
                     left,
                     top,

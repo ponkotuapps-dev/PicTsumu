@@ -6,8 +6,6 @@ import dev.ponkotuapps.picTsumu.common.model.ImageFileFormat
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.insertImage
-import dev.ponkotuapps.picTsumu.common.resources.Res
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
 import io.kotest.matchers.shouldBe
 import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
@@ -66,15 +64,18 @@ internal class AppPrefTest : FreeSpec({
         val store = PrefStoreMock()
         val pref = AppPref(store)
         val settings = ProjectTable.ImageSettings(
-            padding = ProjectTable.Padding(1, 2, 3, 4),
+            horizontalAlign = 1,
+            verticalAlign = 2,
+            scaleRatio = 3,
             backgroundArgb = 0xff123456,
-            sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 100)
+            allowUpscale = false,
+            allowDownscale = false
         )
         pref.writeDefaultImageSettingsDurably(settings)
         pref.defaultImageSettings() shouldBe settings
         val before = store.all().value
         val result = runCatching {
-            pref.writeDefaultImageSettingsDurably(settings.copy(padding = ProjectTable.Padding(-1, 0, 0, 0)))
+            pref.writeDefaultImageSettingsDurably(settings.copy(horizontalAlign = -1))
         }
         result.isFailure shouldBe true
         store.all().value shouldBe before
@@ -84,31 +85,36 @@ internal class AppPrefTest : FreeSpec({
         val store = PrefStoreMock()
         val prefs = AppPref(store)
         prefs.sendUsageStatistics.value shouldBe true
-        prefs.cellSizeLimitMode.value shouldBe ProjectTable.LimitMode.NONE
-        prefs.cellSizeLimitValue.value shouldBe null
-        prefs.cellPaddingTop.titleId shouldBe Res.string.pref_cell_padding_top
-        prefs.cellPaddingTop.set(12)
-        prefs.cellSizeLimitMode.set(ProjectTable.LimitMode.LONG_WITHIN)
-        prefs.cellSizeLimitValue.set(800)
+        prefs.cellAllowUpscale.value shouldBe true
+        prefs.cellAllowDownscale.value shouldBe true
+        prefs.cellScaleRatio.value shouldBe 10
+        prefs.cellVerticalAlign.set(2)
+        prefs.cellAllowUpscale.set(false)
+        prefs.cellAllowDownscale.set(false)
+        prefs.cellScaleRatio.set(8)
         val reopened = AppPref(store)
-        reopened.cellPaddingTop.value shouldBe 12L
-        reopened.cellSizeLimitMode.value shouldBe ProjectTable.LimitMode.LONG_WITHIN
-        reopened.cellSizeLimitValue.value shouldBe 800L
-        reopened.cellPaddingBottom.value shouldBe 0L
+        reopened.cellVerticalAlign.value shouldBe 2
+        reopened.cellAllowUpscale.value shouldBe false
+        reopened.cellAllowDownscale.value shouldBe false
+        reopened.cellScaleRatio.value shouldBe 8
+        reopened.cellHorizontalAlign.value shouldBe 5
     }
     "既定値を画像にコピーし後の変更から独立させる" {
         val prefs = AppPref(PrefStoreMock())
-        prefs.cellPaddingLeft.set(12)
-        prefs.cellSizeLimitMode.set(ProjectTable.LimitMode.LONG_WITHIN)
-        prefs.cellSizeLimitValue.set(800)
+        prefs.cellHorizontalAlign.set(2)
+        prefs.cellAllowUpscale.set(false)
+        prefs.cellAllowDownscale.set(false)
+        prefs.cellScaleRatio.set(8)
         prefs.emptyRowHeight.set(4)
         prefs.emptyColumnWidth.set(5)
         val settings = prefs.defaultImageSettings()
         val table = ProjectTable(0, 1, 1, emptyList(), emptyList()).insertImage(0, 0, "/image", settings)
-        prefs.cellPaddingLeft.set(20)
-        prefs.cellSizeLimitValue.set(400)
-        table.cells.single().settings.padding.left shouldBe 12L
-        table.cells.single().settings.sizeLimit shouldBe ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 800)
+        prefs.cellHorizontalAlign.set(10)
+        prefs.cellScaleRatio.set(4)
+        table.cells.single().settings.horizontalAlign shouldBe 2
+        table.cells.single().settings.scaleRatio shouldBe 8
+        table.cells.single().settings.allowUpscale shouldBe false
+        table.cells.single().settings.allowDownscale shouldBe false
         prefs.layoutOptions() shouldBe LayoutOptions(4f, 5f)
     }
     "新しい表の出力既定値は形式と品質をコピーする" {
@@ -127,13 +133,13 @@ internal class AppPrefTest : FreeSpec({
         val source = AppPref(PrefStoreMock())
         source.language.set(AppLanguage.Japanese)
         source.emptyRowHeight.set(25)
-        source.cellPaddingTop.set(9)
+        source.cellVerticalAlign.set(9)
         val destination = AppPref(PrefStoreMock())
         destination.language.set(AppLanguage.English)
         destination.theme.set(AppTheme.Dark)
         destination.dragControl.set(DragControl.Rect)
         destination.sendUsageStatistics.set(false)
-        destination.cellPaddingTop.set(3)
+        destination.cellVerticalAlign.set(3)
         destination.outImageFormat.set(ImageFileFormat.WebP)
         destination.outWebpQuality.set(31)
         destination.desktopOutputFolder.set("/keep")
@@ -144,7 +150,7 @@ internal class AppPrefTest : FreeSpec({
         destination.dragControl.value shouldBe DragControl.Rect
         destination.sendUsageStatistics.value shouldBe false
         destination.emptyRowHeight.value shouldBe 25L
-        destination.cellPaddingTop.value shouldBe 3L
+        destination.cellVerticalAlign.value shouldBe 3
         destination.outImageFormat.value shouldBe ImageFileFormat.WebP
         destination.outWebpQuality.value shouldBe 31
         destination.desktopOutputFolder.value shouldBe "/keep"

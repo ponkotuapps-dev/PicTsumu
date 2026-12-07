@@ -8,7 +8,7 @@ import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
 internal class TableGridEditTest : FreeSpec() {
     init {
-        "insertion inside a merge expands it and shifts its restore point" {
+        "insertion through a merge is rejected; other boundaries preserve it" {
             val table = ProjectTable(
                 1,
                 3,
@@ -16,10 +16,11 @@ internal class TableGridEditTest : FreeSpec() {
                 listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(2, 1, "/b")),
                 listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(1, 0)))
             )
-            val next = table.editGrid(GridEdit.INSERT_COLUMN, 1)
+            shouldThrow<IllegalArgumentException> { table.editGrid(GridEdit.INSERT_COLUMN, 1) }
+            val next = table.editGrid(GridEdit.INSERT_COLUMN, 2)
             next.columns shouldBe 4
             next.cells.last().x shouldBe 3
-            next.merges.single() shouldBe ProjectTable.Merge(0, 0, 2, 0, ProjectTable.Point(2, 0))
+            next.merges.single() shouldBe ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(1, 0))
             next.revision shouldBe 2L
             shouldThrow<IllegalArgumentException> { next.editGrid(GridEdit.REMOVE_COLUMN, 1) }
         }

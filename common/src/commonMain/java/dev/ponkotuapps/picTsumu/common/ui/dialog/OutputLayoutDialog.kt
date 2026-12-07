@@ -22,6 +22,7 @@ import dev.ponkotuapps.picTsumu.common.resources.output_frame_left
 import dev.ponkotuapps.picTsumu.common.resources.output_frame_right
 import dev.ponkotuapps.picTsumu.common.resources.output_frame_top
 import dev.ponkotuapps.picTsumu.common.resources.output_horizontal_gap
+import dev.ponkotuapps.picTsumu.common.resources.output_image_padding
 import dev.ponkotuapps.picTsumu.common.resources.output_inner_frame
 import dev.ponkotuapps.picTsumu.common.resources.output_layout
 import dev.ponkotuapps.picTsumu.common.resources.output_layout_empty_cells
@@ -32,15 +33,19 @@ import dev.ponkotuapps.picTsumu.common.resources.output_size_limit
 import dev.ponkotuapps.picTsumu.common.resources.output_size_limit_value
 import dev.ponkotuapps.picTsumu.common.resources.output_vertical_gap
 import dev.ponkotuapps.picTsumu.common.resources.positive_integer_required
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
+import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_column_width
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_row_height
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_size_desc
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
-import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
-import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
-import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceColorArgb
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceNumberField
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSection
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import dev.ponkotuapps.picTsumu.common.util.argbHex
 import dev.ponkotuapps.picTsumu.common.util.parseArgbValue
@@ -53,6 +58,7 @@ private const val INNER_RIGHT_INDEX = INNER_FRAME_OFFSET + 2
 private const val INNER_BOTTOM_INDEX = INNER_FRAME_OFFSET + BOTTOM_OFFSET
 private const val HORIZONTAL_GAP_INDEX = INNER_BOTTOM_INDEX + 1
 private const val VERTICAL_GAP_INDEX = HORIZONTAL_GAP_INDEX + 1
+private const val IMAGE_PADDING_INDEX = VERTICAL_GAP_INDEX + 1
 
 /** Edit the whole-output background, frames, gaps and size limit as one transaction. */
 @Composable
@@ -86,6 +92,10 @@ internal fun OutputLayoutDialog(
             output.innerFrame.bottom.toString(),
             output.horizontalGap.toString(),
             output.verticalGap.toString(),
+            output.imagePadding.left.toString(),
+            output.imagePadding.top.toString(),
+            output.imagePadding.right.toString(),
+            output.imagePadding.bottom.toString(),
         )
     }
     val colors = rememberDialogState("colors", output) {
@@ -112,7 +122,7 @@ internal fun OutputLayoutDialog(
             @Composable
             fun Dimension(index: Int, label: String) {
                 val invalid = numbers[index] == null || numbers[index]!! < 0
-                NumericPreferenceField(
+                PreferenceNumberField(
                     dimensions[index],
                     { dimensions[index] = it },
                     label,
@@ -124,17 +134,24 @@ internal fun OutputLayoutDialog(
 
             @Composable
             fun ColorField(index: Int, label: String) {
-                ArgbPreferenceField(colors[index], { colors[index] = it }, label, enabled)
+                PreferenceColorArgb(
+                    enabled = enabled,
+                    label = label,
+                    draft = colors[index],
+                    onChange = { colors[index] = it },
+                )
             }
-            PreferenceHeading(stringResource(Res.string.output_layout_overall)) {
-                SizeLimitModePreference(
-                    mode,
-                    { mode = it },
-                    enabled,
+            PreferenceSection(stringResource(Res.string.output_layout_overall)) {
+                PreferenceSpinner(
+                    value = mode,
+                    onValueChange = { mode = it },
+                    items = ProjectTable.LimitMode.entries,
                     title = stringResource(Res.string.output_size_limit),
+                    enabled = enabled,
+                    itemTextProvider = { stringResource(it.textId) },
                 )
                 if (mode != ProjectTable.LimitMode.NONE) {
-                    NumericPreferenceField(
+                    PreferenceNumberField(
                         limit,
                         { limit = it },
                         stringResource(Res.string.output_size_limit_value),
@@ -147,7 +164,7 @@ internal fun OutputLayoutDialog(
             }
             @Composable
             fun FrameSection(title: String, colorIndex: Int, dimensionOffset: Int) {
-                PreferenceHeading(title) {
+                PreferenceSection(title) {
                     ColorField(colorIndex, stringResource(Res.string.output_frame_color_argb, title))
                     Dimension(dimensionOffset, stringResource(Res.string.output_frame_left, title))
                     Dimension(dimensionOffset + 2, stringResource(Res.string.output_frame_right, title))
@@ -157,13 +174,19 @@ internal fun OutputLayoutDialog(
             }
             FrameSection(stringResource(Res.string.output_outer_frame), 1, 0)
             FrameSection(stringResource(Res.string.output_inner_frame), 2, INNER_FRAME_OFFSET)
-            PreferenceHeading(stringResource(Res.string.output_layout_gaps)) {
+            PreferenceSection(stringResource(Res.string.output_layout_gaps)) {
                 Dimension(HORIZONTAL_GAP_INDEX, stringResource(Res.string.output_horizontal_gap))
                 Dimension(VERTICAL_GAP_INDEX, stringResource(Res.string.output_vertical_gap))
             }
+            PreferenceSection(stringResource(Res.string.output_image_padding)) {
+                Dimension(IMAGE_PADDING_INDEX, stringResource(Res.string.pref_cell_padding_left))
+                Dimension(IMAGE_PADDING_INDEX + 2, stringResource(Res.string.pref_cell_padding_right))
+                Dimension(IMAGE_PADDING_INDEX + 1, stringResource(Res.string.pref_cell_padding_top))
+                Dimension(IMAGE_PADDING_INDEX + 3, stringResource(Res.string.pref_cell_padding_bottom))
+            }
             if (emptyColumnWidth != null && emptyRowHeight != null) {
-                PreferenceHeading(stringResource(Res.string.output_layout_empty_cells)) {
-                    NumericPreferenceField(
+                PreferenceSection(stringResource(Res.string.output_layout_empty_cells)) {
+                    PreferenceNumberField(
                         widthDraft,
                         { widthDraft = it },
                         stringResource(Res.string.pref_empty_column_width),
@@ -172,7 +195,7 @@ internal fun OutputLayoutDialog(
                         errorText = stringResource(Res.string.nonnegative_integer_required),
                         modifier = Modifier.fillMaxWidth().testTag("empty-cell-min-width"),
                     )
-                    NumericPreferenceField(
+                    PreferenceNumberField(
                         heightDraft,
                         { heightDraft = it },
                         stringResource(Res.string.pref_empty_row_height),
@@ -219,6 +242,12 @@ private fun updatedOutputLayout(
             requireNotNull(numbers[INNER_TOP_INDEX]),
             requireNotNull(numbers[INNER_RIGHT_INDEX]),
             requireNotNull(numbers[INNER_BOTTOM_INDEX]),
+        ),
+        imagePadding = ProjectTable.Padding(
+            requireNotNull(numbers[IMAGE_PADDING_INDEX]),
+            requireNotNull(numbers[IMAGE_PADDING_INDEX + 1]),
+            requireNotNull(numbers[IMAGE_PADDING_INDEX + 2]),
+            requireNotNull(numbers[IMAGE_PADDING_INDEX + 3]),
         ),
         horizontalGap = requireNotNull(numbers[HORIZONTAL_GAP_INDEX]),
         verticalGap = requireNotNull(numbers[VERTICAL_GAP_INDEX]),

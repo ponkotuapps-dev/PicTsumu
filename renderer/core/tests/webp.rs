@@ -185,6 +185,7 @@ fn webp_exif_reaches_thumbnail_and_positioned_render() {
     let output_path = dir.join("output.png");
     draw::render_png(
         &[draw::Command::Image {
+            clip_bounds: None,
             bounds: draw::Bounds {
                 left: 0.0,
                 top: 0.0,

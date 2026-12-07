@@ -80,16 +80,16 @@ internal class DesktopController(
         dispatchers = dispatchers,
         dialogContext = lifecycleScope.coroutineContext + dispatchers.mainImmediate,
         createTableController = {
-            DesktopTableController(it, this, repository, lifecycleScope, { closing }) { failure -> error = failure }
+            TableControllerJvm(it, this, repository, lifecycleScope, { closing }) { failure -> error = failure }
         },
         createSaveController = {
-            DesktopSaveController(
+            SaveControllerJvm(
                 it, this, repository, root, renderer, failures, openImage, copyImage, copyImagePath,
                 lifecycleScope, ioActions, { closing }, { failure -> error = failure },
             )
         },
         createSettingsController = {
-            DesktopSettingsController(
+            SettingsControllerJvm(
                 it,
                 root,
                 failureDatabase = { failures ?: koin.get<FailureDatabase>() },
@@ -99,7 +99,7 @@ internal class DesktopController(
             )
         },
         createAdvancedController = {
-            DesktopAdvancedController(
+            AdvancedControllerJvm(
                 it,
                 this,
                 repository,
@@ -110,10 +110,10 @@ internal class DesktopController(
             )
         },
         createDialogController = {
-            DesktopDialogController(it, errorFlow, lifecycleScope) { error = null }
+            DialogControllerJvm(it, errorFlow, lifecycleScope) { error = null }
         },
         createOperationController = {
-            DesktopOperationController(it, lifecycleScope)
+            OperationControllerJvm(it, lifecycleScope)
         },
     ) {
         lifecycleScope.launch { if (!closing) error = message(Res.string.dialog_operation_failed) }
@@ -351,8 +351,8 @@ internal class DesktopController(
         closing = true
         picTsumuController.dialogScope.cancel()
         shutdownInProgress = true
-        val saveController = picTsumuController.saveController as DesktopSaveController
-        val tableController = picTsumuController.tableController as DesktopTableController
+        val saveController = picTsumuController.saveController as SaveControllerJvm
+        val tableController = picTsumuController.tableController as TableControllerJvm
         log.i(
             "Close requested: busy=${uiState.busyReason}, saving=${saveController.saving}, " +
                 "importActive=${tableController.active}",

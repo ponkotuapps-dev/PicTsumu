@@ -16,7 +16,15 @@ fun ProjectTable.removeImages(points: Set<ProjectTable.Point>): ProjectTable {
     val removedPoints = actual.map { ProjectTable.Point(it.x, it.y) }.toSet()
     val remaining = cells.filterNot { ProjectTable.Point(it.x, it.y) in removedPoints }
     if (remaining.isEmpty()) {
-        return copy(revision = revision + 1, columns = 1, rows = 1, cells = emptyList(), merges = emptyList())
+        return copy(
+            revision = revision + 1,
+            columns = 1,
+            rows = 1,
+            cells = emptyList(),
+            merges = emptyList(),
+            rowSizes = emptyMap(),
+            columnSizes = emptyMap()
+        )
             .also { it.validate() }
     }
     val remainingMerges = merges.map { merge ->
@@ -40,6 +48,8 @@ fun ProjectTable.removeImages(points: Set<ProjectTable.Point>): ProjectTable {
         revision = revision + 1,
         columns = maxX - minX + 1,
         rows = maxY - minY + 1,
+        rowSizes = rowSizes.normalizedAxis(minY, maxY),
+        columnSizes = columnSizes.normalizedAxis(minX, maxX),
         cells = shiftedCells,
         merges = shiftedMerges
     ).also { it.validate() }

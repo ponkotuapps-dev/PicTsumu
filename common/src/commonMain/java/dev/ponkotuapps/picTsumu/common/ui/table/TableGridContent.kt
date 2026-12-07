@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -48,6 +51,8 @@ import dev.ponkotuapps.picTsumu.common.resources.add_image_above
 import dev.ponkotuapps.picTsumu.common.resources.add_image_below
 import dev.ponkotuapps.picTsumu.common.resources.add_image_left
 import dev.ponkotuapps.picTsumu.common.resources.add_image_right
+import dev.ponkotuapps.picTsumu.common.resources.axis_column_settings
+import dev.ponkotuapps.picTsumu.common.resources.axis_row_settings
 import dev.ponkotuapps.picTsumu.common.resources.cell_not_selected
 import dev.ponkotuapps.picTsumu.common.resources.cell_position
 import dev.ponkotuapps.picTsumu.common.resources.cell_selected
@@ -67,6 +72,7 @@ import dev.ponkotuapps.picTsumu.common.resources.swap_image_right
 import dev.ponkotuapps.picTsumu.common.ui.icon.AddBoxIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.CropFreeIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.LocationOnIcon
+import dev.ponkotuapps.picTsumu.common.ui.icon.PageInfoIcon
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import dev.ponkotuapps.picTsumu.common.ui.toggleSelection
 import org.jetbrains.compose.resources.stringResource
@@ -107,7 +113,14 @@ private fun TableGridContext.TableHorizontalEdge(above: Boolean) {
                         },
                         (x + 1).toString(),
                     )
-                    TableEdgeButton(x, y, description, Modifier.width(tileSize).height(48.dp), false)
+                    if (choosingTarget) {
+                        TableEdgeButton(x, y, description, Modifier.width(tileSize).height(48.dp), false)
+                    } else {
+                        Row(Modifier.width(tileSize).height(48.dp), horizontalArrangement = Arrangement.Center) {
+                            TableEdgeButton(x, y, description, Modifier.size(48.dp), true)
+                            AxisSettingsButton(false, x)
+                        }
+                    }
                 }
             }
         }
@@ -167,13 +180,7 @@ private fun TableGridContext.TableGridRow(y: Int) {
     )
     Box(Modifier.fillMaxWidth().height(tileSize).clipToBounds()) {
         if (showEdgeTarget(-1, y) && leftEdgeOffset + edgePx > 0 && leftEdgeOffset < viewportWidth) {
-            TableEdgeButton(
-                -1,
-                y,
-                leftDescription,
-                Modifier.offset { IntOffset(leftEdgeOffset, 0) }.width(48.dp).height(tileSize),
-                true,
-            )
+            TableVerticalEdge(-1, y, leftDescription, leftEdgeOffset)
         }
         Row(
             Modifier.offset { IntOffset(firstColumnOffset, 0) }
@@ -188,13 +195,41 @@ private fun TableGridContext.TableGridRow(y: Int) {
             }
         }
         if (showEdgeTarget(table.columns, y) && afterLastOffset + edgePx > 0 && afterLastOffset < viewportWidth) {
-            TableEdgeButton(
-                table.columns,
-                y,
-                rightDescription,
-                Modifier.offset { IntOffset(afterLastOffset, 0) }.width(48.dp).height(tileSize),
-                true,
-            )
+            TableVerticalEdge(table.columns, y, rightDescription, afterLastOffset)
+        }
+    }
+}
+
+@Composable
+private fun TableGridContext.TableVerticalEdge(x: Int, y: Int, description: String, offset: Int) {
+    val modifier = Modifier.offset { IntOffset(offset, 0) }.width(48.dp).height(tileSize)
+    if (choosingTarget) {
+        TableEdgeButton(x, y, description, modifier, true)
+    } else {
+        Column(modifier, verticalArrangement = Arrangement.Center) {
+            TableEdgeButton(x, y, description, Modifier.size(48.dp), true)
+            AxisSettingsButton(true, y)
+        }
+    }
+}
+
+@Composable
+private fun TableGridContext.AxisSettingsButton(row: Boolean, index: Int) {
+    val settings = (if (row) table.rowSizes else table.columnSizes)[index]
+    val changed = settings != null && settings.mode != ProjectTable.AxisSizeMode.AUTO
+    val description = stringResource(
+        if (row) Res.string.axis_row_settings else Res.string.axis_column_settings,
+        (index + 1).toString(),
+    )
+    IconButton(
+        onClick = { actions.openAxisSettings(row, index) },
+        enabled = !editorSnapshot.isBusy && canChooseImage,
+        modifier = Modifier.size(48.dp).testTag("axis-${if (row) "row" else "column"}-$index"),
+    ) {
+        BadgedBox(badge = {
+            if (changed) Badge(Modifier.testTag("axis-modified"), containerColor = appColors.fgAccent)
+        }) {
+            Icon(PageInfoIcon, contentDescription = description, tint = cellIconTint)
         }
     }
 }

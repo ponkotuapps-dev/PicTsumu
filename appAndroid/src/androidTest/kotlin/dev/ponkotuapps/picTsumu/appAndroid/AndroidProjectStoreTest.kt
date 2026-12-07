@@ -29,9 +29,11 @@ internal class AndroidProjectStoreTest : FreeSpec({
             quarterTurns = 1,
             flipHorizontal = true,
             crop = Table.Crop(0, 0, 4, 5),
-            padding = Table.Padding(1, 2, 3, 4),
+            horizontalAlign = 1,
+            verticalAlign = 2,
+            scaleRatio = 3,
             backgroundArgb = 0x80112233,
-            sizeLimit = Table.SizeLimit(Table.LimitMode.LONG_WITHIN, 42)
+            allowDownscale = false
         )
         val output = Table.OutputSettings(
             outer = Table.Padding(4, 3, 2, 1),

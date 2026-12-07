@@ -12,7 +12,7 @@ import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
-import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceNumberField
 import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import org.jetbrains.compose.resources.stringResource
 
@@ -36,7 +36,7 @@ internal fun <T : Any> ValidatedNumericDialog(
         text = {
             Column {
                 Text(description)
-                NumericPreferenceField(draft, { draft = it }, title, enabled, parsed == null, errorText)
+                PreferenceNumberField(draft, { draft = it }, title, enabled, parsed == null, errorText)
             }
         },
         confirmButton = {

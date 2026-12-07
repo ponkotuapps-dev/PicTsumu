@@ -61,9 +61,9 @@ internal class ProjectTableTest : FreeSpec() {
             val invalid = listOf(
                 ProjectTable.ImageSettings(quarterTurns = 4),
                 ProjectTable.ImageSettings(crop = ProjectTable.Crop(2, 0, 1, 1)),
-                ProjectTable.ImageSettings(padding = ProjectTable.Padding(left = -1)),
+                ProjectTable.ImageSettings(horizontalAlign = -1),
                 ProjectTable.ImageSettings(backgroundArgb = 0x100000000L),
-                ProjectTable.ImageSettings(sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.AREA_FIXED, 0)),
+                ProjectTable.ImageSettings(scaleRatio = 11),
             )
             invalid.forEach { settings ->
                 shouldThrow<IllegalArgumentException> {

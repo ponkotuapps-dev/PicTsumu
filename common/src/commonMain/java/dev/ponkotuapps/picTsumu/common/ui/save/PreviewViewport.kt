@@ -51,12 +51,12 @@ import dev.ponkotuapps.picTsumu.common.resources.preview_reset_zoom
 import dev.ponkotuapps.picTsumu.common.resources.preview_zoom_in
 import dev.ponkotuapps.picTsumu.common.resources.preview_zoom_out
 import dev.ponkotuapps.picTsumu.common.ui.icon.AddIcon
+import dev.ponkotuapps.picTsumu.common.ui.icon.CropFreeIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.RemoveIcon
-import dev.ponkotuapps.picTsumu.common.ui.icon.SelectAllIcon
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import org.jetbrains.compose.resources.stringResource
 
-private const val MAX_PREVIEW_ZOOM = 5f
+private const val MAX_PREVIEW_ZOOM = 32f
 private const val PREVIEW_ZOOM_STEP = 1.5f
 
 internal data class PreviewTransform(
@@ -242,17 +242,17 @@ private fun PreviewZoomControls(
     ) {
         Row {
             IconButton(
-                onClick = { onZoom(1f / PREVIEW_ZOOM_STEP) },
-                enabled = zoom > 1f,
-                modifier = Modifier.semantics { contentDescription = zoomOut },
-            ) { Icon(RemoveIcon, contentDescription = null) }
-            IconButton(
                 onClick = onReset,
                 enabled = zoom > 1f,
                 modifier = Modifier.semantics { contentDescription = reset },
             ) {
-                Icon(SelectAllIcon, contentDescription = null)
+                Icon(CropFreeIcon, contentDescription = null)
             }
+            IconButton(
+                onClick = { onZoom(1f / PREVIEW_ZOOM_STEP) },
+                enabled = zoom > 1f,
+                modifier = Modifier.semantics { contentDescription = zoomOut },
+            ) { Icon(RemoveIcon, contentDescription = null) }
             IconButton(
                 onClick = { onZoom(PREVIEW_ZOOM_STEP) },
                 enabled = zoom < MAX_PREVIEW_ZOOM,

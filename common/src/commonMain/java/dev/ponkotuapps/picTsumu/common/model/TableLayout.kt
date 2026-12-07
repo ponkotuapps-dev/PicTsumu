@@ -32,8 +32,6 @@ object TableLayout {
         val endY: Int,
         val width: Float,
         val height: Float,
-        val outerWidth: Float,
-        val outerHeight: Float,
     )
 
     private fun scale(width: Float, height: Float, limit: ProjectTable.SizeLimit): Float {
@@ -56,13 +54,11 @@ object TableLayout {
         }
     }
 
-    /** Preserve fractional logical dimensions until the final output is rasterized. */
-    internal fun imageSize(width: Long, height: Long, limit: ProjectTable.SizeLimit): Pair<Float, Float> {
-        require(width <= Int.MAX_VALUE && height <= Int.MAX_VALUE) { "source dimensions exceed supported range" }
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val factor = scale(w, h, limit)
-        return (w * factor) to (h * factor)
+    private fun sourceSize(source: LayoutSource): Pair<Float, Float> {
+        require(source.width <= Int.MAX_VALUE && source.height <= Int.MAX_VALUE) {
+            "source dimensions exceed supported range"
+        }
+        return source.width.toFloat() to source.height.toFloat()
     }
 
     /** Determine final axis scales, including integer area and minimum-pixel constraints. */
@@ -131,8 +127,7 @@ object TableLayout {
                 "manual crop and image transforms are not supported by this draw contract"
             }
             val src = requireNotNull(sources[cell.imageFile]) { "missing source ${cell.imageFile}" }
-            val (width, height) = imageSize(src.width, src.height, setting.sizeLimit)
-            val p = setting.padding
+            val (width, height) = sourceSize(src)
             val merge = table.merges.firstOrNull { it.left == cell.x && it.top == cell.y }
             Item(
                 cell,
@@ -141,26 +136,21 @@ object TableLayout {
                 merge?.bottom ?: cell.y,
                 width,
                 height,
-                width + p.left + p.right,
-                height + p.top + p.bottom,
             )
         }.sortedWith(compareBy({ it.cell.y }, { it.cell.x }))
-        val columns = FloatArray(table.columns) { options.emptyColumnWidth }
-        val rows = FloatArray(table.rows) { options.emptyRowHeight }
+        val p = table.output.imagePadding
+        val columns = FloatArray(table.columns) { max(options.emptyColumnWidth, p.left.toFloat() + p.right) }
+        val rows = FloatArray(table.rows) { max(options.emptyRowHeight, p.top.toFloat() + p.bottom) }
         for (item in items) {
             val countX = item.endX - item.cell.x + 1
             val countY = item.endY - item.cell.y + 1
-            val requiredWidth = ((item.outerWidth - (countX - 1) * table.output.horizontalGap.toFloat()) / countX)
-                .coerceAtLeast(
-                    0f
-                )
-            val requiredHeight = ((item.outerHeight - (countY - 1) * table.output.verticalGap.toFloat()) / countY)
-                .coerceAtLeast(
-                    0f
-                )
+            val requiredWidth = item.width / countX + p.left + p.right
+            val requiredHeight = item.height / countY + p.top + p.bottom
             for (i in item.cell.x..item.endX) columns[i] = max(columns[i], requiredWidth)
             for (i in item.cell.y..item.endY) rows[i] = max(rows[i], requiredHeight)
         }
+        for (i in columns.indices) columns[i] = table.columnSizes[i]?.resolve(columns[i]) ?: columns[i]
+        for (i in rows.indices) rows[i] = table.rowSizes[i]?.resolve(rows[i]) ?: rows[i]
         fun positions(sizes: FloatArray, initial: Float, gap: Long): FloatArray {
             val positions = FloatArray(sizes.size)
             var pos = initial
@@ -209,13 +199,29 @@ object TableLayout {
                 bounds(x * scaleX, y * scaleY, cellW * scaleX, cellH * scaleY),
                 item.cell.settings.backgroundArgb.toUInt(),
             )
+            val innerW = cellW - p.left - p.right
+            val innerH = cellH - p.top - p.bottom
+            if (innerW <= 0f || innerH <= 0f) continue
+            val settings = item.cell.settings
+            val cover = max(innerW / item.width, innerH / item.height)
+            val contain = min(innerW / item.width, innerH / item.height)
+            val ratio = settings.scaleRatio / 10f
+            val requestedFactor = cover * (1f - ratio) + contain * ratio
+            val factor = when {
+                requestedFactor > 1f && !settings.allowUpscale -> 1f
+                requestedFactor < 1f && !settings.allowDownscale -> 1f
+                else -> requestedFactor
+            }
+            val imageW = item.width * factor
+            val imageH = item.height * factor
+            val innerX = x + p.left
+            val innerY = y + p.top
+            val imageX = innerX + (innerW - imageW) * settings.horizontalAlign / 10f
+            val imageY = innerY + (innerH - imageH) * settings.verticalAlign / 10f
             commands += DrawCommand.Image(
-                bounds(
-                    (x + item.cell.settings.padding.left.toFloat() + (cellW - item.outerWidth) / 2f) * scaleX,
-                    (y + item.cell.settings.padding.top.toFloat() + (cellH - item.outerHeight) / 2f) * scaleY,
-                    item.width * scaleX, item.height * scaleY,
-                ),
+                bounds(imageX * scaleX, imageY * scaleY, imageW * scaleX, imageH * scaleY),
                 item.source.filePath,
+                bounds(innerX * scaleX, innerY * scaleY, innerW * scaleX, innerH * scaleY),
             )
         }
         val result = DrawRequest(

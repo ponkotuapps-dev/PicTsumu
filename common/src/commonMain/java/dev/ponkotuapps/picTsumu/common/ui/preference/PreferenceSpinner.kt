@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.toString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
@@ -58,11 +56,11 @@ internal fun <T> PreferenceSpinner(
             selectedText,
             style = MaterialTheme.typography.bodyLarge,
             softWrap = false,
-            maxLines = 1
+            maxLines = 1,
         ).size.width.toDp()
     }
     val trailingWidth = (textWidth + 25.dp).coerceAtMost(
-        LocalPreferencePanelWidth.current * MAX_TRAILING_WIDTH_FRACTION
+        LocalPreferencePanelWidth.current * MAX_TRAILING_WIDTH_FRACTION,
     )
     val color = appColors().fgMain.enableAlpha(enabled)
     Preference(
@@ -83,7 +81,7 @@ internal fun <T> PreferenceSpinner(
                                 lineTo(size.width * ARROW_CENTER_FRACTION, size.height * ARROW_BOTTOM_FRACTION)
                                 close()
                             },
-                            color
+                            color,
                         )
                     }
                 }
@@ -94,7 +92,7 @@ internal fun <T> PreferenceSpinner(
                             modifier = Modifier.semantics { selected = item == value }.then(
                                 if (item == value) {
                                     Modifier.background(
-                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                        MaterialTheme.colorScheme.surfaceContainerHighest,
                                     )
                                 } else {
                                     Modifier

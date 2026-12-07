@@ -81,7 +81,7 @@ internal class PreviewReuseUiTest : FreeSpec({
             val zoomOut = onNodeWithContentDescription(getString(Res.string.preview_zoom_out))
             val reset = onNodeWithContentDescription(getString(Res.string.preview_reset_zoom))
             val zoomIn = onNodeWithContentDescription(getString(Res.string.preview_zoom_in))
-            val controls = listOf(zoomOut, reset, zoomIn)
+            val controls = listOf(reset, zoomOut, zoomIn)
             zoomOut.assertIsNotEnabled()
             reset.assertIsNotEnabled()
             zoomIn.assertIsEnabled()
@@ -90,6 +90,7 @@ internal class PreviewReuseUiTest : FreeSpec({
                 return (0 until map.height).flatMap { y -> (0 until map.width).map { x -> map[x, y].toArgb() } }
             }
             val bounds = controls.map { it.fetchSemanticsNode().boundsInRoot }
+            bounds.zipWithNext().all { (left, right) -> left.center.x < right.center.x } shouldBe true
             val before = controls.map(::pixels)
             runOnIdle { fontScale.value = 3f }
             controls.map { it.fetchSemanticsNode().boundsInRoot } shouldBe bounds
@@ -103,6 +104,11 @@ internal class PreviewReuseUiTest : FreeSpec({
             reset.performClick()
             zoomOut.assertIsNotEnabled()
             reset.assertIsNotEnabled()
+            repeat(8) { zoomIn.assertIsEnabled().performClick() }
+            zoomIn.assertIsEnabled().performClick()
+            zoomIn.assertIsNotEnabled()
+            reset.performClick()
+            zoomIn.assertIsEnabled()
         }
     }
     "表の処理中オーバーレイは位置を変えず入力を遮断し、保存タブ切替で生成済み画像を再利用する" {

@@ -89,7 +89,7 @@ abstract class TelemetryDatabase : RoomDatabase() {
     abstract fun events(): TelemetryEventDao
 }
 
-@Suppress("NO_ACTUAL_FOR_EXPECT")
+@Suppress("NO_ACTUAL_FOR_EXPECT", "KotlinNoActualForExpect")
 expect object TelemetryDatabaseConstructor : RoomDatabaseConstructor<TelemetryDatabase> {
     override fun initialize(): TelemetryDatabase
 }

@@ -28,8 +28,8 @@ fun TableLayout.previewPlan(
             workDir,
             options
         )
-    val width = full.commands.maxOf { requireNotNull(it.bounds).right }
-    val height = full.commands.maxOf { requireNotNull(it.bounds).bottom }
+    val width = full.commands.maxOf { requireNotNull(it.visibleBounds).right }
+    val height = full.commands.maxOf { requireNotNull(it.visibleBounds).bottom }
     val (outputWidth, outputHeight) = requireNotNull(full.outputSize())
     val widthFactor = widthLimit.toDouble() / outputWidth
     val heightFactor = heightLimit.toDouble() / outputHeight
@@ -54,7 +54,10 @@ fun TableLayout.previewPlan(
     val commands = full.commands.map { command ->
         when (command) {
             is DrawCommand.Fill -> command.copy(bounds = bounds(command.bounds))
-            is DrawCommand.Image -> command.copy(bounds = bounds(command.bounds))
+            is DrawCommand.Image -> command.copy(
+                bounds = bounds(command.bounds),
+                clipBounds = command.clipBounds?.let(::bounds),
+            )
             is DrawCommand.Stroke -> command.copy(
                 bounds = bounds(command.bounds),
                 top = command.top * scaleY,

@@ -7,20 +7,16 @@ import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
 import dev.ponkotuapps.picTsumu.common.model.MAX_PREVIEW_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.cell_allow_downscale
+import dev.ponkotuapps.picTsumu.common.resources.cell_allow_upscale
+import dev.ponkotuapps.picTsumu.common.resources.cell_horizontal_align
+import dev.ponkotuapps.picTsumu.common.resources.cell_scale
+import dev.ponkotuapps.picTsumu.common.resources.cell_vertical_align
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
 import dev.ponkotuapps.picTsumu.common.resources.desktop_output_folder
 import dev.ponkotuapps.picTsumu.common.resources.output_folder
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_background_desc
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_desc
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_desc
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_mode
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_drag_control
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_column_width
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_row_height
@@ -130,48 +126,17 @@ class AppPref(private val store: PrefStore) {
     )
 
     /** These values are defaults for new cells, not the settings of existing cells. */
-    val cellPaddingTop = store.longPref(
-        key = "cellPaddingTop",
-        defaultValue = 0,
-        titleId = Res.string.pref_cell_padding_top,
-        descId = Res.string.pref_cell_padding_desc,
-    )
-    val cellPaddingBottom = store.longPref(
-        key = "cellPaddingBottom",
-        defaultValue = 0,
-        titleId = Res.string.pref_cell_padding_bottom,
-        descId = Res.string.pref_cell_padding_desc,
-    )
-    val cellPaddingLeft = store.longPref(
-        key = "cellPaddingLeft",
-        defaultValue = 0,
-        titleId = Res.string.pref_cell_padding_left,
-        descId = Res.string.pref_cell_padding_desc,
-    )
-    val cellPaddingRight = store.longPref(
-        key = "cellPaddingRight",
-        defaultValue = 0,
-        titleId = Res.string.pref_cell_padding_right,
-        descId = Res.string.pref_cell_padding_desc,
-    )
     val cellBackgroundArgb = store.longPref(
         key = "cellBackgroundArgb",
         defaultValue = 0,
         titleId = Res.string.pref_cell_background,
         descId = Res.string.pref_cell_background_desc,
     )
-    val cellSizeLimitMode = store.enumPref(
-        key = "cellSizeLimitMode",
-        defaultValue = ProjectTable.LimitMode.NONE,
-        titleId = Res.string.pref_cell_size_limit_mode,
-        descId = Res.string.pref_cell_size_limit_desc,
-    )
-    val cellSizeLimitValue = store.nullableLongPref(
-        key = "cellSizeLimitValue",
-        defaultValue = null,
-        titleId = Res.string.pref_cell_size_limit_value,
-        descId = Res.string.pref_cell_size_limit_value_desc,
-    )
+    val cellAllowUpscale = store.booleanPref("cellAllowUpscale", true, Res.string.cell_allow_upscale, null)
+    val cellAllowDownscale = store.booleanPref("cellAllowDownscale", true, Res.string.cell_allow_downscale, null)
+    val cellScaleRatio = store.intPref("cellScaleRatio", 10, Res.string.cell_scale)
+    val cellHorizontalAlign = store.intPref("cellHorizontalAlign", 5, Res.string.cell_horizontal_align)
+    val cellVerticalAlign = store.intPref("cellVerticalAlign", 5, Res.string.cell_vertical_align)
 
     /** Output format defaults; per-table output settings remain in ProjectTable. */
     val outImageFormat = store.enumPref(
@@ -202,19 +167,13 @@ class AppPref(private val store: PrefStore) {
     fun defaultImageSettings(): ProjectTable.ImageSettings {
         val values = store.all().value
         fun <T> read(item: PrefItem<T>): T = item.decode(values[item.key]) ?: item.defaultValue
-        val mode = read(cellSizeLimitMode)
         return ProjectTable.ImageSettings(
-            padding = ProjectTable.Padding(
-                left = read(cellPaddingLeft),
-                top = read(cellPaddingTop),
-                right = read(cellPaddingRight),
-                bottom = read(cellPaddingBottom),
-            ),
             backgroundArgb = read(cellBackgroundArgb),
-            sizeLimit = ProjectTable.SizeLimit(
-                mode,
-                if (mode == ProjectTable.LimitMode.NONE) null else read(cellSizeLimitValue)
-            ),
+            allowUpscale = read(cellAllowUpscale),
+            allowDownscale = read(cellAllowDownscale),
+            scaleRatio = read(cellScaleRatio),
+            horizontalAlign = read(cellHorizontalAlign),
+            verticalAlign = read(cellVerticalAlign),
         ).also { it.validate() }
     }
 
@@ -222,13 +181,12 @@ class AppPref(private val store: PrefStore) {
     fun writeDefaultImageSettingsDurably(settings: ProjectTable.ImageSettings) {
         settings.validate()
         store.updateDurably {
-            set(cellPaddingLeft.key, cellPaddingLeft.encode(settings.padding.left))
-            set(cellPaddingTop.key, cellPaddingTop.encode(settings.padding.top))
-            set(cellPaddingRight.key, cellPaddingRight.encode(settings.padding.right))
-            set(cellPaddingBottom.key, cellPaddingBottom.encode(settings.padding.bottom))
             set(cellBackgroundArgb.key, cellBackgroundArgb.encode(settings.backgroundArgb))
-            set(cellSizeLimitMode.key, cellSizeLimitMode.encode(settings.sizeLimit.mode))
-            set(cellSizeLimitValue.key, cellSizeLimitValue.encode(settings.sizeLimit.value))
+            set(cellAllowUpscale.key, cellAllowUpscale.encode(settings.allowUpscale))
+            set(cellAllowDownscale.key, cellAllowDownscale.encode(settings.allowDownscale))
+            set(cellScaleRatio.key, cellScaleRatio.encode(settings.scaleRatio))
+            set(cellHorizontalAlign.key, cellHorizontalAlign.encode(settings.horizontalAlign))
+            set(cellVerticalAlign.key, cellVerticalAlign.encode(settings.verticalAlign))
         }
     }
 

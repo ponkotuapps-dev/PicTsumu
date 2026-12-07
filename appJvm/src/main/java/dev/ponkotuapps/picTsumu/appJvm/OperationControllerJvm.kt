@@ -12,12 +12,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /** Desktop のレンダラー・画像取込みの進捗と中止を接続する。 */
-internal class DesktopOperationController(
+internal class OperationControllerJvm(
     parent: PicTsumuController,
     scope: CoroutineScope,
 ) : OperationController(parent) {
-    private val tableController get() = picTsumuController.tableController as DesktopTableController
-    private val saveController get() = picTsumuController.saveController as DesktopSaveController
+    private val tableController get() = picTsumuController.tableController as TableControllerJvm
+    private val saveController get() = picTsumuController.saveController as SaveControllerJvm
 
     override val interactionState: StateFlow<AppInteractionState> by lazy {
         combine(uiState.snapshot, tableController.pendingDropFlow, ::desktopInteractionState)

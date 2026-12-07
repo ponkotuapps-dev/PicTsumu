@@ -19,27 +19,25 @@ import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.bulk_cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.bulk_cell_settings_desc
 import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_align_bottom
+import dev.ponkotuapps.picTsumu.common.resources.cell_align_left
+import dev.ponkotuapps.picTsumu.common.resources.cell_align_right
+import dev.ponkotuapps.picTsumu.common.resources.cell_align_top
+import dev.ponkotuapps.picTsumu.common.resources.cell_allow_downscale
+import dev.ponkotuapps.picTsumu.common.resources.cell_allow_upscale
 import dev.ponkotuapps.picTsumu.common.resources.cell_background_argb
-import dev.ponkotuapps.picTsumu.common.resources.nonnegative_integer_required
+import dev.ponkotuapps.picTsumu.common.resources.cell_contain
+import dev.ponkotuapps.picTsumu.common.resources.cell_cover
+import dev.ponkotuapps.picTsumu.common.resources.cell_horizontal_align
+import dev.ponkotuapps.picTsumu.common.resources.cell_scale
+import dev.ponkotuapps.picTsumu.common.resources.cell_vertical_align
 import dev.ponkotuapps.picTsumu.common.resources.ok
-import dev.ponkotuapps.picTsumu.common.resources.positive_integer_required
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
-import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
-import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
-import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceColorArgb
 import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import dev.ponkotuapps.picTsumu.common.util.parseArgbValue
 import org.jetbrains.compose.resources.stringResource
-
-private const val BOTTOM_PADDING_INDEX = 3
-private const val BACKGROUND_INDEX = 4
-private const val SIZE_LIMIT_INDEX = 5
 
 /** 選択対象がある場合だけ一括設定フォームを表示し、確定時に取得済みスナップショットを渡す。 */
 @Composable
@@ -64,136 +62,93 @@ internal fun BulkCellSettingsDialog(
     onConfirm: (ImageSettingsPatch) -> Unit,
 ) {
     val checked = rememberDialogState("checked") { mutableStateListOf(false, false, false, false, false, false) }
-    val values = rememberDialogState("values") { mutableStateListOf("0", "0", "0", "0", "00000000", "") }
-    var mode by rememberDialogState("mode") { mutableStateOf(ProjectTable.LimitMode.NONE) }
-    val padding = values.take(BACKGROUND_INDEX).map { it.toLongOrNull() }
-    val color = parseArgbValue(values[BACKGROUND_INDEX])
-    val limit = values[SIZE_LIMIT_INDEX].toLongOrNull()
-    val valid = checked.any { it } &&
-        (0 until BACKGROUND_INDEX).all {
-            !checked[it] || (padding[it] != null && padding[it]!! >= 0)
-        } &&
-        (!checked[BACKGROUND_INDEX] || color != null) &&
-        (!checked[SIZE_LIMIT_INDEX] || mode == ProjectTable.LimitMode.NONE || (limit != null && limit > 0))
-    val labels = listOf(
-        Res.string.pref_cell_padding_left,
-        Res.string.pref_cell_padding_top,
-        Res.string.pref_cell_padding_right,
-        Res.string.pref_cell_padding_bottom,
-        Res.string.cell_background_argb,
-    )
+    var background by rememberDialogState("background") { mutableStateOf("00000000") }
+    var allowUpscale by rememberDialogState("allowUpscale") { mutableStateOf(true) }
+    var allowDownscale by rememberDialogState("allowDownscale") { mutableStateOf(true) }
+    var scale by rememberDialogState("scale") { mutableStateOf(10) }
+    var horizontal by rememberDialogState("horizontal") { mutableStateOf(5) }
+    var vertical by rememberDialogState("vertical") { mutableStateOf(5) }
+    val color = parseArgbValue(background)
+    val valid = checked.any { it } && (!checked[0] || color != null)
     ScrollableSettingsDialog(
         onDismissRequest = onDismiss,
         scrollTag = "bulk-cell-settings-scroll",
         content = {
             SettingsDialogHeading(stringResource(Res.string.bulk_cell_settings))
             Text(
-                stringResource(
-                    Res.string.bulk_cell_settings_desc,
-                    count.toString(),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
+                stringResource(Res.string.bulk_cell_settings_desc, count.toString()),
+                style = MaterialTheme.typography.bodyMedium
             )
-            labels.forEachIndexed { index, label ->
+            @Composable
+            fun CheckedField(index: Int, content: @Composable (Boolean) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = checked[index],
-                        enabled = enabled,
-                        onCheckedChange = { checked[index] = it },
-                    )
-                    val invalid = when (index) {
-                        BACKGROUND_INDEX -> color == null
-                        else -> padding[index] == null || padding[index]!! < 0
-                    }
-                    when (index) {
-                        BACKGROUND_INDEX -> ArgbPreferenceField(
-                            draft = values[index],
-                            onChange = { values[index] = it },
-                            label = stringResource(label),
-                            enabled = enabled && checked[index],
-                            modifier = Modifier.weight(1f),
-                            validate = checked[index],
-                        )
-
-                        else -> NumericPreferenceField(
-                            value = values[index],
-                            onValueChange = { values[index] = it },
-                            label = stringResource(label),
-                            enabled = enabled && checked[index],
-                            isError = checked[index] && invalid,
-                            errorText = stringResource(Res.string.nonnegative_integer_required),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    Checkbox(checked[index], { checked[index] = it }, enabled = enabled)
+                    Column(Modifier.weight(1f)) { content(enabled && checked[index]) }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = checked[SIZE_LIMIT_INDEX],
-                    enabled = enabled,
-                    onCheckedChange = { checked[SIZE_LIMIT_INDEX] = it },
+            CheckedField(0) { active ->
+                PreferenceColorArgb(
+                    enabled = active,
+                    label = stringResource(Res.string.cell_background_argb),
+                    draft = background,
+                    validate = checked[0],
+                    onChange = { background = it },
                 )
-                Column {
-                    SizeLimitModePreference(
-                        mode = mode,
-                        onChange = { mode = it },
-                        enabled = enabled && checked[SIZE_LIMIT_INDEX],
-                    )
-                    if (mode != ProjectTable.LimitMode.NONE) {
-                        NumericPreferenceField(
-                            value = values[SIZE_LIMIT_INDEX],
-                            onValueChange = { values[SIZE_LIMIT_INDEX] = it },
-                            label = stringResource(Res.string.pref_cell_size_limit_value),
-                            enabled = enabled && checked[SIZE_LIMIT_INDEX],
-                            isError = checked[SIZE_LIMIT_INDEX] && (limit == null || limit <= 0),
-                            errorText = stringResource(Res.string.positive_integer_required),
-                        )
-                    }
-                }
+            }
+            CheckedField(1) { active ->
+                ResizePermissionField(Res.string.cell_allow_upscale, allowUpscale, { allowUpscale = it }, active)
+            }
+            CheckedField(2) { active ->
+                ResizePermissionField(Res.string.cell_allow_downscale, allowDownscale, { allowDownscale = it }, active)
+            }
+            CheckedField(3) { active ->
+                RatioField(
+                    Res.string.cell_scale,
+                    Res.string.cell_cover,
+                    Res.string.cell_contain,
+                    scale,
+                    { scale = it },
+                    active
+                )
+            }
+            CheckedField(4) { active ->
+                RatioField(
+                    Res.string.cell_vertical_align,
+                    Res.string.cell_align_top,
+                    Res.string.cell_align_bottom,
+                    vertical,
+                    { vertical = it },
+                    active
+                )
+            }
+            CheckedField(5) { active ->
+                RatioField(
+                    Res.string.cell_horizontal_align,
+                    Res.string.cell_align_left,
+                    Res.string.cell_align_right,
+                    horizontal,
+                    { horizontal = it },
+                    active
+                )
             }
         },
         footer = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-            TextButton(
-                enabled = enabled && valid,
-                onClick = {
-                    onConfirm(
-                        bulkCellPatch(checked, padding, color, mode, limit),
+            TextButton(enabled = enabled && valid, onClick = {
+                onConfirm(
+                    ImageSettingsPatch(
+                        backgroundArgb = color.takeIf { checked[0] },
+                        allowUpscale = allowUpscale.takeIf { checked[1] },
+                        allowDownscale = allowDownscale.takeIf { checked[2] },
+                        scaleRatio = scale.takeIf { checked[3] },
+                        verticalAlign = vertical.takeIf { checked[4] },
+                        horizontalAlign = horizontal.takeIf { checked[5] },
                     )
-                },
-            ) {
-                Text(stringResource(Res.string.ok))
-            }
+                )
+            }) { Text(stringResource(Res.string.ok)) }
         },
     )
 }
-
-/** Apply only the checked fields. */
-private fun bulkCellPatch(
-    checked: List<Boolean>,
-    padding: List<Long?>,
-    color: Long?,
-    mode: ProjectTable.LimitMode,
-    limit: Long?,
-): ImageSettingsPatch =
-    ImageSettingsPatch(
-        left = padding[0].takeIf { checked[0] },
-        top = padding[1].takeIf { checked[1] },
-        right = padding[2].takeIf { checked[2] },
-        bottom = padding[BOTTOM_PADDING_INDEX].takeIf { checked[BOTTOM_PADDING_INDEX] },
-        backgroundArgb = color.takeIf { checked[BACKGROUND_INDEX] },
-        sizeLimit = when {
-            checked[SIZE_LIMIT_INDEX] -> ProjectTable.SizeLimit(
-                mode,
-                when (mode) {
-                    ProjectTable.LimitMode.NONE -> null
-                    else -> limit
-                },
-            )
-
-            else -> null
-        },
-    )
 
 internal suspend fun ContentRegistry.editBulkCells(
     request: Pair<Set<ProjectTable.Point>, ProjectTable>,

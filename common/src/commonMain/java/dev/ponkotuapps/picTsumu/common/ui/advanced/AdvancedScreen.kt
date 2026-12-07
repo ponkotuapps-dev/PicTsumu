@@ -10,7 +10,7 @@ import dev.ponkotuapps.picTsumu.common.resources.archive_import
 import dev.ponkotuapps.picTsumu.common.resources.archive_import_description
 import dev.ponkotuapps.picTsumu.common.resources.archive_section
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSection
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceTab
 import dev.ponkotuapps.picTsumu.common.ui.progress.WindowProgressKind
 import org.jetbrains.compose.resources.stringResource
@@ -23,7 +23,7 @@ internal fun AdvancedScreen(
     val snapshot = advancedController.picTsumuController.uiState.snapshot.collectAsState().value
     val enabled = !snapshot.isBusy && windowProgressKind == null
     PreferenceTab("advanced-scroll", "advanced-content") {
-        PreferenceHeading(stringResource(Res.string.archive_section)) {
+        PreferenceSection(stringResource(Res.string.archive_section)) {
             PreferenceAction(
                 title = stringResource(Res.string.archive_export),
                 subtitle = stringResource(Res.string.archive_export_description),

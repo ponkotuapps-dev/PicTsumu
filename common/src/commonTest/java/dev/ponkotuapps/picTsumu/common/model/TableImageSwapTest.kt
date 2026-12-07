@@ -28,7 +28,7 @@ internal class TableImageSwapTest : FreeSpec({
         result.references().toSet() shouldBe table.references().toSet()
         result.cells shouldBe cells.map { original ->
             val image = cells.single { it.x == (original.x xor 2) && it.y == original.y }
-            original.copy(imageFile = image.imageFile, sourceSize = image.sourceSize, warnings = image.warnings)
+            image.copy(x = original.x, y = original.y)
         }
         table.revision shouldBe 0
     }
@@ -76,7 +76,7 @@ internal class TableImageSwapTest : FreeSpec({
         val result = table.prepareSwap(selection, p(3)).apply()
         result.merges shouldBe merges
         result.cells.map { it.imageFile } shouldBe listOf("/c", "/d", "/a", "/b")
-        result.cells.map { it.settings } shouldBe table.cells.map { it.settings }
+        result.cells.map { it.settings } shouldBe listOf(c.settings, d.settings, a.settings, b.settings)
         // 相手側が通常セルだけ、あるいは結合の途中をアンカーにする場合は拒否。
         val mismatched = table.copy(merges = listOf(merges.first()))
         shouldThrow<IllegalArgumentException> { mismatched.prepareSwap(selection, p(3)) }
@@ -116,7 +116,7 @@ internal class TableImageSwapTest : FreeSpec({
         result.cells.associate { p(it.x, it.y) to it.imageFile } shouldBe mapOf(
             p(0, 0) to "/e", p(2, 2) to "/a", p(3, 2) to "/b", p(2, 3) to "/c", p(3, 3) to "/d", p(0, 2) to "/keep"
         )
-        result.cells.single { it.imageFile == "/a" }.settings shouldBe cells[4].settings
+        result.cells.single { it.imageFile == "/a" }.settings shouldBe cells[0].settings
         result.cells.single { it.imageFile == "/b" }.settings shouldBe cells[1].settings
         result.references().toSet() shouldBe table.references().toSet()
     }

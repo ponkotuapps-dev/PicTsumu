@@ -26,7 +26,7 @@ import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.color_argb_hex
 import dev.ponkotuapps.picTsumu.common.resources.ok
-import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceColorArgb
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import io.kotest.core.spec.style.FreeSpec
@@ -77,7 +77,13 @@ internal class PreferenceComponentsUiTest : FreeSpec({
         runSkikoComposeUiTest(size = Size(400f, 650f)) {
             setContent {
                 MaterialTheme {
-                    ArgbPreferenceField(draft, { draft = it }, "Color", enabled = true, validate = false)
+                    PreferenceColorArgb(
+                        enabled = true,
+                        label = "Color",
+                        draft = draft,
+                        validate = false,
+                        onChange = { draft = it },
+                    )
                 }
             }
             for (original in listOf("00000000", "", "00123456", "FF000000", "80123456")) {
@@ -118,7 +124,7 @@ internal class PreferenceComponentsUiTest : FreeSpec({
                                 enabled = enabled
                             )
                         }
-                        ArgbPreferenceField(
+                        PreferenceColorArgb(
                             draft = color,
                             onChange = { color = it },
                             label = "Color",

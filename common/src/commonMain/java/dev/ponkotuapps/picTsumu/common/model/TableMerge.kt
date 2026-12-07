@@ -91,7 +91,15 @@ private fun ProjectTable.withNormalizedContents(
     newMerges: List<ProjectTable.Merge>
 ): ProjectTable {
     if (newCells.isEmpty()) {
-        return copy(revision = revision + 1, columns = 1, rows = 1, cells = emptyList(), merges = emptyList()).also {
+        return copy(
+            revision = revision + 1,
+            columns = 1,
+            rows = 1,
+            cells = emptyList(),
+            merges = emptyList(),
+            rowSizes = emptyMap(),
+            columnSizes = emptyMap()
+        ).also {
             it.validate()
         }
     }
@@ -103,6 +111,8 @@ private fun ProjectTable.withNormalizedContents(
         revision = revision + 1,
         columns = maxX - minX + 1,
         rows = maxY - minY + 1,
+        rowSizes = rowSizes.normalizedAxis(minY, maxY),
+        columnSizes = columnSizes.normalizedAxis(minX, maxX),
         cells = newCells.map { it.copy(x = it.x - minX, y = it.y - minY) },
         merges = newMerges.map { merge ->
             merge.copy(

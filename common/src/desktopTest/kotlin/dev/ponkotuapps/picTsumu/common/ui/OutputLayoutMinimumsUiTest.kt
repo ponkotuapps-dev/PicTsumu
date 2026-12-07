@@ -33,6 +33,7 @@ import dev.ponkotuapps.picTsumu.common.resources.output_frame_color_argb
 import dev.ponkotuapps.picTsumu.common.resources.output_frame_left
 import dev.ponkotuapps.picTsumu.common.resources.output_frame_right
 import dev.ponkotuapps.picTsumu.common.resources.output_frame_top
+import dev.ponkotuapps.picTsumu.common.resources.output_image_padding
 import dev.ponkotuapps.picTsumu.common.resources.output_inner_frame
 import dev.ponkotuapps.picTsumu.common.resources.output_layout
 import dev.ponkotuapps.picTsumu.common.resources.output_layout_empty_cells
@@ -66,6 +67,7 @@ internal class OutputLayoutMinimumsUiTest : FreeSpec({
                 Res.string.output_outer_frame,
                 Res.string.output_inner_frame,
                 Res.string.output_layout_gaps,
+                Res.string.output_image_padding,
                 Res.string.output_layout_empty_cells
             ).map { getString(it) }
             onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasAnyAncestor(isDialog()))

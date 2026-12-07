@@ -22,7 +22,6 @@ import dev.ponkotuapps.picTsumu.common.ui.dialog.editOutputFolder
 import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
 import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -45,15 +44,13 @@ internal fun FileNameField(
         stringResource(Res.string.output_name_invalid, result.exceptionOrNull()?.message.orEmpty())
     }
     val subtitle = rememberStatusSubtitle(displayName, detail, result.isFailure)
-    PreferencePanel {
-        PreferenceAction(
-            title = stringResource(Res.string.file_name),
-            subtitle = subtitle.text,
-            subtitleRenderer = { Text(subtitle) },
-            enabled = enabled,
-            onClick = { dialogScope.launch { registry.editFileName(name, validate, enabled)?.let(onChange) } },
-        )
-    }
+    PreferenceAction(
+        title = stringResource(Res.string.file_name),
+        subtitle = subtitle.text,
+        subtitleRenderer = { Text(subtitle) },
+        enabled = enabled,
+        onClick = { dialogScope.launch { registry.editFileName(name, validate, enabled)?.let(onChange) } },
+    )
 }
 
 /** Android の Pictures 以下の保存先をダイアログで編集する。 */
@@ -65,15 +62,13 @@ internal fun OutputFolderField(folder: String, enabled: Boolean, onChange: (Stri
     val invalid = !validAndroidOutputFolder(folder)
     val detail = if (invalid) stringResource(Res.string.output_folder_invalid) else null
     val subtitle = rememberStatusSubtitle(displayFolder, detail, invalid)
-    PreferencePanel {
-        PreferenceAction(
-            title = stringResource(Res.string.output_folder),
-            subtitle = subtitle.text,
-            subtitleRenderer = { Text(subtitle) },
-            enabled = enabled,
-            onClick = { dialogScope.launch { registry.editOutputFolder(folder, enabled)?.let(onChange) } },
-        )
-    }
+    PreferenceAction(
+        title = stringResource(Res.string.output_folder),
+        subtitle = subtitle.text,
+        subtitleRenderer = { Text(subtitle) },
+        enabled = enabled,
+        onClick = { dialogScope.launch { registry.editOutputFolder(folder, enabled)?.let(onChange) } },
+    )
 }
 
 /** 値と検証結果を一つの字幕にまとめ、エラー行にだけテーマのerror色を適用する。 */

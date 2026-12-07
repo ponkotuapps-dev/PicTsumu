@@ -36,4 +36,5 @@ internal data class RenderWireCommand(
     val alignment: String? = null,
     val fontSize: Float? = null,
     val fontPath: String? = null,
+    val clipBounds: DrawBounds? = null,
 )

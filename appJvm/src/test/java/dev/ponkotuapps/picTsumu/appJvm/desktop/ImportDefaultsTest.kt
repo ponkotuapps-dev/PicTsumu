@@ -62,22 +62,22 @@ internal class ImportDefaultsTest : FreeSpec({
                 ImageIO.write(BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), "png", it)
             }.toByteArray()
             val preferences = AppPref(PrefStoreMock())
-            preferences.cellPaddingLeft.set(7)
+            preferences.cellHorizontalAlign.set(7)
             preferences.outImageFormat.set(ImageFileFormat.WebP)
             preferences.outWebpQuality.set(100)
-            preferences.cellSizeLimitMode.set(ProjectTable.LimitMode.LONG_WITHIN)
-            preferences.cellSizeLimitValue.set(123)
+            preferences.cellAllowDownscale.set(false)
+            preferences.cellScaleRatio.set(3)
             testDesktopRender(cli).use { renderer ->
                 val repository = DesktopProjectRepository(directory, renderer, preferences)
                 val imported = repository.importAt(ByteArrayInputStream(png), 0, 0)
-                imported.cells.single().settings.padding.left shouldBe 7L
+                imported.cells.single().settings.horizontalAlign shouldBe 7
                 imported.output.format shouldBe ProjectTable.OutputFormat.WEBP
                 imported.output.webpQuality shouldBe 100
-                imported.cells.single().settings.sizeLimit shouldBe
-                    ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 123)
-                preferences.cellPaddingLeft.set(13)
+                imported.cells.single().settings.scaleRatio shouldBe 3
+                imported.cells.single().settings.allowDownscale shouldBe false
+                preferences.cellHorizontalAlign.set(3)
                 preferences.outImageFormat.set(ImageFileFormat.Jpeg)
-                repository.load().cells.single().settings.padding.left shouldBe 7L
+                repository.load().cells.single().settings.horizontalAlign shouldBe 7
                 repository.load().output.format shouldBe ProjectTable.OutputFormat.WEBP
             }
         } finally { directory.toFile().deleteRecursively() }

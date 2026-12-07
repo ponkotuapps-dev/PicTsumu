@@ -1,6 +1,6 @@
 # 単発レンダリングの出力設定
 
-`render` の UTF-8 JSON5 要求は `version`、`output`、`workDir`、`drawCommands` を持ち、最大 1 MiB、入れ子は最大 128 層とする。通常の JSON も受け付ける。CLI と Android JNI は同じ要求を使用する。各矩形・画像コマンドの描画範囲は `left`, `top`, `right`, `bottom` で指定し、右端と下端は含まない。座標は小数や負数を取れるが、NaN と無限大は拒否する。出力サイズは右端と下端の最大値をそれぞれ `roundToInt` で整数化して求める。text を含む場合、Rust がフォントの実描画範囲を計測し、矩形・画像と合わせて最大値を求める。KMP の `outputSize()` は text を含む場合 `null` を返す。`output.filePath` は出力先、`output.format` は `png`、`jpeg`（`jpg` も可）、`webp` のいずれか。
+`render` の UTF-8 JSON5 要求は `version`、`output`、`workDir`、`drawCommands` を持ち、最大 1 MiB、入れ子は最大 128 層とする。通常の JSON も受け付ける。CLI と Android JNI は同じ要求を使用する。各矩形・画像コマンドの描画範囲は `left`, `top`, `right`, `bottom` で指定し、右端と下端は含まない。座標は小数や負数を取れるが、NaN と無限大は拒否する。画像に `clipBounds` がある場合は描画矩形との交差を使用し、出力サイズは可視範囲の右端と下端の最大値をそれぞれ `roundToInt` で整数化して求める。text を含む場合、Rust がフォントの実描画範囲を計測し、矩形・画像と合わせて最大値を求める。KMP の `outputSize()` は text を含む場合 `null` を返す。`output.filePath` は出力先、`output.format` は `png`、`jpeg`（`jpg` も可）、`webp` のいずれか。
 
 手動試験用の例（`pictsumu-renderer-cli render request.json5`）：
 
@@ -25,10 +25,11 @@
 { type: 'rectFill', left: 0, top: 0, right: 100, bottom: 80, color: '#80FF0000' }
 { type: 'rectStroke', left: 0, top: 0, right: 100, bottom: 80, color: '#FF000000',
   strokeTop: 2, strokeBottom: 2, strokeLeft: 2, strokeRight: 2 }
-{ type: 'image', left: 5, top: 5, right: 95, bottom: 75, filePath: '/path/to/image' }
+{ type: 'image', left: 5, top: 5, right: 95, bottom: 75, filePath: '/path/to/image',
+  clipBounds: { left: 10, top: 10, right: 90, bottom: 70 } }
 ```
 
-`rectStroke` の太さは矩形の内側に適用する有限の非負数。`image` は指定範囲にリサイズして合成する。色は `#AARRGGBB`、パスは空文字と NUL を拒否する。出力サイズは正でなければならず、出力範囲外はクリップする。
+`rectStroke` の太さは矩形の内側に適用する有限の非負数。`image` は指定範囲にリサイズして合成する。任意の `clipBounds` は有限・正の矩形で、画像の描画矩形との交差が正の面積を持つ必要がある。クリップ後もサンプリングは元の画像描画矩形に従い、画像全体の再拡縮は行わない。色は `#AARRGGBB`、パスは空文字と NUL を拒否する。出力サイズは正でなければならず、出力範囲外はクリップする。
 
 - PNG: `compressionLevel` は任意の整数 0〜9。指定がなければ libpng の既定。無劣化でアルファを保持する。
 - JPEG: `quality` は整数 1〜100（省略時 92、数字または数字の文字列）。`background` は透過を合成する不透明な `#AARRGGBB`（省略時 `#FFFFFFFF`）。baseline・Huffman 最適化なしで行単位に出力する。

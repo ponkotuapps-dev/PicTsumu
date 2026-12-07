@@ -105,7 +105,7 @@ internal class DesktopFilePicker(
                         controller.endImageSelection()
                         if (selected != null) {
                             val tableController = controller.picTsumuController.tableController
-                            (tableController as DesktopTableController).importImage(selected, x, y)
+                            (tableController as TableControllerJvm).importImage(selected, x, y)
                         }
                     }
                 } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {

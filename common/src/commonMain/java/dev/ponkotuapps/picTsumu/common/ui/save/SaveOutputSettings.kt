@@ -16,7 +16,6 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_output_format
 import dev.ponkotuapps.picTsumu.common.ui.EditorSnapshot
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -42,14 +41,12 @@ internal fun SaveOutputSettings(
             )
         }
         OutputFolderType.Desktop -> {
-            PreferencePanel {
-                PreferenceAction(
-                    title = stringResource(Res.string.desktop_output_folder),
-                    subtitle = destinationDirectory ?: stringResource(Res.string.output_folder_not_selected),
-                    enabled = canEditOutputMetadata,
-                    onClick = saveController::onChooseDesktopOutputDirectory,
-                )
-            }
+            PreferenceAction(
+                title = stringResource(Res.string.desktop_output_folder),
+                subtitle = destinationDirectory ?: stringResource(Res.string.output_folder_not_selected),
+                enabled = canEditOutputMetadata,
+                onClick = saveController::onChooseDesktopOutputDirectory,
+            )
         }
     }
     Spacer(Modifier.height(12.dp))
@@ -74,16 +71,14 @@ internal fun SaveOutputSettings(
         onChange = saveController::onOutputNameChange,
     )
     Spacer(Modifier.height(12.dp))
-    PreferencePanel {
-        PreferenceSpinner(
-            value = output.format,
-            items = ProjectTable.OutputFormat.entries,
-            onValueChange = { saveController.onOutputSettingsChange(output.copy(format = it)) },
-            title = stringResource(Res.string.pref_output_format),
-            enabled = (canEditOutputMetadata),
-            itemTextProvider = { it.name },
-        )
-    }
+    PreferenceSpinner(
+        value = output.format,
+        items = ProjectTable.OutputFormat.entries,
+        onValueChange = { saveController.onOutputSettingsChange(output.copy(format = it)) },
+        title = stringResource(Res.string.pref_output_format),
+        enabled = (canEditOutputMetadata),
+        itemTextProvider = { it.name },
+    )
     OutputQualityField(
         output = output,
         enabled = canEditOutputMetadata,

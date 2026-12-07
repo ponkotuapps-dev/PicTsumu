@@ -7,56 +7,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.ponkotuapps.picTsumu.common.ui.dialog.editNumber
-import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
-import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import dev.ponkotuapps.picTsumu.common.util.enableAlpha
-import kotlinx.coroutines.launch
 import me.zhanghai.compose.preference.Preference
-
-/** 確定可能な数値だけを通知する。現在値の略記と入力用の生の値は独立させる。 */
-@Composable
-internal fun <T : Any> ValidatedNumericPreference(
-    title: String,
-    description: String,
-    displayValue: String,
-    inputValue: String,
-    enabled: Boolean,
-    errorText: String,
-    parse: (String) -> T?,
-    onConfirm: (T) -> Unit,
-) {
-    val registry = dialogRegistry()
-    val dialogScope = dialogScope()
-    val currentEnabled = rememberUpdatedState(enabled)
-    NumericPreferenceRow(
-        title = title,
-        description = description,
-        displayValue = displayValue,
-        enabled = enabled,
-        onClick = {
-            dialogScope.launch {
-                registry.editNumber(
-                    inputValue,
-                    title,
-                    description,
-                    { currentEnabled.value },
-                    errorText,
-                    parse,
-                )?.let(onConfirm)
-            }
-        },
-    )
-}
 
 /** 数値の表示だけを担当し、ダイアログの開始は呼出し側に委譲する。 */
 @Composable
-internal fun NumericPreferenceRow(
+internal fun PreferenceNumberDialog(
     title: String,
     description: String,
     displayValue: String,

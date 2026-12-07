@@ -7,6 +7,7 @@ import dev.ponkotuapps.picTsumu.appJvm.testDesktopRender
 import dev.ponkotuapps.picTsumu.common.model.GridEdit
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.updateAxisSize
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStore
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
@@ -38,9 +39,11 @@ internal class DesktopProjectRepositoryTest : FreeSpec({
                     )
                 repository.save(initial)
                 val settings = ProjectTable.ImageSettings(
-                    padding = ProjectTable.Padding(1, 2, 3, 4),
+                    horizontalAlign = 1,
+                    verticalAlign = 2,
+                    scaleRatio = 3,
                     backgroundArgb = 0xff123456,
-                    sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 50)
+                    allowDownscale = false
                 )
                 val updated = repository.updateCellSettings(0, 0, settings, initial)
                 updated.cells.first().settings shouldBe settings
@@ -77,6 +80,26 @@ internal class DesktopProjectRepositoryTest : FreeSpec({
             }
         } finally { root.toFile().deleteRecursively() }
     }
+    "axis dimensions and shared padding persist in the project document" {
+        val root = Files.createTempDirectory("pictsumu-axis-settings-")
+        try {
+            testDesktopRender(root.resolve("unused-cli")).use { renderer ->
+                val repository = DesktopProjectRepository(root, renderer)
+                val initial = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a")), emptyList())
+                repository.save(initial)
+                val fixed = ProjectTable.AxisSize(ProjectTable.AxisSizeMode.FIXED, 700)
+                val updated = repository.editStoredTable(cleanup = false, saveUnchanged = false) {
+                    updateAxisSize(row = true, index = 0, size = fixed)
+                }
+                val padding = ProjectTable.Padding(1, 2, 3, 4)
+                repository.updateOutputSettings(updated.output.copy(imagePadding = padding))
+                val reloaded = DesktopProjectRepository(root, renderer).load()
+                reloaded.rowSizes shouldBe mapOf(0 to fixed)
+                reloaded.output.imagePadding shouldBe padding
+                reloaded.cells shouldBe initial.cells
+            }
+        } finally { root.toFile().deleteRecursively() }
+    }
     "interrupted defaults update recovers table and changed fields" {
         val root = Files.createTempDirectory("pictsumu-default-recovery-")
         try {
@@ -91,13 +114,18 @@ internal class DesktopProjectRepositoryTest : FreeSpec({
                 }
                 val pref = AppPref(store)
                 val old = pref.defaultImageSettings()
-                val new = old.copy(padding = old.padding.copy(top = 9))
+                val new = old.copy(verticalAlign = 9)
                 val repository = DesktopProjectRepository(root, renderer, pref)
                 val cell = ProjectTable.Cell(
                     0,
                     0,
                     "/a",
-                    ProjectTable.ImageSettings(padding = ProjectTable.Padding(3, 4, 5, 6), backgroundArgb = 7)
+                    ProjectTable.ImageSettings(
+                        horizontalAlign = 3,
+                        verticalAlign = 4,
+                        scaleRatio = 5,
+                        backgroundArgb = 7
+                    )
                 )
                 val initial = ProjectTable(0, 1, 1, listOf(cell), emptyList())
                 repository.save(initial)
@@ -108,11 +136,11 @@ internal class DesktopProjectRepositoryTest : FreeSpec({
                 fail = false
                 val restored = DesktopProjectRepository(root, renderer, pref).load()
                 restored.pendingCellDefaults shouldBe null
-                restored.cells.single().settings.padding shouldBe cell.settings.padding.copy(top = 9)
+                restored.cells.single().settings shouldBe cell.settings.copy(verticalAlign = 9)
                 restored.cells.single().settings.backgroundArgb shouldBe 7
                 pref.defaultImageSettings() shouldBe new
                 DesktopProjectRepository(root, renderer, pref).load() shouldBe restored
-                val next = new.copy(padding = new.padding.copy(left = 8))
+                val next = new.copy(horizontalAlign = 8)
                 val noApply = repository.updateCellDefaults(next, new, false, restored)
                 noApply.cells shouldBe restored.cells
                 pref.defaultImageSettings() shouldBe next
@@ -135,13 +163,13 @@ internal class DesktopProjectRepositoryTest : FreeSpec({
                     )
                 repository.save(initial)
                 val points = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
-                val updated = repository.patchCellSettings(points, ImageSettingsPatch(top = 12), initial)
-                updated.cells.map { it.settings.padding.top } shouldBe listOf(12L, 12L)
+                val updated = repository.patchCellSettings(points, ImageSettingsPatch(verticalAlign = 2), initial)
+                updated.cells.map { it.settings.verticalAlign } shouldBe listOf(2, 2)
                 repository.load() shouldBe updated
                 shouldThrow<IllegalStateException> {
                     repository.patchCellSettings(
                         points,
-                        ImageSettingsPatch(left = 5),
+                        ImageSettingsPatch(horizontalAlign = 3),
                         initial
                     )
                 }
@@ -192,7 +220,7 @@ internal class DesktopProjectRepositoryTest : FreeSpec({
         try {
             testDesktopRender(root.resolve("unused-cli")).use { renderer ->
                 val repository = DesktopProjectRepository(root, renderer)
-                val old = ProjectTable.ImageSettings(padding = ProjectTable.Padding(5, 5, 5, 5))
+                val old = ProjectTable.ImageSettings(scaleRatio = 5, allowDownscale = false)
                 val initial =
                     ProjectTable(
                         0,
@@ -271,12 +299,12 @@ internal class DesktopProjectRepositoryTest : FreeSpec({
                     1,
                     0,
                     second.toString(),
-                    ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4))
+                    ProjectTable.ImageSettings(horizontalAlign = 1, verticalAlign = 2, scaleRatio = 3)
                 )
                 val initial = ProjectTable(0, 2, 1, listOf(a, b), emptyList())
                 repository.save(initial)
                 val swapped = repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
-                swapped.cells shouldBe listOf(a.copy(imageFile = b.imageFile), b.copy(imageFile = a.imageFile))
+                swapped.cells shouldBe listOf(b.copy(x = a.x, y = a.y), a.copy(x = b.x, y = b.y))
                 repository.load() shouldBe swapped
                 listOf(first, second, thumbnail).all(Files::exists) shouldBe true
                 shouldThrow<IllegalStateException> {
@@ -314,7 +342,7 @@ internal class DesktopProjectRepositoryTest : FreeSpec({
                 repository.save(initial)
                 val selected = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
                 val swapped = repository.swapImages(selected, ProjectTable.Point(2, 0), initial)
-                swapped.cells shouldBe cells.mapIndexed { i, c -> c.copy(imageFile = cells[i xor 2].imageFile) }
+                swapped.cells shouldBe cells.mapIndexed { i, c -> cells[i xor 2].copy(x = c.x, y = c.y) }
                 repository.load() shouldBe swapped
                 (files + thumbnails).all(Files::exists) shouldBe true
                 files.map(Files::readString) shouldBe List(4) { "image $it" }

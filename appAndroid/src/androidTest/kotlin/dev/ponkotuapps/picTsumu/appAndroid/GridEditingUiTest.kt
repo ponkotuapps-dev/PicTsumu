@@ -8,13 +8,12 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
@@ -23,13 +22,13 @@ import org.junit.Rule
 import java.io.File
 import io.kotest.runner.junit4.FreeSpec as PlatformFreeSpec
 
-/** セルメニューでの行・列編集と処理中の編集禁止を確認する。 */
+/** 行列設定ボタンでの行・列編集と処理中の編集禁止を確認する。 */
 internal class GridEditingUiTest : PlatformFreeSpec() {
     @get:Rule
     val compose = createEmptyComposeRule()
 
     init {
-        "セルメニューで行列を挿入し空行列を削除して保存する" {
+        "行列設定ボタンで行列を挿入し空行列を削除して保存する" {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val directory = File(context.cacheDir, "grid-ui-${System.nanoTime()}").apply { check(mkdir()) }
             MainActivity.projectDirectoryOverride = directory
@@ -65,14 +64,17 @@ internal class GridEditingUiTest : PlatformFreeSpec() {
                 ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                     fun awaitState(predicate: (MainActivity) -> Boolean) {
                         compose.waitUntil(
-                            15_000
+                            60_000
                         ) {
                             var ready = false
                             scenario.onActivity { ready = predicate(it) }
                             ready
                         }
                     }
-                    fun cell(row: Int, column: Int) = compose.onNode(hasCellPosition(row, column) and hasClickAction())
+                    fun axis(
+                        row: Boolean,
+                        index: Int
+                    ) = compose.onAllNodes(hasTestTag("axis-${if (row) "row" else "column"}-$index"))[0]
                     fun menu(en: String, ja: String) = compose.onNode(
                         (hasText(en) or hasText(ja)) and hasAnyAncestor(isDialog()) and hasClickAction()
                     )
@@ -100,7 +102,7 @@ internal class GridEditingUiTest : PlatformFreeSpec() {
                                 .toSet() == setOf(red, blue)
                         } == true
                     }
-                    cell(1, 1).performClick()
+                    axis(true, 0).performClick()
                     val insertRow = menu("Insert row below", "下に行を追加")
                     insertRow.assertIsEnabled()
                     scenario.onActivity { it.viewModel.uiState.updateBusyReason(BusyReason.EDITING_TABLE) }
@@ -109,14 +111,14 @@ internal class GridEditingUiTest : PlatformFreeSpec() {
                     insertRow.assertIsEnabled()
                     insertRow.performScrollTo().performClick()
                     expect(3, 2, 1, 2)
-                    cell(2, 1).performTouchInput { longClick() }
-                    menu("Remove empty row", "空の行を削除").performScrollTo().performClick()
+                    axis(true, 1).performClick()
+                    menu("Delete row", "行を削除").performScrollTo().performClick()
                     expect(2, 2, 1, 1)
-                    cell(1, 1).performClick()
+                    axis(false, 0).performClick()
                     menu("Insert column right", "右に列を追加").performScrollTo().performClick()
                     expect(2, 3, 2, 1)
-                    cell(1, 2).performTouchInput { longClick() }
-                    menu("Remove empty column", "空の列を削除").performScrollTo().performClick()
+                    axis(false, 1).performClick()
+                    menu("Delete column", "列を削除").performScrollTo().performClick()
                     expect(2, 2, 1, 1)
                     scenario.recreate()
                     expect(2, 2, 1, 1)

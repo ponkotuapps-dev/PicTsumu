@@ -42,7 +42,6 @@ import dev.ponkotuapps.picTsumu.common.ui.UiText
 import dev.ponkotuapps.picTsumu.common.ui.dialog.FullWidthTextButton
 import dev.ponkotuapps.picTsumu.common.util.checkIo
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +49,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -68,7 +66,7 @@ import kotlin.time.Duration.Companion.milliseconds
 private val SHUTDOWN_POLL_MS = 100.milliseconds
 
 /** Desktop の出力設定・プレビュー・保存ジョブと保存結果の操作。 */
-internal class DesktopSaveController(
+internal class SaveControllerJvm(
     parent: PicTsumuController,
     private val controller: DesktopController,
     private val repository: DesktopProjectRepository,

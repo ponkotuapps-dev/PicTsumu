@@ -64,6 +64,10 @@ abstract class TableController(
         editTable(OperationError.CELL_SETTINGS, expected, saveUnchanged = false) { patchImageSettings(points, patch) }
     }
 
+    open fun onAxisSize(row: Boolean, index: Int, size: ProjectTable.AxisSize, expected: ProjectTable) {
+        editTable(OperationError.GRID_EDIT, expected, saveUnchanged = false) { updateAxisSize(row, index, size) }
+    }
+
     open fun onEditGrid(operation: GridEdit, index: Int, expected: ProjectTable) {
         editTable(OperationError.GRID_EDIT, expected) { editGrid(operation, index) }
     }

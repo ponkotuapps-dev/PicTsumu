@@ -13,7 +13,7 @@ import java.io.InputStream
 import java.nio.file.Path
 
 /** Desktop の外観・リソース・排他回収の境界。 */
-internal class DesktopSettingsController(
+internal class SettingsControllerJvm(
     parent: PicTsumuController,
     private val root: Path,
     failureDatabase: () -> FailureDatabase,

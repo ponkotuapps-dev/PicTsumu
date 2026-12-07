@@ -19,6 +19,8 @@ compose.resources {
 
 kotlin {
     jvmToolchain(21)
+    // Room KMP generates actual objects for the database constructors.
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     applyDefaultHierarchyTemplate()
     android {
         namespace = "dev.ponkotuapps.picTsumu.common"

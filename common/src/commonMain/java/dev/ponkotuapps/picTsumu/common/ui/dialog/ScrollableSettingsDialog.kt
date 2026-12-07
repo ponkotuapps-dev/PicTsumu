@@ -25,8 +25,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.ui.dragVerticalScroll
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
+import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 
-/** Material 3ダイアログの外周にスクロールインジケーターを重ね、任意のフッターだけを固定する。 */
+/** Material 3 ダイアログのスクロール内容全体に設定テーマを提供し、任意のフッターだけを固定する。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScrollableSettingsDialog(
@@ -34,39 +36,42 @@ internal fun ScrollableSettingsDialog(
     scrollTag: String,
     footer: (@Composable FlowRowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) {
-    BasicAlertDialog(onDismissRequest = onDismissRequest) {
-        Surface(
-            modifier = Modifier.testTag("scrollable-settings-dialog"),
-            shape = AlertDialogDefaults.shape,
-            color = AlertDialogDefaults.containerColor,
-            tonalElevation = AlertDialogDefaults.TonalElevation,
-        ) {
-            Column {
-                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
-                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                        // 全幅をスクロール領域にし、余白はコンテンツ内に設ける。
-                        Column(
-                            Modifier.weight(1f, fill = false)
-                                .fillMaxWidth()
-                                .heightIn(max = 520.dp)
-                                .dragVerticalScroll()
-                                .testTag(scrollTag)
-                                .padding(24.dp),
-                            content = content,
+) = BasicAlertDialog(onDismissRequest = onDismissRequest) {
+    Surface(
+        modifier = Modifier.testTag("scrollable-settings-dialog"),
+        shape = AlertDialogDefaults.shape,
+        color = AlertDialogDefaults.containerColor,
+        tonalElevation = AlertDialogDefaults.TonalElevation,
+    ) {
+        Column {
+            CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
+                ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                    // 全幅をスクロール領域にし、余白はコンテンツ内に設ける。
+                    Column(
+                        Modifier.weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .heightIn(max = 520.dp)
+                            .dragVerticalScroll()
+                            .testTag(scrollTag)
+                            .padding(24.dp),
+                    ) {
+                        // 背景はダイアログの Surface が担当する。
+                        PreferencePanel(
+                            backgroundColor = appColors().transparent,
+                            content = content
                         )
                     }
                 }
-                if (footer != null) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth()
-                            .testTag("scrollable-settings-footer")
-                            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        content = footer,
-                    )
-                }
+            }
+            if (footer != null) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth()
+                        .testTag("scrollable-settings-footer")
+                        .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = footer,
+                )
             }
         }
     }

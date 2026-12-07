@@ -27,7 +27,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.moveTo
@@ -49,15 +48,16 @@ import dev.ponkotuapps.picTsumu.common.resources.bulk_cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.cell_defaults_title
 import dev.ponkotuapps.picTsumu.common.resources.cell_settings
+import dev.ponkotuapps.picTsumu.common.resources.cell_vertical_align
 import dev.ponkotuapps.picTsumu.common.resources.image
 import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.resources.output_layout
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
 import dev.ponkotuapps.picTsumu.common.resources.table
 import dev.ponkotuapps.picTsumu.common.ui.dialog.BulkCellSettingsDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.CellSettingsDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.OutputLayoutDialog
 import dev.ponkotuapps.picTsumu.common.ui.dialog.ScrollableSettingsDialog
+import dev.ponkotuapps.picTsumu.common.ui.preference.LocalPreferencePanelWidth
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkChic
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightChic
@@ -305,7 +305,7 @@ internal class ScrollIndicatorUiTest : FreeSpec({
                 val before = dialog.captureToImage().toPixelMap()
                 near(before[before.width - 4, thumbY], expected) shouldBe true
                 near(before[before.width - 28, thumbY], background) shouldBe true
-                val topField = onNode(hasSetTextAction() and hasText(getString(Res.string.pref_cell_padding_top)))
+                val topField = onNodeWithText(getString(Res.string.cell_vertical_align))
                 topField.performScrollTo()
                 val fieldBounds = topField.fetchSemanticsNode().boundsInRoot
                 (fieldBounds.left - surfaceBounds.left >= 23f) shouldBe true
@@ -328,6 +328,30 @@ internal class ScrollIndicatorUiTest : FreeSpec({
             val surface = onNodeWithTag("scrollable-settings-dialog").fetchSemanticsNode().boundsInRoot
             val scroll = onNodeWithTag("no-footer-scroll").fetchSemanticsNode().boundsInRoot
             scroll shouldBe surface
+        }
+    }
+    "設定ダイアログはスクロール内容全体にのみ利用可能幅を提供する" {
+        for (size in listOf(Size(320f, 480f), Size(800f, 640f))) {
+            runSkikoComposeUiTest(size = size) {
+                setContent {
+                    MaterialTheme {
+                        ScrollableSettingsDialog(
+                            onDismissRequest = {},
+                            scrollTag = "settings-panel-scroll",
+                            footer = {
+                                Text("Footer panel: ${LocalPreferencePanelWidth.current.value.isFinite()}")
+                            },
+                            content = {
+                                Text("Body panel: ${LocalPreferencePanelWidth.current.value.isFinite()}")
+                                Text("Second row: ${LocalPreferencePanelWidth.current.value.isFinite()}")
+                            },
+                        )
+                    }
+                }
+                onNodeWithText("Body panel: true").assertIsDisplayed()
+                onNodeWithText("Second row: true").assertIsDisplayed()
+                onNodeWithText("Footer panel: false").assertIsDisplayed()
+            }
         }
     }
 })

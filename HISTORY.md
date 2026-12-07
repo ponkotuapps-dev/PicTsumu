@@ -3798,3 +3798,133 @@ Linux の旧試作では 4096×4096 画像２枚の縦・横配置も独立デ�
 - 共通 UI を PicTsumuScreen と PicTsumuController の契約に整理し、6種類の担当 Controller に操作・状態・ダイアログを集約した。DesktopController から出力・画像取込みの独立 Controller を廃止し、Android と Desktop の永続化・編集・取込みの重複を JVM 共通リポジトリに集約した。
 - 本プロジェクトの Repository はデータソースの切替抽象化ではなく、永続化された表と管理画像・サムネイルの参照整合性を保つトランザクション境界とする。Controller は操作の調停、ProjectTable とその拡張は表編集規則、Store は OS 固有のアトミックな読書きを担当する。
 - 直近の全ホスト単体テスト580件・型解決付き Detekt 指摘0件・宣言順検査合格を確認済みの状態としてまとめる。実機試験の実行は別途必要。
+
+## 2026-12-06 行・列寸法とセル内配置の実装着手
+
+- 共通モデルに軸寸法・共通画像余白・リサイズと配置比率を追加。自動寸法はユーザー原案の元寸法÷結合数＋共通余白を採用し、空セル最低寸法を維持する。固定値が余白以下では背景のみ描画する。既存設定の撤去、UI・永続化・グリッド操作の接続は継続作業。
+- KMP 描画命令と Rust の画像描画にクリップ矩形を追加し、サンプリングは元の描画矩形、描画範囲はそのクリップとの交差で処理する。プレビューもクリップを変倍する。検証は継続作業。
+
+## 2026-12-07 レイアウト変更案の基盤作業
+
+- 軸設定を挿入・除去・正規化・ドロップ・移動・交換・結合解除に追従させ、アーカイブに軸設定と画像余白を保存する。Rust のクリップ画素試験を追加し draw 7件合格。共通 Desktop コンパイル成功。AxisLayoutTest を追加したが Gradle の実行許可がなく未実行。旧設定の撤去、UI、関連試験・ドキュメントは継続課題。
+
+## 2026-12-07 レイアウト設定 UI の接続
+
+- page_info の公式ベクターを取得して表の四辺に設定ボタンを追加、96dpのズーム下限、変更済みバッジ、軸設定ダイアログと削除時の検証を実装。従来セルメニューから行列操作を移した。
+- セル設定と既定値・一括編集を拡縮トグル、比率スライダー、配置比率に変更し、出力レイアウトの共通画像余白を追加。旧セル余白・個別サイズ制限のモデルと既定値を撤去。関連テストの更新と全体検証は継続する。
+
+## 2026-12-07 新レイアウトの回帰試験更新
+
+- 共通・Desktop・Android の新モデルと UI のコンパイル、全テストコードのコンパイル、宣言順455ファイル合格。最初の全ホスト回帰試験では旧仕様に依存する17件の失敗を確認し、行列挿入・交換時の設定追従・余白と配置の試験を修正した。新しい軸 UI 試験も追加。静的解析の整形指摘と回帰試験再実行は継続。
+
+## 2026-12-07 新レイアウトの描画境界・テスト整備
+
+- 旧仕様の回帰試験を更新して、2回目のホスト全体試験では Desktop 共通2件以外が合格。軸設定 Spinner のテーマ未設定とスクロール試験を修正し、再検査中。Kotlinの整形指摘は変更ファイルだけ対象に整形した。
+- CLI／JNIで同じ3画素の独立画像を固定幅・共通余白・等倍配置で描画するクリップ試験を追加。結合・最低寸法・アーカイブ往復と余白以下の固定値の共通試験も追加。現行の設計判断を layout.md、IDEA.md、app.md、プロトコル文書に記載。
+
+## 2026-12-07 新レイアウト検証環境
+
+- Rust workspace の通常試験全合格（巨大ストレスの ignored は未実行）。3回目のホスト全体試験は全テスト合格、Detekt は PreviewPlan の整形4件・LayoutRenderTest の空行1件のみ。両件を修正し、追加のクリップ／軸試験を含む再検査を行う。
+- Androidのアプリ・計測試験APK生成成功。接続端末なし・/dev/kvmなし。読み取り専用の API 36 Small Phone を TCG ソフトウェアエミュレーションで起動（ポート5580、PID 545827、2026-12-07 14:32:31 JST、exec session 16725）。通常 -accel off は TCG 明示環境変数が必要で失敗。起動完了を確認して対象試験を実行し、本試験のインスタンスのみ終了する。
+
+## 2026-12-07 レイアウト変更の最終ホスト回帰試験
+
+- `-Pkotlin.incremental=false` で共通 Desktop・Android Host・appJvm・cliJvm・appAndroid のホスト試験を実施。592件（300＋114＋128＋7＋43）すべて合格、Android 計測試験コードのコンパイル、Kotlin 宣言順457ファイル、型解決付き全体 Detekt も合格。軸設定と共通余白のリポジトリ往復、両端の設定ボタン、busy 時の行列操作禁止と解除後の行列挿入・削除を含む。通常の incremental compile でのみ発生した Kotlin DirtyData エラーは非増分コンパイルで回避した。
+- Rust workspace の通常全試験、cargo fmt --check、全ターゲットの clippy -D warnings 合格。巨大ストレス試験は今回未実行。
+- API 36 TCG エミュレーターの対象計測試験5件中4件合格（JNI クリップ3画素、二重外枠、画像取込み時の既定値、セル既定値 UI）。行列編集 UI は最初の挿入後の15秒待機でタイムアウトし、ログには試験プロセスの914フレーム落ちが記録された。Desktop で同じ操作の試験が合格したことを確認し、Android の待機上限を60秒に変更して再実行する。
+- Android 行列編集 UI の再試験は1件合格（約106秒）：busy 中の無効化、解除後の行・列挿入と空行・空列削除、管理画像の保持、永続化と Activity 再生成後の復元を確認した。対象5件がすべて合格したことを確認。エミュレーターは `adb -s emulator-5580 emu kill` で終了要求し、セッション終了（終了処理で exit 139）、PID 545827 の消失と ADB 接続端末なしを確認した。物理 Android 端末・Windows での今回の変更の検証は未実施。
+
+## 2026-12-07 Room KMP の expect/actual 警告
+
+- common モジュールの Kotlin コンパイラーに `-Xexpect-actual-classes` を指定し、Room KSP が生成する actual object と対応する expect object の Beta 警告のみを抑制した。`./gradlew :common:compileKotlinDesktop :common:compileAndroidMain detekt --offline --console=plain` 成功。対象警告は消失し、別種の既存警告は抑制していない。実行時の変更はないため単体試験の再実行は省略。
+
+## 2026-12-07 Room KMP の IDE 検査警告
+
+- Android 向けの FailureDatabaseConstructor・TelemetryDatabaseConstructor の actual が KSP の生成先に存在することを確認。Android Studio の誤検出への公式案内に従い、両 expect object の既存 Suppress に `KotlinNoActualForExpect` を追加した。`./gradlew :common:compileAndroidMain :common:compileKotlinDesktop checkKotlinDeclarationOrder detekt --offline --console=plain` 合格。IDE の表示自体は未確認、実行時の変更なし。
+
+## 2026-12-07 プラットフォーム固有設定行の共通化
+
+- Android の PlatformSettings は呼出し元の PreferenceTab が保持する単一の PreferencePanel を利用し、重複パネル付きの SettingsInfoRow／SettingsActionRow を廃止。共通の PreferenceInfo／PreferenceAction を直接利用する。権限要求・システム設定への遷移と有効条件は維持した。
+- 既存の設定部品分割時のコンパイル不整合（PreferenceTab の content の型、不要な PreferenceButton import）を修正し、作業領域の更新行は従来のインライン更新アイコンのみとした。関連ファイルの末尾余白も整形した。
+- `./gradlew :common:desktopTest --tests '*SettingsSectionsUiTest' :appAndroid:compileDebugKotlin checkKotlinDeclarationOrder detekt --offline --continue --console=plain` 合格。設定画面 UI 4件（320dp/800dp で共通行とプラットフォーム固有情報行の左位置一致、操作行のクリックを含む）、Android コンパイル、宣言順・Detekt 合格。Android 実画面は未確認。
+
+## 2026-12-07 設定ダイアログのパネル境界
+
+- ScrollableSettingsDialog がスクロール内容全体（タイトル・全セクション・各設定行）を一つの PreferencePanel で囲む構成に統一。背景は Surface の色を残すためパネルを透明にし、固定フッターは範囲外とする。OutputLayoutDialog と AxisSettingsDialog の個々のスピナー用パネルを撤去し、他の設定ダイアログにも共通の設定テーマ・利用可能幅を提供する。
+- 廃止済みの SizeLimitModePreference を参照していた試験を現在の PreferenceSpinner に更新し、320dp/800dp の本文全体とフッターに対するパネル適用範囲を試験した。既存の背景画素・スクロール位置・固定フッターも確認。
+- Desktop 対象 UI 試験16件（OutputLayoutMinimumsUiTest、ScrollIndicatorUiTest、AxisSettingsUiTest、CellSettingsValidationUiTest、NewImageDefaultsUiTest、PreferenceComponentsUiTest）すべて合格、Android コンパイル、Kotlin 宣言順検査、Detekt 合格。実機画面は未確認。
+
+## 2026-12-07 保存タブのパネル境界
+
+- SaveScreen のプレビュー下の幅最大500dpの領域を単一の PreferencePanel として、SaveOutputSettings、FileNameField、OutputFolderField、OutputQualityField の個別パネルを撤去した。保存先・名前・形式・品質の操作、設定値、固定ツールバーとプレビューの範囲を維持する。
+- 同じ問題が DesktopAppearanceSettings にも残っていたため、親 PreferenceTab のパネルを利用するよう統一。全本番 Kotlin の PreferencePanel 呼出しを確認し、PreferenceTab・SaveScreen・ScrollableSettingsDialog の3箇所に集約した。
+- 保存端末別の保存先・名前・形式の水平位置一致を SaveToolbarUiTest に追加し、単体の FileNameFieldUiTest はテスト側で単一のパネルを提供するよう更新。関連 Desktop UI 11件、Android/Desktop コンパイル、宣言順、Detekt 合格。実機画面は未確認。
+
+## 2026-12-07 PreferencePanel 呼出しの全体監査
+
+- 作業ツリー全 Kotlin を検索し、本番の直接呼出しは PreferenceTab（設定・特殊）、SaveScreen（プレビュー下）、ScrollableSettingsDialog（本文）の3箇所のみと確認。試験側には PreferenceComponentsUiTest 2箇所、FileNameFieldUiTest 1箇所、NewImageDefaultsUiTest 1箇所の独立テスト用パネルがある。個別行でのパネル作成はない。
+- Git index には変更前の OutputQualityField 等の呼出しが残っていることを別途確認。ステージング状態は利用者の操作を保持するため変更せず、作業ツリーとの差を説明する。コード変更・追加試験はなし。
+
+## 2026-12-07 設定・特殊・保存タブのスクロール共通化
+
+- 両タブで重複していた全幅縦スクロール、中央配置、最大500dp・内側16dp余白を PreferenceTab に統一した。保存タブ固有の全幅プレビューは空デフォルトの beforeContent スロットに渡し、表示時の設定領域上余白0dpと固定ツールバーを維持。PreferencePanel の本番呼出しは PreferenceTab と ScrollableSettingsDialog の2箇所に集約。
+- Desktop 対象 UI 16件（SaveToolbar・SettingsSections・AdvancedPreferences・DragScroll・PreviewOutputMetadata・SaveQualityDefaults・PreviewReuse）全合格。Android/Desktop コンパイル、Kotlin 宣言順検査、Detekt 合格。実機画面は未確認。
+
+## 2026-12-07 Desktop の Ctrl+C 終了
+
+- JVM shutdown hook がログ出力のみであったため、Ctrl+C で Compose の通常終了経路と main の finally を通らず終了していた。hook から EDT へウィンドウの通常の閉じ要求（現在矩形採取を含む）を送り、Controller の中止・レンダラー停止・設定書込み・操作キュー・ファイル操作・アーカイブ・入力リース解放、Compose 破棄後のウィンドウ設定永続化と Telemetry クローズまで待機する。起動途中の終了にも対応し、DesktopShutdown で初期化済み資源を逆順かつ一度だけ閉じる。未捕捉例外での JVM 終了要求は Desktop のみ別スレッドから行い EDT をブロックしない。
+- DesktopShutdownTest で順序・処理失敗時の継続・同時終了の排他を2件検証。appJvm 130件、共通 Android Host 114件、cliJvm 7件、共通 Desktop 関連9件すべて合格。Android コンパイル、配布物生成、Kotlin 宣言順464ファイル、Detekt 合格。並行中の色設定部品引数変更・import 整形のコンパイル／静的検査阻害も必要範囲で修正した。
+- Linux Xvfb の実アプリで試験用 renderer の実行中に独立プロセスグループへ SIGINT を送信。終了処理の全段階が一度ずつ実施され、子終了・作業領域回収・入力保持・ウィンドウ消失、終了コード130を確認した（app PID 714956、renderer PID 715105、`test-reports/desktop-shutdown-aixqcfr9-sigint.log`）。通常のウィンドウ終了も同一配布物で合格（app PID 715172、renderer PID 715321、`test-reports/desktop-shutdown-5lkjk_cv.png`）。初回は旧固定座標のためプレビュー開始できず、隔離ウィンドウの実座標と現行タブ順を使うよう試験を修正した。全試験プロセスの終了を確認済み。Windows の Ctrl+C 実測は未実施。
+
+## 2026-12-07 行・列削除の設定行
+
+- AxisSettingsDialog の「行を削除」「列を削除」を共通の PreferenceAction 体裁に変更。通常時の選択可能条件と選択後の削除検証、他の操作は変更しない。
+- `./gradlew :common:desktopTest --tests '*AxisSettingsUiTest' :appAndroid:compileDebugKotlin checkKotlinDeclarationOrder detekt --offline --continue --console=plain` 相当の検証で UI 2件（双方の先頭アクションアイコン、削除不能エラー、挿入・削除）、コンパイル、宣言順、Detekt 合格。Android 実画面は未確認。
+
+## 2026-12-07 軸寸法の指定値欄
+
+- AxisSettingsDialog の指定値欄を常時表示し、自動モードと編集禁止時は無効化する。自動モードでは指定値のエラー表示・確定制限を適用せず、ダイアログ内で切り替える際は入力ドラフトを保持する。
+- `./gradlew :common:desktopTest --tests '*AxisSettingsUiTest' :appAndroid:compileDebugKotlin checkKotlinDeclarationOrder detekt --offline --continue --console=plain` 相当で3件合格。行・列双方の固定／指定値以上／自動切替、不正値・無効化・確定を確認。Android 実画面は未確認。
+
+## 2026-12-07 行・列追加の設定行
+
+- AxisSettingsDialog の内部境界への行・列追加を削除と同じ PreferenceAction に統一し、操作行の直前の HorizontalDivider を撤去した。表示・有効条件と挿入位置は従来どおり。
+- AxisSettingsUiTest 3件（追加／削除のアクションアイコン数と操作を含む）、Android コンパイル、宣言順、Detekt 合格。Android 実画面は未確認。
+
+## 2026-12-07 セルの拡大・縮小許可の分離
+
+- セル ImageSettings の resize を allowUpscale（既定 false）・allowDownscale（既定 true）に分割した。余白最小～画像全体の要求倍率を従来どおり補間し、拡大不許可なら1を上限、縮小不許可なら1を下限とする。両方OFFは等倍とし、配置・クリップには既存規則を適用。画像全体の後段サイズ制限とは独立する。
+- セル設定・新規画像既定値・既存画像への既定値変更反映・一括編集・既定値リセット・アーカイブ・設定ストアを独立2項目に対応。両方OFF時は個別セル／既定値ダイアログの拡縮比率スライダーを無効化するが入力値は保持する。一括部分変更は各許可フラグを個別選択可能。旧データの移行は行わない。
+- 非増分コンパイルの全ホスト600件（304＋116＋130＋7＋43）合格。その後、一括選択を検証するUI1件を追加し対象21件＋Android Host 116件再合格。固定寸法の大小と許可4組合せ、アーカイブ往復、設定保存・部分反映、UIの独立トグルとスライダー無効化を確認。Android計測試験コードコンパイル、宣言順・Detekt合格。実機での変更後の確認は未実施。
+
+## 2026-12-07 拡大・縮小の既定値を両方 ON に変更
+
+- ImageSettings、AppPref、新規一括編集の allowUpscale の既定値を true に変更した。allowDownscale は従来の true のまま。個別に保存済みの設定は上書きしない。仕様・アーカイブ文書を更新。
+- 全ホスト回帰601件の初回実行では、既定値で拡大されるようになったため等倍前提の Desktop 保存画素試験1件が失敗した。両フラグを明示的にOFFにするよう試験を修正し、appJvm全130件、AxisLayoutTest、Android Host 116件を再実行して合格。他の初回試験は全合格。Android計測試験コード、Kotlin宣言順・Detektも合格。実機は未実行。
+
+## 2026-12-07 保存プレビューの拡縮操作順
+
+- 全体表示が縮小の下限なので、プレビュー右下の操作を左から全体表示（select_all）、縮小（remove）、拡大（add）に変更。倍率や有効条件は維持。
+- PreviewReuseUiTest に左からの順序検証を追加。PreviewReuseUiTest と DragScrollUiTest の6件、Android コンパイル、宣言順、Detekt 合格。Android実画面は未確認。
+
+## 2026-12-07 プレビュー全体表示の図柄
+
+- 保存プレビューの全体表示ボタンを既存 CropFreeIcon に置換。並び順・操作・読み上げ名は維持し、デザインガイドを更新。PreviewReuseUiTest 2件、Androidコンパイル、宣言順・Detekt合格。実機画面は未確認。
+
+## 2026-12-07 保存プレビューの拡大上限
+
+- プレビューの相対拡大上限を全体表示の5倍から32倍に拡張。ボタンの1.5倍ステップ・縮小下限・ピンチの共通制限は維持し、新しい画像生成は行わない。
+- PreviewReuseUiTest、DragScrollUiTest、PreviewViewportTest の10件と Android Host 117件、Androidコンパイル、宣言順・Detekt 合格。＋9回で上限到達し全体表示で戻れることを確認した。実機画面は未確認。
+
+## 2026-12-07 レイアウト刷新と関連改善のまとめ
+
+同日の個別記録を踏まえた作業終了時点の仕様・構成の要約。中間段階の仕様や試験結果は上の各記録に残す。
+
+- 表・描画：四辺の page_info と＋、非自動設定の fgAccent バッジ、100dp 基準・96〜250dp の表ズーム、行高・列幅の自動／固定／指定値以上と座標追従を実装。個別の画像余白・サイズ制限を廃止し、共通画像余白と軸寸法を使用する。元画像の寸法と結合数から軸を計算し、セル内リサイズ・配置・クリップ、画像全体のサイズ制限を順に適用して KMP Common から Rust renderer へ描画命令を渡す。
+- セル設定：旧リサイズトグルを拡大許可・縮小許可に分離し、最終的な既定値は**両方 ON**。11段階の拡縮・垂直・水平配置比率、両方 OFF 時の等倍と拡縮スライダー無効化、既定値・部分編集・アーカイブ保存を整備。旧データ移行は対象外。
+- 軸ダイアログ：指定値欄は常時表示、自動時は無効化・検証対象外。追加・削除操作を PreferenceAction で統一し、余計な区切り線を除去。削除は選択後に可否を検証し、結合を跨ぐ境界への挿入は禁止する。
+- 設定 UI：PreferencePanel の重複を解消し、本番の直接呼出しを PreferenceTab と ScrollableSettingsDialog に限定。設定・特殊・保存タブのスクロール、最大500dpの設定領域を共有し、保存のプレビューは前置きスロット、ツールバーとダイアログのフッターは固定。セクションの論理的グループは維持するが、設定パネルを重ねない。Android の権限設定、Desktop の外観設定、保存先・ファイル名・出力形式・品質も共通設定行を使用する。
+- 保存プレビュー：操作バーは左から全体表示（CropFreeIcon）、縮小、拡大。全体表示を1倍として1〜32倍、ボタンの倍率は1.5倍／逆数、ピンチも同じ範囲。ズームとパンは生成済みプレビューの表示操作のみであり、論理出力寸法と画素数上限は変更しない。
+- Desktop 終了：Ctrl+C を通常のウィンドウ終了経路に合流させ、Compose 破棄・処理中の renderer と操作キュー・設定保存・入力リース・Telemetry の終了を待つ。初期化済み資源の終了処理を一度に限定した。Room KMP の expect/actual に関するコンパイラー警告と IDE 誤検出も対象箇所のみ抑制した。
+- 検証：軸・クリップ刷新時にはホスト592件と Rust 通常試験、API 36 TCG エミュレーターの対象5件（行列編集は再試験で合格）を確認。拡大縮小許可の導入・既定値変更後はホスト601件を検証し、等倍前提の保存試験修正後に再試験合格。最後のプレビュー変更は共通 Desktop 対象10件、Android Host 117件、Android コンパイル、Kotlin 宣言順、Detekt 合格。Ctrl+C と通常のウィンドウ終了は Linux Xvfb の実アプリ・試験用 renderer で実証し、子・ウィンドウの残存なしを確認。後続の UI 改定を含む物理 Android・Windows の実画面／終了イベント、巨大画像ストレスは未実施。個別の検証時点・条件は前述の記録を参照する。
+- 現行のレイアウト・設定・プレビュー表示仕様を `docs/layout.md` に反映した。今回の記録と仕様書更新のみの作業では追加のビルド・試験を実行していない。

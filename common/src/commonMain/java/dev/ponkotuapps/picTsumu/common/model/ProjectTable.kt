@@ -1,6 +1,15 @@
 package dev.ponkotuapps.picTsumu.common.model
 
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_fixed
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_within
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_fixed
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_within
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_none
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_fixed
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_within
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
 
 private const val MAX_QUARTER_TURNS = 3
 
@@ -25,6 +34,8 @@ data class ProjectTable(
     val output: OutputSettings = OutputSettings(),
     /** Recovery record for a committed table/defaults update; consumed before opening the project. */
     val pendingCellDefaults: ImageSettings? = null,
+    val rowSizes: Map<Int, AxisSize> = emptyMap(),
+    val columnSizes: Map<Int, AxisSize> = emptyMap(),
 ) {
 
     companion object {
@@ -115,7 +126,15 @@ data class ProjectTable(
     data class Padding(val left: Long = 0, val top: Long = 0, val right: Long = 0, val bottom: Long = 0)
 
     /** 画像寸法または面積の制限方法。 */
-    enum class LimitMode { NONE, LONG_WITHIN, LONG_FIXED, SHORT_WITHIN, SHORT_FIXED, AREA_WITHIN, AREA_FIXED }
+    enum class LimitMode(val textId: StringResource) {
+        NONE(Res.string.pref_limit_none),
+        LONG_WITHIN(Res.string.pref_limit_long_within),
+        LONG_FIXED(Res.string.pref_limit_long_fixed),
+        SHORT_WITHIN(Res.string.pref_limit_short_within),
+        SHORT_FIXED(Res.string.pref_limit_short_fixed),
+        AREA_WITHIN(Res.string.pref_limit_area_within),
+        AREA_FIXED(Res.string.pref_limit_area_fixed),
+    }
 
     /** 論理寸法に適用するサイズ制限。
      * @property mode 制限方法。
@@ -123,6 +142,21 @@ data class ProjectTable(
      */
     @Serializable
     data class SizeLimit(val mode: LimitMode = LimitMode.NONE, val value: Long? = null)
+
+    enum class AxisSizeMode { AUTO, FIXED, AT_LEAST }
+
+    @Serializable
+    data class AxisSize(val mode: AxisSizeMode = AxisSizeMode.AUTO, val pixels: Long = 0) {
+        fun validate() {
+            require(if (mode == AxisSizeMode.AUTO) pixels == 0L else pixels > 0)
+        }
+
+        fun resolve(auto: Float): Float = when (mode) {
+            AxisSizeMode.AUTO -> auto
+            AxisSizeMode.FIXED -> pixels.toFloat()
+            AxisSizeMode.AT_LEAST -> maxOf(auto, pixels.toFloat())
+        }
+    }
 
     /** 保存する画像の符号化形式。 */
     enum class OutputFormat(val defaultEncodingValue: Int, val encodingRange: IntRange) {
@@ -159,6 +193,7 @@ data class ProjectTable(
         val outerFrameArgb: Long = 0,
         val innerFrame: Padding = Padding(),
         val innerFrameArgb: Long = 0,
+        val imagePadding: Padding = Padding(),
     ) {
         /** 設定値を検証する。 */
         fun validate() {
@@ -171,9 +206,11 @@ data class ProjectTable(
                 nameTemplate.isNotEmpty() && nameTemplate.length <= MAX_NAME_TEMPLATE_LENGTH &&
                     !nameTemplate.contains('\u0000')
             )
-            ImageSettings(padding = outer, backgroundArgb = backgroundArgb, sizeLimit = sizeLimit).validate()
-            ImageSettings(padding = innerFrame, backgroundArgb = innerFrameArgb).validate()
-            require(outerFrameArgb in 0..MAX_ARGB)
+            require(listOf(backgroundArgb, outerFrameArgb, innerFrameArgb).all { it in 0..MAX_ARGB })
+            for (padding in listOf(outer, innerFrame, imagePadding)) {
+                require(listOf(padding.left, padding.top, padding.right, padding.bottom).all { it >= 0 })
+            }
+            require(if (sizeLimit.mode == LimitMode.NONE) sizeLimit.value == null else (sizeLimit.value ?: 0) > 0)
         }
     }
 
@@ -182,9 +219,12 @@ data class ProjectTable(
      * @property flipHorizontal 水平方向に反転するか。
      * @property flipVertical 垂直方向に反転するか。
      * @property crop 切出し範囲。null の場合は画像全体。
-     * @property padding セル内の余白。
      * @property backgroundArgb 背景の ARGB 色。
-     * @property sizeLimit 画像のサイズ制限。
+     * @property allowUpscale セル内で元画像より拡大してよいか。
+     * @property allowDownscale セル内で元画像より縮小してよいか。
+     * @property scaleRatio 余白最小から画像全体への比率（0〜10）。
+     * @property verticalAlign 垂直配置比率（0〜10）。
+     * @property horizontalAlign 水平配置比率（0〜10）。
      */
     @Serializable
     data class ImageSettings(
@@ -192,20 +232,18 @@ data class ProjectTable(
         val flipHorizontal: Boolean = false,
         val flipVertical: Boolean = false,
         val crop: Crop? = null,
-        val padding: Padding = Padding(),
         val backgroundArgb: Long = 0,
-        val sizeLimit: SizeLimit = SizeLimit(),
+        val allowUpscale: Boolean = true,
+        val allowDownscale: Boolean = true,
+        val scaleRatio: Int = 10,
+        val verticalAlign: Int = 5,
+        val horizontalAlign: Int = 5,
     ) {
-        /** 回転数、色、余白、範囲、サイズ制限を検証する。 */
+        /** 回転数、色、配置比率、範囲を検証する。 */
         fun validate() {
             require(quarterTurns in 0..MAX_QUARTER_TURNS && backgroundArgb in 0..MAX_ARGB)
-            require(listOf(padding.left, padding.top, padding.right, padding.bottom).all { it >= 0 })
+            require(scaleRatio in 0..10 && verticalAlign in 0..10 && horizontalAlign in 0..10)
             crop?.let { require(it.x0 >= 0 && it.y0 >= 0 && it.x1 > it.x0 && it.y1 > it.y0) }
-            if (sizeLimit.mode == LimitMode.NONE) {
-                require(sizeLimit.value == null)
-            } else {
-                require(sizeLimit.value != null && sizeLimit.value > 0)
-            }
         }
     }
 
@@ -215,6 +253,8 @@ data class ProjectTable(
             revision >= 0 && columns in 1..MAX_GRID_EDGE && rows in 1..MAX_GRID_EDGE && cells.size <= MAX_IMAGE_COUNT
         )
         output.validate()
+        require(rowSizes.keys.all { it in 0 until rows } && columnSizes.keys.all { it in 0 until columns })
+        (rowSizes.values + columnSizes.values).forEach { it.validate() }
         pendingCellDefaults?.validate()
         require(merges.size <= columns * rows / 2)
         fun inBounds(x: Int, y: Int) = x in 0 until columns && y in 0 until rows
@@ -269,5 +309,10 @@ data class ProjectTable(
 
     /** 警告と結合セルを含むコレクションを複製した表を返す。 */
     fun detached(): ProjectTable =
-        copy(cells = cells.map { it.copy(warnings = it.warnings.toList()) }, merges = merges.toList())
+        copy(
+            cells = cells.map { it.copy(warnings = it.warnings.toList()) },
+            merges = merges.toList(),
+            rowSizes = rowSizes.toMap(),
+            columnSizes = columnSizes.toMap(),
+        )
 }

@@ -24,7 +24,7 @@ import kotlin.time.Clock
 private const val MAX_NAME_ATTEMPTS = 100_000
 
 /** Desktop のファイルピッカー・出力ファイルの公開・永続化の境界。 */
-internal class DesktopAdvancedController(
+internal class AdvancedControllerJvm(
     parent: PicTsumuController,
     private val controller: DesktopController,
     private val repository: DesktopProjectRepository,

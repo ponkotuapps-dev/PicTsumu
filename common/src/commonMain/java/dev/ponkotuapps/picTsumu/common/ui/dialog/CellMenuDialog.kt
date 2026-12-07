@@ -4,31 +4,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import dev.ponkotuapps.picTsumu.common.model.GridEdit
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.model.canRemoveColumn
-import dev.ponkotuapps.picTsumu.common.model.canRemoveRow
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
-import dev.ponkotuapps.picTsumu.common.resources.grid_insert_above
-import dev.ponkotuapps.picTsumu.common.resources.grid_insert_below
-import dev.ponkotuapps.picTsumu.common.resources.grid_insert_left
-import dev.ponkotuapps.picTsumu.common.resources.grid_insert_right
-import dev.ponkotuapps.picTsumu.common.resources.grid_remove_column
-import dev.ponkotuapps.picTsumu.common.resources.grid_remove_row
 import dev.ponkotuapps.picTsumu.common.resources.image_warnings
 import dev.ponkotuapps.picTsumu.common.resources.move
 import dev.ponkotuapps.picTsumu.common.resources.remove
@@ -56,14 +45,9 @@ internal fun CellMenuDialog(
     onSwap: (Set<ProjectTable.Point>) -> Unit,
     onUnmerge: (Int, Int, ProjectTable) -> Unit,
     onRemove: (Int, Int) -> Unit,
-    onEditGrid: (GridEdit, Int, ProjectTable) -> Unit,
 ) {
     val (x, y) = request
     val selectedCell = table.cells.firstOrNull { it.x == x && it.y == y }
-    fun edit(operation: GridEdit, index: Int) {
-        onEditGrid(operation, index, table.detached())
-        onDismiss()
-    }
     AlertDialog(
         onDismissRequest = onDismiss,
         text = {
@@ -130,43 +114,6 @@ internal fun CellMenuDialog(
                         Text(stringResource(Res.string.remove))
                     }
                 }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                if (y > 0 && table.rows < ProjectTable.MAX_GRID_EDGE) {
-                    TextButton(
-                        enabled = enabled,
-                        onClick = { edit(GridEdit.INSERT_ROW, y) },
-                    ) { Text(stringResource(Res.string.grid_insert_above)) }
-                }
-                if (y < table.rows - 1 && table.rows < ProjectTable.MAX_GRID_EDGE) {
-                    TextButton(
-                        enabled = enabled,
-                        onClick = { edit(GridEdit.INSERT_ROW, y + 1) },
-                    ) { Text(stringResource(Res.string.grid_insert_below)) }
-                }
-                if (table.canRemoveRow(y)) {
-                    TextButton(
-                        enabled = enabled,
-                        onClick = { edit(GridEdit.REMOVE_ROW, y) },
-                    ) { Text(stringResource(Res.string.grid_remove_row)) }
-                }
-                if (x > 0 && table.columns < ProjectTable.MAX_GRID_EDGE) {
-                    TextButton(
-                        enabled = enabled,
-                        onClick = { edit(GridEdit.INSERT_COLUMN, x) },
-                    ) { Text(stringResource(Res.string.grid_insert_left)) }
-                }
-                if (x < table.columns - 1 && table.columns < ProjectTable.MAX_GRID_EDGE) {
-                    TextButton(
-                        enabled = enabled,
-                        onClick = { edit(GridEdit.INSERT_COLUMN, x + 1) },
-                    ) { Text(stringResource(Res.string.grid_insert_right)) }
-                }
-                if (table.canRemoveColumn(x)) {
-                    TextButton(
-                        enabled = enabled,
-                        onClick = { edit(GridEdit.REMOVE_COLUMN, x) },
-                    ) { Text(stringResource(Res.string.grid_remove_column)) }
-                }
             }
         },
         confirmButton = {},
@@ -182,7 +129,6 @@ internal sealed interface CellMenuAction {
     data class Swap(val points: Set<ProjectTable.Point>) : CellMenuAction
     data class Unmerge(val x: Int, val y: Int, val table: ProjectTable) : CellMenuAction
     data object Remove : CellMenuAction
-    data class Grid(val operation: GridEdit, val index: Int, val table: ProjectTable) : CellMenuAction
 }
 
 internal suspend fun ContentRegistry.chooseCellAction(
@@ -206,6 +152,5 @@ internal suspend fun ContentRegistry.chooseCellAction(
         onSwap = { finish(CellMenuAction.Swap(it)) },
         onUnmerge = { x, y, snapshot -> finish(CellMenuAction.Unmerge(x, y, snapshot)) },
         onRemove = { _, _ -> finish(CellMenuAction.Remove) },
-        onEditGrid = { op, index, snapshot -> finish(CellMenuAction.Grid(op, index, snapshot)) },
     )
 }

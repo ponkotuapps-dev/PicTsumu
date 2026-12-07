@@ -28,35 +28,30 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.model.TableLayout
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_align_bottom
+import dev.ponkotuapps.picTsumu.common.resources.cell_align_left
+import dev.ponkotuapps.picTsumu.common.resources.cell_align_right
+import dev.ponkotuapps.picTsumu.common.resources.cell_align_top
+import dev.ponkotuapps.picTsumu.common.resources.cell_allow_downscale
+import dev.ponkotuapps.picTsumu.common.resources.cell_allow_upscale
 import dev.ponkotuapps.picTsumu.common.resources.cell_background_argb
+import dev.ponkotuapps.picTsumu.common.resources.cell_contain
+import dev.ponkotuapps.picTsumu.common.resources.cell_cover
 import dev.ponkotuapps.picTsumu.common.resources.cell_defaults_title
-import dev.ponkotuapps.picTsumu.common.resources.cell_limited_dimensions
-import dev.ponkotuapps.picTsumu.common.resources.cell_limited_dimensions_unavailable
-import dev.ponkotuapps.picTsumu.common.resources.cell_section_color
-import dev.ponkotuapps.picTsumu.common.resources.cell_section_padding
-import dev.ponkotuapps.picTsumu.common.resources.cell_section_size_limit
+import dev.ponkotuapps.picTsumu.common.resources.cell_horizontal_align
+import dev.ponkotuapps.picTsumu.common.resources.cell_scale
 import dev.ponkotuapps.picTsumu.common.resources.cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.cell_source_dimensions
 import dev.ponkotuapps.picTsumu.common.resources.cell_source_dimensions_unavailable
+import dev.ponkotuapps.picTsumu.common.resources.cell_vertical_align
 import dev.ponkotuapps.picTsumu.common.resources.image
-import dev.ponkotuapps.picTsumu.common.resources.nonnegative_integer_required
 import dev.ponkotuapps.picTsumu.common.resources.ok
-import dev.ponkotuapps.picTsumu.common.resources.positive_integer_required
 import dev.ponkotuapps.picTsumu.common.resources.pref_cell_defaults_desc
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_bottom
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_left
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_right
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
-import dev.ponkotuapps.picTsumu.common.resources.pref_cell_size_limit_value
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
-import dev.ponkotuapps.picTsumu.common.ui.preference.ArgbPreferenceField
-import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceField
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
-import dev.ponkotuapps.picTsumu.common.ui.preference.SizeLimitModePreference
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceColorArgb
 import dev.ponkotuapps.picTsumu.common.ui.rememberDialogState
 import dev.ponkotuapps.picTsumu.common.ui.table.rememberThumbnail
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
@@ -94,42 +89,22 @@ internal fun CellSettingsDialog(
     onConfirm: (ProjectTable.ImageSettings) -> Unit,
 ) {
     val initial = cell.settings
-    var left by rememberDialogState("left", cell) { mutableStateOf(initial.padding.left.toString()) }
-    var top by rememberDialogState("top", cell) { mutableStateOf(initial.padding.top.toString()) }
-    var right by rememberDialogState("right", cell) { mutableStateOf(initial.padding.right.toString()) }
-    var bottom by rememberDialogState("bottom", cell) { mutableStateOf(initial.padding.bottom.toString()) }
-    var background by rememberDialogState("background", cell) {
-        mutableStateOf(
-            initial.backgroundArgb.argbHex(),
-        )
-    }
-    var mode by rememberDialogState("mode", cell) { mutableStateOf(initial.sizeLimit.mode) }
-    var limit by rememberDialogState("limit", cell) { mutableStateOf(initial.sizeLimit.value?.toString().orEmpty()) }
+    var background by rememberDialogState("background", cell) { mutableStateOf(initial.backgroundArgb.argbHex()) }
+    var allowUpscale by rememberDialogState("allowUpscale", cell) { mutableStateOf(initial.allowUpscale) }
+    var allowDownscale by rememberDialogState("allowDownscale", cell) { mutableStateOf(initial.allowDownscale) }
+    var scale by rememberDialogState("scale", cell) { mutableStateOf(initial.scaleRatio) }
+    var horizontal by rememberDialogState("horizontal", cell) { mutableStateOf(initial.horizontalAlign) }
+    var vertical by rememberDialogState("vertical", cell) { mutableStateOf(initial.verticalAlign) }
     val zoom = rememberDialogState("zoom", cell) { mutableFloatStateOf(1f) }
-    val padding = listOf(left, top, right, bottom).map { it.toLongOrNull() }
-    val color = parseArgbValue(background)
-    val limitValue = limit.toLongOrNull()
-    val validatedSettings = if (
-        padding.all { it != null && it >= 0 } &&
-        color != null &&
-        (mode == ProjectTable.LimitMode.NONE || (limitValue != null && limitValue > 0))
-    ) {
-        val values = padding.filterNotNull()
+    val validatedSettings = parseArgbValue(background)?.let {
         initial.copy(
-            padding = ProjectTable.Padding(
-                left = values[0],
-                top = values[1],
-                right = values[2],
-                bottom = values[3],
-            ),
-            backgroundArgb = color,
-            sizeLimit = ProjectTable.SizeLimit(
-                mode,
-                if (mode == ProjectTable.LimitMode.NONE) null else limitValue,
-            ),
+            backgroundArgb = it,
+            allowUpscale = allowUpscale,
+            allowDownscale = allowDownscale,
+            scaleRatio = scale,
+            horizontalAlign = horizontal,
+            verticalAlign = vertical
         )
-    } else {
-        null
     }
     ScrollableSettingsDialog(
         scrollTag = "cell-settings-scroll",
@@ -154,61 +129,39 @@ internal fun CellSettingsDialog(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            @Composable
-            fun PaddingField(value: String, update: (String) -> Unit, label: String) {
-                NumericPreferenceField(
-                    value,
-                    update,
-                    label,
-                    enabled,
-                    isError = value.toLongOrNull()?.let { it < 0 } != false,
-                    errorText = stringResource(Res.string.nonnegative_integer_required),
-                )
-            }
-
-            @Composable
-            fun BackgroundField() {
-                ArgbPreferenceField(
-                    background,
-                    { background = it },
-                    stringResource(Res.string.cell_background_argb),
-                    enabled,
-                )
-            }
-
-            @Composable
-            fun SizeLimitFields() {
-                SizeLimitModePreference(mode, { mode = it }, enabled)
-                if (mode != ProjectTable.LimitMode.NONE) {
-                    NumericPreferenceField(
-                        limit,
-                        { limit = it },
-                        stringResource(Res.string.pref_cell_size_limit_value),
-                        enabled,
-                        isError = limitValue == null || limitValue <= 0,
-                        errorText = stringResource(Res.string.positive_integer_required),
-                    )
-                }
-            }
-            if (showImage) {
-                PaddingField(top, { top = it }, stringResource(Res.string.pref_cell_padding_top))
-                PaddingField(bottom, { bottom = it }, stringResource(Res.string.pref_cell_padding_bottom))
-                PaddingField(left, { left = it }, stringResource(Res.string.pref_cell_padding_left))
-                PaddingField(right, { right = it }, stringResource(Res.string.pref_cell_padding_right))
-                BackgroundField()
-                Spacer(Modifier.height(8.dp))
-                SizeLimitFields()
-            } else {
-                PreferenceHeading(stringResource(Res.string.cell_section_size_limit)) { SizeLimitFields() }
-                PreferenceHeading(stringResource(Res.string.cell_section_color)) { BackgroundField() }
-                PreferenceHeading(stringResource(Res.string.cell_section_padding)) {
-                    PaddingField(left, { left = it }, stringResource(Res.string.pref_cell_padding_left))
-                    PaddingField(right, { right = it }, stringResource(Res.string.pref_cell_padding_right))
-                    PaddingField(top, { top = it }, stringResource(Res.string.pref_cell_padding_top))
-                    PaddingField(bottom, { bottom = it }, stringResource(Res.string.pref_cell_padding_bottom))
-                }
-            }
-            if (showImage) CellSizeSummary(cell, mode, limitValue)
+            PreferenceColorArgb(
+                enabled = enabled,
+                label = stringResource(Res.string.cell_background_argb),
+                draft = background,
+                onChange = { background = it },
+            )
+            ResizePermissionField(Res.string.cell_allow_upscale, allowUpscale, { allowUpscale = it }, enabled)
+            ResizePermissionField(Res.string.cell_allow_downscale, allowDownscale, { allowDownscale = it }, enabled)
+            RatioField(
+                Res.string.cell_scale,
+                Res.string.cell_cover,
+                Res.string.cell_contain,
+                scale,
+                { scale = it },
+                enabled && (allowUpscale || allowDownscale),
+            )
+            RatioField(
+                Res.string.cell_vertical_align,
+                Res.string.cell_align_top,
+                Res.string.cell_align_bottom,
+                vertical,
+                { vertical = it },
+                enabled,
+            )
+            RatioField(
+                Res.string.cell_horizontal_align,
+                Res.string.cell_align_left,
+                Res.string.cell_align_right,
+                horizontal,
+                { horizontal = it },
+                enabled,
+            )
+            if (showImage) CellSizeSummary(cell)
         },
         footer = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
@@ -259,46 +212,16 @@ private fun CellSettingsPreview(imageFile: String, image: ImageBitmap?, zoomStat
     }
 }
 
-/** Show original and limited dimensions without changing the draft. */
+/** 元画像の寸法を表示する。 */
 @Composable
-private fun CellSizeSummary(cell: ProjectTable.Cell, mode: ProjectTable.LimitMode, limitValue: Long?) {
+private fun CellSizeSummary(cell: ProjectTable.Cell) {
     Spacer(Modifier.height(8.dp))
     val source = cell.sourceSize
     Text(
         if (source == null) {
             stringResource(Res.string.cell_source_dimensions_unavailable)
         } else {
-            stringResource(
-                Res.string.cell_source_dimensions,
-                source.width.toString(),
-                source.height.toString(),
-            )
-        },
-        style = MaterialTheme.typography.bodySmall,
-    )
-    val dimensions = if (
-        source != null &&
-        (mode == ProjectTable.LimitMode.NONE || limitValue != null && limitValue > 0)
-    ) {
-        runCatching {
-            TableLayout.imageSize(
-                source.width,
-                source.height,
-                ProjectTable.SizeLimit(mode, limitValue),
-            )
-        }.getOrNull()
-    } else {
-        null
-    }
-    Text(
-        if (dimensions == null) {
-            stringResource(Res.string.cell_limited_dimensions_unavailable)
-        } else {
-            stringResource(
-                Res.string.cell_limited_dimensions,
-                dimensions.first.toString(),
-                dimensions.second.toString(),
-            )
+            stringResource(Res.string.cell_source_dimensions, source.width.toString(), source.height.toString())
         },
         style = MaterialTheme.typography.bodySmall,
     )

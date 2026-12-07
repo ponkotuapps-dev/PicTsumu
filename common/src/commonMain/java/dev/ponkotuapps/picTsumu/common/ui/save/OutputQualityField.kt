@@ -11,9 +11,7 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression
 import dev.ponkotuapps.picTsumu.common.resources.pref_png_compression_desc
 import dev.ponkotuapps.picTsumu.common.resources.pref_webp_quality
 import dev.ponkotuapps.picTsumu.common.resources.pref_webp_quality_desc
-import dev.ponkotuapps.picTsumu.common.resources.save
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
-import dev.ponkotuapps.picTsumu.common.ui.preference.ValidatedNumericPreference
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceNumderDialogEx
 import org.jetbrains.compose.resources.stringResource
 
 /** 保存品質を説明・現在値付きの設定行に表示し、タップで編集する。 */
@@ -51,18 +49,16 @@ internal fun OutputQualityField(
     fun parse(draft: String): Int? =
         (if (draft.isEmpty()) format.defaultEncodingValue else draft.toIntOrNull())
             ?.takeIf { it in format.encodingRange }
-    PreferencePanel {
-        key(format) {
-            ValidatedNumericPreference(
-                title = title,
-                description = description,
-                displayValue = value.toString(),
-                inputValue = value.toString(),
-                enabled = enabled,
-                errorText = errorText,
-                parse = ::parse,
-                onConfirm = { onConfirm(format, it) },
-            )
-        }
+    key(format) {
+        PreferenceNumderDialogEx(
+            title = title,
+            description = description,
+            displayValue = value.toString(),
+            inputValue = value.toString(),
+            enabled = enabled,
+            errorText = errorText,
+            parse = ::parse,
+            onConfirm = { onConfirm(format, it) },
+        )
     }
 }

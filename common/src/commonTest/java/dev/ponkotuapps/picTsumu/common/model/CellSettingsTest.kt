@@ -9,9 +9,19 @@ import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 internal class CellSettingsTest : FreeSpec() {
     init {
         "bulk patch changes checked fields only for selected images" {
-            val first = ProjectTable.ImageSettings(padding = ProjectTable.Padding(1, 2, 3, 4), backgroundArgb = 7)
-            val second = ProjectTable.ImageSettings(padding = ProjectTable.Padding(5, 6, 7, 8), backgroundArgb = 9)
-            val third = ProjectTable.ImageSettings(padding = ProjectTable.Padding(11, 12, 13, 14))
+            val first = ProjectTable.ImageSettings(
+                horizontalAlign = 1,
+                verticalAlign = 2,
+                scaleRatio = 3,
+                backgroundArgb = 7
+            )
+            val second = ProjectTable.ImageSettings(
+                horizontalAlign = 5,
+                verticalAlign = 6,
+                scaleRatio = 7,
+                backgroundArgb = 9
+            )
+            val third = ProjectTable.ImageSettings(horizontalAlign = 9, verticalAlign = 8, scaleRatio = 2)
             val table = ProjectTable(
                 1,
                 3,
@@ -26,31 +36,52 @@ internal class CellSettingsTest : FreeSpec() {
             val points = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
             val result = table.patchImageSettings(
                 points,
-                ImageSettingsPatch(top = 99, sizeLimit = ProjectTable.SizeLimit())
+                ImageSettingsPatch(verticalAlign = 9, allowDownscale = false)
             )
-            result.cells[0].settings shouldBe first.copy(padding = first.padding.copy(top = 99))
-            result.cells[1].settings shouldBe second.copy(padding = second.padding.copy(top = 99))
+            result.cells[0].settings shouldBe first.copy(verticalAlign = 9, allowDownscale = false)
+            result.cells[1].settings shouldBe second.copy(verticalAlign = 9, allowDownscale = false)
             result.cells[2].settings shouldBe third
             result.revision shouldBe 2L
             table.cells[0].settings shouldBe first
-            shouldThrow<IllegalArgumentException> { table.patchImageSettings(points, ImageSettingsPatch(left = -1)) }
             shouldThrow<IllegalArgumentException> {
                 table.patchImageSettings(
                     points,
-                    ImageSettingsPatch(sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 0))
+                    ImageSettingsPatch(horizontalAlign = -1)
                 )
             }
+            shouldThrow<IllegalArgumentException> {
+                table.patchImageSettings(
+                    points,
+                    ImageSettingsPatch(scaleRatio = 11)
+                )
+            }
+        }
+        "changed defaults and bulk edits preserve the other resize permission" {
+            val old = ProjectTable.ImageSettings()
+            val override = old.copy(allowDownscale = false)
+            val restricted = old.copy(allowUpscale = false)
+            val patch = changedImageDefaults(old, restricted)
+            patch.allowUpscale shouldBe false
+            patch.allowDownscale shouldBe null
+            patch.apply(override) shouldBe override.copy(allowUpscale = false)
+            ImageSettingsPatch(allowDownscale = false).apply(restricted) shouldBe
+                restricted.copy(allowDownscale = false)
         }
         "reset changes selected images only and leaves unrelated properties intact" {
             val old = ProjectTable.ImageSettings(
                 quarterTurns = 1,
-                padding = ProjectTable.Padding(4, 3, 2, 1),
+                horizontalAlign = 4,
+                verticalAlign = 3,
+                scaleRatio = 2,
                 backgroundArgb = 7
             )
             val defaults = ProjectTable.ImageSettings(
-                padding = ProjectTable.Padding(1, 2, 3, 4),
+                horizontalAlign = 1,
+                verticalAlign = 2,
+                scaleRatio = 3,
                 backgroundArgb = 0xffaabbcc,
-                sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 200)
+                allowUpscale = false,
+                allowDownscale = false
             )
             val table = ProjectTable(
                 5,
@@ -61,10 +92,13 @@ internal class CellSettingsTest : FreeSpec() {
             )
             val updated = table.resetImageSettings(setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0)), defaults)
             updated.cells.first().settings shouldBe old.copy(
-                padding = defaults.padding,
+                horizontalAlign = defaults.horizontalAlign,
+                verticalAlign = defaults.verticalAlign,
+                scaleRatio = defaults.scaleRatio,
                 backgroundArgb =
                 defaults.backgroundArgb,
-                sizeLimit = defaults.sizeLimit
+                allowUpscale = defaults.allowUpscale,
+                allowDownscale = defaults.allowDownscale
             )
             updated.cells.last().settings shouldBe old
             updated.revision shouldBe 6

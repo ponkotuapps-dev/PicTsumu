@@ -12,9 +12,12 @@ fun ProjectTable.resetImageSettings(
         if (ProjectTable.Point(cell.x, cell.y) in points) {
             cell.copy(
                 settings = cell.settings.copy(
-                    padding = defaults.padding,
+                    allowUpscale = defaults.allowUpscale,
+                    allowDownscale = defaults.allowDownscale,
+                    scaleRatio = defaults.scaleRatio,
+                    horizontalAlign = defaults.horizontalAlign,
+                    verticalAlign = defaults.verticalAlign,
                     backgroundArgb = defaults.backgroundArgb,
-                    sizeLimit = defaults.sizeLimit,
                 )
             )
         } else {
@@ -26,32 +29,23 @@ fun ProjectTable.resetImageSettings(
     return copy(revision = revision + 1, cells = updatedCells).also { it.validate() }
 }
 
-/** 選択画像に部分適用するセル設定。null の項目は元の値を保持する。
- * @property left 左余白の更新値。
- * @property top 上余白の更新値。
- * @property right 右余白の更新値。
- * @property bottom 下余白の更新値。
- * @property backgroundArgb 背景色の更新値。
- * @property sizeLimit 画像サイズ制限の更新値。
- */
+/** 選択画像に部分適用するセル設定。null の項目は元の値を保持する。 */
 data class ImageSettingsPatch(
-    val left: Long? = null,
-    val top: Long? = null,
-    val right: Long? = null,
-    val bottom: Long? = null,
     val backgroundArgb: Long? = null,
-    val sizeLimit: ProjectTable.SizeLimit? = null,
+    val allowUpscale: Boolean? = null,
+    val allowDownscale: Boolean? = null,
+    val scaleRatio: Int? = null,
+    val horizontalAlign: Int? = null,
+    val verticalAlign: Int? = null,
 ) {
     /** 非 null 項目を設定に反映し、更新後の値を検証する。 */
     fun apply(settings: ProjectTable.ImageSettings): ProjectTable.ImageSettings = settings.copy(
-        padding = settings.padding.copy(
-            left = left ?: settings.padding.left,
-            top = top ?: settings.padding.top,
-            right = right ?: settings.padding.right,
-            bottom = bottom ?: settings.padding.bottom
-        ),
         backgroundArgb = backgroundArgb ?: settings.backgroundArgb,
-        sizeLimit = sizeLimit ?: settings.sizeLimit,
+        allowUpscale = allowUpscale ?: settings.allowUpscale,
+        allowDownscale = allowDownscale ?: settings.allowDownscale,
+        scaleRatio = scaleRatio ?: settings.scaleRatio,
+        horizontalAlign = horizontalAlign ?: settings.horizontalAlign,
+        verticalAlign = verticalAlign ?: settings.verticalAlign,
     ).also { it.validate() }
 }
 
@@ -73,11 +67,11 @@ fun changedImageDefaults(old: ProjectTable.ImageSettings, new: ProjectTable.Imag
     old.validate()
     new.validate()
     return ImageSettingsPatch(
-        left = new.padding.left.takeIf { old.padding.left != it },
-        top = new.padding.top.takeIf { old.padding.top != it },
-        right = new.padding.right.takeIf { old.padding.right != it },
-        bottom = new.padding.bottom.takeIf { old.padding.bottom != it },
         backgroundArgb = new.backgroundArgb.takeIf { old.backgroundArgb != it },
-        sizeLimit = new.sizeLimit.takeIf { old.sizeLimit != it },
+        allowUpscale = new.allowUpscale.takeIf { old.allowUpscale != it },
+        allowDownscale = new.allowDownscale.takeIf { old.allowDownscale != it },
+        scaleRatio = new.scaleRatio.takeIf { old.scaleRatio != it },
+        horizontalAlign = new.horizontalAlign.takeIf { old.horizontalAlign != it },
+        verticalAlign = new.verticalAlign.takeIf { old.verticalAlign != it },
     )
 }

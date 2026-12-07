@@ -44,9 +44,8 @@ import dev.ponkotuapps.picTsumu.common.resources.temporary_work_size_checking
 import dev.ponkotuapps.picTsumu.common.ui.formatStorageSpace
 import dev.ponkotuapps.picTsumu.common.ui.icon.RefreshIcon
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceAction
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceButton
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceHeading
-import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceInfo
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceDescription
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSection
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceTab
 import dev.ponkotuapps.picTsumu.common.ui.progress.WindowProgressKind
@@ -76,8 +75,8 @@ internal fun SettingsScreen(
         settingsController.inspectTemporaryWork(clear = false)
     }
     PreferenceTab("settings-scroll", "settings-content") {
-        PreferenceHeading(stringResource(Res.string.settings_about)) {
-            PreferenceInfo(
+        PreferenceSection(stringResource(Res.string.settings_about)) {
+            PreferenceDescription(
                 stringResource(
                     Res.string.settings_version,
                     AppVersion.versionName
@@ -89,7 +88,7 @@ internal fun SettingsScreen(
             )
         }
 
-        PreferenceHeading(stringResource(Res.string.settings_ui)) {
+        PreferenceSection(stringResource(Res.string.settings_ui)) {
             settingsController.AppearanceSettings(enabled)
             val theme by preferences.theme.state()
             val themeLabels = AppTheme.entries
@@ -104,11 +103,11 @@ internal fun SettingsScreen(
                 itemTextProvider = { themeLabels.getValue(it) },
             )
         }
-        PreferenceHeading(stringResource(Res.string.settings_performance)) {
+        PreferenceSection(stringResource(Res.string.settings_performance)) {
             PreviewPixelLimitPreference(settingsController, enabled)
         }
-        PreferenceHeading(stringResource(Res.string.settings_maintenance)) {
-            PreferenceButton(
+        PreferenceSection(stringResource(Res.string.settings_maintenance)) {
+            PreferenceAction(
                 title = when (temporaryWorkBytes) {
                     null -> stringResource(Res.string.temporary_work_size_checking)
                     else -> stringResource(Res.string.temporary_work_size, formatStorageSpace(temporaryWorkBytes))
@@ -116,6 +115,7 @@ internal fun SettingsScreen(
                 subtitle = stringResource(Res.string.temporary_work_description),
                 onClick = { settingsController.inspectTemporaryWork(clear = false) },
                 enabled = enabled,
+                showActionIcon = false,
                 subtitleRenderer = { text ->
                     Text(
                         buildAnnotatedString {
@@ -143,7 +143,7 @@ internal fun SettingsScreen(
             )
             settingsController.PlatformSettings(enabled)
         }
-        PreferenceHeading(stringResource(Res.string.settings_usage_statistics)) {
+        PreferenceSection(stringResource(Res.string.settings_usage_statistics)) {
             PreferenceAction(
                 title = stringResource(Res.string.failure_history),
                 onClick = settingsController::onFailureHistory,

@@ -6,24 +6,19 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.resources.Res
-import dev.ponkotuapps.picTsumu.common.resources.cell_limited_dimensions
+import dev.ponkotuapps.picTsumu.common.resources.cell_scale
 import dev.ponkotuapps.picTsumu.common.resources.cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.cell_source_dimensions
 import dev.ponkotuapps.picTsumu.common.resources.image_warning_accessible
 import dev.ponkotuapps.picTsumu.common.resources.image_warnings
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_fixed
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_none
 import dev.ponkotuapps.picTsumu.common.resources.table
 import org.jetbrains.compose.resources.getString
 import org.junit.Rule
@@ -77,22 +72,8 @@ internal class MainActivityWarningTest : PlatformFreeSpec() {
                         getString(Res.string.cell_source_dimensions, source.width.toString(), source.height.toString())
                     compose.onNode(hasText(dimensions)).performScrollTo().assertExists()
                     compose.onNode(
-                        hasText(getString(Res.string.pref_limit_none)) and hasClickAction()
-                    ).performScrollTo().performClick()
-                    compose.onNode(
-                        hasText(getString(Res.string.pref_limit_long_fixed)) and hasClickAction()
-                    ).performClick()
-                    compose.onAllNodes(
-                        hasSetTextAction() and hasAnyAncestor(isDialog())
-                    ).onLast().performTextReplacement("100")
-                    val factor = 100f / maxOf(source.width, source.height).toFloat()
-                    val limited =
-                        getString(
-                            Res.string.cell_limited_dimensions,
-                            (source.width.toFloat() * factor).toString(),
-                            (source.height.toFloat() * factor).toString()
-                        )
-                    compose.onNode(hasText(limited)).performScrollTo().assertExists()
+                        hasContentDescription(getString(Res.string.cell_scale))
+                    ).performScrollTo().assertExists()
                     scenario.recreate()
                     compose.waitUntil(15_000) {
                         var restored = false

@@ -198,6 +198,7 @@ fn render_and_thumbnail_use_lanczos_reference() {
     let output = dir.join("render.png");
     draw::render_png(
         &[Command::Image {
+            clip_bounds: None,
             bounds: Bounds {
                 left: 0.0,
                 top: 0.0,
@@ -217,6 +218,7 @@ fn render_and_thumbnail_use_lanczos_reference() {
     let cancelled_output = dir.join("cancelled.png");
     let token = CancelToken::new();
     let command = Command::Image {
+        clip_bounds: None,
         bounds: Bounds {
             left: 0.0,
             top: 0.0,
@@ -306,6 +308,7 @@ fn render_and_thumbnail_filter_transparent_rgb_without_color_leaks() {
     let output = dir.join("render.png");
     draw::render_png(
         &[Command::Image {
+            clip_bounds: None,
             bounds: Bounds {
                 left: 0.0,
                 top: 0.0,

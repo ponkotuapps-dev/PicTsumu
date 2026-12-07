@@ -30,10 +30,12 @@ import dev.ponkotuapps.picTsumu.common.resources.reset_cell_settings_confirmatio
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import dev.ponkotuapps.picTsumu.common.ui.EditorSnapshot
 import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
+import dev.ponkotuapps.picTsumu.common.ui.dialog.AxisAction
 import dev.ponkotuapps.picTsumu.common.ui.dialog.CellMenuAction
 import dev.ponkotuapps.picTsumu.common.ui.dialog.chooseCellAction
 import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogConfirm
 import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogOk
+import dev.ponkotuapps.picTsumu.common.ui.dialog.editAxis
 import dev.ponkotuapps.picTsumu.common.ui.dialog.editCell
 import dev.ponkotuapps.picTsumu.common.ui.dialogRegistry
 import dev.ponkotuapps.picTsumu.common.ui.dialogScope
@@ -173,6 +175,17 @@ internal class TableActions(
         )
     }
 
+    fun openAxisSettings(row: Boolean, index: Int) {
+        dialogScope.launch {
+            val snapshot = table.detached()
+            when (val action = registry.editAxis(snapshot, row, index)) {
+                is AxisAction.Size -> tableController.onAxisSize(row, index, action.size, snapshot)
+                is AxisAction.Grid -> tableController.onEditGrid(action.operation, action.index, snapshot)
+                null -> Unit
+            }
+        }
+    }
+
     fun openCellMenu(x: Int, y: Int) {
         dialogScope.launch {
             val snapshot = table.detached()
@@ -207,7 +220,6 @@ internal class TableActions(
                     tableController.onRemoveImage(x, y)
                 }
 
-                is CellMenuAction.Grid -> tableController.onEditGrid(action.operation, action.index, action.table)
                 null -> Unit
             }
         }

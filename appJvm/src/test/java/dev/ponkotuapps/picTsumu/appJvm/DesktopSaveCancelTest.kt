@@ -59,9 +59,9 @@ internal class DesktopSaveCancelTest : FreeSpec({
                 controller.saveTestOutput(output.toString())
                 controller.picTsumuController.operationController.onCancelSave()
             }
-            until { !controller.desktopSaveController.saving }
+            until { !controller.saveControllerJvm.saving }
             ui {
-                controller.desktopSaveController.saveFailed shouldBe false
+                controller.saveControllerJvm.saveFailed shouldBe false
                 controller.uiState.saveState.value shouldBe SaveState.Cancelled
             }
             Files.list(output).use { it.count() shouldBe 0 }

@@ -35,7 +35,7 @@ abstract class SettingsController(
     @Composable
     open fun AppearanceSettings(enabled: Boolean) = Unit
 
-    /** 権限などのプラットフォーム固有のメンテナンス項目。 */
+    /** 権限などのプラットフォーム固有のメンテナンス項目。呼出し元の PreferencePanel 内に設定行を配置する。 */
     @Composable
     open fun PlatformSettings(enabled: Boolean) = Unit
 

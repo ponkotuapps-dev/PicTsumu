@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
@@ -55,9 +56,12 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
+import java.awt.EventQueue
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
@@ -219,6 +223,7 @@ private fun WindowState.desktopBounds(): DesktopWindowBounds? {
 private fun LocalizedWindow(
     systemLocale: Locale,
     windowPreferences: DesktopWindowPreferences,
+    closeApplication: AtomicReference<(() -> Unit)?>,
     onCloseRequest: () -> Unit,
     title: String = "PicTsumu",
     content: @Composable FrameWindowScope.() -> Unit,
@@ -245,25 +250,31 @@ private fun LocalizedWindow(
             }
         }
     }
+    val requestClose = {
+        try {
+            windowPreferences.record(
+                windowState.desktopBounds(),
+                windowState.placement,
+                windowState.isMinimized,
+            )
+        } catch (ex: Throwable) {
+            log.e(ex, "Window preferences could not be updated")
+        }
+        onCloseRequest()
+    }
+    val latestClose = rememberUpdatedState(requestClose)
     Window(
         state = windowState,
-        onCloseRequest = {
-            try {
-                windowPreferences.record(
-                    windowState.desktopBounds(),
-                    windowState.placement,
-                    windowState.isMinimized,
-                )
-            } catch (ex: Throwable) {
-                log.e(ex, "Window preferences could not be updated")
-            }
-            onCloseRequest()
-        },
+        onCloseRequest = requestClose,
         title = title,
     ) {
         DisposableEffect(Unit) {
             log.i("Window composed")
-            onDispose { log.i("Window composition disposed") }
+            closeApplication.set { EventQueue.invokeLater { latestClose.value() } }
+            onDispose {
+                closeApplication.set(null)
+                log.i("Window composition disposed")
+            }
         }
         val language by appPref.language.state()
         var appliedLocale by remember { mutableStateOf(Locale.getDefault()) }
@@ -281,6 +292,7 @@ private fun ApplicationScope.DesktopMainContent(
     controller: DesktopController,
     systemLocale: Locale,
     windowPreferences: DesktopWindowPreferences,
+    closeApplication: AtomicReference<(() -> Unit)?>,
 ) {
     DisposableEffect(Unit) {
         log.i("Compose application composed")
@@ -290,6 +302,7 @@ private fun ApplicationScope.DesktopMainContent(
     LocalizedWindow(
         systemLocale,
         windowPreferences,
+        closeApplication,
         onCloseRequest = { controller.close(::exitApplication) },
     ) {
         DisposableEffect(window, controller) {
@@ -322,98 +335,121 @@ private fun ApplicationScope.DesktopMainContent(
 }
 
 fun main(args: Array<String>) {
+    if ("--version" in args) {
+        println(AppVersion.versionName)
+        return
+    }
+    val shutdown = DesktopShutdown(
+        onFailure = { name, failure ->
+            log.e(failure, "$name failed.")
+        },
+        onComplete = {
+            consoleLog("Main cleanup completed")
+        },
+    )
+    val closeApplication = AtomicReference<(() -> Unit)?>(null)
+    val applicationReturned = CountDownLatch(1)
     try {
-        if ("--version" in args) {
-            println(AppVersion.versionName)
-            return
-        }
         LogTag.tag = "PicTsumu"
-        consoleLog(
-            "appJvm start. version=${
-                AppVersion.versionName
-            }, pid=${
-                ProcessHandle.current().pid()
-            }",
-        )
+        consoleLog("appJvm start. version=${AppVersion.versionName}, pid=${ProcessHandle.current().pid()}")
         Runtime.getRuntime().addShutdownHook(
-            thread(
-                name = "pictsumu-shutdown-log",
-                start = false,
-            ) {
+            thread(name = "pictsumu-shutdown", start = false) {
                 consoleLog("JVM shutdown hook entered")
+                try {
+                    // 起動済みならウィンドウを閉じる通常経路に合流し、Compose の破棄も待つ。
+                    closeApplication.get()?.let { request ->
+                        request()
+                        applicationReturned.await()
+                    }
+                } finally {
+                    shutdown.close()
+                }
             },
         )
 
-        // AWT・Compose・DIを初期化する前でないとJava2Dが倍率をキャッシュしてしまう
-        consoleLog("Startup: reading Desktop UI scale")
-        startupDesktopUiScale(preferencesDirectory).java2dScale()?.let {
-            System.setProperty("sun.java2d.uiScale", it)
-            consoleLog("Startup: Desktop UI scale applied")
-        }
-        consoleLog("Startup: preparing application data directory")
-        ensureDesktopDataRoot(dataDirectory)
-
-        consoleLog("Startup: initializing Koin")
-        setupKoin()
-
-        log.i("Startup: loading locale preference")
-        Locale.setDefault(appPref.language.value.desktopLocale(systemLocale))
-
-        // Telemetry 初期化を早期に行う
-        telemetry.log("appJvm_launch.")
-
-        // Controller 初期化を早期に行う
-        log.i("Startup: constructing DesktopController")
-        val controller = DesktopController(
-            dataDirectory,
-            rendererExecutable(),
-            appPref,
-            koin.get<FailureDatabase>(),
-            dispatchers = koin.get(),
-        )
-        log.i("Startup: DesktopController initialized")
-
-        val windowPreferences = DesktopWindowPreferences(
-            store = windowPrefStore,
-            workAreas = desktopWorkAreas(),
-        )
-
-        installUncaughtHandler()
-        log.i("Startup: uncaught exception handler installed; starting Compose application")
         try {
-            // Composeの既定のexitProcess(0)ではfinallyに到達しない。
-            // 共有キューとTelemetryを閉じてから、main自身が正常終了を要求する。
-            application(exitProcessOnExit = false) {
-                DesktopMainContent(
-                    controller = controller,
-                    systemLocale = systemLocale,
-                    windowPreferences = windowPreferences,
-                )
+            // AWT・Compose・DIを初期化する前でないとJava2Dが倍率をキャッシュしてしまう
+            consoleLog("Startup: reading Desktop UI scale")
+            startupDesktopUiScale(preferencesDirectory).java2dScale()?.let {
+                System.setProperty("sun.java2d.uiScale", it)
+                consoleLog("Startup: Desktop UI scale applied")
+            }
+            consoleLog("Startup: preparing application data directory")
+            ensureDesktopDataRoot(dataDirectory)
+
+            consoleLog("Startup: initializing Koin")
+            val activeTelemetry = shutdown.acquire(
+                "telemetry.close()",
+                create = {
+                    setupKoin()
+                    log.i("Startup: loading locale preference")
+                    Locale.setDefault(appPref.language.value.desktopLocale(systemLocale))
+                    telemetry
+                },
+                cleanup = {
+                    log.i("close UI telemetry…")
+                    it.close()
+                },
+            )
+            activeTelemetry.log("appJvm_launch.")
+
+            log.i("Startup: constructing DesktopController")
+            val controller = shutdown.acquire(
+                "DesktopController.closeAndJoin()",
+                create = {
+                    DesktopController(
+                        dataDirectory,
+                        rendererExecutable(),
+                        appPref,
+                        koin.get<FailureDatabase>(),
+                        dispatchers = koin.get(),
+                    )
+                },
+                cleanup = {
+                    log.i("await DesktopController shutdown…")
+                    runBlocking { it.closeAndJoin() }
+                },
+            )
+            log.i("Startup: DesktopController initialized")
+
+            val windowPreferences = shutdown.acquire(
+                "windowPreferences.flush()",
+                create = {
+                    DesktopWindowPreferences(store = windowPrefStore, workAreas = desktopWorkAreas())
+                },
+                cleanup = {
+                    log.i("flush windowPreferences…")
+                    it.flush()
+                },
+            )
+
+            // EDT 上の未捕捉例外でも、終了フックが EDT の処理を待てるよう別スレッドから JVM 終了を要求する。
+            installUncaughtHandler(
+                terminate = {
+                    thread(name = "pictsumu-fatal-exit") { exitProcess(1) }
+                }
+            )
+            log.i("Startup: uncaught exception handler installed; starting Compose application")
+            try {
+                application(exitProcessOnExit = false) {
+                    DesktopMainContent(
+                        controller = controller,
+                        systemLocale = systemLocale,
+                        windowPreferences = windowPreferences,
+                        closeApplication = closeApplication,
+                    )
+                }
+                log.i("Compose application returned.")
+            } finally {
+                applicationReturned.countDown()
             }
         } finally {
-            log.i("Compose application returned.")
-            try {
-                log.i("flush windowPreferences…")
-                windowPreferences.flush()
-            } catch (ex: Throwable) {
-                log.e(ex, "windowPreferences.flush() failed.")
-            }
-
-            log.i("await DesktopController shutdown…")
-            runBlocking { controller.closeAndJoin() }
-
-            log.i("close UI telemetry…")
-            try {
-                telemetry.close()
-            } catch (ex: Throwable) {
-                log.e(ex, "telemetry.close() failed.")
-            }
-            log.i("Main cleanup completed")
+            shutdown.close()
         }
         log.i("Requesting JVM exit (status=0)")
         exitProcess(0)
     } catch (ex: Throwable) {
         log.e(ex)
-        telemetry.e(ex)
+        runCatching { telemetry.e(ex) }
     }
 }

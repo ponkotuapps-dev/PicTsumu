@@ -13,6 +13,8 @@ data class ArchiveManifest(
     val merges: List<ProjectTable.Merge>,
     val layout: Layout,
     val settings: Settings,
+    val rowSizes: Map<Int, ProjectTable.AxisSize> = emptyMap(),
+    val columnSizes: Map<Int, ProjectTable.AxisSize> = emptyMap(),
 ) {
     companion object {
         /** 画像パスを ZIP 内の識別名に置換し、表設定をポータブルにする。 */
@@ -33,6 +35,8 @@ data class ArchiveManifest(
                     )
                 },
                 merges = table.merges,
+                rowSizes = table.rowSizes,
+                columnSizes = table.columnSizes,
                 layout = Layout(
                     output.outer,
                     output.horizontalGap,
@@ -42,6 +46,7 @@ data class ArchiveManifest(
                     output.outerFrameArgb,
                     output.innerFrame,
                     output.innerFrameArgb,
+                    output.imagePadding,
                 ),
                 settings = settings,
             ).also { it.validate() }
@@ -70,6 +75,7 @@ data class ArchiveManifest(
         val outerFrameArgb: Long,
         val innerFrame: ProjectTable.Padding,
         val innerFrameArgb: Long,
+        val imagePadding: ProjectTable.Padding = ProjectTable.Padding(),
     ) {
         /** 呼出し元の保存先・形式・品質を残して適用する。 */
         fun applyTo(output: ProjectTable.OutputSettings): ProjectTable.OutputSettings = output.copy(
@@ -81,6 +87,7 @@ data class ArchiveManifest(
             outerFrameArgb = outerFrameArgb,
             innerFrame = innerFrame,
             innerFrameArgb = innerFrameArgb,
+            imagePadding = imagePadding,
         )
     }
 
@@ -115,6 +122,8 @@ data class ArchiveManifest(
             )
         },
         merges = merges,
+        rowSizes = rowSizes,
+        columnSizes = columnSizes,
         output = layout.applyTo(output),
     )
 }

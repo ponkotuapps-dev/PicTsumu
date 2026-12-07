@@ -94,7 +94,7 @@ internal class TableWheelZoomUiTest : FreeSpec({
                     substring = true,
                 )
                 val initial = cell.fetchSemanticsNode().boundsInRoot
-                for ((delta, expectedScale) in listOf(-3f to 2.5f, 3f to 0.5f)) {
+                for ((delta, expectedScale) in listOf(-3f to 2.5f, 3f to 0.96f)) {
                     repeat(8) {
                         viewport.performMultiModalInput {
                             key { keyDown(Key.CtrlLeft) }

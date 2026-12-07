@@ -9,12 +9,6 @@ import dev.ponkotuapps.picTsumu.common.test.PlatformFreeSpec as FreeSpec
 
 internal class TableLayoutTest : FreeSpec() {
     init {
-        "cell size display uses the same logical size as layout" {
-            val limit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 100)
-            TableLayout.imageSize(400, 200, limit) shouldBe (100f to 50f)
-            TableLayout.imageSize(400, 200, ProjectTable.SizeLimit(ProjectTable.LimitMode.NONE, null)) shouldBe
-                (400f to 200f)
-        }
         "invalid draw request reports the failed field" {
             shouldThrow<IllegalArgumentException> { DrawBounds(Float.NaN, 0f, 1f, 1f) }.message shouldBe
                 "left must be finite: NaN"
@@ -157,16 +151,16 @@ internal class TableLayoutTest : FreeSpec() {
                     ProjectTable.Cell(
                         0,
                         0,
-                        "/a",
-                        ProjectTable.ImageSettings(padding = ProjectTable.Padding(2, 3, 4, 5))
+                        "/a"
                     )
                 ),
-                listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0)))
+                listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0))),
+                ProjectTable.OutputSettings(imagePadding = ProjectTable.Padding(2, 3, 4, 5))
             )
             val plan = TableLayout.plan(t, mapOf("/a" to LayoutSource("a.png", 600, 20)), "out", "work")
-            (plan.outputSize()) shouldBe (606 to 28)
+            (plan.outputSize()) shouldBe (612 to 28)
             val image = plan.commands.filterIsInstance<DrawCommand.Image>().single().bounds
-            (image.left) shouldBe (2f)
+            (image.left) shouldBe (5f)
             (image.top) shouldBe (3f)
             (image.width) shouldBe (600f)
         }
@@ -254,46 +248,20 @@ internal class TableLayoutTest : FreeSpec() {
             size(4, 3, ProjectTable.LimitMode.SHORT_WITHIN, 2) shouldBe (3 to 2)
             shouldThrow<IllegalArgumentException> { size(1, 16_777_217, ProjectTable.LimitMode.LONG_FIXED, 16_777_217) }
         }
-        "perImageLimitsAreAppliedBeforeOverallScale" {
-            fun imageSize(w: Long, h: Long, mode: ProjectTable.LimitMode, n: Long): Pair<Float, Float> {
-                val settings = ProjectTable.ImageSettings(sizeLimit = ProjectTable.SizeLimit(mode, n))
-                val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a", settings)), emptyList())
-                val plan = TableLayout.plan(table, mapOf("/a" to LayoutSource("/a", w, h)), "out", "work")
-                val b = plan.commands.filterIsInstance<DrawCommand.Image>().single().bounds
-                return b.width to b.height
-            }
-            (imageSize(4, 2, ProjectTable.LimitMode.LONG_WITHIN, 10)) shouldBe (4f to 2f)
-            (imageSize(4, 2, ProjectTable.LimitMode.LONG_FIXED, 3)) shouldBe (3f to 1.5f)
-            (imageSize(4, 2, ProjectTable.LimitMode.SHORT_FIXED, 3)) shouldBe (6f to 3f)
-            (imageSize(4, 2, ProjectTable.LimitMode.SHORT_WITHIN, 1)) shouldBe (2f to 1f)
-            (
-                kotlin.math.abs(
-                    imageSize(4, 3, ProjectTable.LimitMode.AREA_WITHIN, 10).first - 3.6514838f
-                ) < 0.0001f
-                ) shouldBe
-                true
-            (
-                kotlin.math.abs(
-                    imageSize(10000, 1, ProjectTable.LimitMode.AREA_WITHIN, 10).first - 316.22775f
-                ) < 0.001f
-                ) shouldBe
-                true
-            (
-                kotlin.math.abs(
-                    imageSize(4, 3, ProjectTable.LimitMode.AREA_FIXED, 8).first - 3.2659864f
-                ) < 0.0001f
-                ) shouldBe
-                true
-            (imageSize(3, 4, ProjectTable.LimitMode.LONG_FIXED, 3)) shouldBe (2.25f to 3f)
-            val settings = ProjectTable.ImageSettings(
-                sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.AREA_WITHIN, 10)
+        "axis size is applied before overall scale" {
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(ProjectTable.Cell(0, 0, "/a")),
+                emptyList(),
+                ProjectTable.OutputSettings(sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 6)),
+                rowSizes = mapOf(0 to ProjectTable.AxisSize(ProjectTable.AxisSizeMode.FIXED, 10)),
+                columnSizes = mapOf(0 to ProjectTable.AxisSize(ProjectTable.AxisSizeMode.FIXED, 20)),
             )
-            val output = ProjectTable.OutputSettings(
-                sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 6)
-            )
-            val table = ProjectTable(0, 1, 1, listOf(ProjectTable.Cell(0, 0, "/a", settings)), emptyList(), output)
             val plan = TableLayout.plan(table, mapOf("/a" to LayoutSource("/a", 4, 3)), "out", "work")
-            (plan.outputSize()) shouldBe (6 to 5)
+            plan.outputSize() shouldBe (6 to 3)
+            plan.commands.filterIsInstance<DrawCommand.Image>().single().clipBounds shouldBe DrawBounds(0f, 0f, 6f, 3f)
         }
     }
 }

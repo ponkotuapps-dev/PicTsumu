@@ -2,7 +2,6 @@
 
 package dev.ponkotuapps.picTsumu.common.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,6 +24,7 @@ import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.output_folder_invalid
 import dev.ponkotuapps.picTsumu.common.resources.output_name_example
 import dev.ponkotuapps.picTsumu.common.resources.output_name_invalid
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
 import dev.ponkotuapps.picTsumu.common.ui.save.FileNameField
 import dev.ponkotuapps.picTsumu.common.ui.save.OutputFolderField
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsLightHighContrast
@@ -45,7 +45,7 @@ internal class FileNameFieldUiTest : FreeSpec({
         runSkikoComposeUiTest(size = Size(400f, 600f)) {
             setContent {
                 AppTheme(colors) {
-                    Column {
+                    PreferencePanel {
                         FileNameField(name, result, true, { Result.success(it) }, { name = it })
                         OutputFolderField(folder, true, { folder = it })
                     }

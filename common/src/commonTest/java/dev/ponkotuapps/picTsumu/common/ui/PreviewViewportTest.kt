@@ -35,6 +35,13 @@ internal class PreviewViewportTest : FreeSpec() {
             )
             transform.resize(IntSize(200, 100), IntSize(500, 100), image) shouldBe PreviewTransform(2f, Offset(0f, 40f))
         }
+        "zoom can exceed five times the fitted size and stops at 32 times" {
+            val viewport = IntSize(200, 100)
+            val center = Offset(100f, 50f)
+            val zoomed = PreviewTransform().adjust(viewport, viewport, center, 10f, Offset.Zero)
+            zoomed.zoom shouldBe 10f
+            zoomed.adjust(viewport, viewport, center, 10f, Offset.Zero).zoom shouldBe 32f
+        }
         "letterboxed image does not pan outside its fitted bounds" {
             val transform = PreviewTransform().adjust(
                 IntSize(200, 100),

@@ -37,13 +37,13 @@ internal class DrawRequestIntegrationTest {
                         0,
                         "/a",
                         ProjectTable.ImageSettings(
-                            padding = ProjectTable.Padding(2, 2, 2, 2),
                             backgroundArgb = 0xff0000ff
                         )
                     )
                 ),
                 emptyList(),
                 ProjectTable.OutputSettings(
+                    imagePadding = ProjectTable.Padding(2, 2, 2, 2),
                     outer = ProjectTable.Padding(2, 2, 2, 2),
                     outerFrameArgb = 0xffff0000,
                     innerFrame = ProjectTable.Padding(2, 2, 2, 2),
@@ -181,13 +181,13 @@ internal class DrawRequestIntegrationTest {
                         0,
                         "/a",
                         ProjectTable.ImageSettings(
-                            padding = ProjectTable.Padding(1, 1, 1, 1),
                             backgroundArgb = 0xff0000ff
                         )
                     )
                 ),
                 emptyList(),
                 ProjectTable.OutputSettings(
+                    imagePadding = ProjectTable.Padding(1, 1, 1, 1),
                     outer = ProjectTable.Padding(1, 1, 1, 1),
                     outerFrameArgb = 0xffff0000,
                     innerFrame = ProjectTable.Padding(1, 1, 1, 1),
@@ -235,12 +235,12 @@ internal class DrawRequestIntegrationTest {
                         0,
                         "/a",
                         ProjectTable.ImageSettings(
-                            padding = ProjectTable.Padding(1, 1, 1, 1),
                             backgroundArgb = 0xff0000ffL
                         )
                     )
                 ),
-                emptyList()
+                emptyList(),
+                ProjectTable.OutputSettings(imagePadding = ProjectTable.Padding(1, 1, 1, 1))
             )
             val output = dir.resolve("output.png")
             val request = TableLayout.plan(
@@ -257,6 +257,48 @@ internal class DrawRequestIntegrationTest {
             assertEquals(0xff0000ffu.toInt(), rendered.getRGB(0, 0))
             assertEquals(0xffff0000u.toInt(), rendered.getRGB(1, 1))
             assertEquals(0xff00ff00u.toInt(), rendered.getRGB(2, 1))
+        } finally { dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun imageClipKeepsSourceMappingAndPadding() {
+        val root = Paths.get(System.getProperty("pictsumu.test.root"))
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val dir = Files.createTempDirectory("pictsumu-clip-output-")
+        try {
+            val source = dir.resolve("input.png")
+            val image = java.awt.image.BufferedImage(3, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            image.setRGB(0, 0, 0xffff0000u.toInt())
+            image.setRGB(1, 0, 0xff00ff00u.toInt())
+            image.setRGB(2, 0, 0xff0000ffu.toInt())
+            ImageIO.write(image, "png", source.toFile())
+            val cell = ProjectTable.Cell(
+                0,
+                0,
+                source.toString(),
+                ProjectTable.ImageSettings(allowUpscale = false, allowDownscale = false, backgroundArgb = 0xffffffff),
+                ProjectTable.SourceSize(3, 1),
+            )
+            val table = ProjectTable(
+                0,
+                1,
+                1,
+                listOf(cell),
+                emptyList(),
+                output = ProjectTable.OutputSettings(imagePadding = ProjectTable.Padding(left = 1, right = 1)),
+                columnSizes = mapOf(0 to ProjectTable.AxisSize(ProjectTable.AxisSizeMode.FIXED, 3)),
+            )
+            val output = dir.resolve("output.png")
+            val request = TableLayout.plan(table, output.toString(), dir.toString())
+            assertEquals(3 to 1, request.outputSize())
+            val spec = dir.resolve("request.json")
+            Files.writeString(spec, request.toJson())
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            val rendered = ImageIO.read(output.toFile())
+            assertEquals(
+                listOf(0xffffffffu.toInt(), 0xff00ff00u.toInt(), 0xffffffffu.toInt()),
+                (0..2).map { rendered.getRGB(it, 0) },
+            )
         } finally { dir.toFile().deleteRecursively() }
     }
 

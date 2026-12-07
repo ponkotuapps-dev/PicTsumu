@@ -191,7 +191,7 @@ internal class AndroidProjectRepositoryTest : FreeSpec({
         val repository = AndroidProjectRepository(directory, pref)
         val initial = repository.importFirst(ByteArrayInputStream(bytes), 10000)
         val old = pref.defaultImageSettings()
-        val new = old.copy(padding = old.padding.copy(top = 9))
+        val new = old.copy(verticalAlign = 9)
         fail = true
         shouldThrow<IOException> { repository.updateCellDefaults(new, old, true, initial) }
         pref.defaultImageSettings() shouldBe old
@@ -199,7 +199,7 @@ internal class AndroidProjectRepositoryTest : FreeSpec({
         fail = false
         val restored = AndroidProjectRepository(directory, pref).load()
         restored.pendingCellDefaults shouldBe null
-        restored.cells.single().settings.padding.top shouldBe 9L
+        restored.cells.single().settings.verticalAlign shouldBe 9
         pref.defaultImageSettings() shouldBe new
         AndroidProjectRepository(directory, pref).load() shouldBe restored
     }
@@ -209,13 +209,13 @@ internal class AndroidProjectRepositoryTest : FreeSpec({
         repository.importFirst(ByteArrayInputStream(bytes), 10000)
         val initial = repository.importAt(ByteArrayInputStream(bytes), 10000, 1, 0)
         val points = setOf(ProjectTable.Point(0, 0), ProjectTable.Point(1, 0))
-        val updated = repository.patchCellSettings(points, ImageSettingsPatch(top = 12), initial)
-        updated.cells.map { it.settings.padding.top } shouldBe listOf(12L, 12L)
+        val updated = repository.patchCellSettings(points, ImageSettingsPatch(verticalAlign = 2), initial)
+        updated.cells.map { it.settings.verticalAlign } shouldBe listOf(2, 2)
         AndroidProjectRepository(directory).load() shouldBe updated
         shouldThrow<IllegalStateException> {
             repository.patchCellSettings(
                 points,
-                ImageSettingsPatch(left = 5),
+                ImageSettingsPatch(horizontalAlign = 3),
                 initial
             )
         }
@@ -246,7 +246,7 @@ internal class AndroidProjectRepositoryTest : FreeSpec({
         val changed = repository.updateCellSettings(
             0,
             0,
-            ProjectTable.ImageSettings(padding = ProjectTable.Padding(5, 5, 5, 5)),
+            ProjectTable.ImageSettings(scaleRatio = 5, allowDownscale = false),
             initial
         )
         val restored = repository.resetCellSettings(
@@ -267,9 +267,11 @@ internal class AndroidProjectRepositoryTest : FreeSpec({
         repository.importFirst(ByteArrayInputStream(bytes), 10000)
         val initial = repository.importAt(ByteArrayInputStream(bytes), 10000, 1, 0)
         val settings = ProjectTable.ImageSettings(
-            padding = ProjectTable.Padding(1, 2, 3, 4),
+            horizontalAlign = 1,
+            verticalAlign = 2,
+            scaleRatio = 3,
             backgroundArgb = 0xff123456,
-            sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_WITHIN, 50)
+            allowDownscale = false
         )
         val updated = repository.updateCellSettings(0, 0, settings, initial)
         updated.cells.first().settings shouldBe settings
@@ -327,8 +329,8 @@ internal class AndroidProjectRepositoryTest : FreeSpec({
         val b = initial.cells.last()
         val exchanged = repository.swapImages(setOf(ProjectTable.Point(0, 0)), ProjectTable.Point(1, 0), initial)
         exchanged.cells shouldBe listOf(
-            a.copy(imageFile = b.imageFile, sourceSize = b.sourceSize, warnings = b.warnings),
-            b.copy(imageFile = a.imageFile, sourceSize = a.sourceSize, warnings = a.warnings)
+            b.copy(x = a.x, y = a.y),
+            a.copy(x = b.x, y = b.y)
         )
         AndroidProjectRepository(directory).load() shouldBe exchanged
         initial.references().all { File(it).exists() && File(it + ".thum").exists() } shouldBe true
@@ -351,7 +353,7 @@ internal class AndroidProjectRepositoryTest : FreeSpec({
         val saved = repository.swapImages(selected, ProjectTable.Point(2, 0), initial)
         saved.cells shouldBe initial.cells.mapIndexed { i, cell ->
             val other = initial.cells[i xor 2]
-            cell.copy(imageFile = other.imageFile, sourceSize = other.sourceSize, warnings = other.warnings)
+            other.copy(x = cell.x, y = cell.y)
         }
         AndroidProjectRepository(directory).load() shouldBe saved
         initial.references().all { File(it).exists() && File(it + ".thum").exists() } shouldBe true

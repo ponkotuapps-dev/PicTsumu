@@ -28,12 +28,14 @@ internal fun uncaughtHandler(
 }
 
 /** Save uncaught exceptions, delegate to the original handler, and terminate the process. */
-fun installUncaughtHandler(): AutoCloseable {
+fun installUncaughtHandler(
+    terminate: () -> Unit = { exitProcess(1) }
+): AutoCloseable {
     val previous = Thread.getDefaultUncaughtExceptionHandler()
     val handler = uncaughtHandler(
         previous = previous,
         save = { telemetry.saveUncaught(it) },
-        terminate = { exitProcess(1) },
+        terminate = terminate,
         forceTerminate = { Runtime.getRuntime().halt(1) },
     )
     Thread.setDefaultUncaughtExceptionHandler(handler)

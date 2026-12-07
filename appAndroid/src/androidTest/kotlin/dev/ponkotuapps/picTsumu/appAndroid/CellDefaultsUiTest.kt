@@ -2,19 +2,20 @@
 
 package dev.ponkotuapps.picTsumu.appAndroid
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,7 +41,7 @@ internal class CellDefaultsUiTest : PlatformFreeSpec() {
             val pref = appPref
             val previous = pref.defaultImageSettings()
             val previousEmptyWidth = pref.emptyColumnWidth.value
-            val base = ProjectTable.ImageSettings(padding = ProjectTable.Padding(top = 1))
+            val base = ProjectTable.ImageSettings(verticalAlign = 1)
             pref.writeDefaultImageSettingsDurably(base)
             MainActivity.projectDirectoryOverride = directory
             try {
@@ -57,7 +58,7 @@ internal class CellDefaultsUiTest : PlatformFreeSpec() {
                             0,
                             0,
                             source.absolutePath,
-                            ProjectTable.ImageSettings(padding = ProjectTable.Padding(left = 7, top = 4)),
+                            ProjectTable.ImageSettings(horizontalAlign = 7, verticalAlign = 4),
                             ProjectTable.SourceSize(2, 2)
                         )
                     ),
@@ -91,10 +92,12 @@ internal class CellDefaultsUiTest : PlatformFreeSpec() {
                     fun edit(value: String, checkBusy: Boolean = false) {
                         click("Edit defaults for new images", "新しい画像の既定値を編集")
                         val field = compose.onNode(
-                            hasSetTextAction() and hasAnyAncestor(isDialog()) and
-                                (hasText("Image padding: top") or hasText("画像の余白：上"))
+                            hasAnyAncestor(isDialog()) and
+                                (hasContentDescription("Vertical alignment") or hasContentDescription("垂直位置"))
                         )
-                        field.performTextReplacement(value)
+                        field.performScrollTo().performSemanticsAction(
+                            SemanticsActions.SetProgress
+                        ) { it(value.toFloat()) }
                         val ok = compose.onNode(hasText("OK") and hasAnyAncestor(isDialog()) and hasClickAction())
                         if (checkBusy) {
                             ok.assertIsEnabled()
@@ -117,23 +120,23 @@ internal class CellDefaultsUiTest : PlatformFreeSpec() {
                     dialogClick("Cancel", "キャンセル")
                     compose.waitUntil(15_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
                     check(pref.defaultImageSettings() == base && store.load() == original)
-                    edit("12", checkBusy = true)
+                    edit("2", checkBusy = true)
                     dialogClick("Cancel", "キャンセル")
                     compose.waitUntil(15_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
                     check(pref.defaultImageSettings() == base && store.load() == original)
-                    edit("12")
+                    edit("2")
                     dialogClick("Change defaults only", "既定値だけ変更")
                     compose.waitUntil(
                         15_000
-                    ) { pref.defaultImageSettings().padding.top == 12L && store.load()?.pendingCellDefaults == null }
+                    ) { pref.defaultImageSettings().verticalAlign == 2 && store.load()?.pendingCellDefaults == null }
                     check(store.load()?.cells == original.cells)
-                    edit("13")
+                    edit("3")
                     dialogClick("Apply to existing images", "既存の画像にも適用")
-                    compose.waitUntil(15_000) { store.load()?.cells?.singleOrNull()?.settings?.padding?.top == 13L }
+                    compose.waitUntil(15_000) { store.load()?.cells?.singleOrNull()?.settings?.verticalAlign == 3 }
                     val saved = checkNotNull(store.load())
                     check(
-                        saved.cells.single().settings.padding.left == 7L && pref.defaultImageSettings().padding.top ==
-                            13L
+                        saved.cells.single().settings.horizontalAlign == 7 &&
+                            pref.defaultImageSettings().verticalAlign == 3
                     )
                     scenario.recreate()
                     awaitState { it.loadedUiState?.table == saved }

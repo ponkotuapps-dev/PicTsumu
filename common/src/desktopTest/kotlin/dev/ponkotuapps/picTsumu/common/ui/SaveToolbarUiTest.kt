@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.OutputFolderType
@@ -36,8 +37,10 @@ import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.desktop_output_folder
 import dev.ponkotuapps.picTsumu.common.resources.destination_available
+import dev.ponkotuapps.picTsumu.common.resources.file_name
 import dev.ponkotuapps.picTsumu.common.resources.output_folder
 import dev.ponkotuapps.picTsumu.common.resources.output_layout
+import dev.ponkotuapps.picTsumu.common.resources.pref_output_format
 import dev.ponkotuapps.picTsumu.common.resources.preview
 import dev.ponkotuapps.picTsumu.common.resources.save
 import dev.ponkotuapps.picTsumu.common.resources.table
@@ -185,6 +188,15 @@ internal class SaveToolbarUiTest : FreeSpec({
                     val destinationBounds = destination.fetchSemanticsNode().boundsInRoot
                     (abs(workBounds.bottom - destinationBounds.top) <= 1f) shouldBe true
                     (folder.fetchSemanticsNode().boundsInRoot.top >= destinationBounds.bottom) shouldBe true
+                    val folderBounds = folder.performScrollTo().fetchSemanticsNode().boundsInRoot
+                    val nameBounds = onNodeWithText(getString(Res.string.file_name)).performScrollTo()
+                        .fetchSemanticsNode().boundsInRoot
+                    val formatBounds = onNodeWithText(getString(Res.string.pref_output_format)).performScrollTo()
+                        .fetchSemanticsNode().boundsInRoot
+                    for (bounds in listOf(nameBounds, formatBounds)) {
+                        (abs(bounds.left - folderBounds.left) <= 1f) shouldBe true
+                        (abs(bounds.right - folderBounds.right) <= 1f) shouldBe true
+                    }
                 }
             } finally { runBlocking { state.closeQueue() } }
         }

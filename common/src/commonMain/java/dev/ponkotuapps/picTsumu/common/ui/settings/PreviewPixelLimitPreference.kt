@@ -3,7 +3,7 @@ package dev.ponkotuapps.picTsumu.common.ui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import dev.ponkotuapps.picTsumu.common.model.SettingsController
-import dev.ponkotuapps.picTsumu.common.ui.preference.NumericPreferenceRow
+import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceNumberDialog
 import org.jetbrains.compose.resources.stringResource
 
 private const val GIBI = 1_073_741_824L
@@ -42,7 +42,7 @@ internal fun formatPreviewPixelLimit(value: Long): String {
 internal fun PreviewPixelLimitPreference(settingsController: SettingsController, enabled: Boolean) {
     val item = settingsController.picTsumuController.preferences.previewMaxPixels
     val current by item.state()
-    NumericPreferenceRow(
+    PreferenceNumberDialog(
         title = stringResource(item.titleId),
         description = item.descId?.let { stringResource(it) }.orEmpty(),
         displayValue = formatPreviewPixelLimit(current),

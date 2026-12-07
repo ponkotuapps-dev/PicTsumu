@@ -55,6 +55,8 @@ private fun ProjectTable.insertOnGrid(
         revision = revision + 1,
         columns = width,
         rows = height,
+        rowSizes = rowSizes.mapKeys { it.key + shiftY },
+        columnSizes = columnSizes.mapKeys { it.key + shiftX },
         cells = movedCells + ProjectTable.Cell(x + shiftX, y + shiftY, imageFile, settings),
         merges = movedMerges
     )

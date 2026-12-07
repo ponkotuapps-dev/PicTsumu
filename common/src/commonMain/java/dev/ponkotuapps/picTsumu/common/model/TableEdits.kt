@@ -5,7 +5,8 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 /** 確認済みのセル構成だけを照合し、最新の出力設定は保持する。 */
 fun ProjectTable.requireSameCellContent(expected: ProjectTable) {
     check(
-        columns == expected.columns && rows == expected.rows && cells == expected.cells && merges == expected.merges
+        columns == expected.columns && rows == expected.rows && cells == expected.cells && merges == expected.merges &&
+            rowSizes == expected.rowSizes && columnSizes == expected.columnSizes
     ) {
         "table changed while editing cells"
     }
@@ -32,6 +33,8 @@ fun ProjectTable.resetAllCells(): ProjectTable {
         rows = 1,
         cells = emptyList(),
         merges = emptyList(),
+        rowSizes = emptyMap(),
+        columnSizes = emptyMap(),
     )
 }
 

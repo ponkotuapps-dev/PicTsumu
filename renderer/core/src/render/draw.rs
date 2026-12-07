@@ -6,7 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Bounds {
     pub left: f64,
     pub top: f64,
@@ -29,6 +30,7 @@ pub enum Command {
     },
     Image {
         bounds: Bounds,
+        clip_bounds: Option<Bounds>,
         path: PathBuf,
     },
     Text {
@@ -44,9 +46,20 @@ impl Command {
     /// 文字以外の命令の矩形を返す。文字は実ラスタから描画範囲を求める。
     fn bounds(&self) -> Option<Bounds> {
         match self {
-            Self::Fill { bounds, .. }
-            | Self::Stroke { bounds, .. }
-            | Self::Image { bounds, .. } => Some(*bounds),
+            Self::Fill { bounds, .. } | Self::Stroke { bounds, .. } => Some(*bounds),
+            Self::Image {
+                bounds,
+                clip_bounds,
+                ..
+            } => Some(match clip_bounds {
+                Some(clip) => Bounds {
+                    left: bounds.left.max(clip.left),
+                    top: bounds.top.max(clip.top),
+                    right: bounds.right.min(clip.right),
+                    bottom: bounds.bottom.min(clip.bottom),
+                },
+                None => *bounds,
+            }),
             Self::Text { .. } => None,
         }
     }
@@ -142,17 +155,18 @@ fn output_size_with_text(
                 return Err(invalid("invalid stroke width"));
             }
         }
-        if ![b.left, b.top, b.right, b.bottom]
-            .iter()
-            .all(|v| v.is_finite())
-            || b.right <= b.left
-            || b.bottom <= b.top
+        if let Command::Image {
+            bounds,
+            clip_bounds,
+            ..
+        } = command
         {
-            return Err(invalid("invalid draw bounds"));
+            validate_bounds(*bounds)?;
+            if let Some(clip) = clip_bounds {
+                validate_bounds(*clip)?;
+            }
         }
-        if !(b.right - b.left).is_finite() || !(b.bottom - b.top).is_finite() {
-            return Err(invalid("draw bounds overflow"));
-        }
+        validate_bounds(b)?;
         right = right.max(b.right);
         bottom = bottom.max(b.bottom);
     }
@@ -161,6 +175,21 @@ fn output_size_with_text(
         return Err(invalid("invalid output dimensions"));
     }
     Ok((width as u32, height as u32))
+}
+
+fn validate_bounds(b: Bounds) -> io::Result<()> {
+    if ![b.left, b.top, b.right, b.bottom]
+        .iter()
+        .all(|v| v.is_finite())
+        || b.right <= b.left
+        || b.bottom <= b.top
+    {
+        return Err(invalid("invalid draw bounds"));
+    }
+    if !(b.right - b.left).is_finite() || !(b.bottom - b.top).is_finite() {
+        return Err(invalid("draw bounds overflow"));
+    }
+    Ok(())
 }
 
 /// 小数の半開区間を画素中心で整数化し、出力範囲内にクリップする。
@@ -315,12 +344,13 @@ pub fn render_events_with_tracking(
                     if i.is_multiple_of(256) {
                         cancelled(cancel)?;
                     }
-                    let Command::Image { bounds: b, .. } = command else {
+                    let Command::Image { .. } = command else {
                         continue;
                     };
                     if active[i].is_some() {
                         continue;
                     }
+                    let b = command.bounds().expect("image bounds");
                     let (top, bottom) = interval(b.top, b.bottom, height);
                     let (left, right) = interval(b.left, b.right, width);
                     if top > y && top <= y.saturating_add(1024) && top < bottom && left < right {
@@ -408,11 +438,11 @@ pub fn render_events_with_tracking(
                             }
                         }
                     }
-                    Command::Image { .. } => {
+                    Command::Image { bounds, .. } => {
                         let image = &mut active[i].as_mut().expect("loaded image").0;
                         samplers.select(i).sample_row(
                             image,
-                            (b.left, b.top, b.right, b.bottom),
+                            (bounds.left, bounds.top, bounds.right, bounds.bottom),
                             u64::from(left)..u64::from(right),
                             u64::from(y),
                             Some(cancel),

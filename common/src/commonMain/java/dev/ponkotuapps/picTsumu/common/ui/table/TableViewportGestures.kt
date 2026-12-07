@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-private const val MIN_TABLE_ZOOM = 0.5f
+private const val MIN_TABLE_ZOOM = 0.96f
 private const val MAX_TABLE_ZOOM = 2.5f
 
 @Composable

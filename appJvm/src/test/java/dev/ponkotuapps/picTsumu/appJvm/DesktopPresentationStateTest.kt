@@ -78,10 +78,10 @@ internal class DesktopPresentationStateTest : FreeSpec({
                 interaction.value.canChooseImage shouldBe true
 
                 // Six files open the column-count dialog without touching the filesystem.
-                controller.desktopTableController.requestDrop(List(6) { root.resolve("image-$it.png") }, 0, 0)
+                controller.tableControllerJvm.requestDrop(List(6) { root.resolve("image-$it.png") }, 0, 0)
                 runCurrent()
                 interaction.value.canChooseImage shouldBe false
-                controller.desktopTableController.dismissDrop()
+                controller.tableControllerJvm.dismissDrop()
                 runCurrent()
                 interaction.value.canChooseImage shouldBe true
 
@@ -93,7 +93,7 @@ internal class DesktopPresentationStateTest : FreeSpec({
                 runCurrent()
                 savedImage.value.actions shouldBe emptyActions
 
-                controller.desktopTableController.rejectDrop(DropFailure.COPY_REQUIRED)
+                controller.tableControllerJvm.rejectDrop(DropFailure.COPY_REQUIRED)
                 runCurrent()
                 (dialog.value.errorMessage != null) shouldBe true
                 controller.picTsumuController.dialogController.onDismissError()

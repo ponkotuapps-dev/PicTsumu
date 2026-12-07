@@ -27,7 +27,7 @@ internal class DesktopArchiveControllerTest : FreeSpec({
             cli,
             pref,
         )
-        val advanced = controller.picTsumuController.advancedController as DesktopAdvancedController
+        val advanced = controller.picTsumuController.advancedController as AdvancedControllerJvm
         val archive = root.resolve("input.zip")
         val sourceTable = ProjectTable(
             0,
@@ -55,7 +55,7 @@ internal class DesktopArchiveControllerTest : FreeSpec({
         try {
             ui { controller.load() }
             until { controller.editor != null }
-            ui { controller.desktopTableController.importImage(source, 0, 0) }
+            ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false && controller.editor?.table?.cells?.size == 1 }
             val original = controller.uiState.table.detached()
             ui { advanced.prepareArchive(archive) }

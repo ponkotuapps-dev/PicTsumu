@@ -79,6 +79,7 @@ fn positioned_commands_render_images_in_order_and_cleanup() {
             color: Argb(0xff0000ff),
         },
         Command::Image {
+            clip_bounds: None,
             bounds: rect(0.0, 0.0, 2.0, 1.0),
             path: input.clone(),
         },
@@ -277,10 +278,12 @@ fn paired_png_sources_preserve_pixels_and_disk_budget() {
     }
     let commands = vec![
         Command::Image {
+            clip_bounds: None,
             bounds: rect(0.0, 0.0, 1.0, 1.0),
             path: input_a,
         },
         Command::Image {
+            clip_bounds: None,
             bounds: rect(1.0, 0.0, 1.0, 1.0),
             path: input_b.clone(),
         },
@@ -355,6 +358,7 @@ fn prefetch_respects_budget_and_cleanup() {
         encoder.write_row(&[y as u8, 23, 45, 255]).unwrap();
         encoder.finish().unwrap();
         commands.push(Command::Image {
+            clip_bounds: None,
             bounds: rect(0.0, y as f64, 1.0, 1.0),
             path,
         });
@@ -409,5 +413,57 @@ fn prefetch_respects_budget_and_cleanup() {
     .is_err());
     assert!(!failed.exists());
     assert_eq!(std::fs::read_dir(&work).unwrap().count(), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn clipped_image_preserves_source_mapping_and_output_size() {
+    let dir = std::env::temp_dir().join(format!("pictsumu-clip-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let input = dir.join("input.png");
+    let file = std::fs::File::create(&input).unwrap();
+    let mut encoder = pictsumu_renderer_core::codecs::PngEncoder::new_srgb(&file, 3, 1).unwrap();
+    encoder
+        .write_row(&[255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255])
+        .unwrap();
+    encoder.finish().unwrap();
+    drop(file);
+    let command = Command::Image {
+        bounds: rect(-1.0, 0.0, 3.0, 1.0),
+        clip_bounds: Some(rect(0.0, 0.0, 1.0, 1.0)),
+        path: input,
+    };
+    assert_eq!(
+        draw::output_size(std::slice::from_ref(&command)).unwrap(),
+        (1, 1)
+    );
+    let out = dir.join("output.png");
+    draw::render_png(
+        &[command],
+        &out,
+        &dir,
+        16384,
+        12,
+        &CancelToken::new(),
+        |_, _| {},
+    )
+    .unwrap();
+    let output = std::fs::File::open(out).unwrap();
+    let mut image = load_png(&output, &dir, 16384, 12, None).unwrap();
+    let mut pixel = [0; 4];
+    image
+        .get_range(
+            Rect {
+                left: 0,
+                top: 0,
+                right: 1,
+                bottom: 1,
+            },
+            &mut pixel,
+        )
+        .unwrap();
+    assert_eq!(pixel, [0, 255, 0, 255]);
+    drop(image);
+    drop(output);
     std::fs::remove_dir_all(dir).unwrap();
 }
