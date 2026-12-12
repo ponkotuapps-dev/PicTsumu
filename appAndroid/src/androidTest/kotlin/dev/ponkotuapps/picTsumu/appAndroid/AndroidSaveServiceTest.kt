@@ -99,6 +99,11 @@ internal class AndroidSaveServiceTest : FreeSpec({
                 check(result is SaveState.Succeeded) { "Save failed: $result" }
                 try {
                     result.output.relativePath shouldBe "Pictures/PicTsumuTest/"
+                    val logLines = koin.get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>()
+                        .saveProgress.value.log.lineSequence().filter { it.isNotEmpty() }.toList()
+                    logLines.first() shouldBe "Render started"
+                    logLines.last() shouldBe "Render completed"
+                    logLines.count { it == "Render completed" } shouldBe 1
                     check(
                         koin.get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>().saveProgress.value.log.contains(
                             "unsupported color profile"

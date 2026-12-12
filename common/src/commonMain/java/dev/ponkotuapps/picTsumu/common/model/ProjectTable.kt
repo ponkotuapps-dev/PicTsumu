@@ -3,9 +3,9 @@ package dev.ponkotuapps.picTsumu.common.model
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_fixed
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_within
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_input_image
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_fixed
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_within
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_none
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_fixed
 import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_within
 import kotlinx.serialization.Serializable
@@ -40,8 +40,6 @@ data class ProjectTable(
 
     companion object {
         /** Maximum table extent and number of imported images. */
-        const val MAX_GRID_EDGE = 1024
-        const val MAX_IMAGE_COUNT = 1000
         const val MAX_PATH_BYTES = 4096
         const val MAX_NAME_TEMPLATE_LENGTH = 1024
         const val MAX_ARGB = 0xffffffffL
@@ -127,7 +125,7 @@ data class ProjectTable(
 
     /** 画像寸法または面積の制限方法。 */
     enum class LimitMode(val textId: StringResource) {
-        NONE(Res.string.pref_limit_none),
+        INPUT_IMAGE(Res.string.pref_limit_input_image),
         LONG_WITHIN(Res.string.pref_limit_long_within),
         LONG_FIXED(Res.string.pref_limit_long_fixed),
         SHORT_WITHIN(Res.string.pref_limit_short_within),
@@ -138,20 +136,49 @@ data class ProjectTable(
 
     /** 論理寸法に適用するサイズ制限。
      * @property mode 制限方法。
-     * @property value 制限値。制限なしの場合は null。
+     * @property value 制限値。入力画像の場合は null。
+     * @property inputRatio 入力画像のスライダー位置（0〜20、既定10）。
      */
     @Serializable
-    data class SizeLimit(val mode: LimitMode = LimitMode.NONE, val value: Long? = null)
+    data class SizeLimit(
+        val mode: LimitMode = LimitMode.INPUT_IMAGE,
+        val value: Long? = null,
+        val inputRatio: Int = 10,
+    )
 
-    enum class AxisSizeMode { AUTO, FIXED, AT_LEAST }
+    enum class AxisSizeMode {
+        WEIGHT, AUTO, FIXED, AT_LEAST;
+
+        val isWeight: Boolean get() = this == WEIGHT
+    }
 
     @Serializable
-    data class AxisSize(val mode: AxisSizeMode = AxisSizeMode.AUTO, val pixels: Long = 0) {
+    data class AxisSize(
+        val mode: AxisSizeMode = AxisSizeMode.WEIGHT,
+        val pixels: Long = 0,
+        val weight: Double = DEFAULT_WEIGHT,
+        val reduceWhitespace: Boolean = mode != AxisSizeMode.FIXED,
+    ) {
+        companion object {
+            const val DEFAULT_WEIGHT = 100.0
+
+            val default = AxisSize()
+        }
+
+        val isDefault: Boolean get() = this == default
+
         fun validate() {
-            require(if (mode == AxisSizeMode.AUTO) pixels == 0L else pixels > 0)
+            when (mode) {
+                AxisSizeMode.WEIGHT ->
+                    require(pixels == 0L && weight.isFinite() && weight > 0.0)
+                AxisSizeMode.AUTO -> require(pixels == 0L && weight == DEFAULT_WEIGHT)
+                AxisSizeMode.FIXED -> require(pixels > 0 && weight == DEFAULT_WEIGHT && !reduceWhitespace)
+                AxisSizeMode.AT_LEAST -> require(pixels > 0 && weight == DEFAULT_WEIGHT)
+            }
         }
 
         fun resolve(auto: Float): Float = when (mode) {
+            AxisSizeMode.WEIGHT -> error("weight must be distributed among axes")
             AxisSizeMode.AUTO -> auto
             AxisSizeMode.FIXED -> pixels.toFloat()
             AxisSizeMode.AT_LEAST -> maxOf(auto, pixels.toFloat())
@@ -161,6 +188,17 @@ data class ProjectTable(
     /** 保存する画像の符号化形式。 */
     enum class OutputFormat(val defaultEncodingValue: Int, val encodingRange: IntRange) {
         PNG(6, 0..9), JPEG(92, 1..100), WEBP(85, 0..100),
+    }
+
+    /** 内部の区切り線の太さ（論理ピクセル）と ARGB 色。 */
+    @Serializable
+    data class Divider(val thickness: Long = 0, val argb: Long = 0) {
+        val isVisible: Boolean get() = thickness > 0 && argb ushr 24 != 0L
+        val effectiveThickness: Long get() = if (isVisible) thickness else 0
+
+        fun validate() {
+            require(thickness >= 0 && argb in 0..MAX_ARGB)
+        }
     }
 
     /** 出力画像全体の背景、余白、形式に関する設定。
@@ -177,6 +215,8 @@ data class ProjectTable(
      * @property outerFrameArgb 外枠の色。
      * @property innerFrame 内側の枠の幅。
      * @property innerFrameArgb 内側の枠の色。
+     * @property verticalDivider 列の間に描画する縦線。
+     * @property horizontalDivider 行の間に描画する横線。
      */
     @Serializable
     data class OutputSettings(
@@ -194,7 +234,12 @@ data class ProjectTable(
         val innerFrame: Padding = Padding(),
         val innerFrameArgb: Long = 0,
         val imagePadding: Padding = Padding(),
+        val verticalDivider: Divider = Divider(),
+        val horizontalDivider: Divider = Divider(),
     ) {
+        val horizontalSpacing: Long get() = maxOf(horizontalGap, verticalDivider.effectiveThickness)
+        val verticalSpacing: Long get() = maxOf(verticalGap, horizontalDivider.effectiveThickness)
+
         /** 設定値を検証する。 */
         fun validate() {
             require(
@@ -207,10 +252,15 @@ data class ProjectTable(
                     !nameTemplate.contains('\u0000')
             )
             require(listOf(backgroundArgb, outerFrameArgb, innerFrameArgb).all { it in 0..MAX_ARGB })
+            verticalDivider.validate()
+            horizontalDivider.validate()
             for (padding in listOf(outer, innerFrame, imagePadding)) {
                 require(listOf(padding.left, padding.top, padding.right, padding.bottom).all { it >= 0 })
             }
-            require(if (sizeLimit.mode == LimitMode.NONE) sizeLimit.value == null else (sizeLimit.value ?: 0) > 0)
+            require(sizeLimit.inputRatio in 0..20)
+            require(
+                if (sizeLimit.mode == LimitMode.INPUT_IMAGE) sizeLimit.value == null else (sizeLimit.value ?: 0) > 0
+            )
         }
     }
 
@@ -250,13 +300,13 @@ data class ProjectTable(
     /** Check persisted structure; layout and render resource checks are separate. */
     fun validate() {
         require(
-            revision >= 0 && columns in 1..MAX_GRID_EDGE && rows in 1..MAX_GRID_EDGE && cells.size <= MAX_IMAGE_COUNT
+            revision >= 0 && columns > 0 && rows > 0
         )
         output.validate()
         require(rowSizes.keys.all { it in 0 until rows } && columnSizes.keys.all { it in 0 until columns })
         (rowSizes.values + columnSizes.values).forEach { it.validate() }
         pendingCellDefaults?.validate()
-        require(merges.size <= columns * rows / 2)
+        require(merges.size.toLong() <= columns.toLong() * rows / 2)
         fun inBounds(x: Int, y: Int) = x in 0 until columns && y in 0 until rows
         val images = mutableMapOf<Pair<Int, Int>, Cell>()
         for (cell in cells) {
@@ -277,12 +327,12 @@ data class ProjectTable(
             require(columns == 1 && rows == 1 && merges.isEmpty())
             return
         }
-        val occupied = BooleanArray(columns * rows)
         var minX = cells.minOf { it.x }
         var minY = cells.minOf { it.y }
         var maxX = cells.maxOf { it.x }
         var maxY = cells.maxOf { it.y }
-        for (merge in merges) {
+        val active = mutableListOf<Merge>()
+        for (merge in merges.sortedBy { it.top }) {
             require(inBounds(merge.left, merge.top) && inBounds(merge.right, merge.bottom))
             require(
                 merge.left <= merge.right && merge.top <= merge.bottom &&
@@ -291,11 +341,15 @@ data class ProjectTable(
             val representative = merge.left to merge.top
             require((merge.restore != null) == images.containsKey(representative))
             merge.restore?.let { require(it.x in merge.left..merge.right && it.y in merge.top..merge.bottom) }
-            for (y in merge.top..merge.bottom) for (x in merge.left..merge.right) {
-                val index = y * columns + x
-                require(!occupied[index] && ((x to y) == representative || (x to y) !in images))
-                occupied[index] = true
-            }
+            active.removeAll { it.bottom < merge.top }
+            require(active.none { it.left <= merge.right && it.right >= merge.left })
+            active.add(merge)
+            require(
+                cells.none {
+                    it.x in merge.left..merge.right && it.y in merge.top..merge.bottom &&
+                        (it.x != merge.left || it.y != merge.top)
+                }
+            )
             minX = minOf(minX, merge.left)
             minY = minOf(minY, merge.top)
             maxX = maxOf(maxX, merge.right)

@@ -21,6 +21,8 @@ abstract class AdvancedController(
     protected val uiState get() = picTsumuController.uiState
     protected val preferences get() = picTsumuController.preferences
 
+    abstract suspend fun embeddedHelpUri(): String
+
     /** Downloads へエクスポートする。媒体への書込みだけを OS に委譲する。 */
     open fun onExport() {
         enqueueArchiveExport(::exportToDownloads)

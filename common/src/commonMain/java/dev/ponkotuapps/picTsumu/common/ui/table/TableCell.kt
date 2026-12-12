@@ -2,7 +2,6 @@ package dev.ponkotuapps.picTsumu.common.ui.table
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -43,7 +42,6 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -73,8 +71,10 @@ import dev.ponkotuapps.picTsumu.common.ui.icon.LocationOnIcon
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import dev.ponkotuapps.picTsumu.common.util.enableAlpha
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.ceil
 
 internal const val DESTINATION_THUMBNAIL_ALPHA = 0.5f
+internal const val TABLE_SELECTION_BORDER_DP = 3
 
 /** 右クリックを通常のタップ・長押しから分離してセルメニューを開く。 */
 @Composable
@@ -168,13 +168,11 @@ internal fun MergedTableCell(
     bounds: MergedViewportBounds,
     cell: ProjectTable.Cell?,
     isSelected: Boolean,
-    isPreviewTarget: Boolean,
     selecting: Boolean,
     moving: Boolean,
     longPressEnabled: Boolean,
     swapping: Boolean,
     targetAllowed: Boolean,
-    targetPreview: Modifier,
     enabled: Boolean,
     sharedImagePending: Boolean,
     onLoadThumbnail: (String) -> ImageBitmap?,
@@ -223,28 +221,25 @@ internal fun MergedTableCell(
         stringResource(if (cell.warnings.isEmpty()) Res.string.image else Res.string.image_warning_accessible)
     }
     val borderColor = when {
-        isPreviewTarget -> appColors.fgDestination
         isSelected -> appColors.fgSelection
         else -> appColors.fgBorder
     }
     val contentModifier = mergedCellInputModifier(
-        moving, targetAllowed, selecting, enabled, longPressEnabled,
-        targetPreview, dropTarget, onClick, onLongClick,
+        moving,
+        targetAllowed,
+        selecting,
+        enabled,
+        longPressEnabled,
+        dropTarget,
+        onClick,
+        onLongClick,
     )
     Box(
         Modifier.offset { IntOffset(visible.left, visible.top) }
             .size(with(density) { visible.width.toDp() }, with(density) { visible.height.toDp() })
             .clipToBounds()
-            .then(
-                if (isPreviewTarget) {
-                    Modifier.background(borderColor.copy(alpha = .18f))
-                        .testTag("swap-preview-${merge.left}-${merge.top}")
-                } else {
-                    Modifier
-                },
-            )
             .drawBehind {
-                val stroke = (if (isSelected || isPreviewTarget) 3.dp else 1.dp).toPx()
+                val stroke = if (isSelected) ceil(TABLE_SELECTION_BORDER_DP.dp.toPx()) else 1.dp.toPx()
                 drawRect(
                     borderColor,
                     topLeft = origin + Offset(stroke / 2, stroke / 2),
@@ -361,13 +356,12 @@ private fun mergedCellInputModifier(
     selecting: Boolean,
     enabled: Boolean,
     longPressEnabled: Boolean,
-    targetPreview: Modifier,
     dropTarget: Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ): Modifier {
     return when {
-        moving -> if (targetAllowed) targetPreview.clickable(enabled = enabled, onClick = onClick) else Modifier
+        moving -> if (targetAllowed) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier
         selecting -> Modifier.cellFocusIndicator()
             .combinedClickable(
                 enabled = enabled,

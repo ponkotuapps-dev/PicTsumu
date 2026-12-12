@@ -1,5 +1,12 @@
 package dev.ponkotuapps.picTsumu.common.model
 
+/** A normalized axis must be representable by the table's Int coordinates. */
+internal fun axisExtent(min: Int, max: Int): Int {
+    val extent = max.toLong() - min + 1
+    require(extent in 1..Int.MAX_VALUE.toLong()) { "table dimension cannot be represented" }
+    return extent.toInt()
+}
+
 /** 画像・結合範囲を含む最小矩形へ、座標と結合解除位置をまとめて正規化する。 */
 internal fun ProjectTable.withNormalizedImages(
     images: List<ProjectTable.Cell>,
@@ -12,8 +19,8 @@ internal fun ProjectTable.withNormalizedImages(
     val maxY = maxOf(images.maxOf { it.y }, regions.maxOfOrNull { it.bottom } ?: Int.MIN_VALUE)
     return copy(
         revision = revision + 1,
-        columns = maxX - minX + 1,
-        rows = maxY - minY + 1,
+        columns = axisExtent(minX, maxX),
+        rows = axisExtent(minY, maxY),
         rowSizes = rowSizes.normalizedAxis(minY, maxY),
         columnSizes = columnSizes.normalizedAxis(minX, maxX),
         cells = images.map { it.copy(x = it.x - minX, y = it.y - minY) },
@@ -64,17 +71,20 @@ class TableDropPlacement internal constructor(
     }
 }
 
-/** ドロップ位置から行優先の配置と結合解除を計画し、寸法・画像数を検証する。 */
+/** ドロップ位置から行優先の配置と結合解除を計画し、座標と表の構造を検証する。 */
 fun ProjectTable.prepareDropPlacement(x: Int, y: Int, count: Int, wrapColumns: Int): TableDropPlacement {
     validate()
-    require(count in 1..ProjectTable.MAX_IMAGE_COUNT && wrapColumns in 1..count && revision < Long.MAX_VALUE)
+    require(count > 0 && wrapColumns in 1..count && revision < Long.MAX_VALUE)
     val inside = x in 0 until columns && y in 0 until rows
     val beside = (x == -1 || x == columns) && y in 0 until rows ||
         (y == -1 || y == rows) && x in 0 until columns
     require(inside || beside)
-    val height = (count + wrapColumns - 1) / wrapColumns
-    val right = x + wrapColumns - 1
-    val bottom = y + height - 1
+    val height = (count - 1) / wrapColumns + 1
+    val rightLong = x.toLong() + wrapColumns - 1
+    val bottomLong = y.toLong() + height - 1
+    require(rightLong <= Int.MAX_VALUE && bottomLong <= Int.MAX_VALUE)
+    val right = rightLong.toInt()
+    val bottom = bottomLong.toInt()
     val unmerging = if (count > 1) {
         merges.filter {
             it.left <= right && it.right >= x && it.top <= bottom && it.bottom >= y
@@ -90,7 +100,6 @@ fun ProjectTable.prepareDropPlacement(x: Int, y: Int, count: Int, wrapColumns: I
     }
     val targetSet = targets.toSet()
     val replaced = cellsAfterUnmerging(unmerging).count { ProjectTable.Point(it.x, it.y) in targetSet }
-    require(cells.size - replaced + count <= ProjectTable.MAX_IMAGE_COUNT) { "table image limit exceeded" }
     val plan = TableDropPlacement(detached(), targets, replaced, unmerging)
     // 仮データで最小矩形と構造を検証。実ファイルはまだ開かない。
     plan.apply(List(count) { ProjectTable.Cell(0, 0, "/drop-validation-$it") })

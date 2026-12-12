@@ -232,7 +232,7 @@ internal class AppColorsTest : FreeSpec(
                         scheme.primaryContainer shouldBe colors.bgAccentSubtle
                         scheme.secondaryContainer shouldBe colors.bgAccentSecondarySubtle
                         Box(Modifier.fillMaxSize().background(colors.bgMain).testTag("theme-preview")) {
-                            PreviewViewport(image)
+                            PreviewViewport(image) {}
                         }
                     }
                 }

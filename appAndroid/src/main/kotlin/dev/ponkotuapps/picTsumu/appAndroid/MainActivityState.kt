@@ -17,7 +17,7 @@ internal data class MainActivityState(
     // 配置先の選択を待つ共有画像
     val pendingSharedImage: Uri? = null,
     /** 読込みや他の処理が終わるまで保留するピッカー結果と配置先。 */
-    val pendingPickedImage: Triple<Uri, Int, Int>? = null,
+    val pendingPickedImage: Triple<List<Uri>, Int, Int>? = null,
     // 表示を保留している共有画像のエラー
     val deferredShareError: OperationError? = null,
 )

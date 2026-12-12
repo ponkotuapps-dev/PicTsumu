@@ -5,24 +5,23 @@ import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
@@ -30,11 +29,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.TableController
+import dev.ponkotuapps.picTsumu.common.model.TableDestinationRegion
 import dev.ponkotuapps.picTsumu.common.pref.DragControl
 import dev.ponkotuapps.picTsumu.common.ui.EditorSnapshot
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 import dev.ponkotuapps.picTsumu.common.ui.toggleRectangleSelection
+import kotlin.math.ceil
 
 private const val BASE_TILE_SIZE_DP = 100
 
@@ -63,8 +64,50 @@ internal fun TableViewport(
         val tilePx = with(density) { tileSize.roundToPx().coerceAtLeast(1) }
         val edgePx = with(density) { 48.dp.roundToPx() }
         val paddingPx = with(density) { 16.dp.roundToPx() }
-        val geometry = tableHorizontalGeometry(table.columns, viewportWidth, tilePx, edgePx, paddingPx)
+        val extraX = actions.sourceSelection?.width ?: 0
+        val extraY = actions.sourceSelection?.height ?: 0
+        val horizontalEdgePx = maxOf(edgePx, extraX * tilePx)
+        val verticalGeometry = TableVerticalGeometry(table.rows, tilePx, edgePx, extraY)
+        val geometry = tableHorizontalGeometry(table.columns, viewportWidth, tilePx, horizontalEdgePx, paddingPx)
         val maxOffset = geometry.maxScrollPx
+        var previousExtra by remember { mutableStateOf(0 to 0) }
+        // 表外の予約領域を開閉しても、できる限り元の表の位置を維持する。
+        LaunchedEffect(extraX, extraY) {
+            val (oldX, oldY) = previousExtra
+            val oldHorizontal = tableHorizontalGeometry(
+                table.columns,
+                viewportWidth,
+                tilePx,
+                maxOf(edgePx, oldX * tilePx),
+                paddingPx,
+            )
+            horizontalOffset = (horizontalOffset + geometry.firstCellPx - oldHorizontal.firstCellPx)
+                .coerceIn(0f, maxOffset)
+            // LazyColumn keeps the visible real row via its stable key. When all rows fit,
+            // keep the original table centered rather than opening on blank ghost space.
+            val height = vertical.layoutInfo.viewportSize.height
+            val oldVertical = tableHorizontalGeometry(
+                table.rows,
+                height,
+                tilePx,
+                edgePx + oldY * tilePx,
+                paddingPx,
+            )
+            if (height > 0 && oldVertical.maxScrollPx == 0f) {
+                val newVertical = tableHorizontalGeometry(
+                    table.rows,
+                    height,
+                    tilePx,
+                    verticalGeometry.marginPx,
+                    paddingPx,
+                )
+                val offset = (newVertical.firstCellPx - oldVertical.firstCellPx)
+                    .toFloat().coerceIn(0f, newVertical.maxScrollPx).toInt()
+                val (index, itemOffset) = verticalGeometry.itemAt(offset)
+                vertical.requestScrollToItem(index, itemOffset)
+            }
+            previousExtra = extraX to extraY
+        }
         LaunchedEffect(maxOffset) { horizontalOffset = horizontalOffset.coerceIn(0f, maxOffset) }
         val horizontalState = rememberScrollableState { delta ->
             val old = horizontalOffset
@@ -111,6 +154,7 @@ internal fun TableViewport(
             firstColumnOffset,
             afterLastOffset,
             leftEdgeOffset,
+            verticalGeometry,
         ) {
             TableGridContext(
                 state,
@@ -131,12 +175,13 @@ internal fun TableViewport(
                 firstColumnOffset,
                 afterLastOffset,
                 leftEdgeOffset,
+                verticalGeometry,
             )
         }
         Box(modifier.fillMaxWidth()) {
             Box(
                 Modifier.fillMaxSize().clipToBounds().onSizeChanged { viewportWidth = it.width }
-                    .tableScrollIndicators(vertical, table.rows, tilePx, edgePx, paddingPx, maxOffset) {
+                    .tableScrollIndicators(vertical, verticalGeometry, paddingPx, maxOffset) {
                         horizontalOffset
                     }
                     .testTag("table-scroll-indicators")
@@ -146,6 +191,8 @@ internal fun TableViewport(
                         editorState,
                         tilePx,
                         edgePx,
+                        extraX,
+                        extraY,
                         paddingPx,
                         maxOffset,
                         rectangleActive,
@@ -155,7 +202,22 @@ internal fun TableViewport(
             ) {
                 grid.TableGridContent(vertical)
                 grid.TableMergedOverlay(vertical)
+                TableDestinationPreview(
+                    actions.destinationRegions,
+                    vertical,
+                    verticalGeometry,
+                    geometry.firstCellPx - scrollPx,
+                    appColors.fgDestination,
+                )
                 if (rectangleActive) TableRectanglePreview(rectanglePreview, rectangleColor)
+            }
+            if (choosingTarget) {
+                TableDestinationConfirmButton(
+                    editorState = editorState,
+                    actions = actions,
+                    canChooseImage = canChooseImage,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                )
             }
             DragControlBar(
                 value = if (choosingTarget) DragControl.Pan else dragControl,
@@ -163,6 +225,45 @@ internal fun TableViewport(
                 onChange = state::setDragControl,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp),
             )
+        }
+    }
+}
+
+/** Draw the same logical destination inside and outside the original table. */
+@Composable
+private fun TableDestinationPreview(
+    regions: List<TableDestinationRegion>,
+    vertical: LazyListState,
+    geometry: TableVerticalGeometry,
+    columnOrigin: Int,
+    color: Color,
+) {
+    if (regions.isNotEmpty()) {
+        Canvas(Modifier.fillMaxSize().testTag("destination-preview")) {
+            val layout = vertical.layoutInfo
+            val item = layout.visibleItemsInfo.firstOrNull()
+            if (item != null) {
+                val rowOrigin = item.offset - layout.viewportStartOffset - geometry.itemTop(item.index)
+                val tilePx = geometry.tilePx
+                // The source border remains visible outside the destination border, including at fractional density.
+                val stroke = ceil(TABLE_SELECTION_BORDER_DP.dp.toPx())
+                val inset = stroke * 1.5f
+                for (region in regions) {
+                    val left = columnOrigin + region.left * tilePx
+                    val top = rowOrigin + region.top * tilePx
+                    val width = (region.right - region.left + 1) * tilePx
+                    val height = (region.bottom - region.top + 1) * tilePx
+                    if (left + width <= 0 || top + height <= 0 || left >= size.width || top >= size.height) {
+                        continue
+                    }
+                    drawRect(
+                        color,
+                        Offset(left + inset, top + inset),
+                        Size(width - inset * 2, height - inset * 2),
+                        style = Stroke(stroke),
+                    )
+                }
+            }
         }
     }
 }

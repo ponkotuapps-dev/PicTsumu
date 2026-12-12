@@ -107,6 +107,189 @@ internal class LayoutRenderTest : FreeSpec({
             } finally { bitmap.recycle() }
         } finally { work.deleteRecursively() shouldBe true }
     }
+    "ウェイトによる共通レイアウトを JNI で描画する" {
+        val work = File(
+            InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+            "weighted-layout-${System.nanoTime()}"
+        ).apply { check(mkdir()) }
+        try {
+            fun source(name: String, width: Int, height: Int, color: Int): ProjectTable.Cell {
+                val path = File(work, "$name.png")
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(color)
+                    path.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) shouldBe true }
+                } finally { bitmap.recycle() }
+                return ProjectTable.Cell(
+                    0,
+                    0,
+                    path.absolutePath,
+                    sourceSize = ProjectTable.SourceSize(width.toLong(), height.toLong()),
+                )
+            }
+            val table = ProjectTable(
+                0,
+                2,
+                1,
+                listOf(
+                    source("red", 2, 2, 0xffff0000u.toInt()),
+                    source("green", 4, 2, 0xff00ff00u.toInt()).copy(x = 1),
+                ),
+                emptyList(),
+            )
+            for (weight in listOf(50.0, 200.0)) {
+                val weighted = table.copy(
+                    columnSizes = mapOf(
+                        0 to ProjectTable.AxisSize(weight = weight),
+                        1 to ProjectTable.AxisSize(weight = weight * 2),
+                    ),
+                    output = table.output.copy(sizeLimit = ProjectTable.SizeLimit(inputRatio = 20)),
+                )
+                val output = File(work, "output-$weight.png")
+                val request = TableLayout.plan(weighted, output.absolutePath, work.absolutePath)
+                request.outputSize() shouldBe (6 to 2)
+                val spec = File(work, "request.json").apply { writeText(request.toJson()) }
+                val events = NativeRenderEvents()
+                val handle = NativeBridge.createCancelHandle()
+                try {
+                    NativeBridge.render(spec.absolutePath, handle, events) shouldBe 0
+                } finally { NativeBridge.releaseCancelHandle(handle) shouldBe 0 }
+                val rendered = requireNotNull(BitmapFactory.decodeFile(output.absolutePath))
+                try {
+                    rendered.width shouldBe 6
+                    rendered.height shouldBe 2
+                    for (y in 0 until 2) for (x in 0 until 6) {
+                        rendered.getPixel(x, y) shouldBe if (x < 2) 0xffff0000u.toInt() else 0xff00ff00u.toInt()
+                    }
+                } finally { rendered.recycle() }
+            }
+            val reduced = table.copy(
+                cells = listOf(
+                    source("tall", 1, 2, 0xffff0000u.toInt()),
+                    source("square", 3, 3, 0xff00ff00u.toInt()).copy(x = 1),
+                ),
+                rowSizes = mapOf(0 to ProjectTable.AxisSize(ProjectTable.AxisSizeMode.FIXED, 2)),
+                columnSizes = mapOf(0 to ProjectTable.AxisSize(reduceWhitespace = true)),
+            )
+            val output = File(work, "reduced.png")
+            val request = TableLayout.plan(reduced, output.absolutePath, work.absolutePath)
+            request.outputSize() shouldBe (3 to 2)
+            val spec = File(work, "request.json").apply { writeText(request.toJson()) }
+            val handle = NativeBridge.createCancelHandle()
+            try {
+                NativeBridge.render(spec.absolutePath, handle, NativeRenderEvents()) shouldBe 0
+            } finally { NativeBridge.releaseCancelHandle(handle) shouldBe 0 }
+            val rendered = requireNotNull(BitmapFactory.decodeFile(output.absolutePath))
+            try {
+                rendered.width shouldBe 3
+                rendered.height shouldBe 2
+                for (y in 0 until 2) for (x in 0 until 3) {
+                    rendered.getPixel(x, y) shouldBe if (x == 0) 0xffff0000u.toInt() else 0xff00ff00u.toInt()
+                }
+            } finally { rendered.recycle() }
+        } finally { work.deleteRecursively() shouldBe true }
+    }
+    "JNI の区切り線は画像間隔との最大値の中央に描画される" {
+        val work = File(
+            InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+            "layout-dividers-${System.nanoTime()}"
+        ).apply { check(mkdir()) }
+        try {
+            val input = File(work, "input.png")
+            val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+            try {
+                bitmap.eraseColor(0xffffffffu.toInt())
+                input.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) shouldBe true }
+            } finally { bitmap.recycle() }
+            val table = ProjectTable(
+                0,
+                2,
+                2,
+                (0..1).flatMap { y ->
+                    (0..1).map { x ->
+                        ProjectTable.Cell(x, y, input.absolutePath, sourceSize = ProjectTable.SourceSize(2, 2))
+                    }
+                },
+                emptyList(),
+                ProjectTable.OutputSettings(
+                    backgroundArgb = 0xff000000,
+                    horizontalGap = 4,
+                    verticalGap = 1,
+                    verticalDivider = ProjectTable.Divider(2, 0xffff0000),
+                    horizontalDivider = ProjectTable.Divider(3, 0xff00ff00),
+                ),
+            )
+            val output = File(work, "output.png")
+            val request = TableLayout.plan(table, output.absolutePath, work.absolutePath)
+            request.outputSize() shouldBe (12 to 13)
+            val spec = File(work, "request.json").apply { writeText(request.toJson()) }
+            val handle = NativeBridge.createCancelHandle()
+            try {
+                NativeBridge.render(spec.absolutePath, handle, NativeRenderEvents()) shouldBe 0
+            } finally { NativeBridge.releaseCancelHandle(handle) shouldBe 0 }
+            val rendered = requireNotNull(BitmapFactory.decodeFile(output.absolutePath))
+            try {
+                rendered.width shouldBe 12
+                rendered.height shouldBe 13
+                for (y in 0 until 13) for (x in 0 until 12) {
+                    val expected = when {
+                        y in 0..2 || y in 5..7 || y in 10..12 -> 0xff00ff00u
+                        x in 0..1 || x in 5..6 || x in 10..11 -> 0xffff0000u
+                        x == 4 || x == 7 -> 0xff000000u
+                        else -> 0xffffffffu
+                    }
+                    rendered.getPixel(x, y) shouldBe expected.toInt()
+                }
+            } finally { rendered.recycle() }
+
+            val transparentOutput = File(work, "transparent-divider.png")
+            val transparent = table.copy(
+                output = table.output.copy(verticalDivider = ProjectTable.Divider(10, 0x00ff0000)),
+            )
+            val transparentRequest = TableLayout.plan(transparent, transparentOutput.absolutePath, work.absolutePath)
+            transparentRequest.outputSize() shouldBe (8 to 13)
+            spec.writeText(transparentRequest.toJson())
+            val transparentHandle = NativeBridge.createCancelHandle()
+            try {
+                NativeBridge.render(spec.absolutePath, transparentHandle, NativeRenderEvents()) shouldBe 0
+            } finally { NativeBridge.releaseCancelHandle(transparentHandle) shouldBe 0 }
+            val transparentBitmap = requireNotNull(BitmapFactory.decodeFile(transparentOutput.absolutePath))
+            try {
+                transparentBitmap.width shouldBe 8
+                transparentBitmap.height shouldBe 13
+                for (y in 0 until 13) for (x in 0 until 8) {
+                    val expected = when {
+                        y in 0..2 || y in 5..7 || y in 10..12 -> 0xff00ff00u
+                        x in 2..5 -> 0xff000000u
+                        else -> 0xffffffffu
+                    }
+                    transparentBitmap.getPixel(x, y) shouldBe expected.toInt()
+                }
+            } finally { transparentBitmap.recycle() }
+
+            val merged = table.copy(
+                cells = table.cells.filterNot { it.x == 1 && it.y == 0 },
+                merges = listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0))),
+                output = table.output.copy(verticalGap = 7),
+            )
+            val mergedOutput = File(work, "merged.png")
+            val mergedRequest = TableLayout.plan(merged, mergedOutput.absolutePath, work.absolutePath)
+            mergedRequest.outputSize() shouldBe (12 to 17)
+            spec.writeText(mergedRequest.toJson())
+            val mergedHandle = NativeBridge.createCancelHandle()
+            try {
+                NativeBridge.render(spec.absolutePath, mergedHandle, NativeRenderEvents()) shouldBe 0
+            } finally { NativeBridge.releaseCancelHandle(mergedHandle) shouldBe 0 }
+            val mergedBitmap = requireNotNull(BitmapFactory.decodeFile(mergedOutput.absolutePath))
+            try {
+                for (x in 5..6) {
+                    for (y in 5..6) mergedBitmap.getPixel(x, y) shouldBe 0xff000000u.toInt()
+                    for (y in 7..9) mergedBitmap.getPixel(x, y) shouldBe 0xff00ff00u.toInt()
+                    for (y in 10..13) mergedBitmap.getPixel(x, y) shouldBe 0xffff0000u.toInt()
+                }
+            } finally { mergedBitmap.recycle() }
+        } finally { work.deleteRecursively() shouldBe true }
+    }
     "JNI の画像クリップは元画像の座標と画像余白を保持する" {
         val work = File(
             InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,

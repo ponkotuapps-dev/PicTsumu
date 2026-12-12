@@ -15,9 +15,8 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 
-/** 両プラットフォームで共通の保存形式と読込み上限を保証する。 */
+/** 両プラットフォームで共通の保存形式と構造検証を保証する。 */
 object ProjectDocument {
-    private const val MAX_PROJECT_BYTES = 1024 * 1024
     private const val READ_BUFFER_BYTES = 8192
 
     private val json = Json {
@@ -31,7 +30,6 @@ object ProjectDocument {
             put("version", 1)
             put("table", json.encodeToJsonElement(ProjectTable.serializer(), table))
         }.toString().toByteArray(Charsets.UTF_8)
-        require(bytes.size <= MAX_PROJECT_BYTES) { "project exceeds size limit" }
         return bytes
     }
 
@@ -43,7 +41,6 @@ object ProjectDocument {
             val count = input.read(buffer)
             if (count < 0) break
             checkIo(count != 0) { "Project read made no progress" }
-            checkIo(bytes.size() <= MAX_PROJECT_BYTES - count) { "Project exceeds size limit" }
             bytes.write(buffer, 0, count)
         }
         return decodeSavedProject("Invalid saved project") {

@@ -45,7 +45,7 @@ internal class AndroidPresentationStateTest : FreeSpec({
             )
             val activity = MutableStateFlow(MainActivityState())
             val save = MutableStateFlow<SaveState>(SaveState.Idle)
-            val imports = MutableStateFlow<AndroidImportJob.Progress?>(null)
+            val imports = MutableStateFlow<ImageImportProgress?>(null)
             val presentation = AndroidPresentationState(backgroundScope, editor, activity, save, imports)
 
             presentation.loadStatus.value shouldBe LoadStatus.LOADING
@@ -61,14 +61,15 @@ internal class AndroidPresentationStateTest : FreeSpec({
             activity.update {
                 it.copy(
                     pendingSharedImage = uri,
-                    pendingPickedImage = Triple(uri, 1, 2),
+                    pendingPickedImage = Triple(listOf(uri), 1, 2),
                     deferredShareError = OperationError.SHARE_BUSY,
                 )
             }
             runCurrent()
             presentation.interactionState.value.sharedImagePending shouldBe true
+            presentation.interactionState.value.canChooseImage shouldBe false
             presentation.pendingSharedImage.value shouldBe uri
-            presentation.pendingPickedImage.value shouldBe Triple(uri, 1, 2)
+            presentation.pendingPickedImage.value shouldBe Triple(listOf(uri), 1, 2)
             presentation.deferredShareError.value shouldBe OperationError.SHARE_BUSY
 
             editor.update { it.copy(busyReason = BusyReason.PICKING_IMAGE) }
@@ -76,11 +77,19 @@ internal class AndroidPresentationStateTest : FreeSpec({
             presentation.interactionState.value.canChooseImage shouldBe false
             presentation.busyReason.value shouldBe BusyReason.PICKING_IMAGE
 
-            imports.value = AndroidImportJob.Progress(123, false, true, 3L to 8L)
+            val batchProgress = ImageImportProgress(
+                copiedBytes = 123,
+                generatingThumbnail = true,
+                thumbnailProgress = 3L to 8L,
+                cancelEnabled = true,
+                completedImages = 1,
+                totalImages = 3,
+            )
+            imports.value = batchProgress
             runCurrent()
             presentation.importing.value shouldBe true
-            presentation.imageImport.value shouldBe ImageImportProgress(123, true, 3L to 8L, true)
-            imports.update { it?.copy(cancelling = true) }
+            presentation.imageImport.value shouldBe batchProgress
+            imports.update { it?.copy(cancelEnabled = false) }
             runCurrent()
             presentation.imageImport.value.cancelEnabled shouldBe false
             imports.value = null

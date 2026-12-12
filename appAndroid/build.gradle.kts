@@ -70,6 +70,18 @@ android {
     }
 }
 
+// Package the website help without tracking a second copy of its files.
+androidComponents.onVariants { variant ->
+    val variantName = variant.name
+    val prepareHelpAssets = tasks.register<PrepareHelpAssets>(
+        "prepare${variantName.replaceFirstChar(Char::uppercase)}HelpAssets"
+    ) {
+        helpDirectory.set(rootProject.layout.projectDirectory.dir("webSite/help"))
+        assetsDirectory.set(layout.buildDirectory.dir("generated/helpAssets/$variantName"))
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(prepareHelpAssets, PrepareHelpAssets::assetsDirectory)
+}
+
 tasks.matching { it.name == "validateSigningRelease" }.configureEach {
     doFirst {
         check(releaseSigning != null) {

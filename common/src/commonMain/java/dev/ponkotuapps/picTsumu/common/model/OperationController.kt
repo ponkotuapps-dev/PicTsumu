@@ -67,11 +67,8 @@ abstract class OperationController(
         )
         ImageImportOverlay(
             visible = kind == WindowProgressKind.IMAGE_IMPORT,
-            bytes = importing.copiedBytes,
+            progress = importing,
             onCancel = ::onCancelImport,
-            generatingThumbnail = importing.generatingThumbnail,
-            thumbnailProgress = importing.thumbnailProgress,
-            cancelEnabled = importing.cancelEnabled,
         )
         ArchiveProgressOverlay(kind = kind)
     }

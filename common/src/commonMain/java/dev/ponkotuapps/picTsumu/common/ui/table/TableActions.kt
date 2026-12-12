@@ -1,6 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.table
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
@@ -10,9 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.TableController
+import dev.ponkotuapps.picTsumu.common.model.TableDestinationRegion
+import dev.ponkotuapps.picTsumu.common.model.TableMoveSelection
+import dev.ponkotuapps.picTsumu.common.model.TableSelection
 import dev.ponkotuapps.picTsumu.common.model.TableSwapSelection
 import dev.ponkotuapps.picTsumu.common.model.prepareMerge
 import dev.ponkotuapps.picTsumu.common.model.prepareMove
+import dev.ponkotuapps.picTsumu.common.model.prepareMoveSelection
 import dev.ponkotuapps.picTsumu.common.model.prepareSwapSelection
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.close
@@ -42,6 +45,11 @@ import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+internal data class DestinationProposal(
+    val anchor: ProjectTable.Point,
+    val regions: List<TableDestinationRegion>,
+)
+
 /** Table mode and dialog actions share the remembered move/swap selections. */
 internal class TableActions(
     private val editorState: State<EditorSnapshot>,
@@ -53,7 +61,8 @@ internal class TableActions(
     val dialogScope: CoroutineScope,
     movingState: MutableState<Set<ProjectTable.Point>?>,
     swappingState: MutableState<Set<ProjectTable.Point>?>,
-    previewTargetState: MutableState<ProjectTable.Point?>,
+    previewTargetState: MutableState<DestinationProposal?>,
+    private val moveSelection: TableMoveSelection?,
     val swapSelection: TableSwapSelection?,
     val selectedLogicalCount: Int,
 ) {
@@ -61,22 +70,24 @@ internal class TableActions(
     var moving by movingState
     var swapping by swappingState
     private var previewTarget by previewTargetState
+    val destinationRegions get() = previewTarget?.regions.orEmpty()
+    val sourceSelection = (moving ?: swapping)?.let { TableSelection(it, table.merges) }
+    val canConfirm get() = previewTarget != null
     val choosingMove = moving != null
     val choosingSwap = swapping != null
     val choosingTarget = choosingMove || choosingSwap
     val canSwapSelection = selectedLogicalCount > 0 && table.cells.isNotEmpty()
 
-    fun isSwapPreview(point: ProjectTable.Point) =
-        previewTarget?.let { swapSelection?.containsTarget(it, point) } == true
-
-    fun swapTargetAllowed(x: Int, y: Int) =
-        swapSelection?.isTargetAllowed(ProjectTable.Point(x, y)) == true
-
-    fun updateSwapPreview(point: ProjectTable.Point, active: Boolean) {
-        if (active) {
-            previewTarget = point
-        } else if (previewTarget == point) previewTarget = null
+    fun targetAllowed(x: Int, y: Int): Boolean {
+        val target = ProjectTable.Point(x, y)
+        return when {
+            choosingSwap -> swapSelection?.isTargetAllowed(target) == true
+            choosingMove -> moveSelection?.isTargetAllowed(target) == true
+            else -> true
+        }
     }
+
+    fun isSource(point: ProjectTable.Point) = sourceSelection?.isSelected(point.x, point.y) == true
 
     fun requestResetCells(points: Set<ProjectTable.Point>) {
         val actual = points.filterTo(mutableSetOf()) { (it.x to it.y) in cells }
@@ -102,15 +113,35 @@ internal class TableActions(
     }
 
     fun chooseDestination(x: Int, y: Int) {
+        val target = ProjectTable.Point(x, y)
+        if (choosingSwap) {
+            if (targetAllowed(x, y)) {
+                previewTarget = DestinationProposal(target, checkNotNull(swapSelection).destinationRegions(target))
+            }
+        } else {
+            val selection = moveSelection ?: return
+            if (!selection.isTargetAllowed(target)) return
+            runCatching { selection.plan(target).destinationRegions() }.fold(
+                onSuccess = { previewTarget = DestinationProposal(target, it) },
+                onFailure = {
+                    dialogScope.launch { registry.dialogOk(Res.string.move_invalid, confirmId = Res.string.close) }
+                },
+            )
+        }
+    }
+
+    fun confirmDestination() {
+        if (editorSnapshot.isBusy) return
+        val target = previewTarget?.anchor ?: return
+        val (x, y) = target
         swapping?.let { source ->
-            if (swapTargetAllowed(x, y)) {
+            if (targetAllowed(x, y)) {
                 swapping = null
                 tableController.onSwapImages(source, ProjectTable.Point(x, y), table.detached())
             }
             return
         }
         val points = moving ?: return
-        val target = ProjectTable.Point(x, y)
         val snapshot = table.detached()
         val result = runCatching { snapshot.prepareMove(points, target) }
         result.fold(
@@ -243,14 +274,15 @@ internal fun rememberTableActions(
             0
         }
     }
-    val movingState = remember { mutableStateOf<Set<ProjectTable.Point>?>(null) }
+    val movingState = remember(table.revision) { mutableStateOf<Set<ProjectTable.Point>?>(null) }
     val swappingState = remember(table.revision) { mutableStateOf<Set<ProjectTable.Point>?>(null) }
     val swapping by swappingState
     val swapSelection = remember(table, swapping) { swapping?.let { table.prepareSwapSelection(it) } }
-    val previewTargetState = remember(swapping) { mutableStateOf<ProjectTable.Point?>(null) }
+    val moving by movingState
+    val moveSelection = remember(table, moving) { moving?.let { table.prepareMoveSelection(it) } }
+    val previewTargetState = remember(table.revision, moving, swapping) { mutableStateOf<DestinationProposal?>(null) }
     val registry = dialogRegistry(!editorSnapshot.isBusy)
     val scope = dialogScope()
-    val moving by movingState
     return remember(
         editorState,
         table,
@@ -264,6 +296,7 @@ internal fun rememberTableActions(
         swappingState,
         swapping,
         previewTargetState,
+        moveSelection,
         swapSelection,
         selectedLogicalCount,
     ) {
@@ -278,6 +311,7 @@ internal fun rememberTableActions(
             movingState,
             swappingState,
             previewTargetState,
+            moveSelection,
             swapSelection,
             selectedLogicalCount,
         )

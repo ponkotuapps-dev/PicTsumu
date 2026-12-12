@@ -18,6 +18,22 @@ internal class TableImageSwapTest : FreeSpec({
             listOf(path)
         )
 
+    "交換プレビューは表外の新規結合と飛び地を元の形状で示す" {
+        val table = ProjectTable(
+            0,
+            3,
+            3,
+            listOf(cell(0, 0, "/a"), cell(2, 2, "/b")),
+            listOf(ProjectTable.Merge(0, 0, 1, 0, p(0, 0))),
+        )
+        val selection = table.prepareSwapSelection(setOf(p(0), p(2, 2)))
+        selection.destinationRegions(p(-1, 0)).map {
+            listOf(it.left, it.top, it.right, it.bottom)
+        }.toSet() shouldBe setOf(listOf(-3, 0, -2, 0), listOf(-1, 2, -1, 2))
+        selection.destinationRegions(p(0, -1)).map {
+            listOf(it.left, it.top, it.right, it.bottom)
+        }.toSet() shouldBe setOf(listOf(0, -3, 1, -3), listOf(2, -1, 2, -1))
+    }
     "矩形の画像交換は設定・元寸法・警告・参照を正しく維持する" {
         val cells = List(8) { i -> cell(i % 4, i / 4, "/$i", i.toLong()) }
         val table = ProjectTable(0, 4, 2, cells, emptyList())
@@ -142,7 +158,7 @@ internal class TableImageSwapTest : FreeSpec({
         result.cells.toSet() shouldBe setOf(a.copy(x = 4), b.copy(x = 6), c)
         shouldThrow<IllegalArgumentException> { table.prepareSwap(selection, p(3)) }
     }
-    "拡張時も最大寸法を守り、正規化で収まる場合は許可する" {
+    "交換で旧最大寸法を超える拡張を許可する" {
         val table = ProjectTable(
             0,
             1024,
@@ -151,8 +167,8 @@ internal class TableImageSwapTest : FreeSpec({
             emptyList()
         )
         val selection = setOf(p(1), p(2))
-        table.prepareSwapSelection(selection).isTargetAllowed(p(1024)) shouldBe false
-        shouldThrow<IllegalArgumentException> { table.prepareSwap(selection, p(1024)) }
+        table.prepareSwapSelection(selection).isTargetAllowed(p(1024)) shouldBe true
+        table.prepareSwap(selection, p(1024)).apply().columns shouldBe 1025
         val all = setOf(p(0), p(1), p(1023))
         table.prepareSwapSelection(all).isTargetAllowed(p(1024)) shouldBe true
         table.prepareSwap(all, p(1024)).apply().columns shouldBe 1024

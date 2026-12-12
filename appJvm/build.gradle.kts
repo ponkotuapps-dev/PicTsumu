@@ -26,6 +26,11 @@ dependencies {
 
 kotlin.sourceSets.main { kotlin.srcDir("src/main/java") }
 kotlin.sourceSets.test { kotlin.srcDir("src/test/java") }
+tasks.processResources {
+    from(rootProject.layout.projectDirectory.dir("webSite/help")) {
+        into("help")
+    }
+}
 val desktopOssMetadata = providers.gradleProperty("pictsumuDesktopOssMetadata").map { rootProject.file(it) }
 if (desktopOssMetadata.isPresent) {
     sourceSets.main { resources.exclude("gradle-dependencies.json") }

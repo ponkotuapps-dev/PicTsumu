@@ -76,7 +76,7 @@ internal class DesktopControllerTest : FreeSpec({
                 ui {
                     controller.uiState.isBusy shouldBe false
                     when (operation) {
-                        "import" -> controller.tableControllerJvm.importCopiedBytes shouldBe null
+                        "import" -> controller.tableControllerJvm.imageImport.value.copiedBytes shouldBe null
                         "preview" -> {
                             controller.saveControllerJvm.previewLoading shouldBe false
                             check(
@@ -272,15 +272,15 @@ internal class DesktopControllerTest : FreeSpec({
             ui {
                 controller.tableControllerJvm.importImage(source, 0, 0)
                 controller.uiState.busyReason shouldBe BusyReason.IMPORTING_IMAGE
-                controller.tableControllerJvm.importCopiedBytes shouldBe 0L
+                controller.tableControllerJvm.imageImport.value.copiedBytes shouldBe 0L
                 controller.picTsumuController.operationController.onCancelImport()
-                controller.tableControllerJvm.importCancelling shouldBe true
+                controller.tableControllerJvm.imageImport.value.cancelEnabled shouldBe false
             }
             controller.uiState.table.cells.size shouldBe 0
             release.complete(Unit)
             until {
                 controller.uiState.busyReason == BusyReason.IDLE &&
-                    controller.tableControllerJvm.importCopiedBytes == null
+                    controller.tableControllerJvm.imageImport.value.copiedBytes == null
             }
             controller.uiState.table.cells.size shouldBe 0
             testDesktopRender(cli).use { DesktopProjectRepository(project, it).load().cells.size shouldBe 0 }
@@ -529,11 +529,11 @@ internal class DesktopControllerTest : FreeSpec({
                 ui { controller.tableControllerJvm.importImage(source, 0, 0) }
                 until {
                     Files.exists(started) &&
-                        controller.tableControllerJvm.importCopiedBytes == original.size.toLong()
+                        controller.tableControllerJvm.imageImport.value.copiedBytes == original.size.toLong()
                 }
                 ui { controller.editor!!.busyReason shouldBe BusyReason.IMPORTING_IMAGE }
                 ui { controller.picTsumuController.operationController.onCancelImport() }
-                until { controller.tableControllerJvm.importCopiedBytes == null }
+                until { controller.tableControllerJvm.imageImport.value.copiedBytes == null }
                 ui {
                     controller.editor!!.table.cells shouldBe emptyList()
                     controller.editor!!.isBusy shouldBe false
@@ -740,6 +740,14 @@ internal class DesktopControllerTest : FreeSpec({
             controller.loadFailed shouldBe false
             ui { controller.tableControllerJvm.importImage(source, 0, 0) }
             until { controller.editor?.isBusy == false }
+            // 最低寸法は従来の自動モードに適用される。
+            val auto = dev.ponkotuapps.picTsumu.common.model.ProjectTable.AxisSize(
+                dev.ponkotuapps.picTsumu.common.model.ProjectTable.AxisSizeMode.AUTO,
+            )
+            for (row in listOf(true, false)) {
+                ui { controller.tableControllerJvm.onAxisSize(row, 0, auto, controller.uiState.table) }
+                until { controller.editor?.isBusy == false }
+            }
             ui {
                 controller.error shouldBe null
                 controller.editor!!.table.cells.single().sourceSize?.width shouldBe 2

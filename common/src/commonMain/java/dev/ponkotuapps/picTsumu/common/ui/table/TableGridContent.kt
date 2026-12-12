@@ -1,6 +1,5 @@
 package dev.ponkotuapps.picTsumu.common.ui.table
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -31,12 +29,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -85,9 +81,11 @@ internal fun TableGridContext.TableGridContent(vertical: LazyListState) {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxSize().testTag("table-viewport"),
     ) {
-        item { TableHorizontalEdge(above = true) }
-        items((0 until table.rows).toList()) { y -> TableGridRow(y) }
-        item { TableHorizontalEdge(above = false) }
+        items(verticalGeometry.extra, key = { "ghost-above-$it" }) { Spacer(Modifier.height(tileSize)) }
+        item(key = "edge-above") { TableHorizontalEdge(above = true) }
+        items(table.rows, key = { "row-$it" }) { y -> TableGridRow(y) }
+        item(key = "edge-below") { TableHorizontalEdge(above = false) }
+        items(verticalGeometry.extra, key = { "ghost-below-$it" }) { Spacer(Modifier.height(tileSize)) }
     }
 }
 
@@ -97,7 +95,8 @@ private fun TableGridContext.TableHorizontalEdge(above: Boolean) {
     Box(Modifier.fillMaxWidth().height(48.dp).clipToBounds()) {
         if (showEdges) {
             Row(
-                Modifier.offset { IntOffset(firstColumnOffset, 0) }
+                Modifier.align(if (above) Alignment.BottomStart else Alignment.TopStart)
+                    .offset { IntOffset(firstColumnOffset, 0) }
                     .wrapContentWidth(Alignment.Start, unbounded = true),
             ) {
                 for (x in visibleColumns) {
@@ -216,7 +215,7 @@ private fun TableGridContext.TableVerticalEdge(x: Int, y: Int, description: Stri
 @Composable
 private fun TableGridContext.AxisSettingsButton(row: Boolean, index: Int) {
     val settings = (if (row) table.rowSizes else table.columnSizes)[index]
-    val changed = settings != null && settings.mode != ProjectTable.AxisSizeMode.AUTO
+    val changed = settings?.isDefault == false
     val description = stringResource(
         if (row) Res.string.axis_row_settings else Res.string.axis_column_settings,
         (index + 1).toString(),
@@ -239,9 +238,7 @@ private fun TableGridContext.TableGridCell(x: Int, y: Int) {
     val cell = cells[x to y]
     val point = ProjectTable.Point(x, y)
     val isSelected =
-        point in editorSnapshot.selectedCells || swapSelection?.containsSource(point) ==
-            true
-    val isPreview = isSwapPreview(point)
+        if (choosingTarget) isSource(point) else point in editorSnapshot.selectedCells
     val selectionDescription =
         stringResource(
             if (isSelected) Res.string.cell_selected else Res.string.cell_not_selected,
@@ -249,25 +246,16 @@ private fun TableGridContext.TableGridCell(x: Int, y: Int) {
     val cellDescription =
         stringResource(Res.string.cell_position, (y + 1).toString(), (x + 1).toString())
     val borderColor = when {
-        isPreview -> previewColor
         isSelected -> appColors.fgSelection
         else -> appColors.fgBorder
     }
     Box(
         Modifier.size(tileSize)
-            .then(
-                if (isPreview) {
-                    Modifier.background(previewColor.copy(alpha = .18f))
-                        .testTag("swap-preview-$x-$y")
-                } else {
-                    Modifier
-                },
-            )
-            .border(if (isSelected || isPreview) 3.dp else 1.dp, borderColor),
+            .border(if (isSelected) TABLE_SELECTION_BORDER_DP.dp else 1.dp, borderColor),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            choosingTarget -> DestinationGridCell(x, y, point, cell, cellDescription)
+            choosingTarget -> DestinationGridCell(x, y, cell, cellDescription)
             editorSnapshot.selecting -> SelectedGridCell(x, y, cell, cellDescription, isSelected, selectionDescription)
             else -> NormalGridCell(x, y, cell, cellDescription)
         }
@@ -278,7 +266,6 @@ private fun TableGridContext.TableGridCell(x: Int, y: Int) {
 private fun TableGridContext.DestinationGridCell(
     x: Int,
     y: Int,
-    point: ProjectTable.Point,
     cell: ProjectTable.Cell?,
     cellDescription: String,
 ) {
@@ -290,7 +277,7 @@ private fun TableGridContext.DestinationGridCell(
             CellThumbnail(cell, tableController::onLoadThumbnail)
         }
     }
-    if (!choosingSwap || swapTargetAllowed(x, y)) {
+    if (targetAllowed(x, y)) {
         val targetDescription = cellDescription + ". " + stringResource(
             if (choosingSwap) Res.string.swap_here else Res.string.move_here,
         )
@@ -298,7 +285,6 @@ private fun TableGridContext.DestinationGridCell(
             onClick = { chooseDestination(x, y) },
             enabled = canChooseImage && !editorSnapshot.isBusy,
             modifier = Modifier.fillMaxSize()
-                .swapTargetPreview(choosingSwap, point, ::updateSwapPreview)
                 .semantics { contentDescription = targetDescription },
         ) {
             Icon(LocationOnIcon, contentDescription = null, tint = cellIconTint)
@@ -412,7 +398,7 @@ internal fun TableGridContext.TableMergedOverlay(vertical: LazyListState) {
     // LazyColumnの実測行座標から結合領域の可視矩形を求める。
     // 代表行が画面外でも、可視部分は単一の操作対象として残る。
     if (table.merges.isNotEmpty()) {
-        val leadingItems = 1
+        val leadingItems = verticalGeometry.leadingItems
         val rowGeometry by remember(vertical, leadingItems, table.rows, tilePx) {
             derivedStateOf {
                 val layout = vertical.layoutInfo
@@ -454,20 +440,12 @@ internal fun TableGridContext.TableMergedOverlay(vertical: LazyListState) {
                         merge = merge,
                         bounds = bounds,
                         cell = cell,
-                        isSelected = point in editorSnapshot.selectedCells ||
-                            swapSelection?.containsSource(point) == true,
-                        isPreviewTarget = isSwapPreview(point),
+                        isSelected = if (choosingTarget) isSource(point) else point in editorSnapshot.selectedCells,
                         selecting = editorSnapshot.selecting,
                         moving = choosingTarget,
                         longPressEnabled = !rectangleActive,
                         swapping = choosingSwap,
-                        targetAllowed = !choosingSwap || swapTargetAllowed(point.x, point.y),
-                        targetPreview = Modifier.swapTargetPreview(
-                            enabled = choosingSwap &&
-                                swapTargetAllowed(point.x, point.y),
-                            point = point,
-                            onPreview = ::updateSwapPreview,
-                        ),
+                        targetAllowed = targetAllowed(point.x, point.y),
                         enabled = enabled,
                         sharedImagePending = sharedImagePending,
                         onLoadThumbnail = tableController::onLoadThumbnail,

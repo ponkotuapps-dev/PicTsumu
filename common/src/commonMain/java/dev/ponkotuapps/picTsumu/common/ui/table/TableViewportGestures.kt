@@ -16,9 +16,7 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -56,6 +54,8 @@ internal fun Modifier.tableViewportGestures(
     editorState: State<EditorSnapshot>,
     tilePx: Int,
     edgePx: Int,
+    extraX: Int,
+    extraY: Int,
     paddingPx: Int,
     maxOffset: Float,
     rectangleActive: Boolean,
@@ -104,9 +104,9 @@ internal fun Modifier.tableViewportGestures(
             }
         }
         .focusable()
-        .tableWheelZoom(view, table, edgePx, paddingPx, density, editorState)
+        .tableWheelZoom(view, table, edgePx, extraX, extraY, paddingPx, density, editorState)
         .scrollable(horizontalState, Orientation.Horizontal)
-        .tableTouchPanZoom(view, table.columns, edgePx, paddingPx, density, rectangleActive)
+        .tableTouchPanZoom(view, table.columns, edgePx, extraX, extraY, paddingPx, density, rectangleActive)
         .tableMousePan(view, maxOffset, rectangleActive)
         .then(
             if (rectangleActive) {
@@ -126,11 +126,22 @@ private fun Modifier.tableWheelZoom(
     view: TableViewportState,
     table: ProjectTable,
     edgePx: Int,
+    extraX: Int,
+    extraY: Int,
     paddingPx: Int,
     density: Density,
     editorState: State<EditorSnapshot>,
 ): Modifier = with(view) {
-    this@tableWheelZoom.pointerInput(table.columns, table.rows, edgePx, paddingPx, density, editorState) {
+    this@tableWheelZoom.pointerInput(
+        table.columns,
+        table.rows,
+        edgePx,
+        extraX,
+        extraY,
+        paddingPx,
+        density,
+        editorState,
+    ) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -142,7 +153,17 @@ private fun Modifier.tableWheelZoom(
                 }
                 event.changes.forEach { it.consume() }
                 if (!editorState.value.isBusy) {
-                    zoomWithWheel(table, size, change.position, change.scrollDelta.y, edgePx, paddingPx, density)
+                    zoomWithWheel(
+                        table,
+                        size,
+                        change.position,
+                        change.scrollDelta.y,
+                        edgePx,
+                        extraX,
+                        extraY,
+                        paddingPx,
+                        density,
+                    )
                 }
             }
         }
@@ -155,6 +176,8 @@ private fun TableViewportState.zoomWithWheel(
     position: Offset,
     delta: Float,
     edgePx: Int,
+    extraX: Int,
+    extraY: Int,
     paddingPx: Int,
     density: Density,
 ) {
@@ -168,41 +191,37 @@ private fun TableViewportState.zoomWithWheel(
         position.x,
         oldTile,
         newTile,
-        tableHorizontalGeometry(table.columns, viewport.width, oldTile, edgePx, paddingPx),
-        tableHorizontalGeometry(table.columns, viewport.width, newTile, edgePx, paddingPx),
+        tableHorizontalGeometry(table.columns, viewport.width, oldTile, maxOf(edgePx, extraX * oldTile), paddingPx),
+        tableHorizontalGeometry(table.columns, viewport.width, newTile, maxOf(edgePx, extraX * newTile), paddingPx),
     )
-    val index = vertical.firstVisibleItemIndex
-    val oldOffset = (if (index == 0) 0 else edgePx + (index - 1) * oldTile) +
-        vertical.firstVisibleItemScrollOffset
+    val oldVertical = TableVerticalGeometry(table.rows, oldTile, edgePx, extraY)
+    val newVertical = TableVerticalGeometry(table.rows, newTile, edgePx, extraY)
+    val oldOffset = oldVertical.contentOffset(vertical.firstVisibleItemIndex, vertical.firstVisibleItemScrollOffset)
     val newOffset = tableZoomScrollOffset(
         oldOffset.toFloat(),
         position.y,
         oldTile,
         newTile,
-        tableHorizontalGeometry(table.rows, viewport.height, oldTile, edgePx, paddingPx),
-        tableHorizontalGeometry(table.rows, viewport.height, newTile, edgePx, paddingPx),
+        tableHorizontalGeometry(table.rows, viewport.height, oldTile, oldVertical.marginPx, paddingPx),
+        tableHorizontalGeometry(table.rows, viewport.height, newTile, newVertical.marginPx, paddingPx),
     ).roundToInt()
     tableZoom = newZoom
-    // The first and last LazyColumn items are the fixed-size edge controls, not cells.
-    if (newOffset < edgePx) {
-        vertical.requestScrollToItem(0, newOffset)
-    } else {
-        val rowOffset = newOffset - edgePx
-        val newIndex = (rowOffset / newTile + 1).coerceAtMost(table.rows + 1)
-        vertical.requestScrollToItem(newIndex, rowOffset - (newIndex - 1) * newTile)
-    }
+    val (index, offset) = newVertical.itemAt(newOffset)
+    vertical.requestScrollToItem(index, offset)
 }
 
 private fun Modifier.tableTouchPanZoom(
     view: TableViewportState,
     columns: Int,
     edgePx: Int,
+    extraX: Int,
+    extraY: Int,
     paddingPx: Int,
     density: Density,
     rectangleActive: Boolean,
 ): Modifier = with(view) {
     this@tableTouchPanZoom
-        .pointerInput(vertical, columns, edgePx, paddingPx, viewportWidth, density, rectangleActive) {
+        .pointerInput(vertical, columns, edgePx, extraX, extraY, paddingPx, viewportWidth, density, rectangleActive) {
             if (rectangleActive) return@pointerInput
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -224,7 +243,7 @@ private fun Modifier.tableTouchPanZoom(
                             )
                         dragging =
                             accumulatedPan.getDistance() > viewConfiguration.touchSlop ||
-                            zoomMotion > viewConfiguration.touchSlop
+                                zoomMotion > viewConfiguration.touchSlop
                     }
                     if (dragging) {
                         val oldZoom = tableZoom
@@ -237,7 +256,7 @@ private fun Modifier.tableTouchPanZoom(
                                 columns,
                                 viewportWidth,
                                 oldTilePx,
-                                edgePx,
+                                maxOf(edgePx, extraX * oldTilePx),
                                 paddingPx,
                             )
                         val newGeometry =
@@ -245,7 +264,7 @@ private fun Modifier.tableTouchPanZoom(
                                 columns,
                                 viewportWidth,
                                 newTilePx,
-                                edgePx,
+                                maxOf(edgePx, extraX * newTilePx),
                                 paddingPx,
                             )
                         if (newZoom != oldZoom && centroid.isSpecified) {

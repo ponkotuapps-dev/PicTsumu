@@ -22,6 +22,7 @@ internal fun PreferenceNumberField(
     @Suppress("ModifierParameter")
     modifier: Modifier = Modifier.fillMaxWidth(),
     help: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Number,
 ) = OutlinedTextField(
     value = value,
     onValueChange = onValueChange,
@@ -29,7 +30,7 @@ internal fun PreferenceNumberField(
     enabled = enabled,
     isError = isError,
     textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
-    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
     supportingText = {
         when {
             isError -> Text(errorText)

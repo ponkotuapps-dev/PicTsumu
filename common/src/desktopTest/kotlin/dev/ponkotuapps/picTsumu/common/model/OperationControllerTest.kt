@@ -35,7 +35,6 @@ internal class OperationControllerTest : FreeSpec({
                 createAdvancedController = { mockk() },
                 createDialogController = { mockk() },
                 createOperationController = { TestOperationController(it, imageImport = imports) },
-                onDialogFailure = {},
             )
             val operation = parent.operationController
             val kind = operation.progressKind

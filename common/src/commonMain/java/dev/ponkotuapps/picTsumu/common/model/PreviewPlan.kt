@@ -15,6 +15,7 @@ fun TableLayout.previewPlan(
     maxHeight: Int,
     options: LayoutOptions = LayoutOptions(),
     maxPixels: Long = DEFAULT_PREVIEW_MAX_PIXELS,
+    onImagePlaced: (ProjectTable.Point, Int) -> Unit = { _, _ -> },
 ): DrawRequest {
     require(maxWidth > 0 && maxHeight > 0 && maxPixels > 0)
     val widthLimit = maxWidth.coerceAtMost(MAX_DISPLAY_IMAGE_EDGE)
@@ -26,7 +27,8 @@ fun TableLayout.previewPlan(
             table.copy(output = table.output.copy(format = ProjectTable.OutputFormat.PNG)),
             outputPath,
             workDir,
-            options
+            options,
+            onImagePlaced,
         )
     val width = full.commands.maxOf { requireNotNull(it.visibleBounds).right }
     val height = full.commands.maxOf { requireNotNull(it.visibleBounds).bottom }

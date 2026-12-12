@@ -97,7 +97,7 @@ internal class ArchiveIOTest : FreeSpec({
             root.resolve("escape").exists() shouldBe false
         } finally { root.deleteRecursively() }
     }
-    "画像欠落と大きすぎる manifest を拒否する" {
+    "画像欠落と不正な manifest を拒否する" {
         val root = Files.createTempDirectory("pictsumu-archive-limits-").toFile()
         try {
             val source = root.resolve("image").apply { writeText("image") }
@@ -129,6 +129,26 @@ internal class ArchiveIOTest : FreeSpec({
                 stream.closeEntry()
             }
             shouldThrowAny { ArchiveIO.extract(oversized, root.resolve("oversized").apply { mkdir() }) }
+        } finally { root.deleteRecursively() }
+    }
+    "1 MiBを超えるmanifestと1000件を超える画像を往復する" {
+        val root = Files.createTempDirectory("pictsumu-archive-large-").toFile()
+        try {
+            val count = 1100
+            val cells = List(count) { i ->
+                val source = root.resolve("image-$i").apply { writeText("image") }
+                ProjectTable.Cell(0, i, source.absolutePath, warnings = listOf("a".repeat(1000)))
+            }
+            val table = ProjectTable(0, 1, count, cells, emptyList())
+            val zip = root.resolve("large.zip")
+            zip.outputStream().use { ArchiveIO.export(it, table, ArchiveManifest.Settings(0, 0)) }
+            val dir = root.resolve("expanded").apply { mkdir() }
+            val manifest = ArchiveIO.extract(zip, dir)
+            (dir.resolve("manifest.json").length() > 1024 * 1024) shouldBe true
+            manifest.rows shouldBe count
+            manifest.cells.size shouldBe count
+            dir.resolve("images").listFiles()?.size shouldBe count
+            ArchiveIO.readDirectory(dir) shouldBe manifest
         } finally { root.deleteRecursively() }
     }
     "ZIP の重複エントリと CRC 不一致を拒否する" {

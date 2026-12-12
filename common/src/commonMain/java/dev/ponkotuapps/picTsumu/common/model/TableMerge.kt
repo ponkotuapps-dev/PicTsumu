@@ -30,18 +30,17 @@ fun ProjectTable.prepareMerge(selected: Set<ProjectTable.Point>): TableMerge {
             it.x in merge.left..merge.right && it.y in merge.top..merge.bottom
         }
     }
-    val covered = BooleanArray(columns * rows)
-    selected.forEach { covered[it.y * columns + it.x] = true }
-    for (merge in selectedMerges) for (y in merge.top..merge.bottom) for (x in merge.left..merge.right) covered[
-        y *
-            columns + x
-    ] = true
     val left = minOf(selected.minOf { it.x }, selectedMerges.minOfOrNull { it.left } ?: columns)
     val top = minOf(selected.minOf { it.y }, selectedMerges.minOfOrNull { it.top } ?: rows)
     val right = maxOf(selected.maxOf { it.x }, selectedMerges.maxOfOrNull { it.right } ?: -1)
     val bottom = maxOf(selected.maxOf { it.y }, selectedMerges.maxOfOrNull { it.bottom } ?: -1)
     require(left != right || top != bottom) { "select at least two cells" }
-    for (y in top..bottom) for (x in left..right) require(covered[y * columns + x]) { "selection is not rectangular" }
+    val covered = selected.count { point ->
+        selectedMerges.none { point.x in it.left..it.right && point.y in it.top..it.bottom }
+    }.toLong() + selectedMerges.sumOf { (it.right.toLong() - it.left + 1) * (it.bottom.toLong() - it.top + 1) }
+    require(covered == (right.toLong() - left + 1) * (bottom.toLong() - top + 1)) {
+        "selection is not rectangular"
+    }
     require(
         selectedMerges.size != 1 || selectedMerges.single().let {
             it.left != left || it.top != top || it.right != right || it.bottom != bottom

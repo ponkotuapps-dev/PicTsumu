@@ -39,10 +39,10 @@ import dev.ponkotuapps.picTsumu.common.resources.cell_allow_upscale
 import dev.ponkotuapps.picTsumu.common.resources.cell_background_argb
 import dev.ponkotuapps.picTsumu.common.resources.cell_contain
 import dev.ponkotuapps.picTsumu.common.resources.cell_cover
-import dev.ponkotuapps.picTsumu.common.resources.cell_defaults_title
 import dev.ponkotuapps.picTsumu.common.resources.cell_horizontal_align
 import dev.ponkotuapps.picTsumu.common.resources.cell_scale
 import dev.ponkotuapps.picTsumu.common.resources.cell_settings
+import dev.ponkotuapps.picTsumu.common.resources.cell_settings_default
 import dev.ponkotuapps.picTsumu.common.resources.cell_source_dimensions
 import dev.ponkotuapps.picTsumu.common.resources.cell_source_dimensions_unavailable
 import dev.ponkotuapps.picTsumu.common.resources.cell_vertical_align
@@ -103,7 +103,7 @@ internal fun CellSettingsDialog(
             allowDownscale = allowDownscale,
             scaleRatio = scale,
             horizontalAlign = horizontal,
-            verticalAlign = vertical
+            verticalAlign = vertical,
         )
     }
     ScrollableSettingsDialog(
@@ -112,7 +112,10 @@ internal fun CellSettingsDialog(
         content = {
             SettingsDialogHeading(
                 stringResource(
-                    if (showImage) Res.string.cell_settings else Res.string.cell_defaults_title,
+                    when {
+                        showImage -> Res.string.cell_settings
+                        else -> Res.string.cell_settings_default
+                    },
                 ),
             )
             if (showImage) CellSettingsPreview(cell.imageFile, image, zoom)

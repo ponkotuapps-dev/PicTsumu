@@ -75,7 +75,7 @@ internal class PreviewReuseUiTest : FreeSpec({
             setContent {
                 val density = LocalDensity.current.density
                 CompositionLocalProvider(LocalDensity provides Density(density, fontScale.value)) {
-                    AppTheme(AppColorsLightHighContrast) { PreviewViewport(image) }
+                    AppTheme(AppColorsLightHighContrast) { PreviewViewport(image) {} }
                 }
             }
             val zoomOut = onNodeWithContentDescription(getString(Res.string.preview_zoom_out))

@@ -42,8 +42,21 @@ internal class ImagePickerPolicyTest : FreeSpec({
         val target = checkNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
         check(
             target.action == Intent.ACTION_GET_CONTENT && target.type == "image/*" &&
-                target.hasCategory(Intent.CATEGORY_OPENABLE)
+                target.hasCategory(Intent.CATEGORY_OPENABLE) &&
+                target.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
         )
+    }
+    "ピッカー戻り値は ClipData の順序を維持し data の重複を除く" {
+        val first = android.net.Uri.parse("content://example.invalid/first")
+        val second = android.net.Uri.parse("content://example.invalid/second")
+        val result = Intent().setData(first).apply {
+            clipData = android.content.ClipData.newRawUri("first", first).apply {
+                addItem(android.content.ClipData.Item(second))
+            }
+        }
+        check(pickedImageUris(result) == listOf(first, second))
+        check(pickedImageUris(Intent().setData(second)) == listOf(second))
+        check(pickedImageUris(null).isEmpty())
     }
     "全画像アクセスがない時は Photo Picker を開く".config(
         enabled = Build.VERSION.SDK_INT >= 33 && !InstrumentationRegistry.getInstrumentation()

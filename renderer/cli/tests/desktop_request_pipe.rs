@@ -186,9 +186,9 @@ fn render_and_thumbnail_accept_the_same_framed_requests() {
     }
 }
 
-/// Test case: Truncated and oversized frames fail.
+/// Test case: Truncated frames fail.
 #[test]
-fn truncated_and_oversized_frames_fail() {
+fn truncated_frames_fail() {
     for (length, bytes) in [(5u32, b"{}".as_slice()), (1024 * 1024 + 1, b"".as_slice())] {
         let mut child = Command::new(support::cli_path())
             .args([
@@ -213,6 +213,48 @@ fn truncated_and_oversized_frames_fail() {
     let invalid_utf8 = execute("render", &[0xff]);
     assert!(!invalid_utf8.status.success());
     assert!(String::from_utf8_lossy(&invalid_utf8.stderr).contains("Render failed"));
+}
+
+/// Requests beyond both obsolete limits work on stdin and from a file.
+#[test]
+fn large_render_requests_from_pipe_and_file() {
+    let root = std::env::temp_dir().join(format!("pictsumu-large-request-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let run = || {
+        let output = root.join("out.png");
+        let request = json!({
+            "version":1, "output":{"filePath":output,"format":"png"},
+            "workDir":root,
+            "drawCommands":vec![json!({"type":"rectFill","left":0,"top":0,"right":1,"bottom":1,"color":"#FF123456"}); 100001]
+        }).to_string();
+        assert!(request.len() > 1024 * 1024);
+        let result = execute("render", request.as_bytes());
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(output.is_file());
+        fs::remove_file(&output).unwrap();
+        let path = root.join("request.json");
+        fs::write(&path, request).unwrap();
+        let result = Command::new(support::cli_path())
+            .arg("render")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(output.is_file());
+    };
+    let result = std::panic::catch_unwind(run);
+    fs::remove_dir_all(&root).unwrap();
+    if let Err(error) = result {
+        std::panic::resume_unwind(error);
+    }
 }
 
 /// Test case: Tracked render preserves or discards staging after process is killed.

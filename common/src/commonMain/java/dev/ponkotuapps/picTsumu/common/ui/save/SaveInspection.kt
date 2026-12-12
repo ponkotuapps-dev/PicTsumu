@@ -100,7 +100,7 @@ private fun rememberDestinationName(
 }
 
 @Composable
-private fun rememberOutputDimensions(
+internal fun rememberOutputDimensions(
     layoutKey: ProjectTable,
     emptyRow: Long,
     emptyColumn: Long,

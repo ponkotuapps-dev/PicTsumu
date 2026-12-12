@@ -16,7 +16,6 @@ import androidx.compose.ui.draganddrop.DragAndDropTransferAction
 import androidx.compose.ui.draganddrop.awtTransferable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
 import java.awt.datatransfer.DataFlavor
@@ -44,7 +43,7 @@ internal fun droppedFiles(
         null
     } else {
         val files = transferable.getTransferData(DataFlavor.javaFileListFlavor) as? List<*>
-        if (files != null && files.size in 1..ProjectTable.MAX_IMAGE_COUNT && files.all { it is File }) {
+        if (files != null && files.isNotEmpty() && files.all { it is File }) {
             files.map {
                 (it as File)
                     .toPath()

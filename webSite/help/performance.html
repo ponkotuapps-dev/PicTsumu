@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html data-title-ja="画像サイズの限界 | PicTsumu" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/><title>Image size limits | PicTsumu</title>
+<link href="help.css" rel="stylesheet"/>
+<script src="preferences.js"></script>
+<script>
+  document.documentElement.lang = HelpPreferences.resolve("la");
+  document.documentElement.dataset.theme = HelpPreferences.resolve("theme");
+</script>
+<script defer="" src="help.js">
+</script>
+</head>
+<body>
+<header>
+<div class="header-inner"><a class="brand" data-help-link="" href="index.html"><img alt="" src="images/icon.png"/>PicTsumu Help</a>
+<div class="header-controls" hidden>
+<div class="languages"><button data-lang="ja" lang="ja" type="button">日本語</button><button data-lang="en" lang="en" type="button">English</button>
+</div>
+<div class="theme-control">
+<span id="theme-label">
+  <span class="dispJa" lang="ja">テーマ</span>
+  <span class="dispEn" lang="en">Theme</span>
+</span>
+<details id="theme-select" class="theme-select">
+<summary aria-labelledby="theme-label theme-current"><span id="theme-current">System</span></summary>
+<div class="theme-options" role="group" aria-labelledby="theme-label">
+<button data-theme-option="system" type="button">
+  <span class="dispJa" lang="ja">システム</span>
+  <span class="dispEn" lang="en">System</span>
+</button>
+<button data-theme-option="light" type="button">
+  <span class="dispJa" lang="ja">ライト</span>
+  <span class="dispEn" lang="en">Light</span>
+</button>
+<button data-theme-option="dark" type="button">
+  <span class="dispJa" lang="ja">ダーク</span>
+  <span class="dispEn" lang="en">Dark</span>
+</button>
+</div>
+</details>
+</div>
+</div>
+</div>
+</header>
+<div class="shell">
+<nav aria-label="Help navigation" class="guide">
+  <a data-help-link="" href="usage.html">
+    <span class="dispJa" lang="ja">使い方</span>
+    <span class="dispEn" lang="en">Using PicTsumu</span>
+  </a>
+  <a data-help-link="" href="layout-logic.html">
+    <span class="dispJa" lang="ja">レイアウトの仕組み</span>
+    <span class="dispEn" lang="en">Layout logic</span>
+  </a>
+  <a aria-current="page" data-help-link="" href="performance.html">
+    <span class="dispJa" lang="ja">画像サイズの限界</span>
+    <span class="dispEn" lang="en">Image size limits</span>
+  </a>
+</nav>
+<main>
+  <article>
+    <h1>
+      <span class="dispJa" lang="ja">画像サイズの限界</span>
+      <span class="dispEn" lang="en">Image size limits</span>
+    </h1>
+    <p class="lead">
+      <span class="dispJa" lang="ja">画像の形式、端末のメモリ、空き容量によって保存可能な大きさは変わります。</span>
+      <span class="dispEn" lang="en">The maximum practical image size depends on the format, device memory and available storage.</span>
+    </p>
+    <section>
+      <h2>
+        <span class="dispJa" lang="ja">形式ごとの上限</span>
+        <span class="dispEn" lang="en">Format limits</span>
+      </h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                <span class="dispJa" lang="ja">形式</span>
+                <span class="dispEn" lang="en">Format</span>
+              </th>
+              <th>
+                <span class="dispJa" lang="ja">寸法上限</span>
+                <span class="dispEn" lang="en">Dimension limit</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>PNG</td>
+              <td>
+                <span class="dispJa" lang="ja">幅1,048,576、高さ2,147,483,647 px</span>
+                <span class="dispEn" lang="en">Width 1,048,576; height 2,147,483,647 px</span>
+              </td>
+            </tr>
+            <tr>
+              <td>JPEG</td>
+              <td>
+                <span class="dispJa" lang="ja">各辺65,000 px</span>
+                <span class="dispEn" lang="en">65,000 px per edge</span>
+              </td>
+            </tr>
+            <tr>
+              <td>WebP</td>
+              <td>
+                <span class="dispJa" lang="ja">各辺16,383 px</span>
+                <span class="dispEn" lang="en">16,383 px per edge</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <span class="dispJa" lang="ja">これらは実装上の寸法上限であり、端末で保存できることを保証する値ではありません。</span>
+        <span class="dispEn" lang="en">These are implementation limits, not guaranteed achievable dimensions on every device.</span>
+      </div>
+    </section>
+    <section>
+      <h2>
+        <span class="dispJa" lang="ja">大きな画像の処理</span>
+        <span class="dispEn" lang="en">Processing large images</span>
+      </h2>
+      <p>
+        <span class="dispJa" lang="ja">画像は行・小領域単位の処理と一時ファイルを利用します。ただしWebPなど、形式によっては画像全体に相当するメモリが必要です。入力画像の管理コピー、一時作業領域、保存先に十分な空き容量が必要です。</span>
+        <span class="dispEn" lang="en">PicTsumu processes rows or small regions and uses temporary files. Some formats, including WebP, can require memory equivalent to a full image. Managed copies of inputs, temporary workspace and the destination all need sufficient free space.</span>
+      </p>
+    </section>
+    <section>
+      <h2>
+        <span class="dispJa" lang="ja">保存できないとき</span>
+        <span class="dispEn" lang="en">If saving fails</span>
+      </h2>
+      <ol class="steps">
+        <li>
+          <span class="dispJa" lang="ja">保存タブの出力幅・高さ・総画素数と空き容量を確認する。</span>
+          <span class="dispEn" lang="en">Check the output width, height, pixel count and available storage in the Save tab.</span>
+        </li>
+        <li>
+          <span class="dispJa" lang="ja">出力画像のレイアウトで出力サイズを小さくするか、別の保存形式を選ぶ。</span>
+          <span class="dispEn" lang="en">Reduce the output size in Image layout or choose a different format.</span>
+        </li>
+        <li>
+          <span class="dispJa" lang="ja">プレビューに問題がある場合は設定のプレビュー画素数上限を下げる（既定150万画素）。これは保存サイズとは独立です。</span>
+          <span class="dispEn" lang="en">If the preview itself has problems, lower the preview pixel limit in Settings (default 1.5 million pixels). This is independent of the saved image size.</span>
+        </li>
+      </ol>
+      <figure class="dispJa" lang="ja">
+        <a aria-label="拡大表示：出力寸法と保存設定" class="screenshot-link" href="images/save.png"><img alt="出力寸法と保存設定" loading="lazy" src="images/save.png"/></a>
+        <figcaption>出力寸法と保存設定</figcaption>
+      </figure>
+      <figure class="dispEn" lang="en">
+        <a aria-label="View full size: Output dimensions and save settings" class="screenshot-link" href="images/save-en.png"><img alt="Output dimensions and save settings" loading="lazy" src="images/save-en.png"/></a>
+        <figcaption>Output dimensions and save settings</figcaption>
+      </figure>
+    </section>
+  </article>
+</main>
+</div>
+<footer>
+  <p class="screenshot-note">
+    <span class="dispJa" lang="ja">スクリーンショットはAndroid版です</span>
+    <span class="dispEn" lang="en">Screenshots are from the Android version.</span>
+  </p>
+  <a href="https://pictsumu.ponkotuapps.dev">PicTsumu</a> -
+  <span class="dispJa" lang="ja">ヘルプ</span>
+  <span class="dispEn" lang="en">Help</span>
+</footer>
+</body>
+</html>

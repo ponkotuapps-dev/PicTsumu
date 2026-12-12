@@ -9,12 +9,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.moveTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,7 +30,8 @@ import dev.ponkotuapps.picTsumu.common.resources.add_image_above
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.cell_merged_range
 import dev.ponkotuapps.picTsumu.common.resources.cell_position
-import dev.ponkotuapps.picTsumu.common.resources.choose_move_target
+import dev.ponkotuapps.picTsumu.common.resources.choose_swap_target
+import dev.ponkotuapps.picTsumu.common.resources.execute
 import dev.ponkotuapps.picTsumu.common.resources.merge
 import dev.ponkotuapps.picTsumu.common.resources.move
 import dev.ponkotuapps.picTsumu.common.resources.move_here
@@ -83,6 +84,7 @@ internal class TableImageSwapUiTest : FreeSpec({
                         hasContentDescription(getString(Res.string.move_here), substring = true)
                 )
                 merge.performMouseInput { click(Offset(width * .8f, height * .5f)) }
+                onNodeWithTag("confirm-destination").performClick()
                 onNodeWithText(getString(Res.string.move_overwrite_confirmation)).assertIsDisplayed()
                 onNode(hasText(move) and hasAnyAncestor(isDialog())).performClick()
                 runOnIdle { result?.merges?.single() shouldBe ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0)) }
@@ -116,6 +118,7 @@ internal class TableImageSwapUiTest : FreeSpec({
                 onNodeWithText(getString(Res.string.move)).performClick()
                 val destination = getString(Res.string.cell_position, "1", "3") + ". " + getString(Res.string.move_here)
                 onNodeWithContentDescription(destination).performClick()
+                onNodeWithTag("confirm-destination").performClick()
                 onNodeWithText(getString(Res.string.move_overwrite_confirmation)).assertDoesNotExist()
                 runOnIdle {
                     state.table.cells shouldBe listOf(a.copy(x = 2), c)
@@ -174,6 +177,7 @@ internal class TableImageSwapUiTest : FreeSpec({
                     )
                 )
                 merge.performMouseInput { click(Offset(width * .8f, height * .6f)) }
+                onNodeWithTag("confirm-destination").performClick()
                 runOnIdle {
                     swaps shouldBe 1
                     state.table.cells shouldBe listOf(b.copy(x = a.x, y = a.y), a.copy(x = b.x, y = b.y))
@@ -182,7 +186,7 @@ internal class TableImageSwapUiTest : FreeSpec({
             }
         } finally { runBlocking { state.closeQueue() } }
     }
-    "複数選択の交換は飛び地を維持し、有効な候補だけを表示してホバー時に範囲を示す" {
+    "複数選択の交換は飛び地を維持し、有効な候補だけを表示して選択時に範囲を示す" {
         val table = ProjectTable(0, 6, 1, List(6) { ProjectTable.Cell(it, 0, "/$it") }, emptyList())
         val state = PicTsumuUiState(table)
         var swaps = 0
@@ -215,12 +219,15 @@ internal class TableImageSwapUiTest : FreeSpec({
                 candidate(5).assertIsDisplayed()
                 candidate(1).assertIsDisplayed()
                 candidate(3).assertIsDisplayed()
-                candidate(3).performMouseInput { moveTo(center) }
-                onNodeWithTag("swap-preview-3-0").assertIsDisplayed()
-                onNodeWithTag("swap-preview-5-0").assertIsDisplayed()
-                onNodeWithTag("swap-preview-4-0").assertDoesNotExist()
-                runOnIdle { swaps shouldBe 0 }
+                onNodeWithText(getString(Res.string.choose_swap_target)).assertIsDisplayed()
+                onNodeWithText(" ↔ ").assertIsDisplayed()
+                onNodeWithText(getString(Res.string.execute)).assertIsDisplayed()
+                onNodeWithText(" → ").assertDoesNotExist()
+                onNodeWithTag("confirm-destination").assertIsNotEnabled()
                 candidate(3).performClick()
+                onNodeWithTag("destination-preview").assertIsDisplayed()
+                runOnIdle { swaps shouldBe 0 }
+                onNodeWithTag("confirm-destination").assertIsEnabled().performClick()
                 runOnIdle {
                     swaps shouldBe 1
                     state.table.cells.map { it.imageFile } shouldBe listOf("/3", "/1", "/5", "/0", "/4", "/2")
@@ -245,6 +252,7 @@ internal class TableImageSwapUiTest : FreeSpec({
                 onNodeWithText(getString(Res.string.swap)).performClick()
                 val description = getString(Res.string.cell_position, "1", "2") + ". " + getString(Res.string.swap_here)
                 onNodeWithContentDescription(description).performClick()
+                onNodeWithTag("confirm-destination").performClick()
                 runOnIdle {
                     state.table.columns shouldBe 2
                     state.table.cells.toSet() shouldBe setOf(a, b.copy(x = 1))
@@ -271,13 +279,14 @@ internal class TableImageSwapUiTest : FreeSpec({
                     ).performClick()
                     onNodeWithContentDescription(getString(Res.string.selection_actions)).performClick()
                     onNodeWithText(getString(Res.string.swap)).assertIsEnabled().performClick()
-                    onNodeWithText(getString(Res.string.choose_move_target)).assertIsDisplayed()
+                    onNodeWithTag("confirm-destination").assertIsNotEnabled()
                     val target = if (edge) {
                         getString(Res.string.swap_image_right, "1")
                     } else {
                         getString(Res.string.cell_position, "1", "3") + ". " + getString(Res.string.swap_here)
                     }
                     onNodeWithContentDescription(target).assertIsDisplayed().performClick()
+                    onNodeWithTag("confirm-destination").performClick()
                     runOnIdle {
                         state.table.references().toSet() shouldBe table.references().toSet()
                         if (edge) {

@@ -13,6 +13,7 @@ TITLE: Webサイト
 ## Cloudflare の構成と検証
 - Workers Static Assets を使用する。`wrangler.jsonc` の Worker 名は `pictsumu`、カスタムドメインは `pictsumu.ponkotuapps.dev`。Worker 名とドメインは別であり、Wrangler 4.164.0 は Worker 名のドットを拒否した。`account_id` は対象アカウントを固定する。新ドメインへデプロイ済み。
 - デプロイ前に `wrangler deploy --dry-run --profile pictsumu`、デプロイには `wrangler deploy --profile pictsumu` を使用する。通常のサンドボックス環境では Wrangler のログ書込みや Cloudflare API への接続が制限される場合がある。
+- 2026-12-11、ヘルプを含むサイトを同じ認証プロファイルで本番デプロイした（Version ID: `1dbaadff-afc0-4aa3-9fd7-6709d26ce818`）。公開トップとヘルプ全38ファイルがHTTP 200かつ原本と完全一致し、試作URLとindex.htmlは引き続きHTTP 302でAccess認証先に転送されることを確認した。
 - Zero Trust 組織を作成済み。Cloudflare Access アプリ `PicTsumu prototypes` は旧ドメインの `pictsumu.jinz.dev/proto-*` を対象とする。新ドメインの `pictsumu.ponkotuapps.dev/proto-*` には別の Access アプリ `PicTsumu prototypes (ponkotuapps.dev)` を作成し、同じ認証方法と所有者のメールアドレスを許可する再利用ポリシーを適用した。セッション期間は 24 時間。
 - 旧ドメインでは未認証の試作 URL と `index.html` が Access のログイン先に転送され、公開ルートが HTTP 200 を返すことを確認した。認証後の試作閲覧は未検証。公開ルートには認証がなく、現時点では試作と同じ基本内容を公開している。
 - 新ドメインでも公開ルートが HTTP 200、未認証の試作 URL と `index.html` が Access のログイン先へ HTTP 302 を返すことを確認した。認証後の試作閲覧は未検証。
@@ -63,8 +64,20 @@ access.write
 # 現在の試作と公開状況
 - `webSite/proto-20261118-01/` に試作を作成し、`https://pictsumu.ponkotuapps.dev/proto-20261118-01/` にデプロイ済み。旧 URL `https://pictsumu.jinz.dev/proto-20261118-01/` でも以前デプロイした。フッターに更新日時を ISO 8601 形式で表示する。更新時には表示日時も更新する。
 - `webSite/index.html` は試作をもとにした正式公開トップページ。承認済みのアイコンをページとファビコンに使う。公開トップと試作の更新日時はそれぞれの HTML で ISO 8601 形式で管理し、更新したページの日時を表示する。著作権表記にデベロッパーサイト `https://ponkotuapps.dev` へのリンクを設ける。試作への変更は自動的に反映されない。
-- 表示言語は日本語と英語。公開トップでは `?la=ja` または `?la=en` がブラウザー設定に優先する。指定がないか値が無効な場合は、優先言語一覧に日本語が含まれるときに日本語、それ以外は英語を表示する。ヘッダーの言語ボタンは他のクエリパラメーターとフラグメントを保持して遷移する。試作はブラウザー設定で自動判定する。公開トップでは JavaScript を無効にした場合も英語で表示する。
+- 表示言語は日本語と英語。公開トップでは `?la=ja` または `?la=en` がブラウザー設定に優先する。指定がないか値が無効な場合は、ヘルプと共通のlocalStorageに保存された言語を優先し、それもなければ優先言語一覧の先頭が日本語のときに日本語、それ以外は英語を表示する。ヘッダーの言語ボタンは他のクエリパラメーターとフラグメントを保持して遷移する。試作はブラウザー設定で自動判定する。公開トップでは JavaScript を無効にした場合も英語で表示する。
 - 試作フォルダが配信対象になることは許容されている。現時点の試作に公開禁止情報はない。
+
+# ユーザーヘルプ
+
+- `webSite/help/` はサイトとアプリ内配布で共有する静的コンテンツの原本とする。index.html、usage.html、layout-logic.html、performance.html、共通help.css/preferences.js/help.js、images/を相対URLで参照し、ネットワークなしで閲覧できる。
+- 日英の本文とAndroid実画面を同じHTML文書内に収録する。言語（`la=ja/en`）とテーマ（`theme=system/light/dark`）は有効なクエリパラメーター、localStorage（`pictsumu.help.la` / `pictsumu.help.theme`）、既定値の順に解決し、有効なクエリ設定は保存する。言語の既定値は `navigator.languages[0]` が日本語なら日本語、それ以外は英語。テーマの既定値はシステム（CSSの `prefers-color-scheme`）。ストレージが利用できない場合もヘルプ内リンクおよび公開トップからの導線に設定値を引き継ぐ。JavaScript無効時には英語本文とシステムテーマが表示される。アプリ内WebViewではJavaScriptによる切替を有効にし、localStorageを利用するならDOM Storageも有効化する。スクリーンショットの色はテーマに応じて加工しない。
+- テーマ選択はWebViewのネイティブselectポップアップを使わず、HTMLのdetails/summaryとボタンのドロップダウンで表示する。選択状態、キーボード操作、外側クリックとEscapeでの閉鎖を扱う。
+- ヘルプトップでは各ページへの説明付きカードをナビゲーションとして使うため、左パネルを表示せず本文を中央配置する。個別ページのナビゲーションは維持する。
+- ヘルプは幅64em以下（標準文字サイズ16pxで1024 CSS px）、主入力がタッチ等の粗いポインターの場合は幅80em以下（同1280 CSS px）でナビゲーションを本文の上に配置する。左右分割時のナビゲーション幅・本文最大幅もrem指定とし、ブラウザーの既定文字サイズに対応する。
+- 本文は各ページで単一のarticleを共有し、見出し・段落・リスト項目・表セル・リンクなども構造を共有する。対応する日英の文言は各要素内の隣接するspanで切り替える。言語ごとに属性や画像が異なるfigureは個別の要素を隣接させる。共通CSSの `dispJa` / `dispEn` はhtmlのlang属性に応じて表示を切り替える。
+- Pixel 7aのPicTsumu-samples（実パス `/sdcard/Pictures/PicTsumu-samples`）にある花4枚を取り込み、実機のテーブル・目的地選択・列設定・セル設定・保存・出力レイアウト・設定・特殊のスクリーンショットを日英各8枚撮影した。画像は原寸PNGで、ヘルプの本文から拡大表示できる。
+- 使い方ページは「画面の見方」「画像の追加」「表の編集」の3章・14項目の階層付き目次と見出しIDを共有する。2026-12-11に最新APKを撮影専用のPixel 9エミュレーターで動かし、同じ花4枚を使って表・保存画面を更新し、セルメニュー、複数選択メニュー、複数セルの移動先、連結例、上下追加を表示した中間行設定、セル設定の既定値と適用確認を日英で追加撮影した（1080×2424px）。
+- アプリ内配布は Gradle が `webSite/help/` の全内容（HTML・CSS・JS・画像等）を原本から組み込む。Android は各ビルドバリアントの生成アセットとして `assets/help/` に格納し、WebView からは `file:///android_asset/help/index.html` で参照できる。Desktop は `processResources` で JAR の `help/` に格納し、classpath の `/help/index.html` 等から取得できる。シンボリックリンクや手動コピーは不要。外部ブラウザーで開く場合はディレクトリ構造を保ってファイルへ展開する必要がある。特殊タブ先頭のヘルプセクションに埋め込みヘルプ、オンラインヘルプ、PicTsumu公式サイト、ponkotuapps.devを配置する。外部サイトはAndroid・Desktopともに既定ブラウザーで開く。AndroidのInAppBrowserActivityはローカル資源のみWebViewで表示し、ネットワークアクセスを遮断して外部リンクを既定ブラウザーへ委譲する。Desktopはアプリデータ領域のhelp/に展開し、終了後もブラウザーから参照できるようにする。PicTsumuController.openBrowser(uri)がURI内の{lang}・{theme}を置換して初期クエリに渡す。ヘルプのWeb公開先は https://pictsumu.ponkotuapps.dev/help/ 。
 
 # 最終目標サイトの画像素材案
 

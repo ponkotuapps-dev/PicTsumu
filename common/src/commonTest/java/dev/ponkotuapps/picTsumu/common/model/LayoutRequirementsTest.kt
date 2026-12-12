@@ -20,7 +20,8 @@ internal class LayoutRequirementsTest : FreeSpec({
             listOf(
                 ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0)),
                 ProjectTable.Merge(1, 1, 2, 1, ProjectTable.Point(1, 1)),
-            )
+            ),
+            columnSizes = (0..2).associateWith { ProjectTable.AxisSize(ProjectTable.AxisSizeMode.AUTO) },
         )
         val request = TableLayout.plan(table, "/out", "/work")
         request.outputSize() shouldBe (280 to 20)
@@ -47,7 +48,8 @@ internal class LayoutRequirementsTest : FreeSpec({
             backgroundArgb = 0xffabcdef,
             imagePadding = ProjectTable.Padding(1, 2, 3, 4),
         )
-        val table = ProjectTable(0, 1, 1, listOf(image), emptyList(), output)
+        val auto = mapOf(0 to ProjectTable.AxisSize(ProjectTable.AxisSizeMode.AUTO))
+        val table = ProjectTable(0, 1, 1, listOf(image), emptyList(), output, rowSizes = auto, columnSizes = auto)
         val request = TableLayout.plan(
             table,
             "/out",
@@ -72,8 +74,8 @@ internal class LayoutRequirementsTest : FreeSpec({
             ProjectTable.OutputSettings(horizontalGap = 10)
         )
         val request = TableLayout.plan(table, "/out", "/work")
-        request.outputSize() shouldBe (12 to 1)
-        request.commands.filterIsInstance<DrawCommand.Image>().single().bounds shouldBe DrawBounds(5f, 0f, 7f, 1f)
+        request.outputSize() shouldBe (10 to 1)
+        request.commands.filterIsInstance<DrawCommand.Image>().single().bounds shouldBe DrawBounds(4f, 0f, 6f, 1f)
     }
     "空行列の不正な最低寸法を拒否する" {
         shouldThrow<IllegalArgumentException> { LayoutOptions(emptyRowHeight = -1f) }

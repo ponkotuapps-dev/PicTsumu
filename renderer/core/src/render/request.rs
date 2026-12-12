@@ -1,4 +1,4 @@
-//! CLI と JNI が共有する、サイズ制限付き JSON5 要求の読込み。
+//! CLI と JNI が共有する、JSON5 要求の読込み。
 use serde::de::DeserializeOwned;
 use std::{
     fs::File,
@@ -69,17 +69,20 @@ fn check_depth(text: &str, cancel: Option<&crate::CancelToken>) -> io::Result<()
     Ok(())
 }
 
-/// 要求ファイルをサイズ上限付きで読み込み、中止を確認して解析する。
+/// 要求ファイルを逐次読み込み、中止を確認して解析する。
 pub(super) fn read<T: DeserializeOwned>(path: &Path, cancel: &crate::CancelToken) -> io::Result<T> {
     cancel.check()?;
     let mut bytes = Vec::new();
-    let mut input = File::open(path)?.take((super::MAX_REQUEST_BYTES + 1) as u64);
+    let mut input = File::open(path)?;
     let mut buffer = [0; 16 * 1024];
     loop {
         cancel.check()?;
         match input.read(&mut buffer) {
             Ok(0) => break,
-            Ok(count) => bytes.extend_from_slice(&buffer[..count]),
+            Ok(count) => {
+                bytes.try_reserve(count).map_err(io::Error::other)?;
+                bytes.extend_from_slice(&buffer[..count]);
+            }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => return Err(error),
         }
@@ -87,23 +90,19 @@ pub(super) fn read<T: DeserializeOwned>(path: &Path, cancel: &crate::CancelToken
     parse(&bytes, cancel)
 }
 
-/// サイズ・UTF-8・入れ子深さを検査し、JSON5 を指定型へ変換する。
+/// UTF-8・入れ子深さを検査し、JSON5 を指定型へ変換する。
 pub(super) fn parse<T: DeserializeOwned>(
     bytes: &[u8],
     cancel: &crate::CancelToken,
 ) -> io::Result<T> {
     cancel.check()?;
-    if bytes.len() > super::MAX_REQUEST_BYTES {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "request exceeds size limit",
-        ));
-    }
     let text = std::str::from_utf8(bytes)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     check_depth(text, Some(cancel))?;
-    let parsed =
-        json5::from_str(text).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error));
+    // Normal JSON is produced by the apps. Avoid the JSON5 parse tree for large requests.
+    let parsed = serde_json::from_str(text).or_else(|_| {
+        json5::from_str(text).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    });
     cancel.check()?;
     parsed
 }

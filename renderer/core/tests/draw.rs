@@ -8,6 +8,78 @@ use pictsumu_renderer_core::{
     CancelToken,
 };
 
+/// The file (JNI) and byte (CLI) request paths report completion once, only on success.
+#[test]
+fn render_request_terminal_events() {
+    use pictsumu_renderer_core::render::execute::{
+        render_request, render_request_bytes, RenderEvent,
+    };
+    use serde_json::json;
+    let dir = std::env::temp_dir().join(format!("pictsumu-draw-events-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let request = dir.join("request.json");
+    let output = dir.join("output.png");
+    let bytes = serde_json::to_vec(&json!({
+        "version": 1,
+        "output": {"filePath": output, "format": "png"},
+        "workDir": dir,
+        "drawCommands": [{"type":"rectFill","left":0,"top":0,"right":2,"bottom":2,"color":"#FFFF0000"}]
+    }))
+    .unwrap();
+    for from_file in [true, false] {
+        for (input, cancelled) in [
+            (bytes.as_slice(), false),
+            (b"invalid JSON".as_slice(), false),
+            (bytes.as_slice(), true),
+        ] {
+            std::fs::write(&request, input).unwrap();
+            let token = CancelToken::new();
+            if cancelled {
+                token.cancel();
+            }
+            let mut events = Vec::new();
+            let event = |event: RenderEvent<'_>| match event {
+                RenderEvent::Log(message) => {
+                    if message == "Render completed" {
+                        assert!(output.is_file());
+                    }
+                    events.push(message.to_owned());
+                }
+                RenderEvent::Error(message) => events.push(message.to_owned()),
+                RenderEvent::Progress { row, total } => {
+                    events.push(format!("PROGRESS {row} {total}"))
+                }
+                RenderEvent::Warning(_) => {}
+            };
+            let result = if from_file {
+                render_request(&request, &token, event)
+            } else {
+                render_request_bytes(input, &token, event)
+            };
+            if input == bytes && !cancelled {
+                result.unwrap();
+                assert_eq!(
+                    events,
+                    [
+                        "Render started",
+                        "PROGRESS 1 2",
+                        "PROGRESS 2 2",
+                        "Render completed"
+                    ]
+                );
+                std::fs::remove_file(&output).unwrap();
+            } else {
+                assert!(result.is_err());
+                assert_eq!(events.first().unwrap(), "Render started");
+                assert!(events.last().unwrap().starts_with("Render failed:"));
+                assert!(!events.iter().any(|message| message == "Render completed"));
+                assert!(!output.exists());
+            }
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// 位置と幅・高さから描画命令用の矩形を構築する。
 fn rect(left: f64, top: f64, width: f64, height: f64) -> Bounds {
     Bounds {

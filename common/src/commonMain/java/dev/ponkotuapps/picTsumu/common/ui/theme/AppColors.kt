@@ -89,7 +89,6 @@ sealed interface AppColorsFixed {
     val bgTertiaryVariant: Color
 }
 
-@Suppress("MagicNumber") // Literal ARGB palette values.
 object AppColorFixedHighContrast : AppColorsFixed {
     override val fgAccents = arrayOf(
         Color(0xFF005ABF),
@@ -113,7 +112,6 @@ object AppColorFixedHighContrast : AppColorsFixed {
     override val bgTertiaryVariant = Color(0xFFE4E4FF)
 }
 
-@Suppress("MagicNumber") // Literal ARGB palette values.
 object AppColorsLightHighContrast : AppColors {
     override val isDark = false
     override val fixed = AppColorFixedHighContrast
@@ -147,8 +145,8 @@ object AppColorsLightHighContrast : AppColors {
     override val bgAccentSecondarySubtle = Color(0xFFFFE1CA)
     override val fgInverseAccent = Color(0xFF1F90FF)
 
-    override val fgDestination = Color(0xFF3434A0)
-    override val bgDestination = Color.White
+    override val fgDestination = Color(0xFF6D0084)
+    override val bgDestination = Color(0xFFE6B5FF)
 
     override val bgToolbarNormal = Color(0xFFD0D0D0)
     override val bgToolbarMultiSelect = Color(0xFFA4FFA4)
@@ -175,8 +173,8 @@ object AppColorsDarkHighContrast : AppColors {
     override val bgAccentSecondary = Color(0xFF000000)
     override val bgAccentSecondarySubtle = Color(0xFF4D2D15)
     override val fgTextSub = Color(0xFFB6B6B6)
-    override val fgDestination = Color(0xFFB8B8FF)
-    override val bgDestination = Color.Black
+    override val fgDestination = Color(0xFFFF00FF)
+    override val bgDestination = Color(0xFF5F005F)
     override val bgError = Color.Black
     override val bgMain = Color.Black
     override val bgAccentSubtle = Color(0xFF102D4C)
@@ -240,8 +238,8 @@ object AppColorsDarkChic : AppColors {
     override val bgAccentSecondary = Color(0xFF2E221B)
     override val bgAccentSecondarySubtle = Color(0xFF463326)
     override val fgTextSub = Color(0xFFB4BABD)
-    override val fgDestination = Color(0xFFA0B5CA)
-    override val bgDestination = Color(0xFF202A35)
+    override val fgDestination = Color(0xFF863786)
+    override val bgDestination = Color(0xFF450E45)
     override val bgError = Color(0xFF392426)
     override val bgMain = Color(0xFF22262A)
     override val bgAccentSubtle = Color(0xFF283F56)
@@ -282,8 +280,8 @@ object AppColorsLightChic : AppColors {
     override val bgAccentSecondarySubtle = Color(0xFFF0DECE)
     override val fgInverseAccent = Color(0xFF72ACED)
     override val fgTextSub = Color(0xFF5D6468)
-    override val fgDestination = Color(0xFF34485C)
-    override val bgDestination = Color(0xFFF0F4F7)
+    override val fgDestination = Color(0xFF651B68)
+    override val bgDestination = Color(0xFFB681B8)
     override val fgError = Color(0xFF843F43)
     override val bgError = Color(0xFFF9EFEF)
     override val fgMain = Color(0xFF292D30)

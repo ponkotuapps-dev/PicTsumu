@@ -135,9 +135,13 @@ internal class NativeRenderTest : FreeSpec({
             )
         }
         val handle = NativeBridge.createCancelHandle()
+        val renderEvents = NativeRenderEvents()
         try {
-            NativeBridge.render(render.absolutePath, handle, NativeRenderEvents()) shouldBe 0
+            NativeBridge.render(render.absolutePath, handle, renderEvents) shouldBe 0
         } finally { NativeBridge.releaseCancelHandle(handle) shouldBe 0 }
+        renderEvents.logs.first() shouldBe "Render started"
+        renderEvents.logs.last() shouldBe "Render completed"
+        renderEvents.logs.count { it == "Render completed" } shouldBe 1
         val image = requireNotNull(BitmapFactory.decodeFile(output.absolutePath))
         try {
             image.width shouldBe 2

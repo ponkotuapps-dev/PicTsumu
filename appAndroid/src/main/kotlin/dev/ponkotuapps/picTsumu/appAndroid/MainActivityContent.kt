@@ -118,11 +118,8 @@ internal fun MainActivityContent(
                 val current = operationController.imageImport.collectAsState().value
                 if (current.copiedBytes != null) {
                     ImageImportOverlay(
-                        current.copiedBytes,
+                        current,
                         operationController::onCancelImport,
-                        cancelEnabled = current.cancelEnabled,
-                        generatingThumbnail = current.generatingThumbnail,
-                        thumbnailProgress = current.thumbnailProgress,
                     )
                 }
             }

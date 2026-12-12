@@ -12,14 +12,27 @@ import java.io.IOException
 import java.nio.file.Path
 
 internal class ProjectRepositoryTest : FreeSpec({
-    "共通文書の往復と不正なUTF-8、バージョン、上限の拒否" {
+    "共通文書の往復と不正なUTF-8、バージョンの拒否" {
         val table = ProjectTable(2, 1, 1, listOf(ProjectTable.Cell(0, 0, "/images/sample.png")), emptyList())
         val bytes = ProjectDocument.encode(table)
         ProjectDocument.decode(ByteArrayInputStream(bytes)) shouldBe table
         shouldThrow<IOException> { ProjectDocument.decode(ByteArrayInputStream(byteArrayOf(0xc3.toByte()))) }
         val invalid = bytes.toString(Charsets.UTF_8).replace("\"version\":1", "\"version\":2")
         shouldThrow<IOException> { ProjectDocument.decode(ByteArrayInputStream(invalid.toByteArray())) }
-        shouldThrow<IOException> { ProjectDocument.decode(ByteArrayInputStream(ByteArray(1024 * 1024 + 1))) }
+    }
+
+    "1 MiBを超える正当な表を保存して読み込める" {
+        val count = 1100
+        val table = ProjectTable(
+            0,
+            1,
+            count,
+            List(count) { ProjectTable.Cell(0, it, "/images/" + "a".repeat(1000) + it) },
+            emptyList(),
+        )
+        val bytes = ProjectDocument.encode(table)
+        (bytes.size > 1024 * 1024) shouldBe true
+        ProjectDocument.decode(ByteArrayInputStream(bytes)) shouldBe table
     }
 
     "保存名の更新は表の最新の参照と品質を維持する" {

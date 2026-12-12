@@ -126,7 +126,7 @@ internal class DragScrollUiTest : FreeSpec(
                         slop = LocalViewConfiguration.current.touchSlop
                         Column(Modifier.size(240.dp, 300.dp).dragVerticalScroll(scroll)) {
                             Box(Modifier.width(240.dp).height(200.dp).testTag("preview")) {
-                                PreviewViewport(remember { ImageBitmap(240, 200) })
+                                PreviewViewport(remember { ImageBitmap(240, 200) }) {}
                             }
                             Spacer(Modifier.height(800.dp))
                         }
@@ -174,7 +174,7 @@ internal class DragScrollUiTest : FreeSpec(
                     MaterialTheme {
                         Column(Modifier.size(240.dp, 300.dp).dragVerticalScroll(scroll)) {
                             Box(Modifier.width(240.dp).height(200.dp).testTag("preview")) {
-                                PreviewViewport(remember { ImageBitmap(240, 200) })
+                                PreviewViewport(remember { ImageBitmap(240, 200) }) {}
                             }
                             Spacer(Modifier.height(800.dp))
                         }

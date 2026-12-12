@@ -48,3 +48,5 @@ exceptions:
   # Kotlin has no checked exceptions. Broad catches are necessary at application boundaries.
   TooGenericExceptionCaught:
     active: false
+  InstanceOfCheckForException:
+    active: false

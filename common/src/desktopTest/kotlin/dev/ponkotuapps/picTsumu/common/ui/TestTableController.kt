@@ -17,6 +17,7 @@ internal class TestTableController(
     picTsumuController: PicTsumuController,
     onChooseImage: (Int, Int) -> Unit = { _, _ -> },
     onRemoveImage: (Int, Int) -> Unit = { _, _ -> },
+    onCellSettings: (Int, Int, ProjectTable.ImageSettings, ProjectTable) -> Unit = { _, _, _, _ -> },
     onResetTable: (ProjectTable) -> Unit = {},
     onUpdateCellDefaults: (ProjectTable.ImageSettings, ProjectTable.ImageSettings, Boolean, ProjectTable) -> Unit =
         { _, _, _, _ -> },
@@ -26,6 +27,7 @@ internal class TestTableController(
 ) : TableController(picTsumuController) {
     private val chooseImageAction = onChooseImage
     private val removeImageAction = onRemoveImage
+    private val cellSettingsAction = onCellSettings
     private val resetTableAction = onResetTable
     private val updateCellDefaultsAction = onUpdateCellDefaults
     private val moveCellsAction = onMoveCells
@@ -40,7 +42,8 @@ internal class TestTableController(
 
     override fun onResetTable(expected: ProjectTable) = resetTableAction(expected)
 
-    override fun onCellSettings(x: Int, y: Int, settings: ProjectTable.ImageSettings, expected: ProjectTable) = Unit
+    override fun onCellSettings(x: Int, y: Int, settings: ProjectTable.ImageSettings, expected: ProjectTable) =
+        cellSettingsAction(x, y, settings, expected)
 
     override fun onResetCellSettings(
         points: Set<ProjectTable.Point>,

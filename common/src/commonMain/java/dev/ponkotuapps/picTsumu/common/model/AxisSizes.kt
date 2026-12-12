@@ -4,13 +4,13 @@ package dev.ponkotuapps.picTsumu.common.model
 internal fun Map<Int, ProjectTable.AxisSize>.normalizedAxis(min: Int, max: Int) =
     filterKeys { it in min..max }.mapKeys { it.key - min }
 
-/** Change one axis without changing image placement. Automatic settings need no stored entry. */
+/** Change one axis without changing image placement. Default weight settings need no stored entry. */
 fun ProjectTable.updateAxisSize(row: Boolean, index: Int, size: ProjectTable.AxisSize): ProjectTable {
     validate()
     size.validate()
     require(index in 0 until (if (row) rows else columns))
     val old = if (row) rowSizes else columnSizes
-    val updated = if (size.mode == ProjectTable.AxisSizeMode.AUTO) old - index else old + (index to size)
+    val updated = if (size.isDefault) old - index else old + (index to size)
     if (updated == old) return detached()
     check(revision < Long.MAX_VALUE)
     return copy(

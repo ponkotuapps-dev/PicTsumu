@@ -42,14 +42,17 @@ internal class DesktopBatchDropTest : FreeSpec({
                 repo.load() shouldBe initial
                 val control = DesktopImportControl()
                 var files = 0
+                var prepared = 0
                 val partial = repo.importDropped(
                     List(4) { source },
                     plan,
                     control,
                     onFileStarted = { files++ },
-                    onCopyFinished = { if (files == 2) control.cancel() }
+                    onCopyFinished = { if (files == 2) control.cancel() },
+                    onImagePrepared = { prepared++ },
                 )
                 files shouldBe 2
+                prepared shouldBe 1
                 partial.revision shouldBe initial.revision + 1
                 partial.columns shouldBe 1
                 partial.rows shouldBe 1
@@ -60,8 +63,10 @@ internal class DesktopBatchDropTest : FreeSpec({
                 val result = repo.importDropped(
                     List(4) { source },
                     partial.prepareDropPlacement(0, 0, 4, 3),
-                    DesktopImportControl()
+                    DesktopImportControl(),
+                    onImagePrepared = { prepared++ },
                 )
+                prepared shouldBe 5
                 result.revision shouldBe partial.revision + 1
                 result.columns shouldBe 3
                 result.rows shouldBe 2

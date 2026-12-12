@@ -42,7 +42,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import java.awt.Desktop
 import java.io.IOException
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
@@ -80,7 +82,7 @@ internal class DesktopController(
         dispatchers = dispatchers,
         dialogContext = lifecycleScope.coroutineContext + dispatchers.mainImmediate,
         createTableController = {
-            TableControllerJvm(it, this, repository, lifecycleScope, { closing }) { failure -> error = failure }
+            TableControllerJvm(it, this, repository, { closing }) { failure -> error = failure }
         },
         createSaveController = {
             SaveControllerJvm(
@@ -114,6 +116,11 @@ internal class DesktopController(
         },
         createOperationController = {
             OperationControllerJvm(it, lifecycleScope)
+        },
+        launchBrowser = {
+            withContext(dispatchers.io) {
+                Desktop.getDesktop().browse(URI(it))
+            }
         },
     ) {
         lifecycleScope.launch { if (!closing) error = message(Res.string.dialog_operation_failed) }
@@ -337,10 +344,11 @@ internal class DesktopController(
     }
 
     /** Close once and await all owned coroutine work, including on an unexpected UI exit. */
-    @Suppress("RedundantSuspendModifier") // Detekt 1.x misses the suspending withContext and Job.join calls.
     suspend fun closeAndJoin() {
-        withContext(dispatchers.main) { close {} }
-        requireNotNull(lifecycleScope.coroutineContext[Job]).join()
+        withContext(dispatchers.main) {
+            close {}
+        }
+        lifecycleScope.coroutineContext[Job]?.join()
     }
 
     fun close(after: () -> Unit) {

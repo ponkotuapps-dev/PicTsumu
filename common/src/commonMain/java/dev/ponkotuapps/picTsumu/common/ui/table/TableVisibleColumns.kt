@@ -78,3 +78,37 @@ internal fun mergedViewportBounds(
     )
     return if (visible.width > 0 && visible.height > 0) MergedViewportBounds(full, visible) else null
 }
+
+/** Extra destination rows are virtual lazy items, so no huge Compose layout is measured. */
+internal data class TableVerticalGeometry(
+    val rows: Int,
+    val tilePx: Int,
+    val edgePx: Int,
+    val extra: Int,
+) {
+    val leadingItems get() = extra + 1
+    val marginPx get() = extra * tilePx + edgePx
+
+    /** Relative to the first real cell. */
+    fun itemTop(index: Int): Int = when {
+        index < extra -> (index - extra) * tilePx - edgePx
+        index == extra -> -edgePx
+        index <= extra + rows -> (index - leadingItems) * tilePx
+        index == extra + rows + 1 -> rows * tilePx
+        else -> (index - leadingItems - 1) * tilePx + edgePx
+    }
+
+    fun contentOffset(index: Int, offset: Int): Int = itemTop(index) + marginPx + offset
+
+    fun itemAt(offset: Int): Pair<Int, Int> {
+        val relative = offset - marginPx
+        val index = when {
+            relative < -edgePx -> offset / tilePx
+            relative < 0 -> extra
+            relative < rows * tilePx -> leadingItems + relative / tilePx
+            relative < rows * tilePx + edgePx -> leadingItems + rows
+            else -> leadingItems + rows + 1 + (relative - rows * tilePx - edgePx) / tilePx
+        }.coerceIn(0, 2 * extra + rows + 1)
+        return index to (relative - itemTop(index)).coerceAtLeast(0)
+    }
+}

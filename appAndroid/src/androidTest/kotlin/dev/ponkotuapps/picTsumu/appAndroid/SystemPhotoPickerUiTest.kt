@@ -197,8 +197,7 @@ internal class SystemPhotoPickerUiTest : FreeSpec({
                     }
                     if (!done) {
                         val current = all()
-                        // Android 17 can require an explicit confirmation even for
-                        // the single-image PickVisualMedia contract.
+                        // Multiple selection requires an explicit confirmation.
                         if (current.any {
                                 (it.text ?: it.contentDescription)?.toString()?.let { text ->
                                     text.startsWith("選択した写真") || text.startsWith("Selected photo", ignoreCase = true)
@@ -206,8 +205,11 @@ internal class SystemPhotoPickerUiTest : FreeSpec({
                             }
                         ) {
                             var button = current.firstOrNull {
-                                (it.text ?: it.contentDescription)
-                                    ?.toString() in setOf("完了", "Done", "追加", "Add")
+                                (it.text ?: it.contentDescription)?.toString()?.let { label ->
+                                    label in setOf("完了", "Done", "追加", "Add") ||
+                                        label.startsWith("Add (") || label.startsWith("追加 (") ||
+                                        label.startsWith("追加（")
+                                } == true
                             }
                             while (button != null && !button.isClickable) button = button.parent
                             button?.performAction(AccessibilityNodeInfo.ACTION_CLICK)

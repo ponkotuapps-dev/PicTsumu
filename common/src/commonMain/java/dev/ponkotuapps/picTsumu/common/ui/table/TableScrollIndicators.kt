@@ -13,9 +13,7 @@ import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
 @Composable
 internal fun Modifier.tableScrollIndicators(
     vertical: LazyListState,
-    rows: Int,
-    tilePx: Int,
-    edgePx: Int,
+    geometry: TableVerticalGeometry,
     paddingPx: Int,
     horizontalMaximum: Float,
     horizontalOffset: () -> Float,
@@ -24,13 +22,12 @@ internal fun Modifier.tableScrollIndicators(
     return drawWithContent {
         drawContent()
         val viewport = vertical.layoutInfo.viewportSize.height
-        val verticalMaximum = (rows.toLong() * tilePx + 2L * (edgePx.toLong() + paddingPx) - viewport)
-            .coerceAtLeast(0).toFloat()
-        val index = vertical.firstVisibleItemIndex
-        val preceding = if (edgePx > 0 && index > 0) {
-            edgePx.toLong() + (index - 1L) * tilePx
-        } else if (edgePx > 0) 0L else index.toLong() * tilePx
-        val verticalOffset = (preceding + vertical.firstVisibleItemScrollOffset).toFloat()
+        val totalHeight = geometry.rows.toLong() * geometry.tilePx + 2L * (geometry.marginPx.toLong() + paddingPx)
+        val verticalMaximum = (totalHeight - viewport).coerceAtLeast(0).toFloat()
+        val verticalOffset = geometry.contentOffset(
+            vertical.firstVisibleItemIndex,
+            vertical.firstVisibleItemScrollOffset,
+        ).toFloat()
         drawScrollIndicator(Orientation.Horizontal, horizontalOffset(), horizontalMaximum, size.width, color)
         // 横インジケーターと右下（RTLでは左下）で重ならないようにする。
         drawScrollIndicator(

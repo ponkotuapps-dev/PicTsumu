@@ -47,7 +47,7 @@ Desktopの終了停止を調査する場合は、端末から `./picTsumu 2>&1 |
 
 Desktop のコルーチン所有権・renderer の中止と回収の回帰試験は `./gradlew :appJvm:test --tests '*DesktopCancellationTest' --tests '*DesktopControllerTest'` で実行できる。Android の画像プロバイダー中止通知は両デバッグ APK の導入後、`adb shell am instrument -w -e class dev.ponkotuapps.picTsumu.appAndroid.AndroidImportControlTest dev.ponkotuapps.picTsumu.appAndroid.test/androidx.test.runner.AndroidJUnitRunner` で確認する。
 Controller が所有する操作キュー・派生 StateFlow・コールバックの寿命は `./gradlew :appJvm:test --tests "*DesktopPresentationStateTest"` で確認する。
-Android の派生 StateFlow と通知優先順位は `./gradlew :appAndroid:testDebugUnitTest --tests "*AndroidPresentationStateTest"` で仮想時間を使って検証する。 画像選択・保存権限要求の処理オブジェクトと、起動失敗時の予約回収は `./gradlew :appAndroid:testDebugUnitTest --tests "*AndroidImageImportControllerTest" --tests "*AndroidSaveJobStateTest"` で確認できる。
+Android の派生 StateFlow と通知優先順位は `./gradlew :appAndroid:testDebugUnitTest --tests "*AndroidPresentationStateTest"` で仮想時間を使って検証する。 画像選択・保存権限の事前説明・要求の処理オブジェクトと、取消・起動失敗時の予約回収は `./gradlew :appAndroid:testDebugUnitTest --tests "*AndroidImageImportControllerTest" --tests "*AndroidSaveJobStateTest"` で確認できる。 通知権限未許可の端末で説明からOSの権限要求までを検証するには `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.AndroidSavePermissionTest,dev.ponkotuapps.picTsumu.appAndroid.SavePermissionSnapshotTest` を実行する（隔離試験端末を使う）。
 
 Renderer のテストでは TestCoroutineScheduler 由来の RendererTestDispatcherProvider をコンストラクターへ明示注入する。実際の子プロセス・パイプ読み取り・OS の終了待機は実 IO のままとし、仮想時間でプロセスのタイムアウトを省略しない。
 
@@ -59,6 +59,8 @@ ContentRegistry の結果待機・二重確定・取消時の解除は `./gradle
 セルの右クリック・長押し・通常クリックは `./gradlew :common:desktopTest --tests "*TableCellMenuUiTest"` で検証する。
 
 各保存形式の品質・圧縮レベルの設定行、ダイアログ内の検証・取消・確定と空欄の既定値適用は `./gradlew :common:desktopTest --tests "*SaveQualityDefaultsUiTest" --tests "*RenderWireTest" --tests "*AppPrefTest"` で検証する。
+
+プレビュー画像のタップ／左クリックによるセル設定の呼出しと、ズーム・パン・連結・クロップ・余白のヒット判定は `./gradlew :common:desktopTest --tests "*PreviewCellEditorUiTest" --tests "*PreviewReuseUiTest" --tests "*DragScrollUiTest"` で検証する。
 
 プレビュー画素数上限の略記、入力ダイアログと確定後の再生成は `./gradlew :common:desktopTest --tests "*PreviewPixelLimitFormatTest" --tests "*PreviewReuseUiTest" --tests "*SettingsSectionsUiTest"` で確認する。
 
@@ -81,11 +83,11 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 
 高コントラスト／シックそれぞれのライト・ダークの共通配色、明暗ペアのFixed色、テーマ変更時の Material 3 配色および市松模様、ツールバーとスクロールインジケーターの描画は `./gradlew :common:desktopTest --tests "*AppColorsTest" --tests "*TableToolbarUiTest" --tests "*SaveToolbarUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
 
-表ツールバーのモード別背景・初期化操作は `./gradlew :common:desktopTest --tests "*TableToolbarUiTest"` で検証する。
+表ツールバーのモード別背景・初期化操作・複数選択メニューの操作順と削除直前の区切り線は `./gradlew :common:desktopTest --tests "*TableToolbarUiTest"` で検証する。
 
 共通コントローラーの表処理オブジェクトの遅延生成・親の同一性は `./gradlew :common:desktopTest --tests "*PicTsumuControllerTest"` で確認する。
 
-単一画像の結合先移動、複数セルの目的地からの拡張移動・交換は `./gradlew :common:desktopTest --tests "*TableMovementTest" --tests "*TableImageSwapTest" --tests "*TableImageSwapUiTest" --tests "*TableMoveDestinationUiTest" :appJvm:test --tests "*DesktopProjectRepositoryTest"` で検証する。
+単一画像の結合先移動、複数セルの目的地からの拡張移動・交換、および選択・プレビュー・確定の2ステップ操作は `./gradlew :common:desktopTest --tests "*TableMovementTest" --tests "*TableImageSwapTest" --tests "*TableImageSwapUiTest" --tests "*TableMoveDestinationUiTest" :appJvm:test --tests "*DesktopProjectRepositoryTest"` で検証する。
 
 表の矩形選択とPan/Rect切替は `./gradlew :common:desktopTest --tests "*TableRectangleSelectionUiTest" --tests "*PicTsumuUiStateTest" --tests "*TableCenteringUiTest" --tests "*MergedTableCellUiTest" --tests "*TableMoveDestinationUiTest" --tests "*ScrollIndicatorUiTest"` で検証する。
 
@@ -93,7 +95,9 @@ zhanghai版のテーマ選択・プレビュー画素数の略記・範囲検証
 
 Desktop の表の Ctrl＋ホイールズーム（ポインター位置を維持し、通常のホイールはスクロール）は `./gradlew :common:desktopTest --tests "*TableWheelZoomUiTest"` で検証する。
 
-新レイアウトの軸寸法・画像余白・拡大縮小許可・拡縮比率・クリップ・アーカイブ往復と四辺の設定操作は `./gradlew :common:desktopTest --tests "*AxisLayoutTest" --tests "*AxisSettingsUiTest" --tests "*CellSettingsValidationUiTest" --tests "*LayoutRequirementsTest" :appJvm:test --tests "*DrawRequestIntegrationTest"` で検証する。Rust の画素試験は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --test draw --offline`、JNI は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.LayoutRenderTest,dev.ponkotuapps.picTsumu.appAndroid.GridEditingUiTest` で確認する。
+表の旧1,024行／列・1,000画像の上限、プロジェクトとアーカイブの旧1 MiB上限、描画命令の旧100,000件・1 MiB上限を超えるデータを `./gradlew :common:desktopTest --tests "*ProjectTableTest" --tests "*Table*Test" --tests "*RenderWireTest" --tests "*ArchiveIOTest" --tests "*ProjectRepositoryTest"` で検証する。描画側のファイル・パイプの両経路は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-cli --test desktop_request_pipe large_render_requests_from_pipe_and_file --offline` で確認する。
+
+新レイアウトのウェイト分配比率・軸寸法・画像余白・拡大縮小許可・拡縮比率・クリップ・完全透明の区切り線の実効線幅・アーカイブ往復と四辺の設定操作は `./gradlew :common:desktopTest --tests "*AxisLayoutTest" --tests "*WhitespaceReductionTest" --tests "*TableDividerTest" --tests "*AxisSettingsUiTest" --tests "*CellSettingsValidationUiTest" --tests "*LayoutRequirementsTest" :appJvm:test --tests "*DrawRequestIntegrationTest"` で検証する。Rust の画素試験は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --test draw --offline`、JNI は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.LayoutRenderTest,dev.ponkotuapps.picTsumu.appAndroid.GridEditingUiTest` で確認する。
 
 表の中央揃えとスクロール余白は `./gradlew :common:desktopTest --tests "*TableCenteringUiTest" --tests "*TableVisibleColumnsTest"` で検証する。
 
@@ -101,7 +105,7 @@ Desktop の表の Ctrl＋ホイールズーム（ポインター位置を維持�
 
 設定・保存・特殊タブのマウスドラッグとプレビューのパン残量・ピンチ操作は `./gradlew :common:desktopTest --tests "*DragScrollUiTest" --tests "*PreviewViewportTest"` で検証する。
 
-Desktop の複数画像ドロップ・折返し・結合セル・空セル交換のテストは `./gradlew :common:desktopTest --tests "*TableDropPlacementTest" --tests "*TableImageSwapUiTest" --tests "*BatchDropDialogUiTest" :appJvm:test --tests "*DesktopBatchDropTest" --tests "*DesktopImageDropTest"`。Linuxの実際のウィンドウ間ドロップは `./gradlew deploy` 後に `xvfb-run -a -s '-screen 0 1280x1024x24' python3 tests/integration/desktop_drag_drop.py` で検証する（Java 17以上、Xvfb、libXtst、ImageMagick、Pillowが必要）。
+Desktop の複数画像ドロップと Android の複数画像選択で共通の折返し・上書き配置、結合セル・空セル交換のテストは `./gradlew :common:desktopTest --tests "*TableDropPlacementTest" --tests "*TableImageSwapUiTest" --tests "*BatchDropDialogUiTest" :appJvm:test --tests "*DesktopBatchDropTest" --tests "*DesktopImageDropTest"`。複数画像全体の進捗・累計コピー量は `./gradlew :common:desktopTest --tests "*ProgressAndAddIconUiTest" :appAndroid:testDebugUnitTest --tests "*AndroidImportJobTest" :appJvm:test --tests "*DesktopBatchDropTest"` で検証する。Android の複数画像結果と chooser の試験は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.MainActivityImportTest,dev.ponkotuapps.picTsumu.appAndroid.ImagePickerPolicyTest`。Linuxの実際のウィンドウ間ドロップは `./gradlew deploy` 後に `xvfb-run -a -s '-screen 0 1280x1024x24' python3 tests/integration/desktop_drag_drop.py` で検証する（Java 17以上、Xvfb、libXtst、ImageMagick、Pillowが必要）。
 
 プレビューの解像度選択・画素数上限・ウィンドウリサイズでの再利用は `./gradlew :common:desktopTest --tests "*PreviewPlanTest" --tests "*PreviewReuseUiTest" --tests "*PreviewViewportTest" --tests "*AppPrefTest"` で検証する。
 
@@ -123,6 +127,8 @@ cargo clippy --manifest-path renderer/Cargo.toml --workspace --all-targets --loc
 cargo test --manifest-path renderer/Cargo.toml --workspace --locked
 cargo doc --manifest-path renderer/Cargo.toml --workspace --no-deps --document-private-items --locked
 ```
+
+描画開始・完了ログ（成功時のみ）とエラーイベントの共通化は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --test draw render_request_terminal_events --locked`、CLI 互換性は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-cli --test draw_cli --locked` で検証する。Android の JNI と保存タブのログ保持は `NativeRenderTest`、`AndroidSaveServiceTest` で検証する。
 
 サムネイルの画素数上限・固定256px上限の廃止は `cargo test --manifest-path renderer/Cargo.toml -p pictsumu-renderer-core --lib respects_thumbnail_pixel_limit --locked`、`./gradlew :appJvm:test --tests "*ImportDefaultsTest" --tests "*DesktopArchiveRestoreTest"` で検証する。Android実機では `AndroidProjectRepositoryTest`、`AndroidArchiveRestoreTest`、`ThumbnailLoaderTest` を実行する。
 
@@ -211,6 +217,12 @@ Windows の親 JVM 強制終了試験は Windows 用 CLI をビルド後に `.\g
 
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory webSite` を実行し、ブラウザーで `http://127.0.0.1:8000/` を開く。狭い画面と PC 幅でアイコン・製品名・著作権リンクを確認し、ブラウザーの優先言語を変えて「準備中」と「Under construction」を確認する。`/?la=en&example=1#sample` を開き、ヘッダーの「日本語」を押すと `la` が `ja` になり、`example=1#sample` が保持される。仕様と公開構成は [Web サイト](docs/WebSite.md) を参照。
 
+ユーザーヘルプは `webSite/help/index.html` を直接ブラウザーで開くか、上記のローカルサーバーで `http://127.0.0.1:8000/help/index.html?la=ja` を開いて確認する。4ページについて `la=ja` / `la=en` と `theme=system` / `theme=light` / `theme=dark` の表示、ページ内リンク・画像拡大、設定を引き継ぐページ間移動、PC幅とスマートフォン幅を確認する。同一ページで有効なクエリ指定を行った後、クエリなしで再度開き、localStorageが使える環境で設定が復元されることを確認する。システムテーマはブラウザーの明暗設定に追従する。JavaScriptの構文確認は `node --check webSite/help/help.js && node --check webSite/help/preferences.js`。実機で画面例を更新する場合は `./gradlew :appAndroid:assembleDebug` で最新APKを生成して、サンプル画像を取り込んだ端末から `adb exec-out screencap -p > webSite/help/images/<画面名>.png` で日本語、`<画面名>-en.png` で英語を撮影する。アプリ単体の言語を一時変更した場合は撮影後に復元する。
+
+ヘルプは `webSite/help/` を唯一の原本とし、Android APK の `assets/help/` と Desktop JAR の `help/` にビルド時に自動格納する。Android は `./gradlew :appAndroid:mergeDebugAssets :appAndroid:mergeReleaseAssets`、Desktop は `./gradlew :appJvm:jar` で組み込みを確認できる。最終成果物は `./gradlew :appAndroid:assembleDebug :appJvm:packageUberJarForCurrentOS` で確認する。シンボリックリンクは不要。 特殊タブのヘルプ操作・共通ブラウザ起動・同梱資源展開は `./gradlew :common:desktopTest --tests "*AdvancedPreferencesUiTest" --tests "*PicTsumuControllerTest" :appJvm:test --tests "*EmbeddedHelpTest"` で検証する。
+
+Android のランチャーアイコンのリソース検証は `./gradlew :appAndroid:processDebugResources`。図柄と仕様は [アイコン仕様](icons/README.md) を参照。
+
 Android の APK と計測試験 APK は `./gradlew :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest` で生成する。 JNI の描画・色空間・中止／失敗試験だけを実行する場合は `./gradlew :appAndroid:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.ponkotuapps.picTsumu.appAndroid.NativeRenderTest,dev.ponkotuapps.picTsumu.appAndroid.NativeRenderColorTest,dev.ponkotuapps.picTsumu.appAndroid.NativeRenderCancellationTest` を使用する。外部 HDR 試験は NativeRenderColorTest の opt-in 引数を指定する。最低対応 API 29 の端末またはエミュレーターで `./gradlew :appAndroid:connectedDebugAndroidTest` を実行し、JNI と MediaStore 保存・アーカイブを確認する。
 
 Android 実機の JNI 資源測定では、`./gradlew -PpictsumuOptimizedDebugRenderer=true :appAndroid:assembleDebug :appAndroid:assembleDebugAndroidTest` で release プロファイルの Rust をリンクしたデバッグ APK を生成し、両 APK を対象端末へ導入してから `python3 tests/stress/android_native_stress.py --serial <端末ID> --report test-reports/android-stress --tile 1024 --columns 4 --rows 10 --memory-mb 512` を実行する。メモリ制限は Android 17 以降用。試験用アプリが停止済みであることを前提とし、専用キャッシュ領域を使用して、ホストで PNG を行単位デコードして全画素照合する。
@@ -270,12 +282,14 @@ Gradle スクリプト（`.kts`）のみ、Detekt 1.23.8 の型解決で内部�
 - 全体 SARIF: `build/reports/detekt/detekt-all.sarif`（ターゲットごとの重複も保持）
 - 個別 HTML・Markdown・XML・SARIF・TXT: 各モジュールの `build/reports/detekt/detektCompile*.*`、ルートでは `detektBuildLogic.*`、`detektTools.*` およびスクリプト用 `detekt.*`。
 
-ルートの `detekt` は全検査・レポート統合後に指摘があれば失敗する。個別検査タスクは全体集計のため指摘だけでは失敗しない。自動修正・baseline による既存指摘の除外は行わない。
+ルートの `detekt` は全検査・レポート統合後、重複を除いた指摘をファイル名・行・列・重大度・メッセージ・ルール名付きでコンソールに出力し、指摘があれば失敗する。個別検査タスクは全体集計のため指摘だけでは失敗しない。自動修正・baseline による既存指摘の除外は行わない。
 
 テストクラスは原則として Kotlin の `internal` にする。JVM 上では public クラスとなるため、Kotest および AndroidJUnitRunner で発見・実行できる。Android の試験発見だけを確認する場合は、両デバッグ APK をインストール後に `adb shell am instrument -w -r -e log true dev.ponkotuapps.picTsumu.appAndroid.test/androidx.test.runner.AndroidJUnitRunner` を実行する。
 
 Detekt の個別設定は `.config/detekt.yaml` に置く。MagicNumber は全ソースセットで無効にする。return/throw の計数では早期のガード節を除外する。Compose の宣言的 UI や明示的なコールバック引数の数を一律に制限しないため、LongParameterList は無効にする。Compose の関数名規約に合わせ、FunctionNaming の ignoreAnnotated に Composable を指定する。通常の関数の命名検査は維持する。
 
-exceptions は、既知の失敗には具体的な例外型を用いる。処理境界・外部コールバック・回収処理で広い捕捉が必要な場合だけ、該当 catch の引数に `@Suppress("TooGenericExceptionCaught")` と理由を記す。キャンセルは既存の処理結果またはコルーチンの取消として扱い、後始末の失敗によって元の例外が失われないよう `withCleanup` / `addCleanupFailure` を使用する。
+exceptions は、`InstanceOfCheckForException` を無効にする。既知の失敗には具体的な例外型を用いる。処理境界・外部コールバック・回収処理で広い捕捉が必要な場合だけ、該当 catch の引数に `@Suppress("TooGenericExceptionCaught")` と理由を記す。キャンセルは既存の処理結果またはコルーチンの取消として扱い、後始末の失敗によって元の例外が失われないよう `withCleanup` / `addCleanupFailure` を使用する。
 
 complexity は Compose の宣言的UI、プラットフォームのコールバック、リポジトリのまとまったAPIを考慮し、循環的複雑度30・条件数8・関数120行・引数12（コンストラクター16）・ネスト6段・クラス1200行を閾値とする。関数数の閾値もファイル25、クラス40、インタフェース20、object30、enum25に変更する。ルールは無効化せず、極端に大きい処理の指摘を維持する。
+
+入力画像基準の出力サイズとスライダーは `./gradlew :common:desktopTest --tests "*InputSizeLimitTest" --tests "*OutputLayoutMinimumsUiTest"` で検証する。

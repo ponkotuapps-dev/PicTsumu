@@ -51,8 +51,7 @@ internal class TableSwapSelection(
     private val source: ProjectTable,
     selected: Set<ProjectTable.Point>,
 ) {
-    private val mergeIndex = IntArray(source.columns * source.rows) { -1 }
-    private val validTargets = ByteArray((source.columns + 2) * (source.rows + 2))
+    private val validTargets = mutableMapOf<ProjectTable.Point, Boolean>()
     private val imagePoints = source.cells.mapTo(mutableSetOf()) { ProjectTable.Point(it.x, it.y) }
     private val representatives = mutableSetOf<ProjectTable.Point>()
     private val left: Int
@@ -65,13 +64,10 @@ internal class TableSwapSelection(
         point.y in 0 until source.rows
 
     private fun mergeAt(point: ProjectTable.Point): ProjectTable.Merge? =
-        if (isInside(point)) source.merges.getOrNull(mergeIndex[point.y * source.columns + point.x]) else null
+        source.merges.firstOrNull { point.x in it.left..it.right && point.y in it.top..it.bottom }
 
     private fun representative(point: ProjectTable.Point): ProjectTable.Point =
         mergeAt(point)?.let { ProjectTable.Point(it.left, it.top) } ?: point
-
-    /** 選択元の論理セル代表かどうか。 */
-    fun containsSource(point: ProjectTable.Point) = point in representatives
 
     /** 目的地に対応する範囲の左上。単一論理セルは結合の代表位置に対応する。 */
     private fun targetOrigin(target: ProjectTable.Point): ProjectTable.Point =
@@ -124,33 +120,32 @@ internal class TableSwapSelection(
         return allValid && anyImage
     }
 
-    /** 表外を含む候補もキャッシュし、寸法上限の可能性がある場合だけ確定結果を検証する。 */
+    /** 表外を含む候補も疎にキャッシュする。 */
     fun isTargetAllowed(target: ProjectTable.Point): Boolean {
         if (!source.isDestinationAnchor(target)) return false
-        val index = (target.y + 1) * (source.columns + 2) + target.x + 1
-        if (validTargets[index] == 0.toByte()) {
+        return validTargets.getOrPut(target) {
             val origin = targetOrigin(target)
             val targetWidth = if (representatives.size == 1) 1 else width
             val targetHeight = if (representatives.size == 1) 1 else height
-            val maxWidth = maxOf(source.columns, origin.x + targetWidth) - minOf(0, origin.x)
-            val maxHeight = maxOf(source.rows, origin.y + targetHeight) - minOf(0, origin.y)
-            val valid = if (maxWidth > ProjectTable.MAX_GRID_EDGE || maxHeight > ProjectTable.MAX_GRID_EDGE) {
-                // 空になった外周は正規化で縮む可能性があるので、元の表との外接矩形だけで拒否しない。
-                runCatching { buildPlan(target).apply() }.isSuccess
-            } else {
-                visitPairs(target) { _, _, _ -> }
+            val fits = origin.x.toLong() + targetWidth - 1 <= Int.MAX_VALUE &&
+                origin.y.toLong() + targetHeight - 1 <= Int.MAX_VALUE
+            val maxWidth = maxOf(source.columns.toLong(), origin.x.toLong() + targetWidth) - minOf(0, origin.x)
+            val maxHeight = maxOf(source.rows.toLong(), origin.y.toLong() + targetHeight) - minOf(0, origin.y)
+            when {
+                !fits -> false
+                maxWidth > Int.MAX_VALUE || maxHeight > Int.MAX_VALUE ->
+                    runCatching { buildPlan(target).apply() }.isSuccess
+                else -> visitPairs(target) { _, _, _ -> }
             }
-            validTargets[index] = if (valid) 2 else 1
         }
-        return validTargets[index] == 2.toByte()
     }
 
-    /** 候補のプレビューに論理セルが含まれるか。全対象座標の複製は不要。 */
-    fun containsTarget(target: ProjectTable.Point, point: ProjectTable.Point): Boolean {
-        if (!isTargetAllowed(target)) return false
-        val origin = targetOrigin(target)
-        if (representatives.size == 1) return origin == point
-        return ProjectTable.Point(point.x - origin.x + left, point.y - origin.y + top) in representatives
+    /** 交換先の実際の論理セル矩形。空セル・新規結合も含める。 */
+    fun destinationRegions(target: ProjectTable.Point): List<TableDestinationRegion> = buildList {
+        require(isTargetAllowed(target))
+        visitPairs(target) { _, b, added ->
+            add((added ?: mergeAt(b))?.destinationRegion() ?: TableDestinationRegion(b.x, b.y, b.x, b.y))
+        }
     }
 
     private fun buildPlan(target: ProjectTable.Point): TableSwap {
@@ -173,11 +168,6 @@ internal class TableSwapSelection(
 
     init {
         require(selected.isNotEmpty() && selected.all(::isInside))
-        for ((index, merge) in source.merges.withIndex()) {
-            for (y in merge.top..merge.bottom) for (x in merge.left..merge.right) {
-                mergeIndex[y * source.columns + x] = index
-            }
-        }
         selected.mapTo(representatives, ::representative)
         left = representatives.minOf { it.x }
         top = representatives.minOf { it.y }

@@ -1,6 +1,6 @@
 # Rust CLI と Android JNI
 
-CLI と Android JNI は、UTF-8 JSON／JSON5 要求を同じ Rust core へ渡す単発処理。通常の CLI と JNI は要求ファイルを使用し、呼出し元は処理終了までファイルを保持し変更しない。Desktop アプリ内部の描画・サムネイルは同じ要求をパイプで渡す。要求は最大 1 MiB、入れ子は最大 128 層。不正なフィールドや値は拒否する。外部 SDK・ビルドの準備は [Ubuntu でのビルド](../BuildOnUbuntu.md) を参照。
+CLI と Android JNI は、UTF-8 JSON／JSON5 要求を同じ Rust core へ渡す単発処理。通常の CLI と JNI は要求ファイルを使用し、呼出し元は処理終了までファイルを保持し変更しない。Desktop アプリ内部の描画・サムネイルは同じ要求をパイプで渡す。要求のサイズに固定上限はなく、入れ子は最大 128 層。不正なフィールドや値は拒否する。外部 SDK・ビルドの準備は [Ubuntu でのビルド](../BuildOnUbuntu.md) を参照。
 
 レンダラーの構成は [Rust レンダラー](../renderer.md)、描画要求と出力設定は [render](render.md) を参照。CLI の使い方は `renderer/target/debug/pictsumu-renderer-cli --help`、各コマンドの引数は `renderer/target/debug/pictsumu-renderer-cli render --help` などで確認できる。
 
@@ -23,12 +23,12 @@ Desktop 起動時には内部操作 `__recover-work DIRECTORY` を使い、ア�
 ## CLI の出力と終了
 
 - `render`・`thumbnail` は標準出力に `PROGRESS <row> <total>`、`WARNING <message>` を行単位で出力する。進捗は出力行の完了数と総行数。CLI/JNI共通で行処理中の初回の進捗は即時、その後は前回から1秒以上経過した場合だけ通知する。最終行はループ内で通知せず、ループ脱出後に row == total を必ず通知する。これはエンコード終了・出力確定前の後処理開始であり、成功・失敗・中止は終了コード／戻り値・RESULTで判定する。その他の標準出力は処理ログとして扱う。
-- `thumbnail` と `textBounds` は成功時に `RESULT <JSON>` を１行出力する。`render` は成功時に完了ログを出す。失敗時の説明は標準エラーに出力される。libpng・libjpeg の診断はコールバックで取得し、処理ログとして標準出力へ出力する。
+- `thumbnail` と `textBounds` は成功時に `RESULT <JSON>` を１行出力する。`render` は共通 Core から開始ログ `Render started` と、レンダラーの出力確定成功時にのみ完了ログ `Render completed` を各1回配信する（CLI の標準出力／JNI のログコールバック）。Android の MediaStore 公開はレンダラー完了後に行うため、保存全体の成否はアプリ側の保存結果で判定する。失敗時の説明は標準エラーに出力される。libpng・libjpeg の診断はコールバックで取得し、処理ログとして標準出力へ出力する。
 - render／thumbnail は終了コード 0 が成功、1 が処理失敗、4 が協調中止。中止は結果 JSON から判定しない。強制終了などでは別の終了状態となる。
 - Unix では SIGINT／SIGTERM を協調中止に変換する。Windows では `CTRL_C_EVENT`／`CTRL_BREAK_EVENT` を中止要求へ変換する登録を行う。Windows 実機での実行は未検証。Wine 11.0 の補助試験では子専用コンソールでの `CTRL_C_EVENT` による描画・サムネイル中止は成功した一方、`CTRL_BREAK_EVENT` 送信後に CLI が中止せず、独立したコンソール制御の試験でも期待したハンドラーによる正常終了を確認できなかった。停止を即時に保証せず、呼出し元は子プロセスの終了を待つ。
 - Windows Desktop は内部オプションで CLI に専用コンソールを確保させ、ハンドラー登録後の準備通知を受けてから、対象の PID と開始時刻を照合する補助 CLI から `CTRL_C_EVENT` を送る。通常の CLI 出力は変わらない。Wine ではこの制御経路の描画中止、異なる開始時刻の拒否、未完成出力と一時ファイルの回収を確認した。Windows JVM からの全経路と実機は未検証である。
 - Desktop が起動する CLI は内部オプションで標準入力のパイプを監視し、親アプリの終了などによる EOF または読取り失敗を協調中止要求に変換する。処理の中止点までの時間は保証しない。一般の CLI 起動では標準入力を監視しない。Linux の親 JVM 強制終了試験と、Wine の Windows CLI パイプ切断試験は成功した。Windows JVM・実機は未検証。
-- Desktop 内部の描画・サムネイルは、同じ標準入力に４バイトの符号なしビッグエンディアン長と UTF-8 JSON／JSON5 を一度送る。CLI は最大 1 MiB を検査して全体を読み取ってから EOF の監視を開始する。途中切断や長さ超過は失敗し、要求ファイルを作らない。送信は非同期であり、CLI が読まない場合も中止可能。通常の CLI と JNI のファイル指定は変わらない。
+- Desktop 内部の描画・サムネイルは、同じ標準入力に４バイトの符号なしビッグエンディアン長と UTF-8 JSON／JSON5 を一度送る。CLI はフレームに指定された長さを逐次読み取り、全体を読み取ってから EOF の監視を開始する。途中切断や確保失敗はエラーとし、要求ファイルを作らない。長さは既存の32ビット符号なし値で表現できる範囲に従う。送信は非同期であり、CLI が読まない場合も中止可能。通常の CLI と JNI のファイル指定は変わらない。
 
 ## Windows 実機での協調中止試験
 

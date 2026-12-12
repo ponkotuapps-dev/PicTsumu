@@ -2,7 +2,6 @@
 
 package dev.ponkotuapps.picTsumu.common.model
 
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 
@@ -107,10 +106,12 @@ internal class TableDropPlacementTest : FreeSpec({
             placed.references().toSet() shouldBe setOf("/a", "/new-0")
         }
     }
-    "画像数と表の上限を確認前に検査する" {
-        shouldThrow<IllegalArgumentException> { table.prepareDropPlacement(0, 0, 1001, 1) }
+    "旧画像数・行列上限を超える配置も許可する" {
+        val tall = table.prepareDropPlacement(0, 0, 1100, 1).apply(images(1100))
+        tall.rows shouldBe 1100
+        tall.cells.size shouldBe 1100
         val wide = ProjectTable(0, 1024, 1, listOf(a, ProjectTable.Cell(1023, 0, "/b")), emptyList())
-        shouldThrow<IllegalArgumentException> { wide.prepareDropPlacement(1023, 0, 2, 2) }
+        wide.prepareDropPlacement(1023, 0, 2, 2).apply(images(2)).columns shouldBe 1025
     }
     "空の結合セルへ交換すると両方の結合状態を維持する" {
         val source = ProjectTable(

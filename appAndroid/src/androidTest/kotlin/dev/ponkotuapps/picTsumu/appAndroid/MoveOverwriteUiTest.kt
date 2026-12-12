@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -71,11 +72,13 @@ internal class MoveOverwriteUiTest : PlatformFreeSpec() {
                     cell(1, 1).performClick()
                     dialogClick("Move", "移動")
                     cell(1, 2).performClick()
+                    compose.onNodeWithTag("confirm-destination").performClick()
                     compose.onNode(isDialog()).assertExists()
                     dialogClick("Cancel", "キャンセル")
                     check(AndroidProjectRepository(directory).load() == table)
                     check(red.exists() && blue.exists() && File(blue.path + ".thum").exists())
                     cell(1, 2).performClick()
+                    compose.onNodeWithTag("confirm-destination").performClick()
                     dialogClick("Move", "移動")
                     awaitState {
                         it.loadedUiState?.let { state ->

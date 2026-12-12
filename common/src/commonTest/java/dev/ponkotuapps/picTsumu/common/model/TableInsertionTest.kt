@@ -61,7 +61,7 @@ internal class TableInsertionTest : FreeSpec() {
             result.merges.single().restore shouldBe ProjectTable.Point(1, 0)
         }
 
-        "dimensionLimitIsRejected" {
+        "old axis limit is not imposed" {
             val table = ProjectTable(
                 0,
                 1024,
@@ -69,7 +69,7 @@ internal class TableInsertionTest : FreeSpec() {
                 listOf(ProjectTable.Cell(0, 0, "/a"), ProjectTable.Cell(1023, 0, "/b")),
                 emptyList()
             )
-            shouldThrow<IllegalArgumentException> { table.insertImage(1024, 0, "/c") }
+            table.insertImage(1024, 0, "/c").columns shouldBe 1025
             (table.columns) shouldBe (1024)
         }
     }

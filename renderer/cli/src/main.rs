@@ -106,14 +106,14 @@ fn main() -> ExitCode {
             let mut header = [0u8; 4];
             input.read_exact(&mut header)?;
             let length = u32::from_be_bytes(header) as usize;
-            if length > 1024 * 1024 {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::InvalidData,
-                    "request exceeds size limit",
-                ));
+            let mut bytes = Vec::new();
+            let mut buffer = [0u8; 16 * 1024];
+            while bytes.len() < length {
+                let count = (length - bytes.len()).min(buffer.len());
+                input.read_exact(&mut buffer[..count])?;
+                bytes.try_reserve(count).map_err(std::io::Error::other)?;
+                bytes.extend_from_slice(&buffer[..count]);
             }
-            let mut bytes = vec![0; length];
-            input.read_exact(&mut bytes)?;
             Ok(bytes)
         })();
         match result {

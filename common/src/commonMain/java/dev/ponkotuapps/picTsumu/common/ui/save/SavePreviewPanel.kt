@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ internal fun SavePreviewPanel(
     previewImage: ImageBitmap?,
     previewProgress: Pair<Long, Long>?,
     previewHeight: Dp,
+    onImageTap: (Offset) -> Unit,
 ) {
     val appColors = appColors()
     Box(
@@ -60,7 +62,7 @@ internal fun SavePreviewPanel(
                 color = appColors.fgError,
             )
 
-            previewImage != null -> PreviewViewport(previewImage)
+            previewImage != null -> PreviewViewport(previewImage, onImageTap)
         }
     }
     Spacer(Modifier.height(12.dp))

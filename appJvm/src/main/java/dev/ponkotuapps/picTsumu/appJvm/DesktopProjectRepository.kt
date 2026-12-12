@@ -4,7 +4,6 @@ import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.RENDERER_CANCELLED
 import dev.ponkotuapps.picTsumu.common.model.TableDropPlacement
-import dev.ponkotuapps.picTsumu.common.model.requireSameCellContent
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.repository.InterruptedImportRecovery
 import dev.ponkotuapps.picTsumu.common.repository.JvmProjectRepository
@@ -131,46 +130,28 @@ internal class DesktopProjectRepository(
         onBytesCopied: (Long) -> Unit = {},
         onThumbnailProgress: (DesktopRender.Progress) -> Unit = {},
         onCopyFinished: (Long) -> Unit = {},
-        onFileStarted: () -> Unit = {}
+        onFileStarted: () -> Unit = {},
+        onImagePrepared: () -> Unit = {},
     ): ProjectTable {
-        val before = load()
-        before.requireSameCellContent(plan.source)
-        require(paths.size == plan.targets.size && before.revision < Long.MAX_VALUE)
-        val settings = preferences?.defaultImageSettings() ?: ProjectTable.ImageSettings()
-        val staged = mutableListOf<ProjectTable.Cell>()
-        var committing = false
-        try {
-            try {
-                for (path in paths) {
-                    control.checkCancelled()
-                    onFileStarted()
-                    require(Files.isRegularFile(path)) { "Dropped item is not a regular file" }
-                    Files.newInputStream(path).use { input ->
-                        staged += stageImport(input, settings, MAX_MANAGED_IMAGE_BYTES, onBytesCopied, {
-                            false
-                        }, control, onThumbnailProgress, onCopyFinished)
-                    }
+        require(paths.size == plan.targets.size)
+        return importImageBatch(
+            plan,
+            stage = { index, settings ->
+                control.checkCancelled()
+                onFileStarted()
+                val path = paths[index]
+                require(Files.isRegularFile(path)) { "Dropped item is not a regular file" }
+                Files.newInputStream(path).use { input ->
+                    stageImport(input, settings, MAX_MANAGED_IMAGE_BYTES, onBytesCopied, {
+                        false
+                    }, control, onThumbnailProgress, onCopyFinished)
                 }
-                control.beginCommit()
-            } catch (interrupted: DesktopImportCancelledException) {
-                // 中断済みのため追加の中止要求は受理されない。完成済み画像だけを確定する。
-                if (staged.isEmpty()) throw interrupted
-            }
-            val updated = plan.apply(
-                staged
-            ).copy(
-                output = before.output,
-                pendingCellDefaults = before.pendingCellDefaults,
-                revision = before.revision + 1
-            )
-            updated.validate()
-            committing = true
-            save(updated)
-            cleanupUnreferenced(before, updated)
-            return updated.detached()
-        } finally {
-            if (!committing) staged.forEach(::discardStaged)
-        }
+            },
+            onImagePrepared = onImagePrepared,
+            beginCommit = control::beginCommit,
+            isCancellation = { it is DesktopImportCancelledException },
+            discard = ::discardStaged,
+        )
     }
 
     /** Remove only a managed copy which has not been committed. */

@@ -87,6 +87,8 @@ internal class SavePermissionSnapshotTest : FreeSpec({
                     it.viewModel.picTsumuController.saveController.onSave()
                 }
                 await { it.loadedUiState?.isBusy == true }
+                clickSavePermissionExplanation(automation, proceed = true)
+                await { AndroidSaveJob.permissionRequest.value != null }
                 val pending = requireNotNull(AndroidSaveJob.permissionRequest.value)
                 check(pending.table.output.nameTemplate == name)
                 scenario.onActivity { activity ->

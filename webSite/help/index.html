@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html data-title-ja="ヘルプ | PicTsumu" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/><title>Help | PicTsumu</title>
+<link href="help.css" rel="stylesheet"/>
+<script src="preferences.js"></script>
+<script>
+  document.documentElement.lang = HelpPreferences.resolve("la");
+  document.documentElement.dataset.theme = HelpPreferences.resolve("theme");
+</script>
+<script defer="" src="help.js">
+</script>
+</head>
+<body>
+<header>
+<div class="header-inner"><a class="brand" data-help-link="" href="index.html"><img alt="" src="images/icon.png"/>PicTsumu Help</a>
+<div class="header-controls" hidden>
+<div class="languages"><button data-lang="ja" lang="ja" type="button">日本語</button><button data-lang="en" lang="en" type="button">English</button>
+</div>
+<div class="theme-control">
+<span id="theme-label">
+  <span class="dispJa" lang="ja">テーマ</span>
+  <span class="dispEn" lang="en">Theme</span>
+</span>
+<details id="theme-select" class="theme-select">
+<summary aria-labelledby="theme-label theme-current"><span id="theme-current">System</span></summary>
+<div class="theme-options" role="group" aria-labelledby="theme-label">
+<button data-theme-option="system" type="button">
+  <span class="dispJa" lang="ja">システム</span>
+  <span class="dispEn" lang="en">System</span>
+</button>
+<button data-theme-option="light" type="button">
+  <span class="dispJa" lang="ja">ライト</span>
+  <span class="dispEn" lang="en">Light</span>
+</button>
+<button data-theme-option="dark" type="button">
+  <span class="dispJa" lang="ja">ダーク</span>
+  <span class="dispEn" lang="en">Dark</span>
+</button>
+</div>
+</details>
+</div>
+</div>
+</div>
+</header>
+<div class="shell shell-home">
+<main>
+  <article>
+    <h1>
+      <span class="dispJa" lang="ja">ヘルプ</span>
+      <span class="dispEn" lang="en">Help</span>
+    </h1>
+    <p class="lead">
+      <span class="dispJa" lang="ja">PicTsumuアプリの使い方を説明します。</span>
+      <span class="dispEn" lang="en">PicTsumu is a simple app for arranging multiple images into a single output image.</span>
+    </p>
+    <div class="intro-grid">
+      <div class="cards">
+        <a class="card" data-help-link="" href="usage.html">
+          <span class="dispJa" lang="ja"><strong>使い方</strong>画像の追加、並べ替え、保存まで。</span>
+          <span class="dispEn" lang="en"><strong>Using PicTsumu</strong>Add, rearrange and save images.</span>
+        </a>
+        <a class="card" data-help-link="" href="layout-logic.html">
+          <span class="dispJa" lang="ja"><strong>レイアウトの仕組み</strong>行・列の幅、余白、画像の配置と出力サイズ。</span>
+          <span class="dispEn" lang="en"><strong>Layout logic</strong>Track sizes, spacing, image placement and output dimensions.</span>
+        </a>
+        <a class="card" data-help-link="" href="performance.html">
+          <span class="dispJa" lang="ja"><strong>画像サイズの限界</strong>形式の制限や大きな画像を保存する際の注意。</span>
+          <span class="dispEn" lang="en"><strong>Image size limits</strong>Format limits and tips for saving large images.</span>
+        </a>
+      </div>
+      <figure class="dispJa" lang="ja">
+        <a aria-label="拡大表示：画像を並べたテーブル" class="screenshot-link" href="images/table.png"><img alt="画像を並べたテーブル" loading="lazy" src="images/table.png"/></a>
+        <figcaption>画像を並べたテーブル</figcaption>
+      </figure>
+      <figure class="dispEn" lang="en">
+        <a aria-label="View full size: Images arranged in a table" class="screenshot-link" href="images/table-en.png"><img alt="Images arranged in a table" loading="lazy" src="images/table-en.png"/></a>
+        <figcaption>Images arranged in a table</figcaption>
+      </figure>
+    </div>
+  </article>
+</main>
+</div>
+<footer>
+  <p class="screenshot-note">
+    <span class="dispJa" lang="ja">スクリーンショットはAndroid版です</span>
+    <span class="dispEn" lang="en">Screenshots are from the Android version.</span>
+  </p>
+  <a href="https://pictsumu.ponkotuapps.dev">PicTsumu</a> -
+  <span class="dispJa" lang="ja">ヘルプ</span>
+  <span class="dispEn" lang="en">Help</span>
+</footer>
+</body>
+</html>

@@ -42,7 +42,7 @@ pub fn generate_request(
     super::thumbnail::generate(&request, cancel, event)
 }
 
-/// Generate a thumbnail from a bounded JSON5 request received over a pipe.
+/// Generate a thumbnail from a JSON5 request received over a pipe.
 pub fn generate_request_bytes(
     bytes: &[u8],
     cancel: &CancelToken,

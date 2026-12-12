@@ -12,11 +12,11 @@ fun ProjectTable.canRemoveColumn(column: Int): Boolean = columns > 1 && column i
     cells.none { it.x == column } && merges.none { column in it.left..it.right }
 
 fun ProjectTable.canInsertRow(index: Int): Boolean =
-    rows < ProjectTable.MAX_GRID_EDGE && index in 1 until rows &&
+    rows < Int.MAX_VALUE && index in 1 until rows &&
         merges.none { it.top < index && index <= it.bottom }
 
 fun ProjectTable.canInsertColumn(index: Int): Boolean =
-    columns < ProjectTable.MAX_GRID_EDGE && index in 1 until columns &&
+    columns < Int.MAX_VALUE && index in 1 until columns &&
         merges.none { it.left < index && index <= it.right }
 
 /** Insert only inside the current table; deleting a merge reference is not allowed. */

@@ -4,9 +4,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
-/** 要求 JSON の最大バイト数。 */
-const val MAX_RENDER_REQUEST_BYTES = 1024 * 1024
-
 /** Renderer exit status for a cancelled request. */
 const val RENDERER_CANCELLED = 4
 
@@ -18,8 +15,6 @@ private const val MAX_ROUNDED_WIDTH = 1_048_576.5
 private const val MAX_ROUNDED_HEIGHT = 2_147_483_647.5
 private const val MAX_JPEG_EDGE = 65_000
 private const val MAX_WEBP_EDGE = 16_383
-private const val MIN_COMMAND_BYTES = 32
-private const val MAX_DRAW_COMMANDS = 100_000
 private const val HEX_RADIX = 16
 private const val ARGB_DIGITS = 8
 
@@ -208,17 +203,6 @@ data class DrawRequest(
     }
 
     fun toJson(): String {
-        // Reject obviously oversized input before constructing the full JSON string.
-        var minimumBytes = outputPath.encodeToByteArray().size.toLong() + workDir.encodeToByteArray().size
-        for (command in commands) {
-            minimumBytes += MIN_COMMAND_BYTES // Every command contains a type and four coordinate fields.
-            minimumBytes += when (command) {
-                is DrawCommand.Image -> command.filePath.encodeToByteArray().size
-                is DrawCommand.Text -> command.text.encodeToByteArray().size + command.fontPath.encodeToByteArray().size
-                else -> 0
-            }
-            require(minimumBytes <= MAX_RENDER_REQUEST_BYTES) { "render request exceeds 1 MiB" }
-        }
         val output = when (format) {
             ProjectTable.OutputFormat.PNG -> RenderWireOutput(
                 outputPath,
@@ -269,9 +253,7 @@ data class DrawRequest(
                 )
             }
         }
-        return Json.encodeToString(RenderWireRequest(1, output, workDir, drawCommands)).also {
-            require(it.encodeToByteArray().size <= MAX_RENDER_REQUEST_BYTES) { "render request exceeds 1 MiB" }
-        }
+        return Json.encodeToString(RenderWireRequest(1, output, workDir, drawCommands))
     }
 
     private fun color(argb: UInt): String =
@@ -280,7 +262,6 @@ data class DrawRequest(
         validatePath("outputPath", outputPath)
         validatePath("workDir", workDir)
         require(commands.isNotEmpty()) { "draw commands must not be empty" }
-        require(commands.size <= MAX_DRAW_COMMANDS) { "too many draw commands: ${commands.size}" }
         require(
             jpegQuality in ProjectTable.OutputFormat.JPEG.encodingRange
         ) { "JPEG quality must be in 1..100: $jpegQuality" }

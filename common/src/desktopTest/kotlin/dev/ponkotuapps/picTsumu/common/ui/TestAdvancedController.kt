@@ -9,9 +9,12 @@ internal class TestAdvancedController(
     parent: PicTsumuController,
     private val export: () -> Unit = {},
     private val importAction: () -> Unit = {},
+    private val onEmbeddedHelpUri: () -> String = { "" },
 ) : AdvancedController(parent) {
     override fun onExport() = export()
     override fun onImport() = importAction()
+
+    override suspend fun embeddedHelpUri() = onEmbeddedHelpUri()
 
     override fun chooseArchive() = error("UI test uses explicit callbacks")
     override fun exportToDownloads(table: ProjectTable): String = error("UI test uses explicit callbacks")

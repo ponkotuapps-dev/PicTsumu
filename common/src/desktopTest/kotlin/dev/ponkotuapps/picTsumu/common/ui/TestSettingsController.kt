@@ -83,7 +83,6 @@ internal fun TestSettingsScreen(
             createAdvancedController = { mockk() },
             createDialogController = { mockk() },
             createOperationController = { TestOperationController(it) },
-            onDialogFailure = {},
         )
     }
     CompositionLocalProvider(

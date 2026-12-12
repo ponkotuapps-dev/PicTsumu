@@ -147,6 +147,7 @@ def main():
             for i, file in enumerate(files): Image.new('RGB', (19, 13), (i * 23, 90, 180)).save(file)
             originals = [file.read_bytes() for file in files]
             assert 'RESULT true 1' in drag('copy', files[:3])
+            click(667, 418)  # Accept the default wrap width.
             first = wait_table(lambda value: len(value['cells']) == 3)
             assert (first['columns'], first['rows']) == (3, 1)
             assert [(c['x'], c['y']) for c in first['cells']] == [(0, 0), (1, 0), (2, 0)]
@@ -200,6 +201,7 @@ def main():
             seeded = table()
             # Multiple drop across an occupied merge requires confirmation before copying.
             assert 'RESULT true 1' in drag('copy', files[:2], (340, 250))
+            click(667, 418)  # Accept the default wrap width.
             capture('merged-unmerge-cancel')
             assert table() == seeded
             click(100, 150)
@@ -222,6 +224,7 @@ def main():
 
             # Approving unmerge must still allow cancelling the existing-image replacement.
             assert 'RESULT true 1' in drag('copy', files[:2], (340, 250))
+            click(667, 418)  # Accept the default wrap width.
             capture('unmerge-confirm')
             click(614, 362)
             capture('unmerge-replace-cancel')
@@ -258,6 +261,7 @@ def main():
             # Keep an import running and verify other drops cannot be accepted.
             hold.write_text('1')  # Complete the first thumbnail; block the second.
             assert 'RESULT true 1' in drag('copy', files[:2], (664, 250))
+            click(667, 418)  # Accept the default wrap width.
             deadline = time.monotonic() + 10
             while not held_pid.exists() and time.monotonic() < deadline: time.sleep(.05)
             assert held_pid.exists()

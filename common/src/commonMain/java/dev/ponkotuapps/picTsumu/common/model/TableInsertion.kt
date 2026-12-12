@@ -9,7 +9,7 @@ fun ProjectTable.insertImage(
 ): ProjectTable {
     validate()
     settings.validate()
-    require(revision < Long.MAX_VALUE && cells.size < ProjectTable.MAX_IMAGE_COUNT)
+    require(revision < Long.MAX_VALUE)
     require(ProjectTable.validImageFile(imageFile))
     val inside = x in 0 until columns && y in 0 until rows
     val beside = (x == -1 || x == columns) && y in 0 until rows ||
@@ -38,9 +38,8 @@ private fun ProjectTable.insertOnGrid(
 ): ProjectTable {
     val shiftX = if (x == -1) 1 else 0
     val shiftY = if (y == -1) 1 else 0
-    val width = columns + if (x == -1 || x == columns) 1 else 0
-    val height = rows + if (y == -1 || y == rows) 1 else 0
-    require(width <= ProjectTable.MAX_GRID_EDGE && height <= ProjectTable.MAX_GRID_EDGE) { "table size limit exceeded" }
+    val width = axisExtent(minOf(x, 0), maxOf(x, columns - 1))
+    val height = axisExtent(minOf(y, 0), maxOf(y, rows - 1))
     val movedCells = cells.map { it.copy(x = it.x + shiftX, y = it.y + shiftY) }
     val movedMerges = merges.map { merge ->
         merge.copy(

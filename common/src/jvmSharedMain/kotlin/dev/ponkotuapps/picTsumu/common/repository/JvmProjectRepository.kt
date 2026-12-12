@@ -4,6 +4,7 @@ import dev.ponkotuapps.picTsumu.common.archive.ArchiveManifest
 import dev.ponkotuapps.picTsumu.common.model.GridEdit
 import dev.ponkotuapps.picTsumu.common.model.ImageSettingsPatch
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.TableDropPlacement
 import dev.ponkotuapps.picTsumu.common.model.editGrid
 import dev.ponkotuapps.picTsumu.common.model.insertImage
 import dev.ponkotuapps.picTsumu.common.model.patchImageSettings
@@ -256,6 +257,47 @@ abstract class JvmProjectRepository(
         } finally {
             // Never delete a possibly committed copy after an ambiguous storage error.
             if (!committing) discard(image)
+        }
+    }
+
+    /** 順次ステージし、失敗時は原状維持、中止時は完成済みの先頭部分だけを確定する。 */
+    @Synchronized
+    protected fun importImageBatch(
+        plan: TableDropPlacement,
+        stage: (Int, ProjectTable.ImageSettings) -> ProjectTable.Cell,
+        onImagePrepared: () -> Unit,
+        beginCommit: () -> Unit,
+        isCancellation: (Exception) -> Boolean,
+        discard: (ProjectTable.Cell) -> Unit,
+    ): ProjectTable {
+        val before = load()
+        before.requireSameCellContent(plan.source)
+        require(before.revision < Long.MAX_VALUE)
+        val settings = preferences?.defaultImageSettings() ?: ProjectTable.ImageSettings()
+        val staged = mutableListOf<ProjectTable.Cell>()
+        var committing = false
+        try {
+            try {
+                for (index in plan.targets.indices) {
+                    staged += stage(index, settings)
+                    onImagePrepared()
+                }
+                beginCommit()
+            } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                if (!isCancellation(failure) || staged.isEmpty()) throw failure
+            }
+            val updated = plan.apply(staged).copy(
+                output = before.output,
+                pendingCellDefaults = before.pendingCellDefaults,
+                revision = before.revision + 1,
+            )
+            updated.validate()
+            committing = true
+            save(updated)
+            cleanupUnreferenced(before, updated)
+            return updated.detached()
+        } finally {
+            if (!committing) staged.forEach(discard)
         }
     }
 

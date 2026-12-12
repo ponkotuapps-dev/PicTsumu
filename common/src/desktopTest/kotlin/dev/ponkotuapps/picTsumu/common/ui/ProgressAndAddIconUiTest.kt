@@ -5,9 +5,13 @@ package dev.ponkotuapps.picTsumu.common.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -29,6 +33,9 @@ import dev.ponkotuapps.picTsumu.common.resources.cell_merged_range
 import dev.ponkotuapps.picTsumu.common.resources.cell_position
 import dev.ponkotuapps.picTsumu.common.resources.choose_image
 import dev.ponkotuapps.picTsumu.common.resources.empty
+import dev.ponkotuapps.picTsumu.common.resources.import_copied_bytes
+import dev.ponkotuapps.picTsumu.common.resources.import_images_completed
+import dev.ponkotuapps.picTsumu.common.resources.import_thumbnail_rows
 import dev.ponkotuapps.picTsumu.common.resources.merged
 import dev.ponkotuapps.picTsumu.common.resources.move
 import dev.ponkotuapps.picTsumu.common.resources.move_here
@@ -73,10 +80,13 @@ internal class ProgressAndAddIconUiTest : FreeSpec({
                 setContent {
                     MaterialTheme {
                         ImageImportOverlay(
-                            10,
+                            ImageImportProgress(
+                                copiedBytes = 10,
+                                generatingThumbnail = true,
+                                thumbnailProgress = 2L to 2L,
+                                cancelEnabled = true,
+                            ),
                             {},
-                            generatingThumbnail = true,
-                            thumbnailProgress = 2L to 2L
                         )
                     }
                 }
@@ -84,6 +94,50 @@ internal class ProgressAndAddIconUiTest : FreeSpec({
             }
         } finally {
             runBlocking { state.closeQueue() }
+        }
+    }
+
+    "複数画像の進捗バーは準備枚数と累計バイト数を表示し個別画像の行進捗を表示しない" {
+        val progress = mutableStateOf(ImageImportProgress(copiedBytes = 0, cancelEnabled = true, totalImages = 3))
+        runComposeUiTest {
+            setContent {
+                MaterialTheme { ImageImportOverlay(progress.value, {}) }
+            }
+            fun count(completed: Int) = runBlocking {
+                getString(Res.string.import_images_completed, completed.toString(), "3")
+            }
+            fun bytes(copied: Int) = runBlocking {
+                getString(Res.string.import_copied_bytes, copied.toString())
+            }
+            fun bar(fraction: Float) = onNode(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.ProgressBarRangeInfo,
+                    ProgressBarRangeInfo(fraction, 0f..1f),
+                ),
+            )
+            onNodeWithText(count(0)).assertIsDisplayed()
+            bar(0f).assertIsDisplayed()
+            runOnIdle {
+                progress.value = progress.value.thumbnailStarted(100).thumbnailRows(2, 2).imagePrepared().copied(20)
+            }
+            onNodeWithText(count(1)).assertIsDisplayed()
+            onNodeWithText(bytes(120)).assertIsDisplayed()
+            bar(1f / 3f).assertIsDisplayed()
+            runOnIdle {
+                progress.value = progress.value.thumbnailStarted(50).thumbnailRows(1, 4)
+            }
+            onNodeWithText(count(1)).assertIsDisplayed()
+            onNodeWithText(bytes(150)).assertIsDisplayed()
+            val rowLabel = runBlocking { getString(Res.string.import_thumbnail_rows, "1", "4") }
+            onNodeWithText(rowLabel).assertDoesNotExist()
+            bar(1f / 3f).assertIsDisplayed()
+            runOnIdle {
+                progress.value = progress.value.imagePrepared().thumbnailStarted(30).imagePrepared()
+            }
+            onNodeWithText(count(3)).assertIsDisplayed()
+            onNodeWithText(bytes(180)).assertIsDisplayed()
+            onNodeWithText(runBlocking { getString(Res.string.processing_postprocess) }).assertIsDisplayed()
+            bar(1f).assertIsDisplayed()
         }
     }
 

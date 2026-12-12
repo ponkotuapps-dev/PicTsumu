@@ -115,7 +115,7 @@
         </section>
         <section>
           <h2 data-ja="使い方">How to use</h2>
-          <p class="pending" data-ja="準備中">Coming soon</p>
+          <p><a id="help-link" href="./help/index.html" data-ja="ヘルプを見る">Read the user guide</a></p>
         </section>
         <section>
           <h2 data-ja="最後に">Acknowledgment</h2>
@@ -124,19 +124,15 @@
       </div>
     </main>
     <footer>
-      <p><span data-ja="更新日時">Updated</span> <time datetime="2026-11-22T00:52:04+09:00">2026-11-22T00:52:04+09:00</time></p>
+      <p><span data-ja="更新日時">Updated</span> <time datetime="2026-12-10T15:59:10+09:00">2026-12-10T15:59:10+09:00</time></p>
       <p>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></p>
       <p><span data-ja="連絡先">Contact</span> <a href="mailto:jinz@ponkotuapps.dev">jinz@ponkotuapps.dev</a></p>
     </footer>
   </div>
+  <script src="help/preferences.js"></script>
   <script>
-    const url = new URL(window.location.href);
-    const requestedLanguage = url.searchParams.get('la');
-    const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
-    const browserUsesJapanese = browserLanguages.some(language => /^ja(?:-|$)/i.test(language));
-    const language = requestedLanguage === 'ja' || requestedLanguage === 'en'
-      ? requestedLanguage
-      : browserUsesJapanese ? 'ja' : 'en';
+    const language = HelpPreferences.resolve('la');
+    const theme = HelpPreferences.resolve('theme');
 
     const languageNav = document.querySelector('.languages');
     if (language === 'ja') {
@@ -150,11 +146,11 @@
     for (const button of languageNav.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.lang === language));
       button.addEventListener('click', () => {
-        const nextUrl = new URL(window.location.href);
-        nextUrl.searchParams.set('la', button.dataset.lang);
-        window.location.assign(nextUrl.href);
+        window.location.assign(HelpPreferences.withPreferences(window.location.href, button.dataset.lang, theme).href);
       });
     }
+    const helpLink = document.getElementById('help-link');
+    helpLink.href = HelpPreferences.withPreferences(helpLink.href, language, theme).href;
     languageNav.hidden = false;
   </script>
 </body>

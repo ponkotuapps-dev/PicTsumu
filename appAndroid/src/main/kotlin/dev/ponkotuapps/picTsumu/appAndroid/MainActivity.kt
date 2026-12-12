@@ -50,13 +50,13 @@ class MainActivity : ComponentActivity() {
 
     /** OS の写真ピッカーで選択した画像を受け取る。 */
     internal val picker = registerForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
-    ) { uri -> viewModel.imageImportController.receivePickedImage(uri) }
+        ActivityResultContracts.PickMultipleVisualMedia(),
+    ) { uris -> viewModel.imageImportController.receivePickedImages(uris) }
 
     /** 画像アプリから選択された画像を受け取る。 */
     internal val galleryPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        viewModel.imageImportController.receivePickedImage(
-            if (result.resultCode == RESULT_OK) result.data?.data else null,
+        viewModel.imageImportController.receivePickedImages(
+            if (result.resultCode == RESULT_OK) pickedImageUris(result.data) else emptyList(),
         )
     }
 

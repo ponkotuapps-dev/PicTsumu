@@ -3,6 +3,7 @@ import io.gitlab.arturbosch.detekt.report.SarifReportMerger
 import io.gitlab.arturbosch.detekt.report.XmlReportMerger
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import org.w3c.dom.Element
 import java.nio.file.Files
 
 plugins {
@@ -280,8 +281,19 @@ gradle.projectsEvaluated {
             check(xmlFiles.all { it.isFile } && sarifFiles.all { it.isFile }) { "Missing Detekt report" }
             XmlReportMerger.merge(xmlFiles, mergedXml.get().asFile)
             SarifReportMerger.merge(sarifFiles, mergedSarif.get().asFile)
-            val count = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                .parse(mergedXml.get().asFile).getElementsByTagName("error").length
+            val findings = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(mergedXml.get().asFile).getElementsByTagName("error")
+            for (index in 0 until findings.length) {
+                val finding = findings.item(index) as Element
+                val fileName = (finding.parentNode as Element).getAttribute("name")
+                val line = finding.getAttribute("line")
+                val column = finding.getAttribute("column")
+                val rule = finding.getAttribute("source").removePrefix("detekt.")
+                val severity = finding.getAttribute("severity")
+                val message = finding.getAttribute("message")
+                logger.lifecycle("$fileName:$line:$column: $severity: $message [$rule]")
+            }
+            val count = findings.length
             check(count == 0) { "Detekt found $count distinct issues across ${xmlFiles.size} reports." }
         }
     }

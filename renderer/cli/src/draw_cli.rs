@@ -36,10 +36,7 @@ pub fn main(request: &Path, bytes: Option<&[u8]>, track_output: bool) -> ExitCod
         }
     };
     match result {
-        Ok(()) => {
-            println!("Render completed");
-            ExitCode::SUCCESS
-        }
+        Ok(()) => ExitCode::SUCCESS,
         Err(error)
             if error.kind() == std::io::ErrorKind::Interrupted && cancel.token().is_cancelled() =>
         {

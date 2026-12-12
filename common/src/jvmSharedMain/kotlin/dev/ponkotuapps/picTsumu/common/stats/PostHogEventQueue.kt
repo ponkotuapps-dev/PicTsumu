@@ -28,9 +28,7 @@ import kotlinx.serialization.json.buildJsonObject
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
-import java.util.Collections
-import java.util.IdentityHashMap
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.CancellationException
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -332,7 +330,7 @@ class PostHogEventQueue(
             )
         }
         try {
-            file.absoluteFile.parentFile.mkdirs()
+            file.absoluteFile.parentFile?.mkdirs()
             FileOutputStream(file).use { output ->
                 output.write(data.toString().toByteArray(Charsets.UTF_8))
                 output.fd.sync()

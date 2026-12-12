@@ -4,6 +4,7 @@ import dev.ponkotuapps.picTsumu.appAndroid.engine.AndroidThumbnail
 import dev.ponkotuapps.picTsumu.appAndroid.engine.NativeBridge
 import dev.ponkotuapps.picTsumu.common.model.DEFAULT_PREVIEW_MAX_PIXELS
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
+import dev.ponkotuapps.picTsumu.common.model.TableDropPlacement
 import dev.ponkotuapps.picTsumu.common.model.ThumbnailResult
 import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.repository.InterruptedImportRecovery
@@ -132,6 +133,39 @@ internal class AndroidProjectRepository(
             discard = { discardStaged(it.imageFile) },
         )
     }
+
+    /** Desktop と同じ配置計画で URI を1件ずつコピーし、まとめて確定する。 */
+    @Synchronized
+    fun importPicked(
+        plan: TableDropPlacement,
+        control: AndroidImportControl,
+        withInput: (Int, (InputStream) -> ProjectTable.Cell) -> ProjectTable.Cell,
+        onBytesCopied: (Long) -> Unit,
+        onCopyFinished: (Long) -> Unit,
+        onThumbnailProgress: (Long, Long) -> Unit,
+        onImagePrepared: () -> Unit,
+    ): ProjectTable = importImageBatch(
+        plan,
+        stage = { index, settings ->
+            control.checkCancelled()
+            withInput(index) { input ->
+                stageImport(
+                    input,
+                    MAX_MANAGED_IMAGE_BYTES,
+                    settings,
+                    onBytesCopied,
+                    { false },
+                    control,
+                    onCopyFinished,
+                    onThumbnailProgress,
+                )
+            }
+        },
+        onImagePrepared = onImagePrepared,
+        beginCommit = control::beginCommit,
+        isCancellation = { isAndroidImportCancellation(it, control.isCancelled()) },
+        discard = { discardStaged(it.imageFile) },
+    )
 
     private fun stageImport(
         input: InputStream,

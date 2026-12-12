@@ -6,10 +6,13 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -21,7 +24,10 @@ import dev.ponkotuapps.picTsumu.common.resources.axis_at_least
 import dev.ponkotuapps.picTsumu.common.resources.axis_auto
 import dev.ponkotuapps.picTsumu.common.resources.axis_delete_final
 import dev.ponkotuapps.picTsumu.common.resources.axis_fixed
+import dev.ponkotuapps.picTsumu.common.resources.axis_height
 import dev.ponkotuapps.picTsumu.common.resources.axis_pixels
+import dev.ponkotuapps.picTsumu.common.resources.axis_weight
+import dev.ponkotuapps.picTsumu.common.resources.axis_width
 import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.grid_insert_below
 import dev.ponkotuapps.picTsumu.common.resources.grid_insert_right
@@ -29,6 +35,7 @@ import dev.ponkotuapps.picTsumu.common.resources.grid_remove_column
 import dev.ponkotuapps.picTsumu.common.resources.grid_remove_row
 import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.resources.positive_integer_required
+import dev.ponkotuapps.picTsumu.common.resources.positive_real_required
 import io.kotest.core.spec.style.FreeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
@@ -57,7 +64,7 @@ internal class AxisSettingsUiTest : FreeSpec({
                 onNodeWithText(getString(Res.string.axis_delete_final)).assertExists()
                 onNodeWithText(getString(Res.string.ok)).performClick()
                 row[1].performClick()
-                onNodeWithText(getString(Res.string.axis_auto)).performClick()
+                onNodeWithText(getString(Res.string.axis_height)).performClick()
                 onNodeWithText(getString(Res.string.axis_fixed)).performClick()
                 onNode(hasText(getString(Res.string.axis_pixels)) and hasSetTextAction())
                     .performScrollTo().performTextReplacement("120")
@@ -106,37 +113,104 @@ internal class AxisSettingsUiTest : FreeSpec({
             runBlocking { state.closeQueue() }
         }
     }
-    "指定値は常に表示し、自動モードは入力値に関係なく確定できる" {
+    "余白削減は既定ONで軸設定に保存され固定寸法では無効になる" {
+        val state = PicTsumuUiState()
+        try {
+            runSkikoComposeUiTest(size = Size(640f, 640f)) {
+                setContent { TestPicTsumuScreen(state) }
+                val button = onAllNodes(hasTestTag("axis-column-0"))[0]
+                val toggle = onNodeWithTag("axis-reduce-whitespace")
+                val spinner = onNodeWithText(getString(Res.string.axis_width))
+                val ok = onNodeWithText(getString(Res.string.ok))
+                button.performClick()
+                toggle.assertIsOn().assertIsEnabled().performClick().assertIsOff()
+                spinner.performClick()
+                onNodeWithText(getString(Res.string.axis_fixed)).performClick()
+                toggle.assertIsOff().assertIsNotEnabled()
+                spinner.performClick()
+                onNodeWithText(getString(Res.string.axis_weight)).performClick()
+                toggle.assertIsOff().assertIsEnabled()
+                ok.performClick()
+                runOnIdle { state.table.columnSizes[0] shouldBe ProjectTable.AxisSize(reduceWhitespace = false) }
+                onAllNodes(hasTestTag("axis-modified"), useUnmergedTree = true).assertCountEquals(2)
+                button.performClick()
+                toggle.assertIsOff().performClick()
+                ok.performClick()
+                runOnIdle { state.table.columnSizes shouldBe emptyMap() }
+            }
+        } finally { runBlocking { state.closeQueue() } }
+    }
+    "ウェイト100が既定で正の実数を入力し、自動とピクセル指定も利用できる" {
         val state = PicTsumuUiState()
         try {
             runSkikoComposeUiTest(size = Size(640f, 640f)) {
                 setContent { TestPicTsumuScreen(state) }
                 for (axis in listOf("row", "column")) {
-                    onAllNodes(hasTestTag("axis-$axis-0"))[0].performClick()
+                    val button = onAllNodes(hasTestTag("axis-$axis-0"))[0]
+                    button.performClick()
+                    val spinner = onNodeWithText(
+                        getString(if (axis == "row") Res.string.axis_height else Res.string.axis_width)
+                    )
+                    val weight = onNode(hasText(getString(Res.string.axis_weight)) and hasSetTextAction())
                     val field = onNodeWithText(getString(Res.string.axis_pixels))
                     val ok = onNodeWithText(getString(Res.string.ok))
                     val error = onNodeWithText(getString(Res.string.positive_integer_required))
-                    field.assertIsDisplayed().assertIsNotEnabled()
+                    val weightError = onNodeWithText(getString(Res.string.positive_real_required))
+                    weight.assertIsDisplayed().assertIsEnabled().assertTextContains("100")
                     ok.assertIsEnabled()
-                    error.assertDoesNotExist()
-                    onNodeWithText(getString(Res.string.axis_auto)).performClick()
+                    for (invalid in listOf("0", "-1", "NaN", "Infinity")) {
+                        weight.performTextReplacement(invalid)
+                        ok.assertIsNotEnabled()
+                        weightError.assertExists()
+                    }
+                    weight.performTextReplacement("37.5")
+                    ok.assertIsEnabled()
+                    spinner.performClick()
                     onNodeWithText(getString(Res.string.axis_fixed)).performClick()
                     field.assertIsEnabled().performTextReplacement("-1")
                     ok.assertIsNotEnabled()
                     error.assertExists()
-                    onNodeWithText(getString(Res.string.axis_fixed)).performClick()
+                    spinner.performClick()
                     onNodeWithText(getString(Res.string.axis_at_least)).performClick()
                     field.assertIsEnabled().assertTextContains("-1")
                     ok.assertIsNotEnabled()
-                    onNodeWithText(getString(Res.string.axis_at_least)).performClick()
+                    spinner.performClick()
                     onNodeWithText(getString(Res.string.axis_auto)).performClick()
                     field.assertIsDisplayed().assertIsNotEnabled().assertTextContains("-1")
                     error.assertDoesNotExist()
-                    ok.assertIsEnabled().performClick()
+                    ok.assertIsEnabled()
+                    spinner.performClick()
+                    onNodeWithText(getString(Res.string.axis_weight)).performClick()
+                    weight.assertIsEnabled().assertTextContains("37.5")
+                    ok.performClick()
+                    runOnIdle {
+                        val sizes = if (axis == "row") state.table.rowSizes else state.table.columnSizes
+                        sizes shouldBe mapOf(
+                            0 to ProjectTable.AxisSize(weight = 37.5)
+                        )
+                    }
+                    onAllNodes(hasTestTag("axis-modified"), useUnmergedTree = true).assertCountEquals(2)
+                    button.performClick()
+                    weight.assertIsEnabled().assertTextContains("37.5")
+                    spinner.performClick()
+                    onNodeWithText(getString(Res.string.axis_auto)).performClick()
+                    field.assertIsNotEnabled()
+                    ok.performClick()
+                    runOnIdle {
+                        val sizes = if (axis == "row") state.table.rowSizes else state.table.columnSizes
+                        sizes shouldBe mapOf(0 to ProjectTable.AxisSize(ProjectTable.AxisSizeMode.AUTO))
+                    }
+                    onAllNodes(hasTestTag("axis-modified"), useUnmergedTree = true).assertCountEquals(2)
+                    button.performClick()
+                    spinner.performClick()
+                    onNodeWithText(getString(Res.string.axis_weight)).performClick()
+                    weight.assertIsEnabled().assertTextContains("100")
+                    ok.performClick()
                     runOnIdle {
                         state.table.rowSizes shouldBe emptyMap()
                         state.table.columnSizes shouldBe emptyMap()
                     }
+                    onAllNodes(hasTestTag("axis-modified"), useUnmergedTree = true).assertCountEquals(0)
                 }
             }
         } finally {

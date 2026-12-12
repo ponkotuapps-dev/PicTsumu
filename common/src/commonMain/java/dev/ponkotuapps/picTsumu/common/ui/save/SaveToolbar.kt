@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -64,7 +63,7 @@ internal fun SaveToolbar(
             onClick = {
                 dialogScope.launch {
                     registry.editOutputLayout(
-                        output,
+                        editorSnapshot.table,
                         !editorSnapshot.isBusy,
                         preferences.emptyColumnWidth.value,
                         preferences.emptyRowHeight.value,

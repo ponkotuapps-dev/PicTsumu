@@ -124,7 +124,8 @@ internal class TableLayoutTest : FreeSpec() {
                     outer = ProjectTable.Padding(1, 1, 1, 1),
                     horizontalGap = 2,
                     sizeLimit = ProjectTable.SizeLimit(ProjectTable.LimitMode.LONG_FIXED, 5)
-                )
+                ),
+                columnSizes = (0..1).associateWith { ProjectTable.AxisSize(ProjectTable.AxisSizeMode.AUTO) },
             )
             val plan = TableLayout.plan(
                 t,
@@ -158,9 +159,9 @@ internal class TableLayoutTest : FreeSpec() {
                 ProjectTable.OutputSettings(imagePadding = ProjectTable.Padding(2, 3, 4, 5))
             )
             val plan = TableLayout.plan(t, mapOf("/a" to LayoutSource("a.png", 600, 20)), "out", "work")
-            (plan.outputSize()) shouldBe (612 to 28)
+            (plan.outputSize()) shouldBe (606 to 28)
             val image = plan.commands.filterIsInstance<DrawCommand.Image>().single().bounds
-            (image.left) shouldBe (5f)
+            (image.left) shouldBe (2f)
             (image.top) shouldBe (3f)
             (image.width) shouldBe (600f)
         }

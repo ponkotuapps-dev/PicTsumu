@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html data-title-ja="レイアウトの仕組み | PicTsumu" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/><title>Layout logic | PicTsumu</title>
+<link href="help.css" rel="stylesheet"/>
+<script src="preferences.js"></script>
+<script>
+  document.documentElement.lang = HelpPreferences.resolve("la");
+  document.documentElement.dataset.theme = HelpPreferences.resolve("theme");
+</script>
+<script defer="" src="help.js">
+</script>
+</head>
+<body>
+<header>
+<div class="header-inner"><a class="brand" data-help-link="" href="index.html"><img alt="" src="images/icon.png"/>PicTsumu Help</a>
+<div class="header-controls" hidden>
+<div class="languages"><button data-lang="ja" lang="ja" type="button">日本語</button><button data-lang="en" lang="en" type="button">English</button>
+</div>
+<div class="theme-control">
+<span id="theme-label">
+  <span class="dispJa" lang="ja">テーマ</span>
+  <span class="dispEn" lang="en">Theme</span>
+</span>
+<details id="theme-select" class="theme-select">
+<summary aria-labelledby="theme-label theme-current"><span id="theme-current">System</span></summary>
+<div class="theme-options" role="group" aria-labelledby="theme-label">
+<button data-theme-option="system" type="button">
+  <span class="dispJa" lang="ja">システム</span>
+  <span class="dispEn" lang="en">System</span>
+</button>
+<button data-theme-option="light" type="button">
+  <span class="dispJa" lang="ja">ライト</span>
+  <span class="dispEn" lang="en">Light</span>
+</button>
+<button data-theme-option="dark" type="button">
+  <span class="dispJa" lang="ja">ダーク</span>
+  <span class="dispEn" lang="en">Dark</span>
+</button>
+</div>
+</details>
+</div>
+</div>
+</div>
+</header>
+<div class="shell">
+<nav aria-label="Help navigation" class="guide">
+  <a data-help-link="" href="usage.html">
+    <span class="dispJa" lang="ja">使い方</span>
+    <span class="dispEn" lang="en">Using PicTsumu</span>
+  </a>
+  <a aria-current="page" data-help-link="" href="layout-logic.html">
+    <span class="dispJa" lang="ja">レイアウトの仕組み</span>
+    <span class="dispEn" lang="en">Layout logic</span>
+  </a>
+  <a data-help-link="" href="performance.html">
+    <span class="dispJa" lang="ja">画像サイズの限界</span>
+    <span class="dispEn" lang="en">Image size limits</span>
+  </a>
+</nav>
+<main>
+  <article>
+    <h1>
+      <span class="dispJa" lang="ja">レイアウトの仕組み</span>
+      <span class="dispEn" lang="en">Layout logic</span>
+    </h1>
+    <p class="lead">
+      <span class="dispJa" lang="ja">まず論理ピクセルで表を組み立て、その後に画像全体を拡大・縮小します。</span>
+      <span class="dispEn" lang="en">PicTsumu first builds the table in logical pixels, then scales the entire image.</span>
+    </p>
+    <nav class="toc" aria-labelledby="toc-title">
+      <h2 id="toc-title">
+        <span class="dispJa" lang="ja">目次</span>
+        <span class="dispEn" lang="en">Contents</span>
+      </h2>
+      <ul>
+        <li>
+          <a href="#phases">
+            <span class="dispJa" lang="ja">レイアウトのフェーズ</span>
+            <span class="dispEn" lang="en">Layout phases</span>
+          </a>
+        </li>
+        <li>
+          <a href="#axis-size">
+            <span class="dispJa" lang="ja">行・列の寸法</span>
+            <span class="dispEn" lang="en">Row and column sizes</span>
+          </a>
+          <ul>
+            <li>
+              <a href="#size-specification">
+                <span class="dispJa" lang="ja">幅の指定</span>
+                <span class="dispEn" lang="en">Size specification</span>
+              </a>
+            </li>
+            <li>
+              <a href="#reduce-whitespace">
+                <span class="dispJa" lang="ja">余白を削減する</span>
+                <span class="dispEn" lang="en">Reduce whitespace</span>
+              </a>
+            </li>
+          </ul>
+        </li>
+        <li>
+          <a href="#cell-images">
+            <span class="dispJa" lang="ja">セル内の画像</span>
+            <span class="dispEn" lang="en">Images inside cells</span>
+          </a>
+        </li>
+        <li>
+          <a href="#borders-spacing-dividers">
+            <span class="dispJa" lang="ja">外枠・間隔・区切り線</span>
+            <span class="dispEn" lang="en">Borders, spacing and dividers</span>
+          </a>
+        </li>
+        <li>
+          <a href="#output-size">
+            <span class="dispJa" lang="ja">出力画像サイズ</span>
+            <span class="dispEn" lang="en">Output image size</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <section>
+      <h2 id="phases">
+        <span class="dispJa" lang="ja">レイアウトのフェーズ</span>
+        <span class="dispEn" lang="en">Layout phases</span>
+      </h2>
+      <ol>
+        <li>
+          <span class="dispJa" lang="ja">基本寸法：元画像の寸法、連結範囲、共通画像余白、行・列の設定から基本の列幅と行高を決めます。</span>
+          <span class="dispEn" lang="en">Basic sizes: determine the initial column widths and row heights from the source image dimensions, merged spans, common image margins and row and column settings.</span>
+        </li>
+        <li>
+          <span class="dispJa" lang="ja">基本配置：画像間隔、区切り線、外枠を含めたセル境界を求め、各画像の拡縮倍率、配置、クロップ範囲を決めます。</span>
+          <span class="dispEn" lang="en">Basic placement: determine cell boundaries with spacing, dividers and borders, then calculate the scale, alignment and cropping of each image.</span>
+        </li>
+        <li>
+          <span class="dispJa" lang="ja">余白削減：画像の倍率と表示範囲を維持しながら、許可された行・列の余分な寸法を削減します。</span>
+          <span class="dispEn" lang="en">Whitespace reduction: shrink permitted rows and columns while preserving image scales and visible image areas.</span>
+        </li>
+        <li>
+          <span class="dispJa" lang="ja">論理レイアウト確定：削減後の寸法で画像の配置、区切り線、外枠などを再計算し、全体の論理寸法を確定します。</span>
+          <span class="dispEn" lang="en">Final logical layout: recalculate image placement, dividers and borders using the reduced dimensions, and determine the overall logical size.</span>
+        </li>
+        <li>
+          <span class="dispJa" lang="ja">出力画像サイズ：確定した論理レイアウトとサイズ制限を使い、全体を拡大・縮小します。</span>
+          <span class="dispEn" lang="en">Output image size: scale the entire finalized logical layout according to the selected output size mode.</span>
+        </li>
+        <li>
+          <span class="dispJa" lang="ja">描画：確定したレイアウトで画像を描画します。プレビューでは表示用に追加で縮小することがあります。</span>
+          <span class="dispEn" lang="en">Rendering: render the image using the finalized layout. The preview may be further reduced for display.</span>
+        </li>
+      </ol>
+      <p>
+        <span class="dispJa" lang="ja">計算はこの順に進みます。出力画像サイズに応じて行・列の寸法を再分配することはありません。</span>
+        <span class="dispEn" lang="en">Calculation proceeds in this order. The output image size does not feed back into the distribution of row and column sizes.</span>
+      </p>
+    </section>
+    <section>
+      <h2 id="axis-size">
+        <span class="dispJa" lang="ja">行・列の寸法</span>
+        <span class="dispEn" lang="en">Row and column sizes</span>
+      </h2>
+      <h3 id="size-specification">
+        <span class="dispJa" lang="ja">幅の指定</span>
+        <span class="dispEn" lang="en">Size specification</span>
+      </h3>
+      <p>
+        <span class="dispJa" lang="ja">列幅と行高はそれぞれ以下のモードから選べます。寸法は全体の拡大・縮小前の論理ピクセル数です。</span>
+        <span class="dispEn" lang="en">Column widths and row heights can each be set using the following modes. Dimensions are in logical pixels before overall scaling.</span>
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span class="dispJa" lang="ja">モード</span>
+                <span class="dispEn" lang="en">Mode</span>
+              </th>
+              <th scope="col">
+                <span class="dispJa" lang="ja">余白削減前の寸法</span>
+                <span class="dispEn" lang="en">Size before whitespace reduction</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">ウェイト</span>
+                <span class="dispEn" lang="en">Weight</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">ウェイト指定の行・列の自然寸法の合計を、それぞれのウェイトの比率で分配します。正の実数を指定します。</span>
+                <span class="dispEn" lang="en">Distributes the combined natural sizes of weighted rows or columns in proportion to their positive numeric weights.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">自動</span>
+                <span class="dispEn" lang="en">Automatic</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">該当行・列の画像の必要寸法の最大値に基づいて決めます。</span>
+                <span class="dispEn" lang="en">Uses the largest required image size in that row or column.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">指定値で固定</span>
+                <span class="dispEn" lang="en">Fixed size</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">指定した論理ピクセル数に固定します。</span>
+                <span class="dispEn" lang="en">Uses the specified number of logical pixels.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">指定値以上</span>
+                <span class="dispEn" lang="en">At least</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">自動で求めた寸法と指定した論理ピクセル数の大きい方を使います。</span>
+                <span class="dispEn" lang="en">Uses the larger of the automatic size and the specified number of logical pixels.</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <span class="dispJa" lang="ja">ウェイト分配では、画像寸法と共通画像余白を連結数で割り、該当行・列で最大の値を自然寸法とします。例えば自然幅100、200、300の3列をウェイト100、200、100にすると、余白削減前は150、300、150になります。</span>
+        <span class="dispEn" lang="en">For weight distribution, divide each image dimension plus common margins by its merged span and use the largest such value in the row or column as its natural size. For natural widths 100, 200 and 300, weights 100, 200 and 100 produce widths 150, 300 and 150 before whitespace reduction.</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">自動では元画像の寸法を連結数で割った最大値に共通画像余白を加え、共通の最小寸法以上にします。</span>
+        <span class="dispEn" lang="en">Automatic uses the largest source image dimension divided by its merged span, adds the common image margins, and respects the common minimum size.</span>
+      </p>
+      <h3 id="reduce-whitespace">
+        <span class="dispJa" lang="ja">余白を削減する</span>
+        <span class="dispEn" lang="en">Reduce whitespace</span>
+      </h3>
+      <p>
+        <span class="dispJa" lang="ja">ON：画像のアスペクト比などによって生じた不要な余白を削減するため、画像の倍率を変えず、追加のクロップもせずに行高・列幅を縮めます。指定最低寸法、共通画像余白、間隔、外枠、区切り線は維持します。</span>
+        <span class="dispEn" lang="en">ON: shrinks rows and columns to remove unnecessary whitespace caused by differences in image aspect ratios, without changing image scale or adding cropping. Minimum specified dimensions, common image margins, spacing, borders and dividers are preserved.</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">OFF：余白があっても、幅の指定で求めた基本寸法を維持します。ウェイトの比率を維持したい場合は、対象の行・列すべてでOFFにしてください。</span>
+        <span class="dispEn" lang="en">OFF: retains the initial dimensions even if whitespace remains. To preserve weight proportions, turn this option off for all affected rows or columns.</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">指定値で固定の場合は、このトグルは無効です。</span>
+        <span class="dispEn" lang="en">This toggle is disabled for Fixed size.</span>
+      </p>
+      <figure class="dispJa" lang="ja">
+        <a aria-label="拡大表示：行・列の寸法設定" class="screenshot-link" href="images/axis-settings.png"><img alt="行・列の寸法設定" loading="lazy" src="images/axis-settings.png"/></a>
+        <figcaption>行・列の寸法設定</figcaption>
+      </figure>
+      <figure class="dispEn" lang="en">
+        <a aria-label="View full size: Row and column size settings" class="screenshot-link" href="images/axis-settings-en.png"><img alt="Row and column size settings" loading="lazy" src="images/axis-settings-en.png"/></a>
+        <figcaption>Row and column size settings</figcaption>
+      </figure>
+    </section>
+    <section>
+      <h2 id="cell-images">
+        <span class="dispJa" lang="ja">セル内の画像</span>
+        <span class="dispEn" lang="en">Images inside cells</span>
+      </h2>
+      <p>
+        <span class="dispJa" lang="ja">「余白最小」はセル内部を覆い、はみ出す画像はクロップします。「画像全体」は画像を収めます。スライダーは両端の倍率を10段階の間隔で補間します。拡大・縮小の許可で倍率を制限でき、横・縦の配置で余白やクロップの位置を調整できます。</span>
+        <span class="dispEn" lang="en">Minimum blank space fills the cell interior and may crop the image. Whole image fits the picture inside the cell. The slider interpolates between these scale factors in ten intervals. Allow enlargement and reduction restrict scaling; horizontal and vertical alignment adjust whitespace or cropping.</span>
+      </p>
+      <figure class="dispJa" lang="ja">
+        <a aria-label="拡大表示：セル内の画像設定" class="screenshot-link" href="images/cell-settings.png"><img alt="セル内の画像設定" loading="lazy" src="images/cell-settings.png"/></a>
+        <figcaption>セル内の画像設定</figcaption>
+      </figure>
+      <figure class="dispEn" lang="en">
+        <a aria-label="View full size: Image settings" class="screenshot-link" href="images/cell-settings-en.png"><img alt="Image settings" loading="lazy" src="images/cell-settings-en.png"/></a>
+        <figcaption>Image settings</figcaption>
+      </figure>
+    </section>
+    <section>
+      <h2 id="borders-spacing-dividers">
+        <span class="dispJa" lang="ja">外枠・間隔・区切り線</span>
+        <span class="dispEn" lang="en">Borders, spacing and dividers</span>
+      </h2>
+      <p>
+        <span class="dispJa" lang="ja">区切り線は画像間と二重外枠の内側に描かれます。画像間の間隔には指定間隔と有効な線幅の大きい方を使用します。連結セル内部の区切り線は描きません。太さが0、または色が完全透明の場合は区切り線がないものとして扱います。半透明の線は通常どおり扱います。完全透明ではない色に変更すると設定した太さで再表示されます。</span>
+        <span class="dispEn" lang="en">Divider lines are drawn between images and inside the two outer borders. The gap between images is the larger of the configured spacing and the effective divider thickness. Internal dividers in merged cells are omitted. A divider with zero thickness or a fully transparent color is treated as absent. Semi-transparent dividers retain their thickness. Changing the color to a visible one restores the configured thickness.</span>
+      </p>
+    </section>
+    <section>
+      <h2 id="output-size">
+        <span class="dispJa" lang="ja">出力画像サイズ</span>
+        <span class="dispEn" lang="en">Output image size</span>
+      </h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span class="dispJa" lang="ja">モード</span>
+                <span class="dispEn" lang="en">Mode</span>
+              </th>
+              <th scope="col">
+                <span class="dispJa" lang="ja">効果</span>
+                <span class="dispEn" lang="en">Effect</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">入力画像</span>
+                <span class="dispEn" lang="en">Source images</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">元画像の寸法とセル内の拡縮倍率を基準に、スライダーで全体の出力サイズを選びます。</span>
+                <span class="dispEn" lang="en">Selects the overall output size with a slider based on source dimensions and image scales inside cells.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">長辺以内</span>
+                <span class="dispEn" lang="en">Long edge within</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">長辺が指定ピクセル数を超える場合に縮小します。</span>
+                <span class="dispEn" lang="en">Reduces the image if its longer edge exceeds the specified pixel count.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">長辺固定</span>
+                <span class="dispEn" lang="en">Long edge fixed</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">長辺が指定ピクセル数になるように拡大・縮小します。</span>
+                <span class="dispEn" lang="en">Scales the image so that its longer edge has the specified pixel count.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">短辺以内</span>
+                <span class="dispEn" lang="en">Short edge within</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">短辺が指定ピクセル数を超える場合に縮小します。</span>
+                <span class="dispEn" lang="en">Reduces the image if its shorter edge exceeds the specified pixel count.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">短辺固定</span>
+                <span class="dispEn" lang="en">Short edge fixed</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">短辺が指定ピクセル数になるように拡大・縮小します。</span>
+                <span class="dispEn" lang="en">Scales the image so that its shorter edge has the specified pixel count.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">総画素数以内</span>
+                <span class="dispEn" lang="en">Total pixels within</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">幅×高さが指定画素数を超える場合に縮小します。</span>
+                <span class="dispEn" lang="en">Reduces the image if width × height exceeds the specified total pixel count.</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span class="dispJa" lang="ja">総画素数固定</span>
+                <span class="dispEn" lang="en">Total pixels fixed</span>
+              </td>
+              <td>
+                <span class="dispJa" lang="ja">幅×高さが指定画素数に近くなるよう拡大・縮小します。整数ピクセルへの丸めにより完全には一致しない場合があります。</span>
+                <span class="dispEn" lang="en">Scales the image to approximately the specified total pixel count. Rounding to whole pixels may prevent an exact match.</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <span class="dispJa" lang="ja">「入力画像」のスライダーは最小（短辺16pxを目安）、拡大なし（表示される全画像を原寸以下に保つ最大サイズ）、縮小なし（表示される全画像を原寸以上に保つ最小サイズ）の間を指定します。</span>
+        <span class="dispEn" lang="en">The Source images slider interpolates between Minimum (aiming for a 16 px short edge), No upscaling (the largest size that keeps all displayed images at or below their original scale), and No downscaling (the smallest size that keeps all displayed images at or above their original scale).</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">外枠や余白も同じ全体倍率で変わります。</span>
+        <span class="dispEn" lang="en">The same overall scale applies to borders and margins.</span>
+      </p>
+      <figure class="dispJa" lang="ja">
+        <a aria-label="拡大表示：出力サイズ設定" class="screenshot-link" href="images/output-layout.png"><img alt="出力サイズ設定" loading="lazy" src="images/output-layout.png"/></a>
+        <figcaption>出力サイズ設定</figcaption>
+      </figure>
+      <figure class="dispEn" lang="en">
+        <a aria-label="View full size: Output size settings" class="screenshot-link" href="images/output-layout-en.png"><img alt="Output size settings" loading="lazy" src="images/output-layout-en.png"/></a>
+        <figcaption>Output size settings</figcaption>
+      </figure>
+    </section>
+  </article>
+</main>
+</div>
+<footer>
+  <p class="screenshot-note">
+    <span class="dispJa" lang="ja">スクリーンショットはAndroid版です</span>
+    <span class="dispEn" lang="en">Screenshots are from the Android version.</span>
+  </p>
+  <a href="https://pictsumu.ponkotuapps.dev">PicTsumu</a> -
+  <span class="dispJa" lang="ja">ヘルプ</span>
+  <span class="dispEn" lang="en">Help</span>
+</footer>
+</body>
+</html>

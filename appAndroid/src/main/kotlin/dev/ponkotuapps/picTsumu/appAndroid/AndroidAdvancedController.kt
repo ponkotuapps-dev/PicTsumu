@@ -27,9 +27,11 @@ internal class AndroidAdvancedController(
     override val importRoot: java.nio.file.Path get() = application.cacheDir.toPath()
     override val importDirectoryPrefix = "archive-import-"
 
+    override suspend fun embeddedHelpUri(): String =
+        "file:///android_asset/help/index.html?la={lang}&theme={theme}"
+
     override fun chooseArchive() {
-        val current: MainActivity? = viewModel.activity.value?.get()
-        if (current == null) return
+        val current: MainActivity = viewModel.activity.value?.get() ?: return
         if (!uiState.tryBeginBusy(BusyReason.PICKING_IMAGE)) return
         try {
             current.archivePicker.launch(arrayOf("application/zip", "application/x-zip-compressed"))

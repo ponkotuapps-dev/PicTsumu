@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.ponkotuapps.picTsumu.appAndroid.inAppBrowser.InAppBrowserActivity.Companion.openInAppBrowserActivity
+import dev.ponkotuapps.picTsumu.appAndroid.util.openExternalBrowser
 import dev.ponkotuapps.picTsumu.appAndroid.util.toUriOrNull
 import dev.ponkotuapps.picTsumu.common.db.FailureDatabase
 import dev.ponkotuapps.picTsumu.common.model.HasPicTsumuController
@@ -40,7 +42,7 @@ internal class MainViewModel(
         // 状態の保存と復元に使う
         private const val PICK_X = "pick_x"
         private const val PICK_Y = "pick_y"
-        private const val PICKED_URI = "picked_uri"
+        private const val PICKED_URIS = "picked_uris"
         private const val PICKED_X = "picked_x"
         private const val PICKED_Y = "picked_y"
         private const val IMPORT_ERROR = "import_error"
@@ -64,6 +66,17 @@ internal class MainViewModel(
         createAdvancedController = { AndroidAdvancedController(it, this, repository, application) },
         createDialogController = { AndroidDialogController(it, this, application) },
         createOperationController = { AndroidOperationController(it, this) },
+        launchBrowser = { uriString ->
+            val context = activity.value?.get()
+            if (context != null) {
+                uriString.toUriOrNull()?.let { uri ->
+                    when {
+                        uri.scheme == "file" -> uri.openInAppBrowserActivity(context)
+                        else -> uri.openExternalBrowser(context)
+                    }
+                }
+            }
+        },
     ) {
         uiState.operationError = OperationError.DIALOG
     }
@@ -78,7 +91,14 @@ internal class MainViewModel(
     /** Android Activity 固有の状態 */
     internal val activityState = MutableStateFlow(MainActivityState())
 
-    val imageImportController = AndroidImageImportController(uiState, repository, application, activityState)
+    val imageImportController = AndroidImageImportController(
+        uiState,
+        repository,
+        application,
+        activityState,
+        picTsumuController.dialogScope,
+        picTsumuController.contentRegistry,
+    )
     val advancedController get() = picTsumuController.advancedController as AndroidAdvancedController
     val outputController = AndroidOutputController(uiState, application, activityState)
     val projectController = AndroidProjectController(uiState, repository, application, projectRoot)
@@ -114,8 +134,8 @@ internal class MainViewModel(
             outState.putInt(PICK_X, x)
             outState.putInt(PICK_Y, y)
         }
-        imageImportController.pendingPickedImage?.let { (uri, x, y) ->
-            outState.putString(PICKED_URI, uri.toString())
+        imageImportController.pendingPickedImage?.let { (uris, x, y) ->
+            outState.putStringArrayList(PICKED_URIS, ArrayList(uris.map { it.toString() }))
             outState.putInt(PICKED_X, x)
             outState.putInt(PICKED_Y, y)
         }
@@ -154,12 +174,14 @@ internal class MainViewModel(
                     savedInstanceState.getInt(PICK_X) to savedInstanceState.getInt(PICK_Y)
             }
             if (savedInstanceState.containsKey(PICKED_X) && savedInstanceState.containsKey(PICKED_Y)) {
-                savedInstanceState.getString(PICKED_URI)?.toUriOrNull()?.let { uri ->
-                    imageImportController.pendingPickedImage = Triple(
-                        uri, savedInstanceState.getInt(PICKED_X),
-                        savedInstanceState.getInt(PICKED_Y)
-                    )
-                }
+                savedInstanceState.getStringArrayList(PICKED_URIS)?.mapNotNull { it.toUriOrNull() }
+                    ?.takeIf { it.isNotEmpty() }?.let { uris ->
+                        imageImportController.pendingPickedImage = Triple(
+                            uris,
+                            savedInstanceState.getInt(PICKED_X),
+                            savedInstanceState.getInt(PICKED_Y),
+                        )
+                    }
             }
         }
         savedStateRestored = true

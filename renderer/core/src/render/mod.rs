@@ -11,7 +11,6 @@ pub mod text;
 pub mod text_bounds;
 pub mod thumbnail;
 pub mod thumbnail_request;
-pub(crate) const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 
 mod blend;
 pub(crate) use blend::over;

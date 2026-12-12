@@ -55,7 +55,13 @@ internal class AndroidSaveJobStateTest : FreeSpec({
             controller.requestSave(
                 SaveJobRequest(ui.table, LayoutOptions(), ""),
                 context,
-                { permissions }
+                { permissions },
+                confirmPermission = {
+                    launched shouldBe null
+                    AndroidSaveJob.permissionRequest.value shouldBe null
+                    ui.busyReason shouldBe BusyReason.SAVE_PERMISSION
+                    true
+                },
             ) { launched = it.toList() }
             launched shouldBe permissions
             ui.busyReason shouldBe BusyReason.SAVE_PERMISSION
@@ -65,6 +71,67 @@ internal class AndroidSaveJobStateTest : FreeSpec({
             activityState.value.permissionDenied shouldBe true
             AndroidSaveJob.permissionRequest.value shouldBe null
             ui.busyReason shouldBe BusyReason.IDLE
+        } finally {
+            AndroidSaveJob.takePermissionRequest()
+            ui.clearBusyReason(BusyReason.SAVE_PERMISSION)
+        }
+    }
+    "通知権限の説明中は再保存を拒否し取消後に予約を解放する" {
+        val activityState = MutableStateFlow(MainActivityState())
+        val controller = AndroidOutputController(ui, mockk<Application>(), activityState)
+        val context = mockk<Context>()
+        val request = SaveJobRequest(ui.table, LayoutOptions(), "")
+        val permissions = { listOf("test.permission") }
+        val entered = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Boolean>()
+        try {
+            coroutineScope {
+                val pending = launch {
+                    controller.requestSave(
+                        request,
+                        context,
+                        permissions,
+                        confirmPermission = {
+                            entered.complete(Unit)
+                            answer.await()
+                        },
+                    ) { error("cancelled explanation must not launch permissions") }
+                }
+                entered.await()
+                ui.busyReason shouldBe BusyReason.SAVE_PERMISSION
+                AndroidSaveJob.permissionRequest.value shouldBe null
+                controller.requestSave(
+                    request,
+                    context,
+                    permissions,
+                    confirmPermission = { error("another explanation must not be shown") },
+                ) { error("another permission request must not be launched") }
+                answer.complete(false)
+                pending.join()
+            }
+            ui.busyReason shouldBe BusyReason.IDLE
+            AndroidSaveJob.permissionRequest.value shouldBe null
+            activityState.value shouldBe MainActivityState()
+        } finally {
+            AndroidSaveJob.takePermissionRequest()
+            ui.clearBusyReason(BusyReason.SAVE_PERMISSION)
+        }
+    }
+    "説明待機の画面破棄でも通知権限を要求せず予約を解放する" {
+        val activityState = MutableStateFlow(MainActivityState())
+        val controller = AndroidOutputController(ui, mockk<Application>(), activityState)
+        try {
+            io.kotest.assertions.throwables.shouldThrow<kotlinx.coroutines.CancellationException> {
+                controller.requestSave(
+                    SaveJobRequest(ui.table, LayoutOptions(), ""),
+                    mockk<Context>(),
+                    { listOf("test.permission") },
+                    confirmPermission = { throw kotlinx.coroutines.CancellationException("screen disposed") },
+                ) { error("disposed explanation must not launch permissions") }
+            }
+            ui.busyReason shouldBe BusyReason.IDLE
+            AndroidSaveJob.permissionRequest.value shouldBe null
+            activityState.value.activityError shouldBe null
         } finally {
             AndroidSaveJob.takePermissionRequest()
             ui.clearBusyReason(BusyReason.SAVE_PERMISSION)
@@ -81,7 +148,8 @@ internal class AndroidSaveJobStateTest : FreeSpec({
             controller.requestSave(
                 SaveJobRequest(ui.table, LayoutOptions(), ""),
                 mockk<Context>(),
-                { listOf("test.permission") }
+                { listOf("test.permission") },
+                confirmPermission = { true },
             ) {
                 error("permission launcher failed")
             }

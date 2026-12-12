@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html data-title-ja="使い方 | PicTsumu" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/><title>Using PicTsumu | PicTsumu</title>
+<link href="help.css" rel="stylesheet"/>
+<script src="preferences.js"></script>
+<script>
+  document.documentElement.lang = HelpPreferences.resolve("la");
+  document.documentElement.dataset.theme = HelpPreferences.resolve("theme");
+</script>
+<script defer="" src="help.js">
+</script>
+</head>
+<body>
+<header>
+<div class="header-inner"><a class="brand" data-help-link="" href="index.html"><img alt="" src="images/icon.png"/>PicTsumu Help</a>
+<div class="header-controls" hidden>
+<div class="languages"><button data-lang="ja" lang="ja" type="button">日本語</button><button data-lang="en" lang="en" type="button">English</button>
+</div>
+<div class="theme-control">
+<span id="theme-label">
+  <span class="dispJa" lang="ja">テーマ</span>
+  <span class="dispEn" lang="en">Theme</span>
+</span>
+<details id="theme-select" class="theme-select">
+<summary aria-labelledby="theme-label theme-current"><span id="theme-current">System</span></summary>
+<div class="theme-options" role="group" aria-labelledby="theme-label">
+<button data-theme-option="system" type="button">
+  <span class="dispJa" lang="ja">システム</span>
+  <span class="dispEn" lang="en">System</span>
+</button>
+<button data-theme-option="light" type="button">
+  <span class="dispJa" lang="ja">ライト</span>
+  <span class="dispEn" lang="en">Light</span>
+</button>
+<button data-theme-option="dark" type="button">
+  <span class="dispJa" lang="ja">ダーク</span>
+  <span class="dispEn" lang="en">Dark</span>
+</button>
+</div>
+</details>
+</div>
+</div>
+</div>
+</header>
+<div class="shell">
+<nav aria-label="Help navigation" class="guide">
+  <a aria-current="page" data-help-link="" href="usage.html">
+    <span class="dispJa" lang="ja">使い方</span>
+    <span class="dispEn" lang="en">Using PicTsumu</span>
+  </a>
+  <a data-help-link="" href="layout-logic.html">
+    <span class="dispJa" lang="ja">レイアウトの仕組み</span>
+    <span class="dispEn" lang="en">Layout logic</span>
+  </a>
+  <a data-help-link="" href="performance.html">
+    <span class="dispJa" lang="ja">画像サイズの限界</span>
+    <span class="dispEn" lang="en">Image size limits</span>
+  </a>
+</nav>
+<main>
+  <article>
+    <h1>
+      <span class="dispJa" lang="ja">使い方</span>
+      <span class="dispEn" lang="en">Using PicTsumu</span>
+    </h1>
+    <nav class="toc" aria-labelledby="toc-title">
+      <h2 id="toc-title">
+        <span class="dispJa" lang="ja">目次</span>
+        <span class="dispEn" lang="en">Contents</span>
+      </h2>
+      <ul>
+        <li>
+          <a href="#screens">
+            <span class="dispJa" lang="ja">画面の見方</span>
+            <span class="dispEn" lang="en">Screen overview</span>
+          </a>
+          <ul>
+            <li>
+              <a href="#table-tab">
+                <span class="dispJa" lang="ja">表タブ</span>
+                <span class="dispEn" lang="en">Table tab</span>
+              </a>
+            </li>
+            <li>
+              <a href="#save-tab">
+                <span class="dispJa" lang="ja">保存タブ</span>
+                <span class="dispEn" lang="en">Save tab</span>
+              </a>
+            </li>
+            <li>
+              <a href="#settings-tab">
+                <span class="dispJa" lang="ja">設定タブ</span>
+                <span class="dispEn" lang="en">Settings tab</span>
+              </a>
+            </li>
+            <li>
+              <a href="#advanced-tab">
+                <span class="dispJa" lang="ja">特殊タブ</span>
+                <span class="dispEn" lang="en">Advanced tab</span>
+              </a>
+            </li>
+          </ul>
+        </li>
+        <li>
+          <a href="#ui-settings">
+            <span class="dispJa" lang="ja">UI設定</span>
+            <span class="dispEn" lang="en">UI settings</span>
+          </a>
+        </li>
+        <li>
+          <a href="#add-images">
+            <span class="dispJa" lang="ja">画像の追加</span>
+            <span class="dispEn" lang="en">Adding images</span>
+          </a>
+        </li>
+        <li>
+          <a href="#edit-table">
+            <span class="dispJa" lang="ja">表の編集</span>
+            <span class="dispEn" lang="en">Editing the table</span>
+          </a>
+          <ul>
+            <li>
+              <a href="#pan-zoom">
+                <span class="dispJa" lang="ja">スクロールと表UIズーム</span>
+                <span class="dispEn" lang="en">Scrolling and table zoom</span>
+              </a>
+            </li>
+            <li>
+              <a href="#cell-selection">
+                <span class="dispJa" lang="ja">セルの選択</span>
+                <span class="dispEn" lang="en">Selecting a cell</span>
+              </a>
+            </li>
+            <li>
+              <a href="#multi-selection">
+                <span class="dispJa" lang="ja">複数選択</span>
+                <span class="dispEn" lang="en">Multiple selection</span>
+              </a>
+            </li>
+            <li>
+              <a href="#move-exchange">
+                <span class="dispJa" lang="ja">移動・交換</span>
+                <span class="dispEn" lang="en">Move and exchange</span>
+              </a>
+            </li>
+            <li>
+              <a href="#merge-cells">
+                <span class="dispJa" lang="ja">連結</span>
+                <span class="dispEn" lang="en">Merge cells</span>
+              </a>
+            </li>
+            <li>
+              <a href="#row-column-settings">
+                <span class="dispJa" lang="ja">行／列の設定</span>
+                <span class="dispEn" lang="en">Row and column settings</span>
+              </a>
+            </li>
+            <li>
+              <a href="#cell-defaults">
+                <span class="dispJa" lang="ja">セル設定の既定値</span>
+                <span class="dispEn" lang="en">Default cell settings</span>
+              </a>
+            </li>
+          </ul>
+        </li>
+        <li>
+          <a href="#save-images">
+            <span class="dispJa" lang="ja">画像の保存</span>
+            <span class="dispEn" lang="en">Saving images</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <section>
+      <h2 id="screens">
+        <span class="dispJa" lang="ja">画面の見方</span>
+        <span class="dispEn" lang="en">Screen overview</span>
+      </h2>
+      <p>
+        <span class="dispJa" lang="ja">画面上部に4つのタブがあります。</span>
+        <span class="dispEn" lang="en">There are four tabs at the top of the screen.</span>
+      </p>
+      <div class="usage-subsection">
+        <h3 id="table-tab">
+          <span class="dispJa" lang="ja">表タブ</span>
+          <span class="dispEn" lang="en">Table tab</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">表タブで画像を配置します。</span>
+          <span class="dispEn" lang="en">Use the Table tab to arrange images.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：表タブ" class="screenshot-link" href="images/table.png"><img alt="表タブ" loading="lazy" src="images/table.png"/></a>
+          <figcaption>表タブ</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Table tab" class="screenshot-link" href="images/table-en.png"><img alt="Table tab" loading="lazy" src="images/table-en.png"/></a>
+          <figcaption>Table tab</figcaption>
+        </figure>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="save-tab">
+          <span class="dispJa" lang="ja">保存タブ</span>
+          <span class="dispEn" lang="en">Save tab</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">保存タブで画像のプレビュー確認、画像全体のレイアウト調整、保存形式、保存先を指定します。保存ボタンで保存できます。</span>
+          <span class="dispEn" lang="en">In the Save tab, review the preview, adjust the overall image layout, and specify the output format and destination. Press Save to save the image.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：保存タブ" class="screenshot-link" href="images/save.png"><img alt="保存タブ" loading="lazy" src="images/save.png"/></a>
+          <figcaption>保存タブ</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Save tab" class="screenshot-link" href="images/save-en.png"><img alt="Save tab" loading="lazy" src="images/save-en.png"/></a>
+          <figcaption>Save tab</figcaption>
+        </figure>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="settings-tab">
+          <span class="dispJa" lang="ja">設定タブ</span>
+          <span class="dispEn" lang="en">Settings tab</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">設定タブでアプリの各種設定を行えます。</span>
+          <span class="dispEn" lang="en">Use the Settings tab to configure the app.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：設定タブ" class="screenshot-link" href="images/settings.png"><img alt="設定タブ" loading="lazy" src="images/settings.png"/></a>
+          <figcaption>設定タブ</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Settings tab" class="screenshot-link" href="images/settings-en.png"><img alt="Settings tab" loading="lazy" src="images/settings-en.png"/></a>
+          <figcaption>Settings tab</figcaption>
+        </figure>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="advanced-tab">
+          <span class="dispJa" lang="ja">特殊タブ</span>
+          <span class="dispEn" lang="en">Advanced tab</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">特殊タブで表データのエクスポート／インポートを行えます。</span>
+          <span class="dispEn" lang="en">Use the Advanced tab to export and import table data.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：特殊タブ" class="screenshot-link" href="images/advanced.png"><img alt="特殊タブ" loading="lazy" src="images/advanced.png"/></a>
+          <figcaption>特殊タブ</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Advanced tab" class="screenshot-link" href="images/advanced-en.png"><img alt="Advanced tab" loading="lazy" src="images/advanced-en.png"/></a>
+          <figcaption>Advanced tab</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section>
+      <h2 id="ui-settings">
+        <span class="dispJa" lang="ja">UI設定</span>
+        <span class="dispEn" lang="en">UI settings</span>
+      </h2>
+      <p>
+        <span class="dispJa" lang="ja">設定タブのUIセクションで、言語、倍率、テーマ(配色)を変更できます。</span>
+        <span class="dispEn" lang="en">In the UI section of the Settings tab, you can change the language, UI scale, and theme (color scheme).</span>
+      </p>
+    </section>
+    <section>
+      <h2 id="add-images">
+        <span class="dispJa" lang="ja">画像の追加</span>
+        <span class="dispEn" lang="en">Adding images</span>
+      </h2>
+      <p>
+        <span class="dispJa" lang="ja">表タブで空セルや表の端の＋を押して画像を選びます。</span>
+        <span class="dispEn" lang="en">In the Table tab, select the plus button in an empty cell or at the edge of the table to choose images.</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">デスクトップ版では別アプリからファイルをドラッグ＆ドロップすることもできます。</span>
+        <span class="dispEn" lang="en">On Desktop you can also drag and drop files from another app.</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">複数枚を選ぶと横一列に並べる枚数を指定し、その枚数を超えると選択位置の下に折り返します。</span>
+        <span class="dispEn" lang="en">When you select multiple images, specify how many images to place in each row. When that number is exceeded, the images wrap to the next row beneath the selected position.</span>
+      </p>
+    </section>
+    <section>
+      <h2 id="edit-table">
+        <span class="dispJa" lang="ja">表の編集</span>
+        <span class="dispEn" lang="en">Editing the table</span>
+      </h2>
+      <div class="usage-subsection">
+        <h3 id="pan-zoom">
+          <span class="dispJa" lang="ja">スクロールと表UIズーム</span>
+          <span class="dispEn" lang="en">Scrolling and table zoom</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">右下のパネルで手のひら図柄のパンツールを選択中なら、ドラッグ操作でスクロール、ピンチ操作で表UIをズームできます。</span>
+          <span class="dispEn" lang="en">When the hand-shaped Pan tool is selected in the bottom-right panel, drag to scroll and pinch to zoom the table UI.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">デスクトップ版ではCtrl＋ホイールで表UIをズームできます。</span>
+          <span class="dispEn" lang="en">On Desktop, use Ctrl + mouse wheel to zoom the table UI.</span>
+        </p>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="cell-selection">
+          <span class="dispJa" lang="ja">セルの選択</span>
+          <span class="dispEn" lang="en">Selecting a cell</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">画像のあるセルをタップするとメニューを開きます。画像のないセルでは長押しや右クリックでメニューを開きます。</span>
+          <span class="dispEn" lang="en">Tap a cell containing an image to open its menu. For an empty cell, long-press or right-click to open its menu.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：画像のあるセルのメニュー" class="screenshot-link" href="images/cell-menu.png"><img alt="画像のあるセルのメニュー" loading="lazy" src="images/cell-menu.png"/></a>
+          <figcaption>画像のあるセルのメニュー</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Menu for a cell containing an image" class="screenshot-link" href="images/cell-menu-en.png"><img alt="Menu for a cell containing an image" loading="lazy" src="images/cell-menu-en.png"/></a>
+          <figcaption>Menu for a cell containing an image</figcaption>
+        </figure>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="multi-selection">
+          <span class="dispJa" lang="ja">複数選択</span>
+          <span class="dispEn" lang="en">Multiple selection</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">タブ切り替えの直下のツールバーのチェックボックス図柄の選択ボタンで複数選択モードになり、セルをタップすることで選択をトグルします。</span>
+          <span class="dispEn" lang="en">Press the checkbox-shaped selection button in the toolbar directly below the tabs to enter multiple selection mode. Tap cells to toggle their selection.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">また、右下のパネルでボックス図柄の矩形ツールが選ばれているなら、表のセルをドラッグ選択することで複数選択モードになります。複数選択モードで矩形ツールのドラッグ選択を使うと、指定範囲の選択をトグルします。</span>
+          <span class="dispEn" lang="en">With the box-shaped Rectangle tool selected in the bottom-right panel, drag across cells to enter multiple selection mode. In this mode, dragging with the Rectangle tool toggles the selection of cells in the selected area.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">複数選択モードでツールバーのチェック図柄の完了ボタンを押すと、通常モードに戻ります。</span>
+          <span class="dispEn" lang="en">Press the checkmark-shaped Done button in the toolbar to return to normal mode.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">複数選択モードでツールバーの3点ドット図柄のmoreボタンを押すと、選択対象への操作を行うメニューが表示されます。</span>
+          <span class="dispEn" lang="en">Press the three-dot More button in the toolbar to open the menu of actions for the selected cells.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：複数選択モードの操作メニュー" class="screenshot-link" href="images/multi-selection-menu.png"><img alt="複数選択モードの操作メニュー" loading="lazy" src="images/multi-selection-menu.png"/></a>
+          <figcaption>複数選択モードの操作メニュー</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Multiple selection actions menu" class="screenshot-link" href="images/multi-selection-menu-en.png"><img alt="Multiple selection actions menu" loading="lazy" src="images/multi-selection-menu-en.png"/></a>
+          <figcaption>Multiple selection actions menu</figcaption>
+        </figure>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="move-exchange">
+          <span class="dispJa" lang="ja">移動・交換</span>
+          <span class="dispEn" lang="en">Move and exchange</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">メニューで「移動」または「交換」を選ぶと、対象選択モードになります。</span>
+          <span class="dispEn" lang="en">Choose Move or Exchange from the menu to enter destination selection mode.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">緑色の枠は選択元です。</span>
+          <span class="dispEn" lang="en">The green outline marks the source.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">目的地を選ぶと対象セルが紫色の枠で表示されます。「実行」を押すと移動・交換が行われます。</span>
+          <span class="dispEn" lang="en">Choose a destination to see the target cells outlined in purple. Press Execute to move or exchange the cells.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：複数選択からの移動先選択" class="screenshot-link" href="images/multi-move-destination.png"><img alt="複数選択からの移動先選択" loading="lazy" src="images/multi-move-destination.png"/></a>
+          <figcaption>複数選択からの移動先選択</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Selecting a move destination for multiple cells" class="screenshot-link" href="images/multi-move-destination-en.png"><img alt="Selecting a move destination for multiple cells" loading="lazy" src="images/multi-move-destination-en.png"/></a>
+          <figcaption>Selecting a move destination for multiple cells</figcaption>
+        </figure>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="merge-cells">
+          <span class="dispJa" lang="ja">連結</span>
+          <span class="dispEn" lang="en">Merge cells</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">複数選択モードで選択範囲が矩形の時にmoreボタンで「連結」を選ぶと、セルを連結できます。</span>
+          <span class="dispEn" lang="en">In multiple selection mode, select a rectangular area and choose Merge from the More menu to merge the cells.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">連結セルには画像を1枚しか置けません。連結時に対象セルの複数に画像があると警告が表示されます。</span>
+          <span class="dispEn" lang="en">A merged cell can contain only one image. A warning appears if more than one of the selected cells contains an image.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：セルを連結した例" class="screenshot-link" href="images/merged-cells.png"><img alt="セルを連結した例" loading="lazy" src="images/merged-cells.png"/></a>
+          <figcaption>セルを連結した例</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Example of merged cells" class="screenshot-link" href="images/merged-cells-en.png"><img alt="Example of merged cells" loading="lazy" src="images/merged-cells-en.png"/></a>
+          <figcaption>Example of merged cells</figcaption>
+        </figure>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="row-column-settings">
+          <span class="dispJa" lang="ja">行／列の設定</span>
+          <span class="dispEn" lang="en">Row and column settings</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">表の外周には追加ボタンと設定ボタンがあります。</span>
+          <span class="dispEn" lang="en">The table edges contain Add and Settings buttons.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">設定ボタンでは行／列のレイアウト設定や、行／列の挿入／削除の操作が可能です。</span>
+          <span class="dispEn" lang="en">Use the Settings buttons to adjust row or column layout and to insert or delete rows or columns.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">連結セルをまたぐ位置には行／列を挿入することはできません。先に該当セルを連結解除するなどしてください。</span>
+          <span class="dispEn" lang="en">You cannot insert a row or column through a merged cell. Unmerge the relevant cell first if necessary.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：行の設定ダイアログ" class="screenshot-link" href="images/row-settings.png"><img alt="行の設定ダイアログ" loading="lazy" src="images/row-settings.png"/></a>
+          <figcaption>行の設定ダイアログ</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Row settings dialog" class="screenshot-link" href="images/row-settings-en.png"><img alt="Row settings dialog" loading="lazy" src="images/row-settings-en.png"/></a>
+          <figcaption>Row settings dialog</figcaption>
+        </figure>
+      </div>
+      <div class="usage-subsection">
+        <h3 id="cell-defaults">
+          <span class="dispJa" lang="ja">セル設定の既定値</span>
+          <span class="dispEn" lang="en">Default cell settings</span>
+        </h3>
+        <p>
+          <span class="dispJa" lang="ja">ツールバーの「セル設定の既定値」ボタンでセル設定の既定値を編集できます。</span>
+          <span class="dispEn" lang="en">Use the Default cell settings button in the toolbar to edit the default cell settings.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">編集後に既存セル全てに反映させることもできます。</span>
+          <span class="dispEn" lang="en">After editing, you can also apply the changed settings to all existing cells.</span>
+        </p>
+        <p>
+          <span class="dispJa" lang="ja">一部のセルには反映させたくない場合、このボタンではなく複数選択からのセル設定を使ってください。</span>
+          <span class="dispEn" lang="en">If you want to leave some cells unchanged, use cell settings from multiple selection instead.</span>
+        </p>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：セル設定の既定値ダイアログ" class="screenshot-link" href="images/cell-defaults.png"><img alt="セル設定の既定値ダイアログ" loading="lazy" src="images/cell-defaults.png"/></a>
+          <figcaption>セル設定の既定値ダイアログ</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Default cell settings dialog" class="screenshot-link" href="images/cell-defaults-en.png"><img alt="Default cell settings dialog" loading="lazy" src="images/cell-defaults-en.png"/></a>
+          <figcaption>Default cell settings dialog</figcaption>
+        </figure>
+        <figure class="dispJa" lang="ja">
+          <a aria-label="拡大表示：既存セルへの反映確認ダイアログ" class="screenshot-link" href="images/cell-defaults-confirm.png"><img alt="既存セルへの反映確認ダイアログ" loading="lazy" src="images/cell-defaults-confirm.png"/></a>
+          <figcaption>既存セルへの反映確認ダイアログ</figcaption>
+        </figure>
+        <figure class="dispEn" lang="en">
+          <a aria-label="View full size: Confirmation to apply settings to existing cells" class="screenshot-link" href="images/cell-defaults-confirm-en.png"><img alt="Confirmation to apply settings to existing cells" loading="lazy" src="images/cell-defaults-confirm-en.png"/></a>
+          <figcaption>Confirmation to apply settings to existing cells</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section>
+      <h2 id="save-images">
+        <span class="dispJa" lang="ja">画像の保存</span>
+        <span class="dispEn" lang="en">Saving images</span>
+      </h2>
+      <p>
+        <span class="dispJa" lang="ja">保存タブでプレビューと保存設定を確認し、「保存」を押します。</span>
+        <span class="dispEn" lang="en">In the Save tab, review the preview and output settings, then press Save.</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">プレビュー上の画像をタップすると、そのセルの設定を編集できます。</span>
+        <span class="dispEn" lang="en">Tap or click an image in the preview to edit that cell's settings.</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">プレビューの表示倍率は保存寸法に影響しません。</span>
+        <span class="dispEn" lang="en">Preview zoom does not affect saved dimensions.</span>
+      </p>
+      <p>
+        <span class="dispJa" lang="ja">画像サイズなどの調整は「出力画像のレイアウト」で行えます。</span>
+        <span class="dispEn" lang="en">You can adjust the output image size and other settings in Image layout.</span>
+        <a data-help-link="" href="layout-logic.html#output-size">
+          <span class="dispJa" lang="ja">詳細はこちら</span>
+          <span class="dispEn" lang="en">More details</span>
+        </a>
+      </p>
+      <figure class="dispJa" lang="ja">
+        <a aria-label="拡大表示：出力画像のレイアウト" class="screenshot-link" href="images/output-layout.png"><img alt="出力画像のレイアウト" loading="lazy" src="images/output-layout.png"/></a>
+        <figcaption>出力画像のレイアウト</figcaption>
+      </figure>
+      <figure class="dispEn" lang="en">
+        <a aria-label="View full size: Image layout" class="screenshot-link" href="images/output-layout-en.png"><img alt="Image layout" loading="lazy" src="images/output-layout-en.png"/></a>
+        <figcaption>Image layout</figcaption>
+      </figure>
+    </section>
+  </article>
+</main>
+</div>
+<footer>
+  <p class="screenshot-note">
+    <span class="dispJa" lang="ja">スクリーンショットはAndroid版です</span>
+    <span class="dispEn" lang="en">Screenshots are from the Android version.</span>
+  </p>
+  <a href="https://pictsumu.ponkotuapps.dev">PicTsumu</a> -
+  <span class="dispJa" lang="ja">ヘルプ</span>
+  <span class="dispEn" lang="en">Help</span>
+</footer>
+</body>
+</html>

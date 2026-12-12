@@ -47,6 +47,8 @@ data class ArchiveManifest(
                     output.innerFrame,
                     output.innerFrameArgb,
                     output.imagePadding,
+                    output.verticalDivider,
+                    output.horizontalDivider,
                 ),
                 settings = settings,
             ).also { it.validate() }
@@ -76,6 +78,8 @@ data class ArchiveManifest(
         val innerFrame: ProjectTable.Padding,
         val innerFrameArgb: Long,
         val imagePadding: ProjectTable.Padding = ProjectTable.Padding(),
+        val verticalDivider: ProjectTable.Divider = ProjectTable.Divider(),
+        val horizontalDivider: ProjectTable.Divider = ProjectTable.Divider(),
     ) {
         /** 呼出し元の保存先・形式・品質を残して適用する。 */
         fun applyTo(output: ProjectTable.OutputSettings): ProjectTable.OutputSettings = output.copy(
@@ -88,6 +92,8 @@ data class ArchiveManifest(
             innerFrame = innerFrame,
             innerFrameArgb = innerFrameArgb,
             imagePadding = imagePadding,
+            verticalDivider = verticalDivider,
+            horizontalDivider = horizontalDivider,
         )
     }
 
@@ -102,7 +108,7 @@ data class ArchiveManifest(
     fun validate() {
         require(version == 1) { "Unsupported archive version: $version" }
         require(settings.emptyRowHeight >= 0L && settings.emptyColumnWidth >= 0L)
-        require(cells.all { it.image.matches(Regex("[0-9]{6}")) }) { "Invalid image name" }
+        require(cells.all { it.image.matches(Regex("[0-9]{6,}")) }) { "Invalid image name" }
         toTable(ProjectTable.OutputSettings()) { "/archive/images/$it" }.validate()
     }
 

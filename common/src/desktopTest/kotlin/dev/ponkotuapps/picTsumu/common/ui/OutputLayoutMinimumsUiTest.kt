@@ -4,6 +4,7 @@ package dev.ponkotuapps.picTsumu.common.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -12,13 +13,18 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import dev.ponkotuapps.picTsumu.common.model.LayoutOptions
@@ -27,7 +33,17 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.pref.PrefStoreMock
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.input_scale_dimensions
+import dev.ponkotuapps.picTsumu.common.resources.input_scale_label
+import dev.ponkotuapps.picTsumu.common.resources.input_scale_min
+import dev.ponkotuapps.picTsumu.common.resources.input_scale_no_down
+import dev.ponkotuapps.picTsumu.common.resources.input_scale_no_up
+import dev.ponkotuapps.picTsumu.common.resources.input_scale_ratio
 import dev.ponkotuapps.picTsumu.common.resources.ok
+import dev.ponkotuapps.picTsumu.common.resources.output_divider_color
+import dev.ponkotuapps.picTsumu.common.resources.output_divider_horizontal
+import dev.ponkotuapps.picTsumu.common.resources.output_divider_thickness
+import dev.ponkotuapps.picTsumu.common.resources.output_divider_vertical
 import dev.ponkotuapps.picTsumu.common.resources.output_frame_bottom
 import dev.ponkotuapps.picTsumu.common.resources.output_frame_color_argb
 import dev.ponkotuapps.picTsumu.common.resources.output_frame_left
@@ -51,12 +67,96 @@ import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalTestApi::class)
 internal class OutputLayoutMinimumsUiTest : FreeSpec({
+    "入力画像のスライダーの左右の比率を表示して確定する" {
+        var confirmed: ProjectTable.SizeLimit? = null
+        val fixed = ProjectTable.AxisSizeMode.FIXED
+        val table = ProjectTable(
+            0,
+            2,
+            1,
+            listOf(
+                ProjectTable.Cell(0, 0, "/a", sourceSize = ProjectTable.SourceSize(50, 50)),
+                ProjectTable.Cell(1, 0, "/b", sourceSize = ProjectTable.SourceSize(200, 200)),
+            ),
+            emptyList(),
+            columnSizes = (0..1).associateWith { ProjectTable.AxisSize(fixed, 100) },
+            rowSizes = mapOf(0 to ProjectTable.AxisSize(fixed, 100)),
+        )
+        runSkikoComposeUiTest(size = Size(320f, 640f)) {
+            setContent {
+                WithTestDispatchers {
+                    MaterialTheme {
+                        OutputLayoutDialog(table, true, {}, 0, 0) { output, _, _ ->
+                            confirmed = output.sizeLimit
+                        }
+                    }
+                }
+            }
+            val start = getString(Res.string.input_scale_min)
+            val middle = getString(Res.string.input_scale_no_up)
+            val end = getString(Res.string.input_scale_no_down)
+            fun assertSize(ratio: String, width: Int, height: Int) {
+                val label = runBlocking {
+                    val size = getString(Res.string.input_scale_dimensions, width, height)
+                    getString(Res.string.input_scale_label, ratio, size)
+                }
+                waitUntil(timeoutMillis = 10_000) {
+                    runCatching { onNodeWithTag("input-scale-label").assertTextContains(label) }.isSuccess
+                }
+                onNodeWithText(label).performScrollTo().assertIsDisplayed()
+                val textBounds = onNodeWithTag("input-scale-label").fetchSemanticsNode().boundsInRoot
+                val sliderBounds = onNodeWithTag("input-scale-slider").fetchSemanticsNode().boundsInRoot
+                (textBounds.bottom <= sliderBounds.top) shouldBe true
+            }
+            assertSize(middle, 100, 50)
+            val slider = onNodeWithTag("input-scale-slider")
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+            assertSize(getString(Res.string.input_scale_ratio, start, 3, 7, middle), 80, 40)
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(17f) }
+            val rightRatio = getString(Res.string.input_scale_ratio, middle, 3, 7, end)
+            assertSize(rightRatio, 310, 155)
+            val outerLeft = getString(Res.string.output_frame_left, getString(Res.string.output_outer_frame))
+            onNode(hasText(outerLeft) and hasSetTextAction()).performScrollTo().performTextReplacement("20")
+            assertSize(rightRatio, 341, 155)
+            val verticalDivider = getString(Res.string.output_divider_vertical)
+            val thickness = getString(Res.string.output_divider_thickness, verticalDivider)
+            onNode(hasText(thickness) and hasSetTextAction()).performScrollTo().performTextReplacement("10")
+            assertSize(rightRatio, 341, 155)
+            onAllNodesWithTag("argb-select")[3].performScrollTo().performClick()
+            onNodeWithTag("argb-hex").performTextReplacement("80123456")
+            onNode(
+                hasText(getString(Res.string.ok)) and
+                    hasAnyAncestor(isDialog() and hasAnyDescendant(hasTestTag("argb-hex"))),
+            ).performClick()
+            assertSize(rightRatio, 388, 155)
+            onAllNodesWithTag("argb-clear")[3].performScrollTo().performClick()
+            assertSize(rightRatio, 341, 155)
+            onNodeWithText(getString(Res.string.ok)).performClick()
+            runOnIdle { confirmed shouldBe ProjectTable.SizeLimit(inputRatio = 17) }
+        }
+    }
     "全体レイアウトの見出しと項目の順序を統一し、左右上下を正しく保存する" {
         var confirmed: ProjectTable.OutputSettings? = null
         runSkikoComposeUiTest(size = Size(400f, 640f)) {
             setContent {
                 MaterialTheme {
-                    OutputLayoutDialog(ProjectTable.OutputSettings(), true, {}, 0, 0) { output, _, _ ->
+                    OutputLayoutDialog(
+                        ProjectTable(
+                            0,
+                            1,
+                            1,
+                            emptyList(),
+                            emptyList(),
+                            ProjectTable.OutputSettings(
+                                verticalDivider = ProjectTable.Divider(2, 0xff123456),
+                                horizontalDivider = ProjectTable.Divider(3, 0x80112233),
+                            ),
+                        ),
+                        true,
+                        {},
+                        0,
+                        0,
+                    ) { output, _, _ ->
                         confirmed = output
                     }
                 }
@@ -67,6 +167,8 @@ internal class OutputLayoutMinimumsUiTest : FreeSpec({
                 Res.string.output_outer_frame,
                 Res.string.output_inner_frame,
                 Res.string.output_layout_gaps,
+                Res.string.output_divider_vertical,
+                Res.string.output_divider_horizontal,
                 Res.string.output_image_padding,
                 Res.string.output_layout_empty_cells
             ).map { getString(it) }
@@ -87,11 +189,23 @@ internal class OutputLayoutMinimumsUiTest : FreeSpec({
                         .performScrollTo().performTextReplacement((base + index).toString())
                 }
             }
+            val dividers = listOf(Res.string.output_divider_vertical to 7, Res.string.output_divider_horizontal to 9)
+            for ((divider, value) in dividers) {
+                val title = getString(divider)
+                onNodeWithText(getString(Res.string.output_divider_color, title)).performScrollTo().assertIsDisplayed()
+                onNode(hasText(getString(Res.string.output_divider_thickness, title)) and hasSetTextAction())
+                    .performScrollTo().performTextReplacement(value.toString())
+            }
+            onNodeWithContentDescription("#FF123456").performScrollTo().assertIsDisplayed()
+            onNodeWithContentDescription("#80112233").performScrollTo().assertIsDisplayed()
+            onAllNodesWithTag("argb-clear")[3].performScrollTo().performClick()
             onNodeWithText(getString(Res.string.ok)).performClick()
             runOnIdle {
                 val result = checkNotNull(confirmed) { "Output layout was not confirmed" }
                 result.outer shouldBe ProjectTable.Padding(10, 12, 11, 13)
                 result.innerFrame shouldBe ProjectTable.Padding(20, 22, 21, 23)
+                result.verticalDivider shouldBe ProjectTable.Divider(7, 0)
+                result.horizontalDivider shouldBe ProjectTable.Divider(9, 0x80112233)
             }
         }
     }

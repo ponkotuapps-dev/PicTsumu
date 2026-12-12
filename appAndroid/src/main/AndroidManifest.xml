@@ -12,13 +12,17 @@
             android:allowBackup="false"
             android:fullBackupContent="false"
             android:dataExtractionRules="@xml/data_extraction_rules"
-            android:icon="@drawable/ic_launcher"
+            android:icon="@mipmap/ic_launcher"
             android:theme="@style/Theme.PicTsumu"
     >
         <service
                 android:name=".AndroidSaveService"
                 android:exported="false"
                 android:foregroundServiceType="dataSync"
+        />
+        <activity
+                android:name=".inAppBrowser.InAppBrowserActivity"
+                android:exported="false"
         />
         <activity
                 android:name=".MainActivity"

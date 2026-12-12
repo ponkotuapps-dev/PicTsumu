@@ -2,6 +2,7 @@
 
 package dev.ponkotuapps.picTsumu.appAndroid
 
+import dev.ponkotuapps.picTsumu.common.ui.ImageImportProgress
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.runner.junit4.FreeSpec
@@ -15,13 +16,13 @@ internal class AndroidImportJobTest : FreeSpec({
     "取込み待機中も進捗と中止状態を公開し終了時に消す" {
         val control = checkNotNull(AndroidImportJob.start())
         try {
-            AndroidImportJob.state.value shouldBe AndroidImportJob.Progress(0, false)
+            AndroidImportJob.state.value shouldBe ImageImportProgress(copiedBytes = 0, cancelEnabled = true)
             AndroidImportJob.start() shouldBe null
             AndroidImportJob.cancel()
-            AndroidImportJob.state.value shouldBe AndroidImportJob.Progress(0, true)
+            AndroidImportJob.state.value shouldBe ImageImportProgress(copiedBytes = 0, cancelEnabled = false)
             shouldThrow<InterruptedIOException> { control.checkCancelled() }
             AndroidImportJob.copied(control, 42)
-            AndroidImportJob.state.value shouldBe AndroidImportJob.Progress(42, true)
+            AndroidImportJob.state.value shouldBe ImageImportProgress(copiedBytes = 42, cancelEnabled = false)
         } finally {
             AndroidImportJob.finish(control, failed = false)
         }
@@ -33,10 +34,38 @@ internal class AndroidImportJobTest : FreeSpec({
         try {
             AndroidImportJob.generatingThumbnail(control, 100)
             AndroidImportJob.thumbnailProgress(control, 1, 2)
-            AndroidImportJob.state.value shouldBe AndroidImportJob.Progress(100, false, true, 1L to 2L)
+            AndroidImportJob.state.value shouldBe ImageImportProgress(100, true, 1L to 2L, true)
             AndroidImportJob.thumbnailProgress(control, 2, 2)
             AndroidImportJob.cancel()
-            AndroidImportJob.state.value shouldBe AndroidImportJob.Progress(100, true, true, 2L to 2L)
+            AndroidImportJob.state.value shouldBe ImageImportProgress(100, true, 2L to 2L, false)
+        } finally {
+            AndroidImportJob.finish(control, failed = false)
+        }
+    }
+    "複数画像はコピー量を累積しサムネイル完成時だけ完了枚数を進める" {
+        val control = checkNotNull(AndroidImportJob.start(totalImages = 3))
+        try {
+            AndroidImportJob.state.value?.totalImages shouldBe 3
+            AndroidImportJob.state.value?.completedImages shouldBe 0
+            AndroidImportJob.generatingThumbnail(control, 100)
+            AndroidImportJob.thumbnailProgress(control, 2, 2)
+            AndroidImportJob.state.value?.completedImages shouldBe 0
+            AndroidImportJob.imagePrepared(control)
+            AndroidImportJob.state.value?.completedImages shouldBe 1
+            AndroidImportJob.state.value?.copiedBytes shouldBe 100L
+            AndroidImportJob.state.value?.generatingThumbnail shouldBe false
+            AndroidImportJob.state.value?.thumbnailProgress shouldBe null
+            AndroidImportJob.copied(control, 20)
+            AndroidImportJob.state.value?.copiedBytes shouldBe 120L
+            AndroidImportJob.generatingThumbnail(control, 50)
+            AndroidImportJob.state.value?.copiedBytes shouldBe 150L
+            AndroidImportJob.imagePrepared(control)
+            AndroidImportJob.state.value?.completedImages shouldBe 2
+            AndroidImportJob.cancel()
+            AndroidImportJob.copied(control, 30)
+            AndroidImportJob.state.value?.copiedBytes shouldBe 180L
+            AndroidImportJob.state.value?.completedImages shouldBe 2
+            AndroidImportJob.state.value?.cancelEnabled shouldBe false
         } finally {
             AndroidImportJob.finish(control, failed = false)
         }
@@ -47,11 +76,11 @@ internal class AndroidImportJobTest : FreeSpec({
         val second = checkNotNull(AndroidImportJob.start())
         try {
             AndroidImportJob.finish(first, failed = true)
-            AndroidImportJob.state.value shouldBe AndroidImportJob.Progress(0, false)
+            AndroidImportJob.state.value shouldBe ImageImportProgress(copiedBytes = 0, cancelEnabled = true)
             AndroidImportJob.takeFailure() shouldBe false
             second.beginCommit()
             AndroidImportJob.cancel()
-            AndroidImportJob.state.value shouldBe AndroidImportJob.Progress(0, false)
+            AndroidImportJob.state.value shouldBe ImageImportProgress(copiedBytes = 0, cancelEnabled = true)
         } finally {
             AndroidImportJob.finish(second, failed = false)
         }

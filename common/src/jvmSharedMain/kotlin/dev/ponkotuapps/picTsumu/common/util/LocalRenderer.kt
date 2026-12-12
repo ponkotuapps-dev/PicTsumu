@@ -2,21 +2,24 @@ package dev.ponkotuapps.picTsumu.common.util
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.Paths
 
 /** 実行中の JAR の隣にある、この JVM に対応するローカル renderer を探す。 */
 fun localRenderer(anchor: Class<*>): Path? {
+    val osName = System.getProperty("os.name") ?: "?"
     val os = when {
-        System.getProperty("os.name").startsWith("Linux", ignoreCase = true) -> "linux"
-        System.getProperty("os.name").startsWith("Windows", ignoreCase = true) -> "windows"
+        osName.startsWith("Linux", ignoreCase = true) -> "linux"
+        osName.startsWith("Windows", ignoreCase = true) -> "windows"
         else -> null
     }
-    val arch = when (System.getProperty("os.arch").lowercase()) {
+    val osArch = System.getProperty("os.arch") ?: "?"
+    val arch = when (osArch.lowercase()) {
         "amd64", "x86_64" -> "x64"
         "aarch64", "arm64" -> "arm64"
         else -> null
     }
     if (os == null || arch == null) return null
-    val jar = runCatching { Path.of(anchor.protectionDomain.codeSource.location.toURI()) }.getOrNull()
+    val jar = runCatching { Paths.get(anchor.protectionDomain.codeSource.location.toURI()) }.getOrNull()
     val executable = "pictsumu-renderer-$os-$arch" + if (os == "windows") ".exe" else ""
     return jar?.takeIf { Files.isRegularFile(it) }?.parent?.resolve(executable)?.takeIf { Files.isRegularFile(it) }
 }

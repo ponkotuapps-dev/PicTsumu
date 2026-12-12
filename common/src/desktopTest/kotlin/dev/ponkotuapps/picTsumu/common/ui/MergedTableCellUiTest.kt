@@ -114,6 +114,7 @@ internal class MergedTableCellUiTest : FreeSpec({
                 onNodeWithText(getString(Res.string.move)).performClick()
                 onAllNodes(hasContentDescription(target, substring = true)).fetchSemanticsNodes().size shouldBe 1
                 targetNode.performMouseInput { click(Offset(width * .8f, height * .8f)) }
+                onNodeWithTag("confirm-destination").performClick()
                 runOnIdle { moved shouldBe (allPoints to ProjectTable.Point(2, 0)) }
             }
         } finally { runBlocking { state.closeQueue() } }

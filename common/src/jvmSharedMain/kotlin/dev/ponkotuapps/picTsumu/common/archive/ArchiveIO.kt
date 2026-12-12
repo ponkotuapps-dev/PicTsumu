@@ -21,7 +21,6 @@ private const val COPY_BUFFER_BYTES = 64 * 1024
 /** Android と JVM Desktop で共用する、逐次コピー方式の ZIP 入出力。 */
 object ArchiveIO {
     private const val MANIFEST = "manifest.json"
-    private const val MAX_MANIFEST_BYTES = 1024 * 1024
     private const val MAX_IMAGE_BYTES = 16L * 1024 * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 64L * 1024 * 1024 * 1024
     private val json = Json {
@@ -36,7 +35,6 @@ object ArchiveIO {
             names.getOrPut(source) { names.size.toString().padStart(ARCHIVE_IMAGE_NAME_DIGITS, '0') }
         }
         val encoded = json.encodeToString(ArchiveManifest.serializer(), manifest).toByteArray(Charsets.UTF_8)
-        require(encoded.size <= MAX_MANIFEST_BYTES) { "Archive manifest is too large" }
         ZipOutputStream(output).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
             zip.write(encoded)
@@ -61,13 +59,13 @@ object ArchiveIO {
             while (iter.hasMoreElements()) {
                 val entry = iter.nextElement()
                 require(
-                    !entry.isDirectory && (entry.name == MANIFEST || entry.name.matches(Regex("images/[0-9]{6}")))
+                    !entry.isDirectory && (entry.name == MANIFEST || entry.name.matches(Regex("images/[0-9]{6,}")))
                 ) {
                     "Invalid ZIP entry"
                 }
                 require(
-                    entries.put(entry.name, entry) == null && entries.size <= ProjectTable.MAX_IMAGE_COUNT + 1
-                ) { "Duplicate or excessive ZIP entries" }
+                    entries.put(entry.name, entry) == null
+                ) { "Duplicate ZIP entries" }
             }
             val entry = requireNotNull(entries[MANIFEST]) { "Archive manifest is missing" }
             val bytes = zip.getInputStream(entry).use { readManifest(it) }
@@ -135,7 +133,7 @@ object ArchiveIO {
 
     private fun readManifest(source: InputStream): ByteArray {
         val output = ByteArrayOutputStream()
-        copyBounded(source, output, MAX_MANIFEST_BYTES.toLong())
+        copyBounded(source, output, Long.MAX_VALUE)
         return output.toByteArray()
     }
 

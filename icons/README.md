@@ -1,6 +1,6 @@
 # PicTsumu アイコン仕様
 
-３枚の画像タイルを並べた現在の案は、作者が当面のアイコンとして了承済み。Web サイトの公開トップに組込み済み。アプリへの組込みはまだ行っていない。
+３枚の画像タイルを並べた現在の案は、作者が当面のアイコンとして了承済み。Web サイトの公開トップに組込み済み。Android のランチャーアイコンに組込み済み。
 
 ## SVG原本
 - `foreground.svg`：透明背景のカラー前景。108×108 の座標系で図柄の範囲は x=28〜80、y=32〜76。
@@ -21,7 +21,8 @@ SVGからVDへの変換は自動化できるが、AVDの生成にはアニメー
 - 重要な図柄の安全領域は中央の直径66 dpの円として確認する。矩形の中央66×66に入るだけでは四隅が保証されない。
 
 ### ランチャーアイコン(Vector Drawable)
-- 原本のVector Drawable化
+- `appAndroid/src/main/res/drawable/ic_launcher_foreground.xml` と `ic_launcher_monochrome.xml` は原本の Vector Drawable 版。108×108 dp の中心を固定し、Android のランチャーに限って図柄を 1.10 倍（約57×48 dp）に拡大する。円形の直径72 dpの表示マスク内には収まるが、直径66 dpの安全領域を一部超えるため、機種固有のマスクや動的効果での端部の見え方は実機で確認する。背景色・図柄そのものは原本と同じ。
+- 最低対応API 29のため Adaptive Icon を使用し、API 33以降はモノクロのテーマアイコンにも対応する。Web・Play・スプラッシュ用の原本および出力は変更しない。
 
 ### スプラッシュスクリーン (Animated Vector Drawable)
 - `splash/res/drawable/pictsumu_splash_animated.xml` と同フォルダの vector、`splash/res/animator/` の３ファイルを Android リソースとして用意した。左のタイルは左から、右上・右下はそれぞれ斜め外側から定位置に集まる。移動は各550 ms、開始差は 0／50／100 ms、全体は650 ms。停止位置は `foreground.svg` の図柄を基準に手で変換しているため、原本変更時は更新・照合が必要。
@@ -30,7 +31,8 @@ SVGからVDへの変換は自動化できるが、AVDの生成にはアニメー
 - [Android スプラッシュ画面](https://developer.android.com/develop/ui/views/launch/splash-screen) / [AnimatedVectorDrawable](https://developer.android.com/reference/android/graphics/drawable/AnimatedVectorDrawable)
 
 ### 関連XML
-- mipmap-anydpi-v26/ic_launcher.xml
+- `appAndroid/src/main/res/mipmap-anydpi/ic_launcher.xml`、`mipmap-anydpi-v33/ic_launcher.xml`（モノクロ対応）
+- リソースチェック: `./gradlew :appAndroid:processDebugResources`。
 
 ### Playストアアプリアイコン
 - `generated/play-store.png`：原本の中央72×72座標を切り出した 512×512 px の PNG。

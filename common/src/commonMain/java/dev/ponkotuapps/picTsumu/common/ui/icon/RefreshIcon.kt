@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
  * Google Material Symbols Outlined refresh, 24dp, weight 400 (Apache License 2.0).
  * https://fonts.gstatic.com/render/v1/Material+Symbols+Outlined/24dp/refresh.kt?var=opsz,wght,FILL,GRAD@24,400,0,0
  */
-internal val RefreshIcon: ImageVector by lazy {
+val RefreshIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "refresh",
         defaultWidth = 24.dp,

@@ -1,6 +1,5 @@
 package dev.ponkotuapps.picTsumu.appJvm
 
-import dev.ponkotuapps.picTsumu.common.model.MAX_RENDER_REQUEST_BYTES
 import dev.ponkotuapps.picTsumu.common.model.ThumbnailResult
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
 import dev.ponkotuapps.picTsumu.common.stats.telemetry
@@ -326,7 +325,6 @@ class DesktopRender internal constructor(
     ): Job = synchronized(lock) {
         check(!closed) { "render client is closed" }
         check(active == null) { "a render is already running" }
-        require(payload == null || payload.size <= MAX_RENDER_REQUEST_BYTES) { "request exceeds size limit" }
         require(!trackOutput || (command == "render" && payload != null && previewLock == null)) {
             "output tracking requires a non-preview render"
         }

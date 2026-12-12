@@ -38,6 +38,7 @@ import dev.ponkotuapps.picTsumu.common.resources.cancel
 import dev.ponkotuapps.picTsumu.common.resources.desktop_output_folder
 import dev.ponkotuapps.picTsumu.common.resources.destination_available
 import dev.ponkotuapps.picTsumu.common.resources.file_name
+import dev.ponkotuapps.picTsumu.common.resources.output_dimensions
 import dev.ponkotuapps.picTsumu.common.resources.output_folder
 import dev.ponkotuapps.picTsumu.common.resources.output_layout
 import dev.ponkotuapps.picTsumu.common.resources.pref_output_format
@@ -137,6 +138,17 @@ internal class SaveToolbarUiTest : FreeSpec({
                     assertTint(layout, colors.fgMain)
                     assertTint(save, colors.fgAccent)
                     assertTint(save, colors.bgAccent)
+                    val dimensions = onNodeWithText(
+                        getString(Res.string.output_dimensions, "20", "20", "400"),
+                        useUnmergedTree = true,
+                    )
+                    val formatTitle = onNodeWithText(
+                        getString(Res.string.pref_output_format),
+                        useUnmergedTree = true,
+                    )
+                    val dimensionsLeft = dimensions.performScrollTo().fetchSemanticsNode().boundsInRoot.left
+                    val formatLeft = formatTitle.performScrollTo().fetchSemanticsNode().boundsInRoot.left
+                    (abs(dimensionsLeft - formatLeft) <= 1f) shouldBe true
                     scroll.performMouseInput {
                         moveTo(Offset(this.width * .97f, height * .8f))
                         press()
@@ -162,7 +174,7 @@ internal class SaveToolbarUiTest : FreeSpec({
             } finally { runBlocking { state.closeQueue() } }
         }
     }
-    "作業領域と保存先の空き容量は保存先カードの上に連続して表示される" {
+    "作業領域と保存先の空き容量は保存先の下に連続して表示される" {
         for (desktop in listOf(false, true)) {
             val state = PicTsumuUiState()
             try {
@@ -187,7 +199,7 @@ internal class SaveToolbarUiTest : FreeSpec({
                     val workBounds = work.fetchSemanticsNode().boundsInRoot
                     val destinationBounds = destination.fetchSemanticsNode().boundsInRoot
                     (abs(workBounds.bottom - destinationBounds.top) <= 1f) shouldBe true
-                    (folder.fetchSemanticsNode().boundsInRoot.top >= destinationBounds.bottom) shouldBe true
+                    (folder.fetchSemanticsNode().boundsInRoot.bottom <= workBounds.top) shouldBe true
                     val folderBounds = folder.performScrollTo().fetchSemanticsNode().boundsInRoot
                     val nameBounds = onNodeWithText(getString(Res.string.file_name)).performScrollTo()
                         .fetchSemanticsNode().boundsInRoot

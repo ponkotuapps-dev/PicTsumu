@@ -13,6 +13,7 @@ import dev.ponkotuapps.picTsumu.common.stats.reportFailure
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
@@ -71,24 +72,33 @@ internal class AndroidOutputController(
     }
 
     /** 現在の表の保存を開始する。必要な権限があれば先に要求する。 */
-    fun requestSave(
+    suspend fun requestSave(
         request: SaveJobRequest,
         context: Context,
         missingPermissions: () -> List<String>,
+        confirmPermission: suspend () -> Boolean,
         launchPermissions: (Array<String>) -> Unit,
     ) {
         if (!uiState.tryBeginBusy(BusyReason.SAVE_PERMISSION)) return
         var retained = false
         try {
             if (AndroidImportJob.state.value != null || !validAndroidOutputFolder(request.folder)) return
-            val permissions = missingPermissions()
-            when {
-                permissions.isEmpty() -> retained = startSave(context, request)
-                AndroidSaveJob.beginPermissionRequest(request) -> {
-                    retained = true
-                    launchPermissions(permissions.toTypedArray())
+            val initialPermissions = missingPermissions()
+            if (initialPermissions.isEmpty() || confirmPermission()) {
+                // 説明中に権限状態が変わる可能性があるので再確認する。
+                val permissions = if (initialPermissions.isEmpty()) initialPermissions else missingPermissions()
+                when {
+                    permissions.isEmpty() -> retained = startSave(context, request)
+                    AndroidSaveJob.beginPermissionRequest(request) -> {
+                        retained = true
+                        launchPermissions(permissions.toTypedArray())
+                    }
                 }
             }
+        } catch (cancelled: CancellationException) {
+            if (retained) AndroidSaveJob.takePermissionRequest()
+            retained = false
+            throw cancelled
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
             // Platform/lifecycle callbacks may fail during external activity launch.
             reportFailure(failure)

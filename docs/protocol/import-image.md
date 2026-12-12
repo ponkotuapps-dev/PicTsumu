@@ -27,7 +27,7 @@ TITLE: 入力画像の取り扱い
 CLI は `pictsumu-renderer-cli thumbnail REQUEST.json`、
 Android は `NativeBridge.thumbnail(requestPath, handle, events)` を同期呼出しする。
 どちらも同じ Rust core を使う。
-リクエストは UTF-8 JSON5（最大 1 MiB、入れ子は最大 128 層）で次を指定する。通常の JSON も受け付ける。
+リクエストは UTF-8 JSON5（入れ子は最大 128 層、サイズの固定上限なし）で次を指定する。通常の JSON も受け付ける。
 
 - サムネイルの形式は可逆 WebP
 - アルファチャネル維持

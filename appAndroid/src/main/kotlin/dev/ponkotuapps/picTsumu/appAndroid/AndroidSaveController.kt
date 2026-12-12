@@ -14,6 +14,11 @@ import dev.ponkotuapps.picTsumu.common.model.PicTsumuController
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.SaveJobRequest
 import dev.ponkotuapps.picTsumu.common.model.validAndroidOutputFolder
+import dev.ponkotuapps.picTsumu.common.resources.Res
+import dev.ponkotuapps.picTsumu.common.resources.save_permission_continue
+import dev.ponkotuapps.picTsumu.common.resources.save_permission_explanation
+import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogConfirm
+import kotlinx.coroutines.launch
 import java.nio.file.Path
 
 /** Android の永続化・描画・権限要求の境界。 */
@@ -35,10 +40,22 @@ internal class AndroidSaveController(
     }
 
     override fun startSave(request: SaveJobRequest) {
-        val current: MainActivity? = viewModel.activity.value?.get()
-        if (current == null) return
-        viewModel.outputController.requestSave(request, current, { missingSavePermissions(current) }) { permissions ->
-            current.savePermissions.launch(permissions)
+        if (viewModel.activity.value?.get() == null) return
+        picTsumuController.dialogScope.launch {
+            viewModel.outputController.requestSave(
+                request = request,
+                context = application,
+                missingPermissions = { missingSavePermissions(application) },
+                confirmPermission = {
+                    picTsumuController.contentRegistry.dialogConfirm(
+                        Res.string.save_permission_explanation,
+                        confirmId = Res.string.save_permission_continue,
+                    )
+                },
+            ) { permissions ->
+                // 説明の待機中は Activity を保持せず、実際の起動時に弱参照を解決する。
+                checkNotNull(viewModel.activity.value?.get()).savePermissions.launch(permissions)
+            }
         }
     }
 

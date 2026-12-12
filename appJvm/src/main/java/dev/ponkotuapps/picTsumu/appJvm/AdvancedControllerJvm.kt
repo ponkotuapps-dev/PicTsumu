@@ -13,10 +13,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import java.io.IOException
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Clock
@@ -34,6 +37,16 @@ internal class AdvancedControllerJvm(
     private val onError: (String) -> Unit,
 ) : JvmAdvancedController(parent) {
     override val importDirectoryPrefix = ".archive-import-"
+    private val helpExtractionMutex = Mutex()
+
+    override suspend fun embeddedHelpUri(): String = withContext(picTsumuController.dispatchers.io) {
+        val indexUri: URI = helpExtractionMutex.withLock {
+            extractEmbeddedHelp(
+                destination = importRoot.resolve("help")
+            ).toUri()
+        }
+        "$indexUri?la={lang}&theme={theme}"
+    }
 
     override fun chooseArchive() {
         controller.filePicker.importArchive { prepareArchive(it, fromPicker = true) }

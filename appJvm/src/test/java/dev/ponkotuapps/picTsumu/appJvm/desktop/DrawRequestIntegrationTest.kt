@@ -302,6 +302,158 @@ internal class DrawRequestIntegrationTest {
         } finally { dir.toFile().deleteRecursively() }
     }
 
+    @Test fun weightedAxisLayoutRendersThroughCli() {
+        val root = Paths.get(System.getProperty("pictsumu.test.root"))
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val dir = Files.createTempDirectory("pictsumu-weighted-layout-")
+        try {
+            fun source(name: String, width: Int, height: Int, color: Int): ProjectTable.Cell {
+                val path = dir.resolve("$name.png")
+                val image = java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+                for (y in 0 until height) for (x in 0 until width) image.setRGB(x, y, color)
+                ImageIO.write(image, "png", path.toFile())
+                return ProjectTable.Cell(
+                    0,
+                    0,
+                    path.toString(),
+                    sourceSize = ProjectTable.SourceSize(width.toLong(), height.toLong()),
+                )
+            }
+            val table = ProjectTable(
+                0,
+                2,
+                1,
+                listOf(
+                    source("red", 2, 2, 0xffff0000u.toInt()),
+                    source("green", 4, 2, 0xff00ff00u.toInt()).copy(x = 1),
+                ),
+                emptyList(),
+            )
+            for (weight in listOf(50.0, 200.0)) {
+                val weighted = table.copy(
+                    columnSizes = mapOf(
+                        0 to ProjectTable.AxisSize(weight = weight),
+                        1 to ProjectTable.AxisSize(weight = weight * 2),
+                    ),
+                    output = table.output.copy(sizeLimit = ProjectTable.SizeLimit(inputRatio = 20)),
+                )
+                val output = dir.resolve("output-$weight.png")
+                val request = TableLayout.plan(weighted, output.toString(), dir.toString())
+                assertEquals(6 to 2, request.outputSize())
+                val spec = dir.resolve("request.json")
+                Files.writeString(spec, request.toJson())
+                testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+                val rendered = ImageIO.read(output.toFile())
+                for (y in 0 until 2) for (x in 0 until 6) {
+                    assertEquals(if (x < 2) 0xffff0000u.toInt() else 0xff00ff00u.toInt(), rendered.getRGB(x, y))
+                }
+            }
+            val reduced = table.copy(
+                cells = listOf(
+                    source("tall", 1, 2, 0xffff0000u.toInt()),
+                    source("square", 3, 3, 0xff00ff00u.toInt()).copy(x = 1),
+                ),
+                rowSizes = mapOf(0 to ProjectTable.AxisSize(ProjectTable.AxisSizeMode.FIXED, 2)),
+                columnSizes = mapOf(0 to ProjectTable.AxisSize(reduceWhitespace = true)),
+            )
+            val output = dir.resolve("reduced.png")
+            val request = TableLayout.plan(reduced, output.toString(), dir.toString())
+            assertEquals(3 to 2, request.outputSize())
+            val spec = dir.resolve("request.json")
+            Files.writeString(spec, request.toJson())
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            val rendered = ImageIO.read(output.toFile())
+            for (y in 0 until 2) for (x in 0 until 3) {
+                assertEquals(if (x == 0) 0xffff0000u.toInt() else 0xff00ff00u.toInt(), rendered.getRGB(x, y))
+            }
+        } finally { dir.toFile().deleteRecursively() }
+    }
+
+    @Test fun tableDividersRenderInTheCenterOfTheMaximumSpacing() {
+        val root = Paths.get(System.getProperty("pictsumu.test.root"))
+        val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)
+            ?: root.resolve("renderer/target/debug/pictsumu-renderer-cli")
+        val dir = Files.createTempDirectory("pictsumu-dividers-")
+        try {
+            val input = dir.resolve("input.png")
+            val bitmap = java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            for (y in 0..1) for (x in 0..1) bitmap.setRGB(x, y, 0xffffffffu.toInt())
+            ImageIO.write(bitmap, "png", input.toFile())
+            val table = ProjectTable(
+                0,
+                2,
+                2,
+                (0..1).flatMap { y ->
+                    (0..1).map { x ->
+                        ProjectTable.Cell(x, y, input.toString(), sourceSize = ProjectTable.SourceSize(2, 2))
+                    }
+                },
+                emptyList(),
+                ProjectTable.OutputSettings(
+                    backgroundArgb = 0xff000000,
+                    horizontalGap = 4,
+                    verticalGap = 1,
+                    verticalDivider = ProjectTable.Divider(2, 0xffff0000),
+                    horizontalDivider = ProjectTable.Divider(3, 0xff00ff00),
+                ),
+            )
+            val output = dir.resolve("output.png")
+            val request = TableLayout.plan(table, output.toString(), dir.toString())
+            assertEquals(12 to 13, request.outputSize())
+            val spec = dir.resolve("request.json")
+            Files.writeString(spec, request.toJson())
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            val rendered = ImageIO.read(output.toFile())
+            for (y in 0 until 13) for (x in 0 until 12) {
+                val expected = when {
+                    y in 0..2 || y in 5..7 || y in 10..12 -> 0xff00ff00u
+                    x in 0..1 || x in 5..6 || x in 10..11 -> 0xffff0000u
+                    x == 4 || x == 7 -> 0xff000000u
+                    else -> 0xffffffffu
+                }
+                assertEquals(expected.toInt(), rendered.getRGB(x, y), "pixel ($x,$y)")
+            }
+
+            val transparentOutput = dir.resolve("transparent-divider.png")
+            val transparent = table.copy(
+                output = table.output.copy(verticalDivider = ProjectTable.Divider(10, 0x00ff0000)),
+            )
+            val transparentRequest = TableLayout.plan(transparent, transparentOutput.toString(), dir.toString())
+            assertEquals(8 to 13, transparentRequest.outputSize())
+            Files.writeString(spec, transparentRequest.toJson())
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            val transparentBitmap = ImageIO.read(transparentOutput.toFile())
+            for (y in 0 until 13) for (x in 0 until 8) {
+                val expected = when {
+                    y in 0..2 || y in 5..7 || y in 10..12 -> 0xff00ff00u
+                    x in 2..5 -> 0xff000000u
+                    else -> 0xffffffffu
+                }
+                assertEquals(expected.toInt(), transparentBitmap.getRGB(x, y), "transparent divider pixel ($x,$y)")
+            }
+
+            // The top row is merged, the vertical spacing is larger than the horizontal stroke.
+            val merged = table.copy(
+                cells = table.cells.filterNot { it.x == 1 && it.y == 0 },
+                merges = listOf(ProjectTable.Merge(0, 0, 1, 0, ProjectTable.Point(0, 0))),
+                output = table.output.copy(verticalGap = 7),
+            )
+            val mergedOutput = dir.resolve("merged.png")
+            val mergedRequest = TableLayout.plan(merged, mergedOutput.toString(), dir.toString())
+            assertEquals(12 to 17, mergedRequest.outputSize())
+            Files.writeString(spec, mergedRequest.toJson())
+            testDesktopRender(cli).use { assertEquals(0, it.start(spec).await().exitCode) }
+            val mergedBitmap = ImageIO.read(mergedOutput.toFile())
+            // At the T junction, both the gap next to the merge and the joining stroke are checked.
+            for (x in 5..6) {
+                for (y in 5..6) assertEquals(0xff000000u.toInt(), mergedBitmap.getRGB(x, y))
+                for (y in 7..9) assertEquals(0xff00ff00u.toInt(), mergedBitmap.getRGB(x, y))
+                for (y in 10..13) assertEquals(0xffff0000u.toInt(), mergedBitmap.getRGB(x, y))
+            }
+        } finally { dir.toFile().deleteRecursively() }
+    }
+
     @Test fun areaLimitIsEnforcedByOutputDimensions() {
         val root = Paths.get(System.getProperty("pictsumu.test.root"))
         val cli = System.getenv("PICTSUMU_ENGINE_CLI")?.let(Paths::get)

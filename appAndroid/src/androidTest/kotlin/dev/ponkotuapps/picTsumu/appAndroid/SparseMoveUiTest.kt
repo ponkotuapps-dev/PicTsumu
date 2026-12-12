@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -122,11 +123,13 @@ internal class SparseMoveUiTest : PlatformFreeSpec() {
                     click("Selection actions", "選択したセルの操作")
                     click("Move", "移動")
                     tapCell(2, 1)
+                    compose.onNodeWithTag("confirm-destination").performClick()
                     compose.onNode(isDialog()).assertExists()
                     dialogClick("Cancel", "キャンセル")
                     check(AndroidProjectRepository(directory).load() == original)
                     check(listOf(red, blue, green, magenta, yellow).all(File::isFile))
                     tapCell(2, 1)
+                    compose.onNodeWithTag("confirm-destination").performClick()
                     dialogClick("Move", "移動")
                     awaitState {
                         it.loadedUiState?.let { state ->

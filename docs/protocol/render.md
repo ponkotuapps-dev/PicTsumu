@@ -1,6 +1,6 @@
 # 単発レンダリングの出力設定
 
-`render` の UTF-8 JSON5 要求は `version`、`output`、`workDir`、`drawCommands` を持ち、最大 1 MiB、入れ子は最大 128 層とする。通常の JSON も受け付ける。CLI と Android JNI は同じ要求を使用する。各矩形・画像コマンドの描画範囲は `left`, `top`, `right`, `bottom` で指定し、右端と下端は含まない。座標は小数や負数を取れるが、NaN と無限大は拒否する。画像に `clipBounds` がある場合は描画矩形との交差を使用し、出力サイズは可視範囲の右端と下端の最大値をそれぞれ `roundToInt` で整数化して求める。text を含む場合、Rust がフォントの実描画範囲を計測し、矩形・画像と合わせて最大値を求める。KMP の `outputSize()` は text を含む場合 `null` を返す。`output.filePath` は出力先、`output.format` は `png`、`jpeg`（`jpg` も可）、`webp` のいずれか。
+`render` の UTF-8 JSON5 要求は `version`、`output`、`workDir`、`drawCommands` を持ち、サイズに固定上限を設けず、入れ子は最大 128 層とする。通常の JSON も受け付ける。CLI と Android JNI は同じ要求を使用する。各矩形・画像コマンドの描画範囲は `left`, `top`, `right`, `bottom` で指定し、右端と下端は含まない。座標は小数や負数を取れるが、NaN と無限大は拒否する。画像に `clipBounds` がある場合は描画矩形との交差を使用し、出力サイズは可視範囲の右端と下端の最大値をそれぞれ `roundToInt` で整数化して求める。text を含む場合、Rust がフォントの実描画範囲を計測し、矩形・画像と合わせて最大値を求める。KMP の `outputSize()` は text を含む場合 `null` を返す。`output.filePath` は出力先、`output.format` は `png`、`jpeg`（`jpg` も可）、`webp` のいずれか。
 
 手動試験用の例（`pictsumu-renderer-cli render request.json5`）：
 
@@ -18,7 +18,7 @@
 
 将来の版互換は、要求形式の変更時に変更内容と利用実態に応じて判断する。外部利用者への互換性を約束する場合は公開時に方針を定める。
 
-`version` は現在 `1`、`workDir` は一時作業領域の親フォルダ。`drawCommands` は指定順に合成し、最大 100,000 件。各コマンドは次のように指定する。
+`version` は現在 `1`、`workDir` は一時作業領域の親フォルダ。`drawCommands` は指定順に合成し、件数に固定上限を設けない。各コマンドは次のように指定する。
 
 ```json5
 // いずれも left, top, right, bottom は必須。

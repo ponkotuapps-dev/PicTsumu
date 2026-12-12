@@ -29,17 +29,23 @@ internal class RenderWireTest : FreeSpec({
         shouldThrow<IllegalArgumentException> { DrawCommand.Image(bounds, "/" + "猫".repeat(1366)) }
             .message shouldBe "filePath exceeds 4096 UTF-8 bytes"
     }
-    "renderer の要求サイズ上限を超える JSON を拒否する" {
+    "renderer の旧要求サイズ上限を超える JSON を生成する" {
         val path = "/" + "猫".repeat(1300)
         val command = DrawCommand.Image(DrawBounds(0f, 0f, 1f, 1f), path)
         val request = DrawRequest("/out", "/work", List(300) { command })
-        shouldThrow<IllegalArgumentException> { request.toJson() }.message shouldBe "render request exceeds 1 MiB"
+        (request.toJson().encodeToByteArray().size > 1024 * 1024) shouldBe true
     }
-    "エスケープで UTF-8 JSON が上限を超える場合も拒否する" {
+    "エスケープで UTF-8 JSON が旧上限を超えても生成する" {
         val path = "/" + "\\".repeat(3800)
         val command = DrawCommand.Image(DrawBounds(0f, 0f, 1f, 1f), path)
         val request = DrawRequest("/out", "/work", List(150) { command })
-        shouldThrow<IllegalArgumentException> { request.toJson() }.message shouldBe "render request exceeds 1 MiB"
+        (request.toJson().encodeToByteArray().size > 1024 * 1024) shouldBe true
+    }
+    "100000件を超える描画命令を生成する" {
+        val command = DrawCommand.Fill(DrawBounds(0f, 0f, 1f, 1f), 0xff000000u)
+        val request = DrawRequest("/out", "/work", List(100001) { command })
+        val decoded = Json.decodeFromString<RenderWireRequest>(request.toJson())
+        decoded.drawCommands.size shouldBe 100001
     }
     "描画要求は形式別の値と命令を型付き JSON にする" {
         val bounds = DrawBounds(0.25f, 0.5f, 4.5f, 5.75f)

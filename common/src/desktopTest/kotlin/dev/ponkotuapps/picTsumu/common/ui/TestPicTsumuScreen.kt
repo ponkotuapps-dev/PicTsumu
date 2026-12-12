@@ -35,6 +35,7 @@ internal fun TestPicTsumuScreen(
     previewScreenSize: IntSize = IntSize(4096, 4096),
     onChooseImage: (Int, Int) -> Unit = { _, _ -> },
     onRemoveImage: (Int, Int) -> Unit = { _, _ -> },
+    onCellSettings: (Int, Int, ProjectTable.ImageSettings, ProjectTable) -> Unit = { _, _, _, _ -> },
     onResetTable: (ProjectTable) -> Unit = {},
     onUpdateCellDefaults: (
         ProjectTable.ImageSettings,
@@ -114,6 +115,7 @@ internal fun TestPicTsumuScreen(
                         parent,
                         onChooseImage = onChooseImage,
                         onRemoveImage = onRemoveImage,
+                        onCellSettings = onCellSettings,
                         onResetTable = onResetTable,
                         onUpdateCellDefaults = onUpdateCellDefaults,
                         onMoveCells = onMoveCells,
@@ -156,7 +158,6 @@ internal fun TestPicTsumuScreen(
                         cancelImport = { currentCancelImport.value() },
                     )
                 },
-                onDialogFailure = {},
             )
         }
         val colors = selectedAppColors(preferences)

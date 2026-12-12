@@ -1,6 +1,7 @@
 package dev.ponkotuapps.picTsumu.common.ui.table
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,18 +30,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.ponkotuapps.picTsumu.common.model.TableController
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.bulk_cell_settings
 import dev.ponkotuapps.picTsumu.common.resources.cancel
+import dev.ponkotuapps.picTsumu.common.resources.cell_settings_default
 import dev.ponkotuapps.picTsumu.common.resources.choose_move_target
+import dev.ponkotuapps.picTsumu.common.resources.choose_swap_target
 import dev.ponkotuapps.picTsumu.common.resources.close
-import dev.ponkotuapps.picTsumu.common.resources.edit_cell_defaults
+import dev.ponkotuapps.picTsumu.common.resources.confirm_move_destination
+import dev.ponkotuapps.picTsumu.common.resources.confirm_swap_destination
+import dev.ponkotuapps.picTsumu.common.resources.execute
 import dev.ponkotuapps.picTsumu.common.resources.finish_selection
 import dev.ponkotuapps.picTsumu.common.resources.invalid_cell_defaults
 import dev.ponkotuapps.picTsumu.common.resources.merge
@@ -59,7 +66,6 @@ import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogConfirm
 import dev.ponkotuapps.picTsumu.common.ui.dialog.dialogOk
 import dev.ponkotuapps.picTsumu.common.ui.dialog.editBulkCells
 import dev.ponkotuapps.picTsumu.common.ui.dialog.editDefaults
-import dev.ponkotuapps.picTsumu.common.ui.dialogScope
 import dev.ponkotuapps.picTsumu.common.ui.endSelection
 import dev.ponkotuapps.picTsumu.common.ui.icon.CheckIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.CloseIcon
@@ -68,6 +74,7 @@ import dev.ponkotuapps.picTsumu.common.ui.icon.MoreVertIcon
 import dev.ponkotuapps.picTsumu.common.ui.icon.SelectCheckBoxIcon
 import dev.ponkotuapps.picTsumu.common.ui.startSelection
 import dev.ponkotuapps.picTsumu.common.ui.theme.appColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -98,13 +105,21 @@ internal fun TableToolbar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (editorSnapshot.selecting && !choosingTarget) {
-                IconButton(onClick = { state.endSelection() }, enabled = !editorSnapshot.isBusy && canChooseImage) {
+                IconButton(
+                    onClick = { state.endSelection() },
+                    enabled = !editorSnapshot.isBusy && canChooseImage,
+                ) {
                     Icon(CheckIcon, contentDescription = stringResource(Res.string.finish_selection))
                 }
             }
             when {
                 choosingTarget -> Text(
-                    stringResource(Res.string.choose_move_target),
+                    stringResource(
+                        when {
+                            actions.choosingSwap -> Res.string.choose_swap_target
+                            else -> Res.string.choose_move_target
+                        },
+                    ),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -135,9 +150,56 @@ internal fun TableToolbar(
                     Icon(CloseIcon, contentDescription = stringResource(Res.string.cancel))
                 }
             } else if (!editorSnapshot.selecting) {
-                NormalTableToolbar(state, editorState, actions, tableController, canChooseImage)
+                NormalTableToolbar(
+                    state = state,
+                    editorState = editorState,
+                    actions = actions,
+                    tableController = tableController,
+                    canChooseImage = canChooseImage,
+                )
             }
         }
+    }
+}
+
+/** Separate the destination instruction from the action that confirms it. */
+@Composable
+internal fun TableDestinationConfirmButton(
+    editorState: State<EditorSnapshot>,
+    actions: TableActions,
+    canChooseImage: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val editorSnapshot by editorState
+    val appColors = appColors()
+    val enabled = actions.canConfirm && canChooseImage && !editorSnapshot.isBusy
+    val description = stringResource(
+        if (actions.choosingSwap) Res.string.confirm_swap_destination else Res.string.confirm_move_destination,
+    )
+    OutlinedButton(
+        onClick = actions::confirmDestination,
+        enabled = enabled,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = appColors.bgMain,
+            disabledContainerColor = appColors.bgMain,
+        ),
+        modifier = modifier.testTag("confirm-destination").semantics {
+            contentDescription = description
+        },
+    ) {
+        val disabledColor = LocalContentColor.current
+        Box(
+            Modifier.size(24.dp)
+                .background(if (enabled) appColors.bgSelection else appColors.transparent)
+                .border(3.dp, if (enabled) appColors.fgSelection else disabledColor),
+        )
+        Text(if (actions.choosingSwap) " ↔ " else " → ", style = MaterialTheme.typography.titleLarge)
+        Box(
+            Modifier.size(24.dp)
+                .background(if (enabled) appColors.bgDestination else appColors.transparent)
+                .border(3.dp, if (enabled) appColors.fgDestination else disabledColor),
+        )
+        Text(stringResource(Res.string.execute), modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -166,31 +228,6 @@ private fun SelectionActionsMenu(
             Icon(MoreVertIcon, contentDescription = menuDescription)
         }
         DropdownMenu(expanded = selectionMenu, onDismissRequest = { selectionMenu = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.remove)) },
-                enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any {
-                    (it.x to it.y) in cells
-                },
-                onClick = {
-                    selectionMenu = false
-                    val points =
-                        editorSnapshot.selectedCells.filterTo(
-                            mutableSetOf(),
-                        ) { (it.x to it.y) in cells }
-                    val snapshot = table.detached()
-                    dialogScope.launch {
-                        if (registry.dialogConfirm(
-                                Res.string.remove_selected_confirmation,
-                                points.size.toString(),
-                                confirmId = Res.string.remove,
-                                confirmEnabled = { LocalDialogEditingEnabled.current },
-                            )
-                        ) {
-                            tableController.onRemoveSelectedImages(points, snapshot)
-                        }
-                    }
-                },
-            )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.bulk_cell_settings)) },
                 enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any {
@@ -245,6 +282,32 @@ private fun SelectionActionsMenu(
                     actions.swapping = editorSnapshot.selectedCells.toSet()
                 },
             )
+            HorizontalDivider(Modifier.testTag("selection-remove-divider"))
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.remove)) },
+                enabled = !editorSnapshot.isBusy && editorSnapshot.selectedCells.any {
+                    (it.x to it.y) in cells
+                },
+                onClick = {
+                    selectionMenu = false
+                    val points =
+                        editorSnapshot.selectedCells.filterTo(
+                            mutableSetOf(),
+                        ) { (it.x to it.y) in cells }
+                    val snapshot = table.detached()
+                    dialogScope.launch {
+                        if (registry.dialogConfirm(
+                                Res.string.remove_selected_confirmation,
+                                points.size.toString(),
+                                confirmId = Res.string.remove,
+                                confirmEnabled = { LocalDialogEditingEnabled.current },
+                            )
+                        ) {
+                            tableController.onRemoveSelectedImages(points, snapshot)
+                        }
+                    }
+                },
+            )
         }
     }
 }
@@ -265,7 +328,10 @@ private fun androidx.compose.foundation.layout.RowScope.NormalTableToolbar(
         onClick = { state.startSelection() },
         enabled = !editorSnapshot.isBusy && canChooseImage,
     ) {
-        Icon(SelectCheckBoxIcon, contentDescription = stringResource(Res.string.select_cells))
+        Icon(
+            imageVector = SelectCheckBoxIcon,
+            contentDescription = stringResource(Res.string.select_cells),
+        )
     }
     IconButton(
         onClick = {
@@ -287,32 +353,31 @@ private fun androidx.compose.foundation.layout.RowScope.NormalTableToolbar(
     }
     TextButton(
         onClick = {
-            runCatching { tableController.picTsumuController.preferences.defaultImageSettings() }.fold(
-                onSuccess = { old ->
-                    dialogScope.launch {
-                        registry.editDefaults(
+            dialogScope.launch {
+                try {
+                    val old = tableController.picTsumuController.preferences.defaultImageSettings()
+                    registry.editDefaults(
+                        old,
+                        { state.table },
+                        !editorSnapshot.isBusy,
+                    )?.let { (new, apply, snapshot) ->
+                        tableController.onUpdateCellDefaults(
+                            new,
                             old,
-                            { state.table },
-                            !editorSnapshot.isBusy,
-                        )?.let { (new, apply, snapshot) ->
-                            tableController.onUpdateCellDefaults(
-                                new,
-                                old,
-                                apply,
-                                snapshot,
-                            )
-                        }
+                            apply,
+                            snapshot,
+                        )
                     }
-                },
-                onFailure = {
+                } catch (ex: Throwable) {
+                    if (ex is CancellationException) throw ex
                     dialogScope.launch {
                         registry.dialogOk(
                             Res.string.invalid_cell_defaults,
                             confirmId = Res.string.close,
                         )
                     }
-                },
-            )
+                }
+            }
         },
         enabled = !editorSnapshot.isBusy && canChooseImage,
         modifier = Modifier.weight(1f, fill = false),
@@ -322,7 +387,7 @@ private fun androidx.compose.foundation.layout.RowScope.NormalTableToolbar(
         ),
     ) {
         Text(
-            stringResource(Res.string.edit_cell_defaults),
+            stringResource(Res.string.cell_settings_default),
             textAlign = TextAlign.Center,
         )
     }

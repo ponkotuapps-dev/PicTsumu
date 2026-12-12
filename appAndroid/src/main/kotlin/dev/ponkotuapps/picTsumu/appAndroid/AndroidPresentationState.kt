@@ -18,7 +18,7 @@ internal class AndroidPresentationState(
     editor: StateFlow<EditorSnapshot>,
     activity: StateFlow<MainActivityState>,
     save: StateFlow<SaveState>,
-    imports: StateFlow<AndroidImportJob.Progress?>,
+    imports: StateFlow<ImageImportProgress?>,
 ) {
     val loadStatus = editor.project(scope) { it.loadStatus }
     val busyReason = editor.project(scope) { it.busyReason }
@@ -28,7 +28,7 @@ internal class AndroidPresentationState(
     val pendingPickedImage = activity.project(scope) { it.pendingPickedImage }
     val deferredShareError = activity.project(scope) { it.deferredShareError }
 
-    val imageImport = imports.project(scope, ::androidImageImport)
+    val imageImport = imports.project(scope) { it ?: ImageImportProgress() }
 
     val interactionState: StateFlow<AppInteractionState> = combine(
         flow = editor,
@@ -61,15 +61,6 @@ private fun androidInteractionState(
     editor: EditorSnapshot,
     activity: MainActivityState,
 ) = AppInteractionState(
-    canChooseImage = editor.loadStatus == LoadStatus.READY && !editor.isBusy,
+    canChooseImage = editor.loadStatus == LoadStatus.READY && !editor.isBusy && activity.pendingPickedImage == null,
     sharedImagePending = activity.pendingSharedImage != null,
-)
-
-private fun androidImageImport(
-    progress: AndroidImportJob.Progress?,
-) = ImageImportProgress(
-    copiedBytes = progress?.bytes,
-    generatingThumbnail = progress?.generatingThumbnail == true,
-    thumbnailProgress = progress?.thumbnailProgress,
-    cancelEnabled = progress != null && !progress.cancelling,
 )
