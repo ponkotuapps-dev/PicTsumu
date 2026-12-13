@@ -3,45 +3,16 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/><title>Layout logic | PicTsumu</title>
+<link href="preferences.css" rel="stylesheet"/>
 <link href="help.css" rel="stylesheet"/>
 <script src="preferences.js"></script>
-<script>
-  document.documentElement.lang = HelpPreferences.resolve("la");
-  document.documentElement.dataset.theme = HelpPreferences.resolve("theme");
-</script>
 <script defer="" src="help.js">
 </script>
 </head>
 <body>
 <header>
-<div class="header-inner"><a class="brand" data-help-link="" href="index.html"><img alt="" src="images/icon.png"/>PicTsumu Help</a>
-<div class="header-controls" hidden>
-<div class="languages"><button data-lang="ja" lang="ja" type="button">日本語</button><button data-lang="en" lang="en" type="button">English</button>
-</div>
-<div class="theme-control">
-<span id="theme-label">
-  <span class="dispJa" lang="ja">テーマ</span>
-  <span class="dispEn" lang="en">Theme</span>
-</span>
-<details id="theme-select" class="theme-select">
-<summary aria-labelledby="theme-label theme-current"><span id="theme-current">System</span></summary>
-<div class="theme-options" role="group" aria-labelledby="theme-label">
-<button data-theme-option="system" type="button">
-  <span class="dispJa" lang="ja">システム</span>
-  <span class="dispEn" lang="en">System</span>
-</button>
-<button data-theme-option="light" type="button">
-  <span class="dispJa" lang="ja">ライト</span>
-  <span class="dispEn" lang="en">Light</span>
-</button>
-<button data-theme-option="dark" type="button">
-  <span class="dispJa" lang="ja">ダーク</span>
-  <span class="dispEn" lang="en">Dark</span>
-</button>
-</div>
-</details>
-</div>
-</div>
+<div class="header-inner"><a class="brand" data-help-link="" href="index.html"><img alt="" src="thumbnails/icon.webp"/>PicTsumu Help</a>
+<div class="header-controls" hidden></div>
 </div>
 </header>
 <div class="shell">
@@ -253,11 +224,11 @@
         <span class="dispEn" lang="en">This toggle is disabled for Fixed size.</span>
       </p>
       <figure class="dispJa" lang="ja">
-        <a aria-label="拡大表示：行・列の寸法設定" class="screenshot-link" href="images/axis-settings.png"><img alt="行・列の寸法設定" loading="lazy" src="images/axis-settings.png"/></a>
+        <a aria-label="拡大表示：行・列の寸法設定" class="screenshot-link" href="images/axis-settings.png"><img alt="行・列の寸法設定" loading="lazy" src="thumbnails/axis-settings.webp"/></a>
         <figcaption>行・列の寸法設定</figcaption>
       </figure>
       <figure class="dispEn" lang="en">
-        <a aria-label="View full size: Row and column size settings" class="screenshot-link" href="images/axis-settings-en.png"><img alt="Row and column size settings" loading="lazy" src="images/axis-settings-en.png"/></a>
+        <a aria-label="View full size: Row and column size settings" class="screenshot-link" href="images/axis-settings-en.png"><img alt="Row and column size settings" loading="lazy" src="thumbnails/axis-settings-en.webp"/></a>
         <figcaption>Row and column size settings</figcaption>
       </figure>
     </section>
@@ -271,11 +242,11 @@
         <span class="dispEn" lang="en">Minimum blank space fills the cell interior and may crop the image. Whole image fits the picture inside the cell. The slider interpolates between these scale factors in ten intervals. Allow enlargement and reduction restrict scaling; horizontal and vertical alignment adjust whitespace or cropping.</span>
       </p>
       <figure class="dispJa" lang="ja">
-        <a aria-label="拡大表示：セル内の画像設定" class="screenshot-link" href="images/cell-settings.png"><img alt="セル内の画像設定" loading="lazy" src="images/cell-settings.png"/></a>
+        <a aria-label="拡大表示：セル内の画像設定" class="screenshot-link" href="images/cell-settings.png"><img alt="セル内の画像設定" loading="lazy" src="thumbnails/cell-settings.webp"/></a>
         <figcaption>セル内の画像設定</figcaption>
       </figure>
       <figure class="dispEn" lang="en">
-        <a aria-label="View full size: Image settings" class="screenshot-link" href="images/cell-settings-en.png"><img alt="Image settings" loading="lazy" src="images/cell-settings-en.png"/></a>
+        <a aria-label="View full size: Image settings" class="screenshot-link" href="images/cell-settings-en.png"><img alt="Image settings" loading="lazy" src="thumbnails/cell-settings-en.webp"/></a>
         <figcaption>Image settings</figcaption>
       </figure>
     </section>
@@ -391,11 +362,11 @@
         <span class="dispEn" lang="en">The same overall scale applies to borders and margins.</span>
       </p>
       <figure class="dispJa" lang="ja">
-        <a aria-label="拡大表示：出力サイズ設定" class="screenshot-link" href="images/output-layout.png"><img alt="出力サイズ設定" loading="lazy" src="images/output-layout.png"/></a>
+        <a aria-label="拡大表示：出力サイズ設定" class="screenshot-link" href="images/output-layout.png"><img alt="出力サイズ設定" loading="lazy" src="thumbnails/output-layout.webp"/></a>
         <figcaption>出力サイズ設定</figcaption>
       </figure>
       <figure class="dispEn" lang="en">
-        <a aria-label="View full size: Output size settings" class="screenshot-link" href="images/output-layout-en.png"><img alt="Output size settings" loading="lazy" src="images/output-layout-en.png"/></a>
+        <a aria-label="View full size: Output size settings" class="screenshot-link" href="images/output-layout-en.png"><img alt="Output size settings" loading="lazy" src="thumbnails/output-layout-en.webp"/></a>
         <figcaption>Output size settings</figcaption>
       </figure>
     </section>
