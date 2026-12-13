@@ -173,8 +173,8 @@ Pillow が必要な画像試験を行う場合は、次でこの仮想環境に�
 
 `runPython.bat` は `.venv\Scripts\python.exe` に引数を渡す。仮想環境の有効化は不要。環境変数の設定は現在の PowerShell にだけ適用される。別のシェルで uv を使うときも、上記と同じ Python の配置先とキャッシュを使うには `UV_PYTHON_INSTALL_DIR` と `UV_CACHE_DIR` を設定する。uv がユーザーの bin ディレクトリを PATH に追加するよう案内しても、ここでの実行には PATH の変更は不要。ユーザーの bin ディレクトリへの起動用ファイルの作成と Windows レジストリへの登録を省く場合は、`python install --no-bin --no-registry 3.12` を指定できる。
 
-`.tools/` と `.venv/` は Git 管理せず、Windows と Linux でそれぞれ作る。試験によっては Pillow 以外の OS ツールや画面環境が必要で、Linux 専用の試験もある。詳細は [自動試験計画](自動試験計画.md) を参照。
+`.tools/` と `.venv/` は Git 管理せず、Windows と Linux でそれぞれ作る。試験によっては Pillow 以外の OS ツールや画面環境が必要で、Linux 専用の試験もある。詳細は [自動試験計画](plans/自動試験計画.md) を参照。
 
 2026-11-21 に Windows x64（OS ビルド 26300、PowerShell 7.6.9）で、uv 0.13.9、CPython 3.12.16、Pillow 13.0.0 を導入した。`runPython.bat` でのバージョン表示、パス衝突検査、Pillow の診断（PNG・JPEG・WebP 対応）、Python の終了コードの引き継ぎを確認した。
 
-試験スクリプトの実行方法は [開発用 Python の実行](../README.md#開発用-python-の実行) を参照。
+試験スクリプトの実行方法は [開発用 Python の実行](未整理.md#開発用-python-の実行) を参照。

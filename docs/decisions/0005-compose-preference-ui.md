@@ -97,7 +97,7 @@ MFlisar採用時は `PreferenceColor` を利用し、親ダイアログのロー
 - 日英、ライト／ダーク、狭幅320dp・広幅800dp、Desktop UI表示倍率、タッチ・マウスドラッグ・ホイール・キーボード・読み上げを確認。表示中の選択値、説明、フォーカス、ドロップダウンと親スクロールの干渉、キャンセルの動作を確認する。
 - `./gradlew :common:desktopTest :appJvm:test :appAndroid:testDebugUnitTest :appAndroid:compileDebugAndroidTestKotlin checkKotlinDeclarationOrder`、必要に応じてAndroid接続試験・ローカルdeployを実行する。
 - 変更前の設定ファイル／プロジェクトをそのまま読み、同じ値が表示・保存されること、同じ描画要求を生成できること。配布用依存情報にComposePreference（色入力を採用する場合はその依存も）が含まれること。
-- 段階ごとにHISTORY.mdに実測結果と残課題を記録し、IDEA.md、アプリ仕様、デザインガイド、READMEの必要箇所を更新する。
+- 実測結果は検証記録、残課題は PLAN.md に記載し、IDEA.md、アプリ仕様、デザインガイド、READMEの必要箇所を更新する。
 
 ## 実装結果（2026-12-01）
 

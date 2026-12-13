@@ -20,7 +20,7 @@ sudo apt install python3-pil
 python3 -m PIL
 ```
 
-試験ごとの Python・Pillow・コーデックなどの依存と再生成時の注意は [自動試験計画](自動試験計画.md#python-と画像試験の依存制限) を参照する。全スクリプトと全バージョンの組合せは検証していない。
+試験ごとの Python・Pillow・コーデックなどの依存と再生成時の注意は [自動試験計画](plans/自動試験計画.md#python-と画像試験の依存制限) を参照する。全スクリプトと全バージョンの組合せは検証していない。
 
 ## Debian / Ubuntu パッケージ
 

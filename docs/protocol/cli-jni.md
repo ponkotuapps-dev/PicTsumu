@@ -32,7 +32,7 @@ Desktop 起動時には内部操作 `__recover-work DIRECTORY` を使い、ア�
 
 ## Windows 実機での協調中止試験
 
-Windows 11 実機で協調中止だけを確認する場合、[クロスビルドした](../自動試験計画.md#実行手順) `windows_cancel-*.exe` と同じビルドの `pictsumu-renderer-cli.exe` を同じフォルダに置き、PowerShell のコンソールから次を実行する。テストは小さな入力画像を自分で生成し、進捗待ちと中止待ちにそれぞれ30秒の上限を設ける。下記のテスト実行ファイル名は実際の名前に置き換える。
+Windows 11 実機で協調中止だけを確認する場合、[クロスビルドした](../plans/自動試験計画.md#実行手順) `windows_cancel-*.exe` と同じビルドの `pictsumu-renderer-cli.exe` を同じフォルダに置き、PowerShell のコンソールから次を実行する。テストは小さな入力画像を自分で生成し、進捗待ちと中止待ちにそれぞれ30秒の上限を設ける。下記のテスト実行ファイル名は実際の名前に置き換える。
 
 ```powershell
 .\windows_cancel-xxxxxxxx.exe --exact silent_child_is_stopped_when_progress_times_out --nocapture
