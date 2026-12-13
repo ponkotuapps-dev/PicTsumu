@@ -1,17 +1,52 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Releases | PicTsumu</title>
-  <style>
-    body { max-width: 760px; margin: 0 auto; padding: 48px 24px; font-family: sans-serif; line-height: 1.8; color: #434a45; }
-    a { color: inherit; text-underline-offset: .2em; }
-  </style>
-</head>
-<body>
-  <p><a href="./">PicTsumu</a></p>
-  <h1>Releases / リリース</h1>
-  <p>Release notes and other versions are coming soon.<br>リリースノートと他のバージョンは準備中です。</p>
-</body>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Releases | PicTsumu</title>
+    <script src="help/preferences.js"></script>
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="stylesheet" href="help/preferences.css">
+    <link rel="stylesheet" href="site.css">
+    <script src="releases.js" defer></script>
+  </head>
+  <body>
+    <header class="wrap">
+      <a class="logo" href="./">
+        <img src="icon-192.png" width="40" height="40" alt="">PicTsumu</a>
+      <div class="header-controls" hidden></div>
+    </header>
+    <main class="wrap releases">
+      <h1>
+        <span class="dispJa" lang="ja">リリース</span>
+        <span class="dispEn" lang="en">Releases</span>
+      </h1>
+      <div id="release-list" aria-live="polite">
+        <section>
+          <h2>
+            <span class="dispJa" lang="ja">最新安定版</span>
+            <span class="dispEn" lang="en">Latest stable release</span>
+          </h2>
+          <div id="stable">
+            <span class="dispJa" lang="ja">準備中</span>
+            <span class="dispEn" lang="en">Coming soon</span>
+          </div>
+        </section>
+        <section hidden>
+          <h2>
+            <span class="dispJa" lang="ja">プレリリース</span>
+            <span class="dispEn" lang="en">Pre-release</span>
+          </h2>
+          <div id="preview"></div>
+        </section>
+        <section hidden>
+          <h2>
+            <span class="dispJa" lang="ja">過去のリリース</span>
+            <span class="dispEn" lang="en">Previous releases</span>
+          </h2>
+          <div id="previous"></div>
+        </section>
+      </div>
+    </main>
+  </body>
 </html>

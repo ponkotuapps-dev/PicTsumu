@@ -242,3 +242,24 @@ html:lang(ja) .walkthrough h2 { font-size: clamp(24px, 2.5vw, 34px); }
 @media (max-width: 900px) {
   .walkthrough { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
+
+/* Downloads and release history */
+.releases { max-width: 960px; padding-block: clamp(32px, 5vw, 72px) 80px; }
+.releases h1 { margin-bottom: 36px; }
+#release-list section { border-top: 1px solid var(--rule); padding-block: 32px; }
+#release-list h2 { font-size: clamp(24px, 3vw, 32px); margin-bottom: 18px; }
+#release-list article { padding: clamp(16px, 3vw, 32px); border-radius: 22px; background: var(--wash); }
+#release-list article + article { margin-top: 18px; }
+#release-list #stable article { box-shadow: inset 5px 0 var(--accent); }
+#release-list h4 { margin: 22px 0 6px; }
+#release-list ul { list-style: none; padding: 0; margin: 0; color: var(--quiet); }
+#release-list li { overflow-wrap: anywhere; font-size: .85rem; user-select: all; }
+#release-list li + li { margin-top: 8px; }
+#download #stable { margin-top: 16px; }
+.packages.actions { margin-top: 14px; gap: 10px; justify-content: start; }
+.packages.actions a { margin: 0; padding: 8px 16px; min-height: 46px; font-size: .92rem; color: var(--paper); }
+.packages.actions a::before { content: "↓"; font-size: 1.2rem; }
+.packages.actions a:hover { color: #14382d; }
+@media (max-width: 580px) {
+  .packages.actions a { flex: 1 0 100%; justify-content: center; }
+}

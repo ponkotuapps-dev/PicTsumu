@@ -92,6 +92,7 @@ compose.desktop {
         buildTypes.release.proguard { configurationFiles.from(project.file("proguard-rules.pro")) }
         nativeDistributions {
             packageName = "PicTsumu"
+            packageVersion = providers.gradleProperty("pictsumuPackageVersion").getOrElse("1.0.0")
             appResourcesRootDir.set(rendererResources)
         }
     }

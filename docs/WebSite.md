@@ -1,6 +1,6 @@
 # 製品サイトとヘルプ
 
-[サイトの制作計画](plans/WebSite.md) · [素材生成と試作の記録](history/WebSite.md)
+[素材生成と表示確認の記録](history/WebSite.md)
 
 ## デプロイ
 - プロジェクトルートで `./deployWebSite.sh --dry-run` を実行すると公開せずに検証する。`./deployWebSite.sh` は検証に成功した場合のみ `webSite/` の内容を本番に公開する。PATH 上の Wrangler と認証済みの `pictsumu` プロファイルを使用する。
@@ -35,6 +35,45 @@ access-idp.write
 access.read
 access.write
 ```
+
+## リリースの追加
+
+公開サイトの原本は Git で管理する。配布用の Cloudflare R2 バケット `ponkotuapps-dl` は複数の製品で共有する。PicTsumu の配布ファイルは `pictsumu/` 配下に置き、`https://dl.ponkotuapps.dev/pictsumu/` で公開する。サイトのデプロイと配布物のアップロードは独立している。
+
+### ビルドとアップロード
+
+`AppVersion.kt` の `versionName` を配布する版に合わせる。Android の `versionCode` はリリースに応じて別途更新する。ビルド環境は [Ubuntu](BuildOnUbuntu.md) と [Windows](BuildOnWindows.md) を参照。プロジェクトルートで Python 3.10 以降と Wrangler を使用する。
+
+```sh
+# Linux x64 で署名済み ARM64 APK と Ubuntu amd64 DEB をビルドして公開
+./uploadPackage 1.0.0
+
+# Windows x64 で MSI をビルドして公開し、3形式が揃った版を安定版にする
+python uploadPackage 1.0.0 --production
+
+# アップロード済みの版のフラグを変更して一覧を更新（true で安定版に戻せる）
+./uploadPackage 1.0.0 --production=false
+
+# R2 上の各版の info.json を集めて一覧だけ再生成
+./uploadPackage --updateToc
+```
+
+- 同じ版の作業は各 OS で順番に実行する。同時実行すると一方の更新が失われる可能性がある。ビルド先は `build/uploadPackage/<版>/`。APK は release 署名設定、MSI は WiX と Windows レンダラーのビルド環境が必要。
+- ビルド前にプロジェクトルートの `forbiddenWords.json5` を読み込む。各環境で空でない文字列の配列を用意する。二重引用符、コメント、末尾カンマは標準の Python で扱える。単一引用符など JSON5 の拡張構文を使う場合は Python の `json5` パッケージが必要。設定ファイルがない場合や読み取りに失敗した場合は中止する。
+- R2 への接続前に今回ビルドした全パッケージのファイル名と内容を検査する。UTF-8、UTF-16LE、UTF-16BE の部分一致で、ASCII 英字の大小は区別しない。APK、DEB、MSI、内部の CAB や JAR も展開する。DEB は `dpkg-deb`、MSI は PATH 上の `7z` または `7zz` が必要。禁止語の検出時は該当箇所を表示し、全件の送信を中止する。Rust のビルドではホームディレクトリをソース位置情報上で `/home/build` に置き換える。
+- 新規の版はプレリリースで、配布ファイルは公開 URL から取得できる。既存の版は `createdAt` と安定版フラグを引き継ぐ。ビルドと公開を伴う場合は `--production` と `--no-production` で明示的に切り替える。
+- `--production=false` と `--production=true` は既存の `info.json` のフラグを変更し、続けて `toc.json` を再生成する。ビルドと配布物の再送は行わない。TOC の更新に失敗した場合は `./uploadPackage --updateToc` で再試行できる。安定版への変更には3形式が必要。
+- 資格情報は `wrangler auth token --profile pictsumu --json` から取得する。R2 の API で `pictsumu/` だけを一覧取得し、登録済みの SHA-256 が同じファイルの再送を省く。変更されたファイルは同じ URL に上書きするため、キャッシュが残る場合がある。公開後の変更には新しい版を推奨する。
+- 各版の `pictsumu/<版>/` に `PicTsumu-<版>-android-arm64.apk`、`PicTsumu-<版>-ubuntu-amd64.deb`、`PicTsumu-<版>-windows-amd64.msi` を置く。`info.json` は `version`、ISO 8601 の `createdAt`、`production`、サイトルートからの相対パスを SHA-256 に対応させた `files` を持つ。
+- `pictsumu/toc.json` は各版の `info.json` を新しい順に並べた JSON 配列で、1行に1リリースを記録する。トップとリリース一覧は `https://dl.ponkotuapps.dev/pictsumu/toc.json` を直接取得する。リリース更新時に製品サイトを再デプロイする必要はない。
+- 共通バケット全体に CORS を設定し、全オリジン（`*`）からの `GET` と `HEAD` を許可する。公開配布用のファイルだけを置く。
+- トップは最新安定版、リリース一覧は最新安定版・最新プレリリース・過去の安定版を表示する。サイトの本番デプロイは `webSite/` に Git 未追跡のファイルがあると停止する。
+
+## サイト利用統計
+
+- Cloudflare Web Analytics の自動挿入を利用する。`ponkotuapps.dev` ゾーンの全ホスト・全パスが対象で、EU からの訪問は除外する。PicTsumu の集計はホスト名 `pictsumu.ponkotuapps.dev` で絞り込む。
+- 計測スクリプトは Cloudflare が HTML 配信時に挿入する。二重計測を避けるため原本には追加しない。アプリ同梱ヘルプには含まれず、画像や配布ファイルの内容も変わらない。ファイルのダウンロード完了件数はこの仕組みでは計測しない。
+- 設定の参照に必要な Cloudflare プラグインのスコープは `account-settings.read`、変更には `account-settings.write`。動作確認はブラウザのネットワーク欄で `beacon.min.js` の読み込みと `/cdn-cgi/rum` への POST（HTTP 204）を確認する。
 
 ## ローカルフォルダ
 - wrangler.jsonc 記載済 のフォルダ `./webSite` にサイトコンテンツを用意する
@@ -132,5 +171,5 @@ access.write
 
 絵文字の初回題材（`samples/emoji/` の番号順）：太陽、クラゲ、カエル、ハート風船、流れ星、オレンジ、キノコ、泡、タコ、イチゴ、虹と雲、雪の結晶。
 
-## 試験項目
-- [ ] 試作閲覧と、実機・ブラウザーごとの表示を必要に応じて確認する。
+## 表示確認
+試作やレイアウトを変更した際は、必要に応じて実機やブラウザーで表示を確認する。

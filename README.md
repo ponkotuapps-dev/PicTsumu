@@ -65,3 +65,14 @@ adb install appAndroid/build/outputs/apk/debug/appAndroid-debug.apk
 - [開発文書一覧](docs/README.md) · [現行仕様](docs/spec.md) · [開発計画](PLAN.md)
 - [コマンドラインでの画像生成](docs/PicTsumuCli.md)
 - [自動試験の実行手順](docs/plans/自動試験計画.md#実行手順) · [配布・検証・運用メモ（未整理）](docs/未整理.md)
+
+## 製品サイトの動作確認
+
+プロジェクトルートで次を実行します。サイトの確認には配布ファイルは不要です。[R2 へのリリース追加手順](docs/WebSite.md#リリースの追加)
+
+```sh
+python3 -m unittest scripts.test_upload_package scripts.test_check_package
+python3 -m http.server 8000 --bind 127.0.0.1 --directory webSite
+```
+
+[トップ](http://127.0.0.1:8000/)と[リリース一覧](http://127.0.0.1:8000/releases.html)をブラウザーで確認できます。

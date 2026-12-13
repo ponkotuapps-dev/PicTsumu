@@ -25,6 +25,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
     <link rel="stylesheet" href="site.css">
     <script src="site.js" defer></script>
+    <script src="releases.js" defer></script>
   </head>
   <body id="top">
     <header class="wrap">
@@ -393,14 +394,14 @@
               <span class="dispJa" lang="ja">ダウンロード</span>
               <span class="dispEn" lang="en">Download</span>
             </h2>
-            <p class="pending">
+            <div id="stable" aria-live="polite">
               <span class="dispJa" lang="ja">準備中</span>
               <span class="dispEn" lang="en">Coming soon</span>
-            </p>
+            </div>
             <p>
-              <a href="./releases.html">
-                <span class="dispJa" lang="ja">リリースノートと他のバージョン</span>
-                <span class="dispEn" lang="en">Release notes and other versions</span>
+              <a data-guide href="./releases.html">
+                <span class="dispJa" lang="ja">リリース一覧と SHA-256</span>
+                <span class="dispEn" lang="en">All releases and SHA-256 checksums</span>
               </a>
             </p>
           </section>
@@ -454,7 +455,7 @@
       <p>
         <span class="dispJa" lang="ja">更新日時</span>
         <span class="dispEn" lang="en">Updated</span>
-        <time datetime="2026-12-13T11:23:51+09:00">2026-12-13T11:23:51+09:00</time>
+        <time datetime="2026-12-13T11:53:39+09:00">2026-12-13T11:53:39+09:00</time>
       </p>
       <p>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></p>
       <p>

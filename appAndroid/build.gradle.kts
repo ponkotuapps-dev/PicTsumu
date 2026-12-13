@@ -23,6 +23,8 @@ val optimizedDebugRenderer = providers.gradleProperty(
     "pictsumuOptimizedDebugRenderer"
 ).map(String::toBoolean).orElse(false)
 
+val packageArm64Only = providers.gradleProperty("pictsumuArm64Only").orNull.toBoolean()
+
 android {
     namespace = "dev.ponkotuapps.picTsumu.appAndroid"
     compileSdk = 37
@@ -34,7 +36,10 @@ android {
         //noinspection EditedTargetSdkVersion
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        ndk {
+            abiFilters += "arm64-v8a"
+            if (!packageArm64Only) abiFilters += "x86_64"
+        }
     }
     externalNativeBuild {
         cmake { path = file("src/main/cpp/CMakeLists.txt") }
@@ -115,7 +120,7 @@ dependencies {
 val ndkPath = androidComponents.sdkComponents.ndkDirectory
 val rustTargets = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
 val rustBuilds = listOf("debug", "release").associateWith { profile ->
-    rustTargets.map { (abi, target) ->
+    rustTargets.filterKeys { !packageArm64Only || it == "arm64-v8a" }.map { (abi, target) ->
         tasks.register<Exec>(
             "buildRust${profile.replaceFirstChar(Char::uppercase)}${if (abi == "arm64-v8a") "Arm64" else "X86_64"}"
         ) {
@@ -144,6 +149,7 @@ val rustBuilds = listOf("debug", "release").associateWith { profile ->
                 .map { root -> file("$root/installed/$triplet").absolutePath }
             val nativePrefix = providers.environmentVariable(prefixVariable).orElse(defaultPrefix)
             inputs.property("nativePrefix", nativePrefix)
+            inputs.property("encodedRustFlags", providers.environmentVariable("CARGO_ENCODED_RUSTFLAGS").orElse(""))
             inputs.files(
                 nativePrefix.map { prefix ->
                     listOf(
