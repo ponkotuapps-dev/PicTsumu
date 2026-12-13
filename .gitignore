@@ -181,6 +181,7 @@ wheels/
 /pictsumu-renderer-windows-arm64.exe
 /appAndroid/signing/debug.properties
 /appAndroid/signing/release.properties
+/forbiddenWords.json5
 
 /cache/oss-poms/
 __pycache__/

@@ -1,0 +1,141 @@
+"""Clean-build, check and tag PicTsumu packages. Upload only with --upload."""
+import argparse
+import http.client
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+from scripts.check_package import PackageCheck, load_words
+from scripts.upload_package import ROOT, VERSION, record_build, sidecar, upload
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
+def check_checkout(tag, existing):
+    if git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"):
+        raise ValueError("Commit or stash all working tree changes before releasing")
+    head = git("rev-parse", "HEAD")
+    if existing:
+        if git("rev-parse", "--verify", f"{tag}^{{commit}}") != head:
+            raise ValueError(f"HEAD does not match {tag}")
+        remote = git("ls-remote", "--refs", "origin", tag).split()
+        if not remote or remote[0] != git("rev-parse", tag):
+            raise ValueError(f"{tag} is missing or different on origin")
+    else:
+        if git("tag", "--list", tag.removeprefix("refs/tags/")):
+            raise ValueError(f"{tag} already exists. Use --existingTag to build that commit.")
+        if head != git("rev-parse", "refs/heads/main") or head != git("rev-parse", "refs/remotes/origin/main"):
+            raise ValueError("HEAD, main and origin/main must match")
+    return head
+
+
+def check_version(version):
+    source = ROOT / "common/src/buildConfig/java/dev/ponkotuapps/picTsumu/common/AppVersion.kt"
+    current = re.search(r'(?m)^[ \t]*const val versionName = "([^"]+)"', source.read_text(encoding="utf-8"))
+    if not current or current[1] != version:
+        raise ValueError(f"Set versionName to {version} in {source} before building")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8-sig")
+    if not re.search(rf"(?m)^##[ \t]+{re.escape(version)}[ \t]*$", changelog):
+        raise ValueError(f"Missing CHANGELOG.md heading: ## {version}")
+
+
+def build(version, out):
+    windows = sys.platform == "win32"
+    if (not windows and sys.platform != "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
+        raise ValueError("Packaging requires Windows or Linux x64")
+    files = []
+    # Rust embeds source paths in panic locations, even in optimized builds.
+    env = os.environ.copy()
+    flags = env.get("CARGO_ENCODED_RUSTFLAGS")
+    if flags is None:
+        flags = "\x1f".join(env.get("RUSTFLAGS", "").split())
+    remap = f"--remap-path-prefix={Path.home()}=/home/build"
+    env["CARGO_ENCODED_RUSTFLAGS"] = flags + "\x1f" + remap if flags else remap
+    env["CARGO_TARGET_DIR"] = str(ROOT / "renderer/target")
+    subprocess.run(["cargo", "clean", "--manifest-path", "renderer/Cargo.toml"],
+                   cwd=ROOT, env=env, check=True)
+    gradle = [str(ROOT / ("gradlew.bat" if windows else "gradlew")),
+              "--no-build-cache", ":common:clean", ":appJvm:clean",
+              f"-PpictsumuPackageVersion={version}", ":appJvm:createReleaseDistributable"]
+    if windows:
+        subprocess.run(["cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p",
+                        "xtask", "--", "build", "windows", "--release"], cwd=ROOT, env=env, check=True)
+        gradle.append("-PpictsumuRenderer=renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe")
+    else:
+        gradle.insert(2, ":appAndroid:clean")
+        gradle.extend(["-PpictsumuArm64Only=true", ":appAndroid:assembleRelease"])
+    subprocess.run(gradle, cwd=ROOT, env=env, check=True)
+    if not windows:
+        apk = ROOT / "appAndroid/build/outputs/apk/release/appAndroid-release.apk"
+        with zipfile.ZipFile(apk) as archive:
+            abis = {name.split("/")[1] for name in archive.namelist() if name.startswith("lib/")}
+            if abis != {"arm64-v8a"}:
+                raise ValueError(f"Unexpected APK ABIs: {abis}")
+        files.append(out / f"PicTsumu-{version}-android-arm64.apk")
+        shutil.copyfile(apk, files[-1])
+
+    java = Path(os.environ["JAVA_HOME"]) if os.getenv("JAVA_HOME") else Path(shutil.which("java")).resolve().parents[1]
+    image = ROOT / "appJvm/build/compose/binaries/main-release/app/PicTsumu"
+    kind = "msi" if windows else "deb"
+    options = (["--win-upgrade-uuid", "1d803379-404f-3e33-814a-686abf3d3f0a"] if windows
+               else ["--linux-package-name", "pictsumu"])
+    with tempfile.TemporaryDirectory(dir=out) as temp:
+        subprocess.run([str(java / "bin" / ("jpackage.exe" if windows else "jpackage")),
+                        "--type", kind, "--name", "PicTsumu", "--app-version", version,
+                        "--app-image", str(image), "--dest", temp, *options], check=True, cwd=ROOT)
+        package, = Path(temp).glob("*." + kind)
+        target = "windows" if windows else "ubuntu"
+        files.append(out / f"PicTsumu-{version}-{target}-amd64.{kind}")
+        package.replace(files[-1])
+    return files
+
+
+def release(version, existing, do_upload):
+    tag = f"refs/tags/v{version}"
+    git("fetch", "--all", "--tags")
+    commit = check_checkout(tag, existing)
+    check_version(version)
+    words = load_words(ROOT / "forbiddenWords.json5")
+    directory = ROOT / "build/uploadPackage" / version
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        paths = build(version, Path(temp))
+        PackageCheck(words).check(paths)
+        if check_checkout(tag, existing) != commit:
+            raise ValueError("HEAD changed during the build")
+        if not existing:
+            git("tag", f"v{version}", commit)
+            git("push", "--no-follow-tags", "origin", f"{tag}:{tag}")
+        packages = []
+        for path in paths:
+            record_build(path, commit)
+            package = path.replace(directory / path.name)
+            for suffix in (".sha256", ".commitHash"):
+                sidecar(path, suffix).replace(sidecar(package, suffix))
+            packages.append(package)
+    print(f"Built v{version} ({commit}) in {directory}")
+    if do_upload:
+        upload(version, packages)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("version")
+    parser.add_argument("--existingTag", action="store_true", help="Build HEAD at an existing pushed tag")
+    parser.add_argument("--upload", action="store_true", help="Upload packages, SHA-256 and build commits without publishing")
+    args = parser.parse_args()
+    if not re.fullmatch(VERSION, args.version):
+        parser.error("Specify a version such as 1.0.0")
+    try:
+        release(args.version, args.existingTag, args.upload)
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile, http.client.HTTPException,
+            subprocess.CalledProcessError) as error:
+        sys.exit(f"releasePackage: {error}")

@@ -66,7 +66,7 @@ class PackageCheckTest(unittest.TestCase):
         second = self.root / "second.apk"
         second.write_bytes(archive("lib/native.so", b"secret"))
         with patch.object(upload, "ROOT", self.root), \
-                patch.object(upload, "build", return_value=[self.apk, second]), \
+                patch.object(upload, "built_packages", return_value=[self.apk, second]), \
                 patch.object(upload, "R2") as r2, patch("sys.argv", ["uploadPackage", "1.0.0"]):
             with self.assertRaisesRegex(SystemExit, "second.apk!lib/native.so"):
                 upload.main()

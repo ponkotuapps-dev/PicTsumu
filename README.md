@@ -71,7 +71,7 @@ adb install appAndroid/build/outputs/apk/debug/appAndroid-debug.apk
 プロジェクトルートで次を実行します。サイトの確認には配布ファイルは不要です。[R2 へのリリース追加手順](docs/WebSite.md#リリースの追加)
 
 ```sh
-python3 -m unittest scripts.test_upload_package scripts.test_check_package
+python3 -m unittest scripts.test_release_package scripts.test_upload_package scripts.test_check_package
 python3 -m http.server 8000 --bind 127.0.0.1 --directory webSite
 ```
 

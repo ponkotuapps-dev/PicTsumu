@@ -60,11 +60,12 @@
   }
 
   async function loadReleases() {
-    const response = await fetch(downloads + 'pictsumu/toc.json', { credentials: 'omit' });
+    const index = list ? 'toc.json' : 'top.json';
+    const response = await fetch(downloads + 'pictsumu/' + index, { credentials: 'omit' });
     // The first package upload creates the index.
     if (response.status === 404) return;
-    if (!response.ok) throw new Error('toc.json HTTP ' + response.status);
-    // uploadPackage emits versions in descending numeric order.
+    if (!response.ok) throw new Error(index + ' HTTP ' + response.status);
+    // Both indexes use descending createdAt order, including backports.
     const releases = await response.json();
     const [latest, ...previous] = releases.filter(entry => entry.production);
     if (latest) stable.replaceChildren(releaseCard(latest));

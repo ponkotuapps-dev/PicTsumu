@@ -1,15 +1,12 @@
-"""Build and publish PicTsumu packages, or rebuild the index from R2."""
+"""Stage local packages, publish a version from R2, or rebuild the indexes."""
 import argparse
 import hashlib
 import http.client
 import json
-import os
-import platform
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -21,16 +18,39 @@ ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "pictsumu/"
 BUCKET = "ponkotuapps-dl"
 TOC = PREFIX + "toc.json"
+TOP = PREFIX + "top.json"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 PACKAGES = ("android-arm64.apk", "ubuntu-amd64.deb", "windows-amd64.msi")
 
 
-def sha256(path):
+def sha256(stream):
     digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
+    for block in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(block)
     return digest.hexdigest()
+
+
+def sidecar(path, suffix):
+    return path.with_name(path.name + suffix)
+
+
+def record_build(path, commit):
+    with path.open("rb") as stream:
+        digest = sha256(stream)
+    sidecar(path, ".sha256").write_bytes((digest + "\n").encode("ascii"))
+    sidecar(path, ".commitHash").write_bytes((commit + "\n").encode("ascii"))
+
+
+def tag_commit(version):
+    tag = f"refs/tags/v{version}"
+    # Annotated tags have a separate peeled reference for their target.
+    output = subprocess.check_output(
+        ["git", "ls-remote", "--tags", "origin", tag, tag + "^{}"], cwd=ROOT, text=True)
+    refs = {ref: oid for oid, ref in (line.split() for line in output.splitlines())}
+    commit = refs.get(tag + "^{}", refs.get(tag, ""))
+    if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit):
+        raise ValueError(f"Missing or invalid {tag} on origin")
+    return commit
 
 
 class R2:
@@ -44,7 +64,7 @@ class R2:
         account = json.loads((ROOT / "wrangler.jsonc").read_text(encoding="utf-8"))["account_id"]
         self.base = f"/client/v4/accounts/{account}/r2/buckets/{BUCKET}/objects"
 
-    def request(self, method, suffix, body=None, **headers):
+    def request(self, method, suffix, body=None, *, hash_response=False, **headers):
         conn = http.client.HTTPSConnection("api.cloudflare.com", timeout=300)
         try:
             conn.request(method, self.base + suffix, body, {
@@ -55,6 +75,11 @@ class R2:
             response = conn.getresponse()
             if not 200 <= response.status < 300:
                 raise ValueError(f"{method} {suffix}: HTTP {response.status} {response.read(512)!r}")
+            if hash_response:
+                digest = sha256(response)
+                if response.length:
+                    raise ValueError(f"Incomplete download: {suffix}")
+                return digest
             return response.read()
         finally:
             conn.close()
@@ -78,6 +103,17 @@ class R2:
             "Content-Type": "application/json", "Cache-Control": "no-store",
         })
 
+    def file_digest(self, key):
+        return self.request("GET", "/" + quote(key), hash_response=True)
+
+    def read_text(self, key):
+        return self.request("GET", "/" + quote(key)).decode("ascii").strip()
+
+    def put_text(self, key, value):
+        self.request("PUT", "/" + quote(key), (value + "\n").encode("ascii"), **{
+            "Content-Type": "text/plain", "Cache-Control": "no-store",
+        })
+
     def put_file(self, key, path):
         with path.open("rb") as stream:
             self.request("PUT", "/" + quote(key), stream, **{
@@ -87,97 +123,117 @@ class R2:
             })
 
 
-def build(version):
-    source = ROOT / "common/src/buildConfig/java/dev/ponkotuapps/picTsumu/common/AppVersion.kt"
-    current = re.search(r'const val versionName = "([^"]+)"', source.read_text(encoding="utf-8"))
-    if not current or current[1] != version:
-        raise ValueError(f"Set versionName to {version} in {source} before building")
-    windows = sys.platform == "win32"
-    if (not windows and sys.platform != "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
-        raise ValueError("Packaging requires Windows or Linux x64")
-    out = ROOT / "build/uploadPackage" / version
-    out.mkdir(parents=True, exist_ok=True)
-    files = []
-    # Rust embeds source paths in panic locations, even in optimized builds.
-    env = os.environ.copy()
-    flags = env.get("CARGO_ENCODED_RUSTFLAGS")
-    if flags is None:
-        flags = "\x1f".join(env.get("RUSTFLAGS", "").split())
-    remap = f"--remap-path-prefix={Path.home()}=/home/build"
-    env["CARGO_ENCODED_RUSTFLAGS"] = flags + "\x1f" + remap if flags else remap
-    gradle = [str(ROOT / ("gradlew.bat" if windows else "gradlew")),
-              f"-PpictsumuPackageVersion={version}", ":appJvm:createReleaseDistributable"]
-    if windows:
-        subprocess.run(["cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p",
-                        "xtask", "--", "build", "windows", "--release"], cwd=ROOT, env=env, check=True)
-        gradle.append("-PpictsumuRenderer=renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe")
-    else:
-        gradle.extend(["-PpictsumuArm64Only=true", ":appAndroid:assembleRelease"])
-    subprocess.run(gradle, cwd=ROOT, env=env, check=True)
-    if not windows:
-        apk = ROOT / "appAndroid/build/outputs/apk/release/appAndroid-release.apk"
-        with zipfile.ZipFile(apk) as archive:
-            abis = {name.split("/")[1] for name in archive.namelist() if name.startswith("lib/")}
-            if abis != {"arm64-v8a"}:
-                raise ValueError(f"Unexpected APK ABIs: {abis}")
-        files.append(out / f"PicTsumu-{version}-android-arm64.apk")
-        shutil.copyfile(apk, files[-1])
-
-    java = Path(os.environ["JAVA_HOME"]) if os.getenv("JAVA_HOME") else Path(shutil.which("java")).resolve().parents[1]
-    image = ROOT / "appJvm/build/compose/binaries/main-release/app/PicTsumu"
-    kind = "msi" if windows else "deb"
-    options = (["--win-upgrade-uuid", "1d803379-404f-3e33-814a-686abf3d3f0a"] if windows
-               else ["--linux-package-name", "pictsumu"])
-    with tempfile.TemporaryDirectory(dir=out) as temp:
-        subprocess.run([str(java / "bin" / ("jpackage.exe" if windows else "jpackage")),
-                        "--type", kind, "--name", "PicTsumu", "--app-version", version,
-                        "--app-image", str(image), "--dest", temp, *options], check=True, cwd=ROOT)
-        package, = Path(temp).glob("*." + kind)
-        target = "windows" if windows else "ubuntu"
-        files.append(out / f"PicTsumu-{version}-{target}-amd64.{kind}")
-        package.replace(files[-1])
-    return files
+def built_packages(version):
+    directory = ROOT / "build/uploadPackage" / version
+    targets = PACKAGES[2:] if sys.platform == "win32" else PACKAGES[:2]
+    paths = [directory / f"PicTsumu-{version}-{suffix}" for suffix in targets]
+    found = [path for path in paths if path.is_file()]
+    if not found:
+        raise ValueError(f"No packages in {directory}. Run releasePackage first.")
+    return found
 
 
-def publish(r2, version, paths, production):
-    keys = r2.keys()
+def release_info(r2, keys, version, commit):
+    key = f"{PREFIX}{version}/info.json"
+    if key not in keys:
+        return None
+    info = r2.read_info(key)
+    if info["version"] != version or info["commitHash"] != commit:
+        raise ValueError(f"Version or commit mismatch in {key}")
+    return info
+
+
+def stage_packages(r2, version, paths):
+    commit = tag_commit(version)
     directory = PREFIX + version + "/"
-    info_key = directory + "info.json"
-    if not paths and info_key not in keys:
-        raise ValueError(f"Release {version} has not been uploaded: missing {info_key}")
-    info = r2.read_info(info_key) if info_key in keys else {
-        "version": version,
-        "createdAt": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "production": False,
-        "files": {},
-    }
-    if info["version"] != version:
-        raise ValueError(f"Version mismatch in {info_key}")
-    if production is not None:
-        info["production"] = production
-    files = info["files"]
+    keys = r2.keys()
+    info = release_info(r2, keys, version, commit)
     pending = []
     for path in paths:
         key = directory + path.name
-        digest = sha256(path)
-        if key not in keys or files.get(key) != digest:
-            pending.append((key, path))
-        files[key] = digest
+        if sidecar(path, ".commitHash").read_text(encoding="ascii").strip() != commit:
+            raise ValueError(f"Build commit mismatch for v{version}: {path}")
+        with path.open("rb") as stream:
+            digest = sha256(stream)
+        if sidecar(path, ".sha256").read_text(encoding="ascii").strip() != digest:
+            raise ValueError(f"Local SHA-256 mismatch: {path}")
+        if key + ".commitHash" in keys and r2.read_text(key + ".commitHash") != commit:
+            raise ValueError(f"R2 commit mismatch: {key}")
+        send_file = key not in keys or r2.file_digest(key) != digest
+        send_digest = key + ".sha256" not in keys or r2.read_text(key + ".sha256") != digest
+        if info and (info.get("production") or info.get("immutable")):
+            if send_file or send_digest or key + ".commitHash" not in keys or info["files"].get(key) != digest:
+                raise ValueError(f"Cannot replace stable package: {key}")
+            continue
+        pending.append((key, path, digest, send_file, send_digest))
 
-    if info["production"]:
-        for package in PACKAGES:
-            key = f"{directory}PicTsumu-{version}-{package}"
-            if key not in files:
-                raise ValueError(f"Missing stable package: {key}")
-    for key, path in pending:
-        print("Uploading", key)
-        r2.put_file(key, path)
-        keys.add(key)
-    if missing := files.keys() - keys:
-        raise ValueError(f"Missing R2 packages: {missing}")
+    for key, path, digest, send_file, send_digest in pending:
+        if key + ".commitHash" not in keys:
+            r2.put_text(key + ".commitHash", commit)
+        if send_file:
+            print("Uploading", key)
+            r2.put_file(key, path)
+        if send_digest:
+            r2.put_text(key + ".sha256", digest)
+
+
+def publish(r2, version, production):
+    commit = tag_commit(version)
+    directory = PREFIX + version + "/"
+    keys = r2.keys()
+    info_key = directory + "info.json"
+    info = release_info(r2, keys, version, commit)
+    files = {}
+    for target in PACKAGES:
+        key = f"{directory}PicTsumu-{version}-{target}"
+        if key not in keys:
+            if production or key + ".sha256" in keys or key + ".commitHash" in keys:
+                raise ValueError(f"Missing R2 package: {key}")
+            continue
+        if key + ".commitHash" not in keys or r2.read_text(key + ".commitHash") != commit:
+            raise ValueError(f"Missing or mismatched commit for v{version}: {key}.commitHash")
+        if key + ".sha256" not in keys:
+            raise ValueError(f"Missing SHA-256: {key}.sha256")
+        digest = r2.read_text(key + ".sha256")
+        if digest != r2.file_digest(key):
+            raise ValueError(f"SHA-256 mismatch: {key}")
+        files[key] = digest
+    if not files:
+        raise ValueError(f"Release {version} has not been uploaded")
+
+    if info:
+        release_order(info)
+        if missing := info["files"].keys() - files.keys():
+            raise ValueError(f"Missing published packages: {missing}")
+        if (info.get("production") or info.get("immutable")) and files != info["files"]:
+            raise ValueError(f"Cannot replace stable packages: {version}")
+    else:
+        info = {"version": version, "createdAt": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "commitHash": commit}
+    if production:
+        info["immutable"] = True
+    info.update(production=production, files=files)
     r2.put_json(info_key, (json.dumps(info, indent=2) + "\n").encode())
-    if not paths:
-        print(f"Updated {info_key} (production={json.dumps(production)})")
+    print(f"Updated {info_key} (production={json.dumps(production)})")
+
+
+def index_json(releases):
+    lines = [json.dumps(info, separators=(",", ":")) for info in releases]
+    return ("[\n" + ",\n".join(lines) + "\n]\n" if lines else "[]\n").encode()
+
+
+def release_order(info):
+    timestamp = info.get("createdAt")
+    if not isinstance(timestamp, str):
+        raise ValueError(f"Missing createdAt for {info['version']}")
+    # Python 3.10 needs an explicit offset for UTC timestamps ending in Z.
+    if timestamp.endswith("Z"):
+        timestamp = timestamp[:-1] + "+00:00"
+    created = datetime.fromisoformat(timestamp)
+    if created.tzinfo is None:
+        raise ValueError(f"Missing UTC offset in createdAt for {info['version']}")
+    # Two uploads can share the same second. Keep their order deterministic.
+    return created, tuple(map(int, info["version"].split(".")))
 
 
 def update_toc(r2):
@@ -193,40 +249,46 @@ def update_toc(r2):
         if missing := info["files"].keys() - keys:
             raise ValueError(f"Missing R2 packages: {missing}")
         releases.append(info)
-    releases.sort(key=lambda info: tuple(map(int, info["version"].split("."))), reverse=True)
-    lines = [json.dumps(info, separators=(",", ":")) for info in releases]
-    data = ("[\n" + ",\n".join(lines) + "\n]\n" if lines else "[]\n").encode()
-    r2.put_json(TOC, data)
-    print(f"Updated {TOC} ({len(lines)} releases)")
+    releases.sort(key=release_order, reverse=True)
+    latest = next((info for info in releases if info.get("production") is True), None)
+    r2.put_json(TOC, index_json(releases))
+    r2.put_json(TOP, index_json([latest] if latest else []))
+    print(f"Updated {TOC} ({len(releases)} releases) and {TOP}")
+
+
+def upload(version, paths, production=None):
+    r2 = R2()
+    if version and production is None:
+        stage_packages(r2, version, paths)
+        print(f"Staged {version}. Publish once all hosts finish with uploadPackage {version} --production=true or --production=false")
+        return
+    if version:
+        publish(r2, version, production)
+    update_toc(r2)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("version", nargs="?")
-    parser.add_argument("--updateToc", action="store_true", help="Only rebuild the release index")
+    parser.add_argument("--updateToc", action="store_true", help="Only rebuild toc.json and top.json")
     flags = parser.add_mutually_exclusive_group()
-    flags.add_argument("--production", action=argparse.BooleanOptionalAction, default=None,
-                       help="Build and publish as stable or pre-release")
-    flags.add_argument("--production=true", dest="set_production", action="store_const", const=True,
-                       help="Mark an uploaded release stable and refresh the index")
-    flags.add_argument("--production=false", dest="set_production", action="store_const", const=False,
-                       help="Mark an uploaded release pre-release and refresh the index")
+    flags.add_argument("--production", nargs="?", const="true", choices=("true", "false"),
+                       help="Verify R2 packages and publish as stable (true) or pre-release (false)")
+    flags.add_argument("--no-production", dest="production", action="store_const", const="false",
+                       help="Alias for --production=false")
     args = parser.parse_args()
     if args.updateToc:
-        if args.version or args.production is not None or args.set_production is not None:
+        if args.version or args.production is not None:
             parser.error("--updateToc takes no version or release flags")
     elif not args.version or not re.fullmatch(VERSION, args.version):
         parser.error("Specify a version such as 1.0.0 or --updateToc")
     try:
         paths = []
-        if args.version and args.set_production is None:
+        if args.version and args.production is None:
             words = load_words(ROOT / "forbiddenWords.json5")
-            paths = build(args.version)
+            paths = built_packages(args.version)
             PackageCheck(words).check(paths)
-        r2 = R2()
-        if args.version:
-            production = args.set_production if args.set_production is not None else args.production
-            publish(r2, args.version, paths, production)
-        update_toc(r2)
+        production = None if args.production is None else args.production == "true"
+        upload(args.version, paths, production)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, http.client.HTTPException, subprocess.CalledProcessError) as error:
         sys.exit(f"uploadPackage: {error}")

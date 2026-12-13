@@ -40,32 +40,53 @@ access.write
 
 公開サイトの原本は Git で管理する。配布用の Cloudflare R2 バケット `ponkotuapps-dl` は複数の製品で共有する。PicTsumu の配布ファイルは `pictsumu/` 配下に置き、`https://dl.ponkotuapps.dev/pictsumu/` で公開する。サイトのデプロイと配布物のアップロードは独立している。
 
-### ビルドとアップロード
+### クリーンビルドとタグの公開
 
-`AppVersion.kt` の `versionName` を配布する版に合わせる。Android の `versionCode` はリリースに応じて別途更新する。ビルド環境は [Ubuntu](BuildOnUbuntu.md) と [Windows](BuildOnWindows.md) を参照。プロジェクトルートで Python 3.10 以降と Wrangler を使用する。
+[Ubuntu](BuildOnUbuntu.md) または [Windows](BuildOnWindows.md) のビルド環境と Python 3.10 以降を用意する。R2 の更新時だけ Wrangler が必要。以下はプロジェクトルートで実行する。
+
+1. `AppVersion.kt` の `versionName` を配布する版に合わせ、Android の `versionCode` を更新する。`CHANGELOG.md` に `## 1.0.0` 形式の見出しと変更内容を書き、main にコミットして origin に push する。
+2. 最初の OS で `./releasePackage 1.0.0` を実行する。**`--upload` がなくてもタグを作成し、origin に push する。** 同時に R2 にアップロードする場合だけ `--upload` を付ける。
+3. 別の OS では `git fetch --all --tags` の後に `git switch --detach v1.0.0` で同じ版を取得し、`--existingTag` を指定してビルドする。タグは作り直さない。
 
 ```sh
-# Linux x64 で署名済み ARM64 APK と Ubuntu amd64 DEB をビルドして公開
+# Linux x64 で署名済み ARM64 APK と Ubuntu amd64 DEB を作成し、タグを公開して配布物と .sha256、.commitHash を送信
+./releasePackage 1.0.0 --upload
+
+# Windows x64 で公開済みのタグから MSI を作成し、配布物を追加
+python releasePackage 1.0.0 --existingTag --upload
+
+# 両方の送信完了後、任意の1台で安定版を公開して一覧を更新
+./uploadPackage 1.0.0 --production=true
+```
+
+`releasePackage` は `git fetch --all --tags` を実行する。新規リリースではタグが未作成で、HEAD、ローカル main、origin/main が同じコミットであることを確認する。`--existingTag` では手元と origin のタグが一致し、HEAD がそのコミットであることを確認する。いずれもビルド前に版と変更履歴を照合し、ビルド前後に未追跡ファイルを含む作業ツリーの状態と HEAD を確認する。
+
+Cargo の `renderer/target` と対象 Gradle モジュールのビルド出力を clean し、Gradle のビルドキャッシュを使わずにビルドする。禁止語検査に合格したら新規タグだけを origin に push する。タグの push に失敗して手元にタグが残った場合は origin の状態を確認し、未反映なら `git push origin refs/tags/v1.0.0` で対象のタグを送り、`--existingTag` で再実行する。
+
+### 配布物の再送と公開状態の変更
+
+`uploadPackage` はビルドやタグ作成を行わない。`releasePackage` の成果物を再検査して送信するか、R2 の登録情報だけを変更する。
+
+```sh
+# タグ公開後の配布ファイル送信。通信障害後の再試行にも使える
 ./uploadPackage 1.0.0
 
-# Windows x64 で MSI をビルドして公開し、3形式が揃った版を安定版にする
-python uploadPackage 1.0.0 --production
-
-# アップロード済みの版のフラグを変更して一覧を更新（true で安定版に戻せる）
+# プレリリースとして公開、または安定版から戻して一覧を更新
 ./uploadPackage 1.0.0 --production=false
 
 # R2 上の各版の info.json を集めて一覧だけ再生成
 ./uploadPackage --updateToc
 ```
 
-- 同じ版の作業は各 OS で順番に実行する。同時実行すると一方の更新が失われる可能性がある。ビルド先は `build/uploadPackage/<版>/`。APK は release 署名設定、MSI は WiX と Windows レンダラーのビルド環境が必要。
+- タグの push 後は OS ごとに並行して送信できる。同じ版の同じファイルは1台だけが担当する。ビルド先は `build/uploadPackage/<版>/`。APK は release 署名設定、MSI は WiX と Windows レンダラーのビルド環境が必要。
 - ビルド前にプロジェクトルートの `forbiddenWords.json5` を読み込む。各環境で空でない文字列の配列を用意する。二重引用符、コメント、末尾カンマは標準の Python で扱える。単一引用符など JSON5 の拡張構文を使う場合は Python の `json5` パッケージが必要。設定ファイルがない場合や読み取りに失敗した場合は中止する。
-- R2 への接続前に今回ビルドした全パッケージのファイル名と内容を検査する。UTF-8、UTF-16LE、UTF-16BE の部分一致で、ASCII 英字の大小は区別しない。APK、DEB、MSI、内部の CAB や JAR も展開する。DEB は `dpkg-deb`、MSI は PATH 上の `7z` または `7zz` が必要。禁止語の検出時は該当箇所を表示し、全件の送信を中止する。Rust のビルドではホームディレクトリをソース位置情報上で `/home/build` に置き換える。
-- 新規の版はプレリリースで、配布ファイルは公開 URL から取得できる。既存の版は `createdAt` と安定版フラグを引き継ぐ。ビルドと公開を伴う場合は `--production` と `--no-production` で明示的に切り替える。
-- `--production=false` と `--production=true` は既存の `info.json` のフラグを変更し、続けて `toc.json` を再生成する。ビルドと配布物の再送は行わない。TOC の更新に失敗した場合は `./uploadPackage --updateToc` で再試行できる。安定版への変更には3形式が必要。
-- 資格情報は `wrangler auth token --profile pictsumu --json` から取得する。R2 の API で `pictsumu/` だけを一覧取得し、登録済みの SHA-256 が同じファイルの再送を省く。変更されたファイルは同じ URL に上書きするため、キャッシュが残る場合がある。公開後の変更には新しい版を推奨する。
-- 各版の `pictsumu/<版>/` に `PicTsumu-<版>-android-arm64.apk`、`PicTsumu-<版>-ubuntu-amd64.deb`、`PicTsumu-<版>-windows-amd64.msi` を置く。`info.json` は `version`、ISO 8601 の `createdAt`、`production`、サイトルートからの相対パスを SHA-256 に対応させた `files` を持つ。
-- `pictsumu/toc.json` は各版の `info.json` を新しい順に並べた JSON 配列で、1行に1リリースを記録する。トップとリリース一覧は `https://dl.ponkotuapps.dev/pictsumu/toc.json` を直接取得する。リリース更新時に製品サイトを再デプロイする必要はない。
+- R2 への接続前に今回ビルドした全パッケージのファイル名と内容を検査する。UTF-8、UTF-16LE、UTF-16BE の部分一致で、ASCII 英字の大小は区別しない。APK、DEB、MSI、内部の CAB や JAR も展開する。DEB は `dpkg-deb`、MSI は PATH 上の `7z` または `7zz` が必要。禁止語の検出時は該当箇所を表示し、全件の送信を中止する。
+- Rust の release ビルドは `renderer/Cargo.toml` の `strip = "symbols"` でシンボルを除去する。実行時に使うソースパスは残るため、`releasePackage` ではホームディレクトリをソース位置情報上で `/home/build` に置き換える。
+- 資格情報は `wrangler auth token --profile pictsumu --json` から取得する。各 PC は配布物と対応する `.sha256`、`.commitHash` だけを送る。送信直後から公開 URL で取得できる。同一コミットの再ビルドによる差し替えは、初めて安定版として公開するまで可能。
+- 公開と一覧更新は1台ずつ行う。`--production=true`（安定版、3形式必須）または `--production=false`（プレリリース、1形式以上）で R2 上の配布物とダイジェスト、各ビルド元コミットと origin のタグを照合し、`info.json`、`toc.json`、`top.json` を順に更新する。再公開時は初回の `createdAt` を維持する。詳細は[配布物の管理](配布物の管理.md#複数-pc-からの送信と公開)を参照。
+- 各版の `pictsumu/<版>/` に `PicTsumu-<版>-android-arm64.apk`、`PicTsumu-<版>-ubuntu-amd64.deb`、`PicTsumu-<版>-windows-amd64.msi` を置く。`info.json` は `version`、ISO 8601 の `createdAt`、`commitHash`、`production`、サイトルートからの相対パスを SHA-256 に対応させた `files` を持つ。
+- `pictsumu/toc.json` は各版の `info.json` を `createdAt` の降順（同時刻ならバージョン番号の降順）に並べた JSON 配列で、1行に1リリースを記録する。リリース一覧は `https://dl.ponkotuapps.dev/pictsumu/toc.json` を取得する。
+- 製品サイトのトップは `https://dl.ponkotuapps.dev/pictsumu/top.json` を取得する。`toc.json` の更新時に同じデータから生成し、`production` が `true` の最新の1件だけを配列に格納する。安定版がない場合は空配列を出力する。リリース更新時に製品サイトを再デプロイする必要はない。
 - 共通バケット全体に CORS を設定し、全オリジン（`*`）からの `GET` と `HEAD` を許可する。公開配布用のファイルだけを置く。
 - トップは最新安定版、リリース一覧は最新安定版・最新プレリリース・過去の安定版を表示する。サイトの本番デプロイは `webSite/` に Git 未追跡のファイルがあると停止する。
 
