@@ -61,6 +61,14 @@ USB デバッグを有効にした端末を接続し、次のコマンドでデ�
 adb install appAndroid/build/outputs/apk/debug/appAndroid-debug.apk
 ```
 
+## Windows 版 CLI
+
+配布用 MSI には [PicTsumu CLI](docs/PicTsumuCli.md#windows-msi) も含まれます。GUI からエクスポートした ZIP を PowerShell で画像に変換できます。
+
+```powershell
+& "$env:ProgramFiles\PicTsumu\picTsumuCli.exe" --inZip .\table.zip .\output.png
+```
+
 ## CLI 専用 DEB のビルド
 
 Debian 13 または Ubuntu 24.04 の amd64 環境で、ビルド環境に `dpkg-dev` を追加して実行します。

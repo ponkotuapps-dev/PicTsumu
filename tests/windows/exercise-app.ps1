@@ -18,7 +18,7 @@ function Wait-For($description, [scriptblock]$probe, [int]$seconds = 20) {
 }
 
 function Get-TestProcesses {
-    Get-Process -Name 'PicTsumu', 'pictsumu-renderer-cli' -ErrorAction SilentlyContinue |
+    Get-Process -Name 'PicTsumu', 'picTsumuCli', 'pictsumu-renderer-cli' -ErrorAction SilentlyContinue |
         Where-Object {
             $_.Path -and $_.Path.StartsWith("$install\", [StringComparison]::OrdinalIgnoreCase) -and
             $_.SessionId -eq $PIDSession -and $_.StartTime -ge $started
@@ -42,6 +42,12 @@ function Click-Client([double]$x, [double]$y) {
     }
     [SmokeUi]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
     [SmokeUi]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+}
+
+function Select-Tab([double]$x) {
+    Click-Client $x 24
+    # Allow Compose to replace the previous tab before clicking its contents.
+    Start-Sleep -Milliseconds 1500
 }
 
 function Save-Screen($name) {
@@ -135,7 +141,22 @@ public static class SmokeUi {
         }
     }
     if ((Get-FileHash -LiteralPath $source).Hash -ne $sourceHash) { throw 'Import changed the input image.' }
-    Click-Client 0.42 24
+    $folders = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders'
+    $downloads = $folders.'{374DE290-123F-4565-9164-39C4925E467B}'
+    if (!$downloads) { $downloads = "$env:USERPROFILE\Downloads" }
+    $downloads = [Environment]::ExpandEnvironmentVariables($downloads)
+    $existing = @(Get-ChildItem -LiteralPath $downloads -File -Filter 'PicTsumu-*.zip').FullName
+    Select-Tab 0.74
+    Save-Screen advanced
+    # First archive row, below the four help actions.
+    Click-Client 0.5 364
+    $archive = Wait-For 'GUI archive export' {
+        Get-ChildItem -LiteralPath $downloads -File -Filter 'PicTsumu-*.zip' |
+            Where-Object { $_.FullName -notin $existing }
+    }
+    if (@($archive).Count -ne 1) { throw 'Expected one new export.' }
+    Copy-Item -LiteralPath $archive.FullName -Destination "$reports\export.zip"
+    Select-Tab 0.42
     $output = Wait-For 'saved PNG' {
         # The button has no effect until the preview and save checks complete.
         $file = Get-ChildItem -LiteralPath $destination -File -Filter '*.png' | Select-Object -First 1
@@ -143,23 +164,35 @@ public static class SmokeUi {
         Click-Client 0.58 72
         Start-Sleep -Milliseconds 750
     }
+    Save-Screen saved
+    $cliOutput = "$reports\cli.png"
+    $cli = Start-Process "$install\picTsumuCli.exe" -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden `
+        -ArgumentList "--optOut --inZip `"$reports\export.zip`" `"$cliOutput`"" `
+        -RedirectStandardOutput "$reports\cli.log" -RedirectStandardError "$reports\cli-error.log"
+    try {
+        $null = $cli.Handle
+        "CLI pid=$($cli.Id) started=$($cli.StartTime)" | Add-Content "$reports\processes.txt"
+        if (!$cli.WaitForExit(60000)) { throw 'CLI rendering timed out.' }
+        if ($cli.ExitCode -ne 0) { throw "CLI failed with exit code $($cli.ExitCode)." }
+    } finally { $cli.Dispose() }
     $expected = [Drawing.Bitmap]::new($source)
     try {
-        $saved = [Drawing.Bitmap]::new($output.FullName)
-        try {
-            if ($saved.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Png.Guid -or
-                $saved.Size -ne $expected.Size) { throw 'Unexpected output format or dimensions.' }
-            for ($y = 0; $y -lt $expected.Height; $y++) {
-                for ($x = 0; $x -lt $expected.Width; $x++) {
-                    if ($saved.GetPixel($x, $y).ToArgb() -ne $expected.GetPixel($x, $y).ToArgb()) {
-                        throw "Output pixel ($x, $y) differs from the input."
+        foreach ($path in @($output.FullName, $cliOutput)) {
+            $saved = [Drawing.Bitmap]::new($path)
+            try {
+                if ($saved.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Png.Guid -or
+                    $saved.Size -ne $expected.Size) { throw "Unexpected output format or dimensions in $path." }
+                for ($y = 0; $y -lt $expected.Height; $y++) {
+                    for ($x = 0; $x -lt $expected.Width; $x++) {
+                        if ($saved.GetPixel($x, $y).ToArgb() -ne $expected.GetPixel($x, $y).ToArgb()) {
+                            throw "Output pixel ($x, $y) in $path differs from the input."
+                        }
                     }
                 }
-            }
-        } finally { $saved.Dispose() }
+            } finally { $saved.Dispose() }
+        }
     } finally { $expected.Dispose() }
     (Get-FileHash -LiteralPath $output.FullName).Hash | Set-Content "$reports\output.sha256"
-    Save-Screen saved
     $result = 'PASS'
 } catch {
     $result = ($_ | Out-String)
@@ -177,7 +210,7 @@ public static class SmokeUi {
         $deadline = [datetime]::UtcNow.AddSeconds(12)
         foreach ($process in $processes) {
             $remaining = [Math]::Max(0, [int]($deadline - [datetime]::UtcNow).TotalMilliseconds)
-            if (!$process.WaitForExit($remaining)) {
+            if (!$process.WaitForExit($remaining) -and !$process.HasExited) {
                 $process.Kill()
                 $null = $process.WaitForExit(3000)
                 $result = "$result`nPicTsumu required forced process cleanup."

@@ -165,6 +165,7 @@ internal fun runCli(command: RenderCommand) {
         val manifest = ArchiveIO.readDirectory(data.toFile())
         val executable = renderer?.takeIf { it.isNotBlank() }
             ?: (System.getenv("PICTSUMU_ENGINE_CLI")?.takeIf { it.isNotBlank() })
+            ?: System.getProperty("pictsumu.renderer")?.takeIf { it.isNotBlank() }
             ?: (localRenderer(RenderCommand::class.java)?.toString())
             ?: (
                 "renderer/target/debug/" + when {

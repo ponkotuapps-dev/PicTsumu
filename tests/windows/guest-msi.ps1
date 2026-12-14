@@ -38,8 +38,9 @@ Invoke-Installer '/i' "$Work\package.msi" install
 $product = @(Get-Product)
 if ($product.Count -ne 1 -or $product[0].DisplayVersion -ne $ProductVersion -or
     $product[0].PSChildName -notmatch '^\{[0-9A-Fa-f-]{36}\}$' -or
-    !(Test-Path -LiteralPath "$install\PicTsumu.exe" -PathType Leaf)) {
-    throw "Expected one machine-wide PicTsumu $ProductVersion registration and launcher."
+    !(Test-Path -LiteralPath "$install\PicTsumu.exe" -PathType Leaf) -or
+    !(Test-Path -LiteralPath "$install\picTsumuCli.exe" -PathType Leaf)) {
+    throw "Expected one machine-wide PicTsumu $ProductVersion registration and both launchers."
 }
 try {
     $action = New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" `
@@ -77,4 +78,4 @@ if ((Get-Product) -or (Test-Path -LiteralPath $install)) { throw 'Uninstall left
 $output = @(Get-ChildItem -LiteralPath "$reports\output" -Filter '*.png' -File)
 if ($output.Count -ne 1 -or (Get-FileHash -LiteralPath $output[0].FullName).Hash -ne
     (Get-Content -LiteralPath "$reports\output.sha256").Trim()) { throw 'Saved PNG changed during uninstall.' }
-Write-Host 'PASS install, GUI import and PNG save, uninstall and PNG retention.'
+Write-Host 'PASS install, GUI import, ZIP export, GUI and CLI PNG output, uninstall and PNG retention.'

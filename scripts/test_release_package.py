@@ -16,6 +16,40 @@ from scripts.test_upload_package import MemoryBucket
 
 
 class ReleaseBuildTest(unittest.TestCase):
+    def test_windows_msi_contains_console_launcher_and_shares_gui_runtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            gui = root / "appJvm/build/compose/binaries/main-release/app/PicTsumu"
+            jar = root / "cliJvm/build/libs/picTsumuCli-fat.jar"
+            for file in (gui / "app/PicTsumu.cfg", gui / "runtime/bin/java.dll", jar):
+                file.parent.mkdir(parents=True)
+                file.write_bytes(b"original")
+
+            def run(command, **kwargs):
+                if "--dest" not in command:
+                    return
+                dest = Path(command[command.index("--dest") + 1])
+                if "app-image" in command:
+                    self.assertIn("--win-console", command)
+                    launcher = dest / "picTsumuCli"
+                    (launcher / "app").mkdir(parents=True)
+                    (launcher / "picTsumuCli.exe").touch()
+                    (launcher / "app/picTsumuCli.cfg").touch()
+                    source = Path(command[command.index("--input") + 1])
+                    (source / "picTsumuCli.jar").replace(launcher / "app/picTsumuCli.jar")
+                else:
+                    image = Path(command[command.index("--app-image") + 1])
+                    for file in ("picTsumuCli.exe", "app/picTsumuCli.cfg", "app/PicTsumu.cfg", "runtime/bin/java.dll"):
+                        self.assertTrue((image / file).is_file(), file)
+                    self.assertEqual((image / "app/picTsumuCli.jar").read_bytes(), b"original")
+                    (dest / "test.msi").touch()
+
+            with patch.object(release, "ROOT", root), patch("sys.platform", "win32"), \
+                    patch("platform.machine", return_value="AMD64"), patch("subprocess.run", side_effect=run), \
+                    patch("shutil.which", return_value=str(root / "bin/java")):
+                self.assertEqual(release.build("1", root), [root / "PicTsumu-1-windows-amd64.msi"])
+            self.assertFalse((gui / "picTsumuCli.exe").exists())
+
     def test_connect_only_to_our_emulator(self):
         outputs = ["usb123 device product:phone transport_id:1\n"
                    "emulator-5560 device product:sdk transport_id:7\n", "ours\nOK\n", "1"]
@@ -103,6 +137,8 @@ class ReleaseBuildTest(unittest.TestCase):
                 self.assertIn("detekt", gradle)
                 self.assertIn("lint", gradle)
                 self.assertIn(":appJvm:createReleaseDistributable", gradle)
+                self.assertIn(":cliJvm:clean", gradle)
+                self.assertEqual(":cliJvm:fatJar" in gradle, host == "win32")
                 self.assertFalse(any("OssMetadata" in arg for arg in gradle))
                 self.assertFalse(any(cmd[0] == sys.executable for cmd in commands))
                 self.assertEqual(":appAndroid:verifyReleaseApkSignature" in gradle, host == "linux")

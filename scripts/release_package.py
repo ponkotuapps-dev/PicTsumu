@@ -57,6 +57,27 @@ def msi_version(version_code):
     return f"{version_code >> 24}.{(version_code >> 16) & 0xff}.{version_code & 0xffff}"
 
 
+def windows_image(jpackage, image, work, package_version):
+    # Generate a console launcher with its own classpath. Both launchers use
+    # the GUI runtime and renderer, without adding CLI classes to the GUI.
+    source = work / "cli-input"
+    source.mkdir()
+    jar = "picTsumuCli.jar"
+    shutil.copyfile(ROOT / "cliJvm/build/libs/picTsumuCli-fat.jar", source / jar)
+    subprocess.run([
+        str(jpackage), "--type", "app-image", "--name", "picTsumuCli", "--win-console",
+        "--app-version", package_version, "--input", str(source), "--main-jar", jar,
+        "--runtime-image", str(image / "runtime"), "--dest", str(work),
+        "--java-options", "-Djava.awt.headless=true",
+        "--java-options", "-Dpictsumu.renderer=$APPDIR/resources/pictsumu-renderer-cli.exe",
+    ], check=True, cwd=ROOT)
+    combined = work / "PicTsumu"
+    shutil.copytree(image, combined)
+    for relative in ("picTsumuCli.exe", "app/picTsumuCli.cfg", "app/" + jar):
+        shutil.copyfile(work / "picTsumuCli" / relative, combined / relative)
+    return combined
+
+
 def build(version, out):
     windows = sys.platform == "win32"
     if (not windows and sys.platform != "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
@@ -67,16 +88,18 @@ def build(version, out):
     subprocess.run(["cargo", "clean", "--manifest-path", "renderer/Cargo.toml"],
                    cwd=ROOT, env=env, check=True)
     gradle = [str(ROOT / ("gradlew.bat" if windows else "gradlew")),
-              "--no-build-cache", ":common:clean", ":gui:clean", ":appJvm:clean",
+              "--no-build-cache", ":common:clean", ":gui:clean", ":appJvm:clean", ":cliJvm:clean",
               f"-PpictsumuPackageVersion={package_version}"]
     if windows:
         subprocess.run(["cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p",
                         "xtask", "--", "build", "windows", "--release"], cwd=ROOT, env=env, check=True)
         gradle.append("-PpictsumuRenderer=renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe")
     else:
-        gradle.extend([":cliJvm:clean", ":appAndroid:clean", "-PpictsumuArm64Only=true"])
+        gradle.extend([":appAndroid:clean", "-PpictsumuArm64Only=true"])
     gradle.extend(["check", "detekt", "lint", ":appJvm:createReleaseDistributable"])
-    if not windows:
+    if windows:
+        gradle.append(":cliJvm:fatJar")
+    else:
         gradle.append(":appAndroid:verifyReleaseApkSignature")
     subprocess.run(gradle, cwd=ROOT, env=env, check=True)
     if not windows:
@@ -99,7 +122,10 @@ def build(version, out):
     options = (["--win-upgrade-uuid", "1d803379-404f-3e33-814a-686abf3d3f0a"] if windows
                else ["--linux-package-name", "pictsumu"])
     with tempfile.TemporaryDirectory(dir=out) as temp:
-        subprocess.run([str(java / "bin" / ("jpackage.exe" if windows else "jpackage")),
+        jpackage = java / "bin" / ("jpackage.exe" if windows else "jpackage")
+        if windows:
+            image = windows_image(jpackage, image, Path(temp), package_version)
+        subprocess.run([str(jpackage),
                         "--type", kind, "--name", "PicTsumu", "--app-version", package_version,
                         "--app-image", str(image), "--dest", temp, *options], check=True, cwd=ROOT)
         package, = Path(temp).glob("*." + kind)

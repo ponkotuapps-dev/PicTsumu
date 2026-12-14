@@ -2,6 +2,17 @@
 
 JVM CLI は、アプリからエクスポートした ZIP またはその展開フォルダーを入力とし、出力ファイルの拡張子から PNG・JPEG・WebP を選ぶ。入力形式は [アーカイブ仕様](protocol/archive.md) を参照。
 
+## Windows MSI
+
+`releasePackage` で作成した MSI をインストールすると、GUI と同じフォルダーに `picTsumuCli.exe` が入る。GUI と Java ランタイム、Rust レンダラーを共有するため、Java の追加インストールは不要。
+
+GUI の「特殊」タブでエクスポートした ZIP を使い、PowerShell で PNG を生成する例。入力には実際の ZIP のパスを指定する。
+
+```powershell
+& "$env:ProgramFiles\PicTsumu\picTsumuCli.exe" --version
+& "$env:ProgramFiles\PicTsumu\picTsumuCli.exe" --inZip .\table.zip .\output.png
+```
+
 ## CLI 専用 DEB
 
 `pictsumu-nox` は標準版と共存できる。CLI の Fat JAR と Rust レンダラーを `/usr/lib/pictsumu-nox/` に配置し、`/usr/bin/picTsumuCli` から起動する。JRE は同梱せず、OS の `openjdk-21-jre-headless` を使う。X11 や OpenGL は不要。
