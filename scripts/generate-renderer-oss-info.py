@@ -12,11 +12,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 RENDERER = ROOT / 'renderer'
-DESTINATIONS = {
-    'appAndroid': ROOT / 'appAndroid/src/main/res/raw',
-    'appJvm': ROOT / 'appJvm/src/main/resources',
-    'cliJvm': ROOT / 'cliJvm/src/main/resources',
-}
 
 
 def command(*args):
@@ -24,7 +19,7 @@ def command(*args):
 
 
 def cargo_packages(target, root, license_root=None):
-    data = json.loads(command('cargo', 'metadata', '--offline', '--locked', '--format-version', '1',
+    data = json.loads(command('cargo', 'metadata', '--locked', '--format-version', '1',
                               '--manifest-path', str(RENDERER / 'Cargo.toml'), '--filter-platform', target))
     packages = {p['id']: p for p in data['packages']}
     nodes = {n['id']: n for n in data['resolve']['nodes']}
@@ -146,12 +141,6 @@ def write_catalogue(dest, entries):
     print(f'{dest}: {len(unique(entries))} entries')
 
 
-def write(target, category, entries):
-    filename = f'{category}_dependencies.json' if target == 'appAndroid' else f'{category}-dependencies.json'
-    dest = DESTINATIONS[target] / filename
-    write_catalogue(dest, entries)
-
-
 def write_windows_desktop(destination, mingw, host):
     if platform.system() != 'Windows' or host != 'x86_64-pc-windows-gnu':
         raise ValueError('Windows desktop metadata requires the x64 Windows GNU build environment')
@@ -191,30 +180,32 @@ def write_windows_desktop(destination, mingw, host):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--linux-renderer', type=Path, default=RENDERER / 'target/debug/pictsumu-renderer-cli')
-    parser.add_argument('--windows-desktop-output', type=Path, help='Generate Windows Desktop and CLI resources here')
-    parser.add_argument('--mingw-prefix', type=Path, help='MinGW installation used for the Windows renderer')
+    parser.add_argument('--target', required=True, choices=('android', 'android-arm64', 'linux', 'windows'))
+    parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--linux-renderer', type=Path)
     args = parser.parse_args()
-    if (args.windows_desktop_output is None) != (args.mingw_prefix is None):
-        parser.error('--windows-desktop-output and --mingw-prefix must be supplied together')
-    host = command('rustc', '-vV').split('host: ', 1)[1].splitlines()[0]
-    if args.windows_desktop_output is not None:
-        write_windows_desktop(args.windows_desktop_output, args.mingw_prefix, host)
+    destination = args.output
+    destination.mkdir(parents=True, exist_ok=True)
+    if args.target.startswith('android'):
+        targets = [('aarch64-linux-android', 'arm64-android')]
+        if args.target == 'android':
+            targets.append(('x86_64-linux-android', 'x64-android'))
+        rust = [pkg for target, _ in targets for pkg in cargo_packages(target, 'pictsumu-renderer-android')]
+        native = [pkg for _, triplet in targets for pkg in vcpkg_packages(triplet)]
+        write_catalogue(destination / 'rust_dependencies.json', rust)
+        write_catalogue(destination / 'native_dependencies.json', native)
         return
-    android_rust = sum((cargo_packages(t, 'pictsumu-renderer-android') for t in ('aarch64-linux-android', 'x86_64-linux-android')), [])
-    desktop_rust = cargo_packages(host, 'pictsumu-renderer-cli')
-    android_native = sum((vcpkg_packages(t) for t in ('arm64-android', 'x64-android')), [])
-    if platform.system() == 'Linux':
-        desktop_native = linux_packages(args.linux_renderer)
-    elif platform.system() == 'Windows':
-        desktop_native = vcpkg_packages('x64-mingw-static')
+    host = command('rustc', '-vV').split('host: ', 1)[1].splitlines()[0]
+    if args.target == 'windows':
+        compiler = shutil.which('x86_64-w64-mingw32-gcc')
+        if not compiler:
+            raise ValueError('Cannot locate MinGW x64 GCC on PATH for renderer OSS metadata')
+        write_windows_desktop(destination, Path(compiler).resolve().parents[1], host)
     else:
-        raise ValueError('Unsupported desktop OS')
-    write('appAndroid', 'rust', android_rust)
-    write('appAndroid', 'native', android_native)
-    for target in ('appJvm', 'cliJvm'):
-        write(target, 'rust', desktop_rust)
-        write(target, 'native', desktop_native)
+        if not args.linux_renderer:
+            parser.error('--linux-renderer is required for Linux')
+        write_catalogue(destination / 'rust-dependencies.json', cargo_packages(host, 'pictsumu-renderer-cli'))
+        write_catalogue(destination / 'native-dependencies.json', linux_packages(args.linux_renderer))
 
 
 if __name__ == '__main__':

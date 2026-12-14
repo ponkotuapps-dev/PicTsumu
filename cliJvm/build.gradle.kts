@@ -1,6 +1,7 @@
 import java.util.zip.ZipFile
 
 plugins {
+    id("dev.ponkotuapps.pictsumu.shared-build-config")
     alias(libs.plugins.kotlinJvm)
     application
 }
@@ -31,6 +32,23 @@ val buildDevelopmentRenderer = tasks.register<Exec>("buildDevelopmentRenderer") 
     workingDir(rootProject.file("renderer"))
     commandLine("cargo", "build", "-p", "pictsumu-renderer-cli")
 }
+
+val generateOssInfo = tasks.register<GenerateOssInfo>("generateOssInfo") {
+    runtime(configurations.runtimeClasspath.get())
+    resources.set(layout.buildDirectory.dir("generated/oss/main"))
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        rendererTarget.set("windows")
+    } else {
+        rendererTarget.set("linux")
+        inputs.file("/var/lib/dpkg/status")
+        dependsOn(buildDevelopmentRenderer)
+        val renderer = providers.environmentVariable("PICTSUMU_ENGINE_CLI")
+            .filter { it.isNotBlank() }
+            .orElse("renderer/target/debug/pictsumu-renderer-cli")
+        linuxRenderer.set(layout.file(renderer.map { rootProject.file(it) }))
+    }
+}
+sourceSets.main { resources.srcDir(generateOssInfo) }
 
 tasks.named<JavaExec>("run") {
     workingDir(rootProject.projectDir)

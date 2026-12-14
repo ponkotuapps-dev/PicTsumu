@@ -63,7 +63,7 @@ python releasePackage 1 --upload
 
 `releasePackage` は `git fetch --all --tags` を実行する。新規リリースではタグが未作成で、HEAD、ローカル main、origin/main が同じコミットであることを確認する。`--existingTag` では手元と origin のタグが一致し、HEAD がそのコミットであることを確認する。いずれもビルド前に版と変更履歴を照合し、ビルド前後に未追跡ファイルを含む作業ツリーの状態と HEAD を確認する。
 
-Cargo の `renderer/target` と対象 Gradle モジュールのビルド出力を clean し、Gradle のビルドキャッシュを使わずにビルドする。`--tag` はビルド、禁止語検査、指定した場合は送信も完了してから実行される。`--existingTag` とは併用できない。タグの push に失敗して手元にタグが残った場合は origin の状態を確認し、未反映なら `git push origin refs/tags/v1` で対象のタグを送り、`--existingTag` で再実行する。
+Cargo の `renderer/target` と対象 Gradle モジュールのビルド出力を clean し、Gradle のビルドキャッシュを使わずにビルドする。各 PC で配布対象の OSS 情報を生成して同梱し、`check detekt lint` を実行する。`--tag` はビルド、禁止語検査、指定した場合は送信も完了してから実行される。`--existingTag` とは併用できない。タグの push に失敗して手元にタグが残った場合は origin の状態を確認し、未反映なら `git push origin refs/tags/v1` で対象のタグを送り、`--existingTag` で再実行する。
 
 ### 配布物の再ビルドと公開状態の変更
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate runtime Maven dependency metadata without Gradle plugins."""
+"""Generate OSS metadata for the resolved runtime modules supplied by Gradle."""
 from __future__ import annotations
 
 import argparse
@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
 import tempfile
 import threading
@@ -22,51 +21,24 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "cache" / "oss-poms"
 TTL = 3600
 REPOSITORIES = ("https://dl.google.com/dl/android/maven2/", "https://repo.maven.apache.org/maven2/")
-TARGETS = {
-    "appAndroid": ("releaseRuntimeClasspath", "appAndroid/src/main/res/raw/gradle_dependencies.json"),
-    "appJvm": ("runtimeClasspath", "appJvm/src/main/resources/gradle-dependencies.json"),
-    "cliJvm": ("runtimeClasspath", "cliJvm/src/main/resources/gradle-dependencies.json"),
-}
-EDGE = re.compile(r"^\s*[| ]*[+\\]--- (.+)$")
-COORD = re.compile(r"^([^:\s]+):([^:\s]+)(?::(.+))?$")
 PROPERTY = re.compile(r"\$\{([^}]+)}")
 
 
 def dependencies(report: str) -> set[tuple[str, str, str]]:
     result = set()
     for line in report.splitlines():
-        match = EDGE.match(line)
-        if not match:
-            continue
-        item = match.group(1)
-        if " FAILED" in item or " (n)" in item:
-            raise ValueError(f"Unresolved dependency: {item}")
-        if " (c)" in item or item.startswith("project "):
-            continue
-        item = re.sub(r" \([^)]*\)", "", item)
-        parts = item.split(" -> ")
-        original = COORD.fullmatch(parts[0])
-        if not original:
-            raise ValueError(f"Unrecognized dependency: {item}")
-        group, artifact, version = original.groups()
-        if len(parts) == 2:
-            if ":" in parts[1]:
-                resolved = COORD.fullmatch(parts[1])
-                if not resolved:
-                    raise ValueError(f"Unrecognized replacement: {item}")
-                group, artifact, version = resolved.groups()
-            else:
-                version = parts[1]
-        if not version or len(parts) > 2:
-            raise ValueError(f"Missing resolved version: {item}")
-        result.add((group, artifact, version))
+        parts = line.split(":")
+        if len(parts) != 3 or not all(parts):
+            raise ValueError(f"Invalid Gradle module: {line}")
+        result.add(tuple(parts))
     if not result:
-        raise ValueError("Gradle report contains no external dependencies")
+        raise ValueError("Gradle reported no external dependencies")
     return result
 
 
 class PomReader:
-    def __init__(self, cache: Path = CACHE, repositories=REPOSITORIES):
+    def __init__(self, cache: Path = CACHE, repositories=REPOSITORIES, *, offline=False):
+        self.offline = offline
         self.cache = cache
         self.repositories = repositories
         self.lock = threading.RLock()
@@ -79,12 +51,14 @@ class PomReader:
         with lock:
             path = self.cache / (hashlib.sha256(url.encode()).hexdigest() + ".json")
             try:
-                if time.time() - path.stat().st_mtime < TTL:
+                if self.offline or time.time() - path.stat().st_mtime < TTL:
                     cached = json.loads(path.read_text(encoding="utf-8"))
                     if cached["url"] == url:
                         return cached["body"]
             except (OSError, ValueError, KeyError):
                 pass
+            if self.offline:
+                raise RuntimeError(f"POM cache miss in offline mode: {url}")
             try:
                 request = Request(url, headers={"User-Agent": "PicTsumu-oss-info/1"})
                 with urlopen(request, timeout=30) as response:
@@ -176,44 +150,28 @@ def atomic_write(path: Path, content: str):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--offline-gradle", action="store_true", help="Resolve Gradle reports using its existing cache")
-    parser.add_argument("--target", choices=TARGETS, help="Generate metadata for one product only")
-    parser.add_argument("--output", type=Path, help="Write the selected product's JSON to this path")
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--coordinates", type=Path, required=True)
+    parser.add_argument("--configuration", required=True)
+    parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.output is not None and args.target is None:
-        parser.error("--output requires --target")
-    targets = {args.target: TARGETS[args.target]} if args.target else TARGETS
-    resolved = {}
-    for target, (configuration, _) in targets.items():
-        command = [str(ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")), "--console=plain", "--quiet"]
-        if args.offline_gradle:
-            command.append("--offline")
-        command.extend([f":{target}:dependencies", "--configuration", configuration])
-        print(f"Resolving {target} {configuration}", file=sys.stderr, flush=True)
-        report = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, check=True)
-        resolved[target] = dependencies(report.stdout)
-    all_coords = sorted(set.union(*resolved.values()))
+    all_coords = sorted(dependencies(args.coordinates.read_text(encoding="utf-8")))
     print(f"Reading {len(all_coords)} POMs (one-hour URL cache)", file=sys.stderr, flush=True)
-    reader = PomReader()
+    reader = PomReader(offline=args.offline)
     with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
         models = dict(zip(all_coords, pool.map(reader.model, all_coords)))
-    for target, (configuration, destination) in targets.items():
-        entries = [
-            {"title": f"{c[0]}:{c[1]}", **{k: v for k, v in models[c].items() if not k.startswith('_')}}
-            for c in sorted(resolved[target])
-        ]
-        missing = sum(not e['licenses'] for e in entries)
-        output = {"schemaVersion": 1, "configuration": configuration, "dependencies": entries}
-        path = args.output if args.output is not None else ROOT / destination
-        atomic_write(path, json.dumps(output, ensure_ascii=False, indent=2) + "\n")
-        print(f"{path}: {len(entries)} dependencies, {missing} without POM license metadata")
+    entries = [
+        {"title": f"{c[0]}:{c[1]}", **{k: v for k, v in models[c].items() if not k.startswith('_')}}
+        for c in all_coords
+    ]
+    missing = sum(not e['licenses'] for e in entries)
+    output = {"schemaVersion": 1, "configuration": args.configuration, "dependencies": entries}
+    atomic_write(args.output, json.dumps(output, ensure_ascii=False, indent=2) + "\n")
+    print(f"{args.output}: {len(entries)} dependencies, {missing} without POM license metadata")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
-        if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
-            print(exc.stderr, file=sys.stderr)
-        print(f"OSS metadata generation failed: {exc}", file=sys.stderr)
-        sys.exit(1)
+    except (ValueError, RuntimeError) as exc:
+        sys.exit(f"OSS metadata generation failed: {exc}")

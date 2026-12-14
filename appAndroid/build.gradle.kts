@@ -1,4 +1,7 @@
+import com.android.apksig.ApkVerifier
 import dev.ponkotuapps.picTsumu.common.AppVersion
+import java.security.KeyStore
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -75,9 +78,46 @@ android {
     }
 }
 
+tasks.register("verifyReleaseApkSignature") {
+    group = "verification"
+    description = "Verify the release APK signature against the configured release certificate."
+    dependsOn("assembleRelease")
+    val apk = layout.buildDirectory.file("outputs/apk/release/appAndroid-release.apk")
+    val config = releaseSigning
+    val directory = signingDirectory
+    doLast {
+        val signing = checkNotNull(config) { "Missing appAndroid/signing/release.properties" }
+        val alias = signing.getProperty("keyAlias")
+        val store = KeyStore.getInstance(
+            directory.resolve(signing.getProperty("storeFile")),
+            signing.getProperty("storePassword").toCharArray()
+        )
+        check(store.isKeyEntry(alias)) { "Missing release signing key in the configured keystore" }
+        val expected = checkNotNull(store.getCertificate(alias)) { "Missing release signing certificate" }
+        val result = ApkVerifier.Builder(apk.get().asFile).build().verify()
+        check(result.isVerified) { "Invalid APK signature: ${result.allErrors}" }
+        val signer = checkNotNull(result.signerCertificates.singleOrNull()) {
+            "Expected exactly one APK signer, got ${result.signerCertificates.size}"
+        }
+        val sha256 = MessageDigest.getInstance("SHA-256")
+        val fingerprint = sha256.digest(signer.encoded).toHexString()
+        val expectedFingerprint = sha256.digest(expected.encoded).toHexString()
+        check(fingerprint == expectedFingerprint) {
+            "APK signing certificate SHA-256 mismatch: expected $expectedFingerprint, got $fingerprint"
+        }
+        logger.lifecycle("Verified APK signing certificate SHA-256: $fingerprint")
+    }
+}
+
 // Package the website help without tracking a second copy of its files.
 androidComponents.onVariants { variant ->
     val variantName = variant.name
+    val oss = tasks.register<GenerateOssInfo>("generate${variantName.replaceFirstChar(Char::uppercase)}OssInfo") {
+        runtime(variant.runtimeConfiguration)
+        rendererTarget.set(if (packageArm64Only) "android-arm64" else "android")
+        resources.set(layout.buildDirectory.dir("generated/oss/$variantName"))
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(oss, GenerateOssInfo::resources)
     val prepareHelpAssets = tasks.register<PrepareHelpAssets>(
         "prepare${variantName.replaceFirstChar(Char::uppercase)}HelpAssets"
     ) {

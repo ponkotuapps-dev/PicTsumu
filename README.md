@@ -18,7 +18,8 @@ PicTsumu は、複数の画像を表に並べて 1 枚の画像にまとめる A
 ## ビルド環境の準備
 
 UI には Compose Multiplatform、レイアウト計算には Kotlin Multiplatform、画像処理には Rust を使っています。
-JDK 21、Rust（Cargo）、画像処理用の C ライブラリ、Android SDK を用意してください。
+JDK 21、Rust（Cargo）、画像処理用の C ライブラリ、Android SDK、Python 3 を用意してください。
+Gradle が [OSS 情報](docs/未整理.md#oss-情報の生成) を自動生成します。初回は Maven リポジトリへの接続が必要です。
 
 Gradle が Android モジュールも構成するため、デスクトップ版だけをビルドする場合でも Android SDK が必要です。
 SDK の場所を環境変数 `ANDROID_HOME` または `local.properties` の `sdk.dir` に指定してください。
@@ -63,6 +64,7 @@ adb install appAndroid/build/outputs/apk/debug/appAndroid-debug.apk
 ## 関連文書
 
 - [開発文書一覧](docs/README.md) · [現行仕様](docs/spec.md) · [開発計画](PLAN.md)
+- [配布物の管理](docs/配布物の管理.md)（`./releasePackage 1` で OSS 情報の生成と `check detekt lint` を含むリリースビルド）
 - [コマンドラインでの画像生成](docs/PicTsumuCli.md)
 - [自動試験の実行手順](docs/plans/自動試験計画.md#実行手順) · [配布・検証・運用メモ（未整理）](docs/未整理.md)
 
@@ -71,7 +73,7 @@ adb install appAndroid/build/outputs/apk/debug/appAndroid-debug.apk
 プロジェクトルートで次を実行します。サイトの確認には配布ファイルは不要です。[R2 へのリリース追加手順](docs/WebSite.md#リリースの追加)
 
 ```sh
-python3 -m unittest scripts.test_release_package scripts.test_upload_package scripts.test_check_package
+python3 -m unittest scripts.test_release_package scripts.test_upload_package scripts.test_check_package scripts.test_generate_oss_info
 python3 -m http.server 8000 --bind 127.0.0.1 --directory webSite
 ```
 

@@ -18,3 +18,13 @@ debug の設定ファイルがない場合は、従来どおり Android Gradle P
 ./gradlew :appAndroid:assembleRelease
 ./gradlew :appAndroid:bundleRelease
 ```
+
+## 配布 APK の署名確認
+
+Linux で `releasePackage` を実行すると、次の Gradle タスクで ARM64 APK を生成し、署名を検証する。
+
+```sh
+./gradlew -PpictsumuArm64Only=true :appAndroid:verifyReleaseApkSignature
+```
+
+`appAndroid/signing/release.properties` の `storeFile` と `keyAlias` が指定する証明書を照合先とする。APK の署名が有効で、署名者が1名だけであり、その証明書の SHA-256 フィンガープリントが照合先と一致することを確認する。検証に失敗すると配布物の送信とタグ作成に進まない。

@@ -1,7 +1,6 @@
 import io.gitlab.arturbosch.detekt.Detekt
 import io.gitlab.arturbosch.detekt.report.SarifReportMerger
 import io.gitlab.arturbosch.detekt.report.XmlReportMerger
-import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.w3c.dom.Element
 import java.nio.file.Files
@@ -31,28 +30,6 @@ val localArch = when (System.getProperty("os.arch").lowercase()) {
 }
 val localRendererName = "pictsumu-renderer-$localOs-$localArch" + if (localOs == "windows") ".exe" else ""
 val cargoRenderer = file("renderer/target/debug/pictsumu-renderer-cli" + if (localOs == "windows") ".exe" else "")
-val rendererOssMetadata = providers.gradleProperty("pictsumuRendererOssMetadata").map { file(it) }
-if (rendererOssMetadata.isPresent) {
-    val metadata = rendererOssMetadata.get()
-    val catalogues = listOf("rust-dependencies.json", "native-dependencies.json")
-    subprojects {
-        if (name in listOf("appJvm", "cliJvm")) {
-            pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
-                extensions.getByType<SourceSetContainer>().named("main") { resources.exclude(catalogues) }
-                tasks.named<ProcessResources>("processResources") {
-                    catalogues.forEach { name ->
-                        val input = metadata.resolve(name)
-                        inputs.file(input)
-                        from(input)
-                    }
-                    val licenses = metadata.resolve("renderer-licenses")
-                    inputs.dir(licenses)
-                    from(licenses) { into("renderer-licenses") }
-                }
-            }
-        }
-    }
-}
 val buildLocalRenderer = tasks.register<Exec>("buildLocalRenderer") {
     group = "build"
     description = "Build the renderer for the current host."

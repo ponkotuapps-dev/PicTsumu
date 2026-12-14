@@ -70,14 +70,16 @@ def build(version, out):
                    cwd=ROOT, env=env, check=True)
     gradle = [str(ROOT / ("gradlew.bat" if windows else "gradlew")),
               "--no-build-cache", ":common:clean", ":appJvm:clean",
-              f"-PpictsumuPackageVersion={package_version}", ":appJvm:createReleaseDistributable"]
+              f"-PpictsumuPackageVersion={package_version}"]
     if windows:
         subprocess.run(["cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p",
                         "xtask", "--", "build", "windows", "--release"], cwd=ROOT, env=env, check=True)
         gradle.append("-PpictsumuRenderer=renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe")
     else:
-        gradle.insert(2, ":appAndroid:clean")
-        gradle.extend(["-PpictsumuArm64Only=true", ":appAndroid:assembleRelease"])
+        gradle.extend([":appAndroid:clean", "-PpictsumuArm64Only=true"])
+    gradle.extend(["check", "detekt", "lint", ":appJvm:createReleaseDistributable"])
+    if not windows:
+        gradle.append(":appAndroid:verifyReleaseApkSignature")
     subprocess.run(gradle, cwd=ROOT, env=env, check=True)
     if not windows:
         apk = ROOT / "appAndroid/build/outputs/apk/release/appAndroid-release.apk"

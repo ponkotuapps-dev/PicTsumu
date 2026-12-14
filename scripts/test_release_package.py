@@ -1,4 +1,5 @@
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -8,6 +9,33 @@ from unittest.mock import patch
 from scripts import release_package as release
 from scripts import upload_package as uploader
 from scripts.test_upload_package import MemoryBucket
+
+
+class ReleaseBuildTest(unittest.TestCase):
+    def test_release_build_delegates_oss_to_gradle_and_runs_checks(self):
+        for host in ("linux", "win32"):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                commands = []
+
+                def run(command, **kwargs):
+                    commands.append(command)
+                    self.assertTrue(kwargs["check"])
+                    if "check" in command:
+                        raise subprocess.CalledProcessError(1, command)
+
+                with patch("sys.platform", host), patch("platform.machine", return_value="x86_64"), \
+                        patch("subprocess.run", side_effect=run), \
+                        self.assertRaises(subprocess.CalledProcessError):
+                    release.build("1", out)
+
+                gradle = commands[-1]
+                self.assertIn("detekt", gradle)
+                self.assertIn("lint", gradle)
+                self.assertIn(":appJvm:createReleaseDistributable", gradle)
+                self.assertFalse(any("OssMetadata" in arg for arg in gradle))
+                self.assertFalse(any(cmd[0] == sys.executable for cmd in commands))
+                self.assertEqual(":appAndroid:verifyReleaseApkSignature" in gradle, host == "linux")
 
 
 class ReleaseTest(unittest.TestCase):

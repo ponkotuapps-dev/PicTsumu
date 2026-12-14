@@ -34,14 +34,6 @@ tasks.processResources {
         into("help")
     }
 }
-val desktopOssMetadata = providers.gradleProperty("pictsumuDesktopOssMetadata").map { rootProject.file(it) }
-if (desktopOssMetadata.isPresent) {
-    sourceSets.main { resources.exclude("gradle-dependencies.json") }
-    tasks.processResources {
-        inputs.file(desktopOssMetadata).withPropertyName("desktopOssMetadata")
-        from(desktopOssMetadata) { rename { "gradle-dependencies.json" } }
-    }
-}
 val rendererResources = layout.buildDirectory.dir("desktopRendererResources")
 val hostIsWindows = System.getProperty("os.name").startsWith("Windows")
 val hostIsLinux = System.getProperty("os.name").startsWith("Linux")
@@ -81,6 +73,20 @@ val verifyDesktopRenderer = tasks.register("verifyDesktopRenderer") {
         }
     }
 }
+val generateOssInfo = tasks.register<GenerateOssInfo>("generateOssInfo") {
+    runtime(configurations.runtimeClasspath.get())
+    resources.set(layout.buildDirectory.dir("generated/oss/main"))
+    if (hostIsWindows) {
+        rendererTarget.set("windows")
+    } else {
+        rendererTarget.set("linux")
+        inputs.file("/var/lib/dpkg/status")
+        dependsOn(verifyDesktopRenderer)
+        linuxRenderer.set(layout.file(rendererInput))
+    }
+}
+sourceSets.main { resources.srcDir(generateOssInfo) }
+
 val prepareDesktopRenderer = tasks.register<Sync>("prepareDesktopRenderer") {
     dependsOn(verifyDesktopRenderer)
     from(rendererInput) {

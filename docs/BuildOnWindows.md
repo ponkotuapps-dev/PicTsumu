@@ -60,22 +60,13 @@ $env:VCPKG_ROOT = "$PWD\vcpkg"
 ```powershell
 cargo run --manifest-path renderer/Cargo.toml -p xtask -- build windows --release
 .\renderer\target\x86_64-pc-windows-gnu\release\pictsumu-renderer-cli.exe --version
-.\runPython.bat scripts/generate-oss-info.py --target appJvm --output .tools/windows-desktop-oss.json
-.\gradlew.bat --configure-on-demand :appJvm:createDistributable '-PpictsumuRenderer=renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe' '-PpictsumuDesktopOssMetadata=.tools/windows-desktop-oss.json'
+.\gradlew.bat --configure-on-demand :appJvm:createDistributable '-PpictsumuRenderer=renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe'
 Get-ChildItem .\appJvm\build\compose\binaries\main\app -Recurse -Filter '*.exe'
 ```
 
 起動ファイルは `appJvm/build/compose/binaries/main/app/PicTsumu/PicTsumu.exe`。画像を追加して PNG を保存し、配布ディレクトリからの動作を確認できる。配布先での依存関係は、同梱されたレンダラー EXE を対象に MinGW の `objdump -p <EXE のパス>` の `DLL Name` を確認し、開発ツールのない Windows でも起動と保存を確認する。`createDistributable` の成果物はアプリと実行環境を含むディレクトリ。MSI／EXE インストーラーの作成は [PLAN.md の P6](../PLAN.md#p6-配布パッケージ作成) を参照。
 
-配布時は Windows の Gradle runtime 依存から生成した OSS 情報を `-PpictsumuDesktopOssMetadata` で指定する。生成には下記の Python 仮想環境と公開 Maven リポジトリへの接続が必要。配布用の Fat JAR を作る場合も `:deploy` に同じプロパティを渡す。
-
-vcpkg と MSYS2 を使った今回の renderer ビルドでは、同じ `VCPKG_ROOT` と MinGW の場所を使って Rust・ネイティブの一覧とライセンス本文を生成する。
-
-```powershell
-.\runPython.bat scripts/generate-renderer-oss-info.py --windows-desktop-output .tools/windows-renderer-oss --mingw-prefix C:\msys64\mingw64
-```
-
-`-PpictsumuRendererOssMetadata=.tools/windows-renderer-oss` を `:deploy`、`:appJvm:createDistributable`、`:appJvm:createReleaseDistributable` に渡すと、生成した `rust-dependencies.json`、`native-dependencies.json` と `renderer-licenses/` を同梱する。ビルドに使用した依存が変わった場合は、新しい出力ディレクトリに生成して同じプロパティに指定する。
+Desktop と CLI の OSS 情報は Gradle が各モジュールの `build/generated/oss/main/` に自動生成する。Python 3 の `python` と MinGW の `x86_64-w64-mingw32-gcc` が PATH にあることを確認する。ビルドと同じ vcpkg と MinGW を使い、Gradle・Rust・ネイティブ依存の JSON と `renderer-licenses/` を同梱する。初回は POM 取得のために Maven リポジトリへの接続が必要。
 
 ProGuard を使う配布ディレクトリは同じプロパティを渡して `:appJvm:createReleaseDistributable` で作る。成果物は `appJvm/build/compose/binaries/main-release/app/PicTsumu` に出力される。付属 JRE でのランチャーの `--version`、同梱 renderer のハッシュと起動、Gradle OSS 情報の同梱を Windows 11 x64 で確認した。 [Compose の配布手順](https://kotlinlang.org/docs/multiplatform/compose-native-distribution.html)
 

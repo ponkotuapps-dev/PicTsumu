@@ -243,7 +243,7 @@ private fun Modifier.tableTouchPanZoom(
                             )
                         dragging =
                             accumulatedPan.getDistance() > viewConfiguration.touchSlop ||
-                                zoomMotion > viewConfiguration.touchSlop
+                            zoomMotion > viewConfiguration.touchSlop
                     }
                     if (dragging) {
                         val oldZoom = tableZoom

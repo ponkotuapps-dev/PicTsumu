@@ -19,7 +19,13 @@ fun localRenderer(anchor: Class<*>): Path? {
         else -> null
     }
     if (os == null || arch == null) return null
-    val jar = runCatching { Paths.get(anchor.protectionDomain.codeSource.location.toURI()) }.getOrNull()
+    val jar = runCatching {
+        anchor.protectionDomain?.codeSource?.location?.toURI()
+            ?.let { Paths.get(it) }
+            ?.takeIf { Files.isRegularFile(it) }
+    }.getOrNull()
     val executable = "pictsumu-renderer-$os-$arch" + if (os == "windows") ".exe" else ""
-    return jar?.takeIf { Files.isRegularFile(it) }?.parent?.resolve(executable)?.takeIf { Files.isRegularFile(it) }
+    return jar?.parent?.resolve(
+        executable,
+    )?.takeIf { Files.isRegularFile(it) }
 }

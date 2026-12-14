@@ -34,3 +34,7 @@
 - 2026-12-14 配布物の管理に、対象タグだけを push するコマンドと .commitHash 不一致時の中止条件を記載。対応するテスト2件が成功。
 - 2026-12-14 AppVersion.versionName を削除し、Android・設定画面・Desktop・CLI・配布スクリプトの版番号を versionCode に統一。MSI は初版 0.0.1 から 8・8・16 ビットで変換。設定画面の背景色測定位置を修正。関連 Python テスト36件、設定画面4件、3モジュールのコンパイルと宣言順検査が成功。Windows 実機での MSI 生成は未検証。
 - 2026-12-14 uploadPackage の版番号だけでローカル成果物を送信する処理を削除。送信の再試行は releasePackage で再ビルドする手順に統一。版番号だけなら R2 接続前に終了することと、再試行時に古い成果物を使わないことを含む関連テスト36件が成功。
+- 2026-12-14 releasePackage の Android ビルドで APK 署名を検証し、release.properties が指定する証明書と SHA-256 を照合。実際の ARM64 APK で成功、別のテスト鍵で再署名したコピーで不一致による停止を確認。配布関連テスト37件が成功。
+- 2026-12-14 appJvm の ProGuard で各 JAR の META-INF/MANIFEST.MF の重複通知を抑制。:appJvm:proguardReleaseJars が成功し、対象の通知は0件、他の重複通知は残ることを確認。
+- 2026-12-14 releasePackage に配布対象別の Gradle・Rust・ネイティブ OSS 情報生成と check detekt lint を追加。既存のインデント違反を1件修正。Linux で検査と配布ビルドが成功し、APK と Desktop 配布用 JAR 内の JSON 計6件が生成結果と一致。Python テスト40件成功。Windows 実機は未検証。
+- 2026-12-14 OSS 情報の生成を Gradle に統一し、Android・Desktop・CLI の手元管理用 JSON 9件と releasePackage の差し替え経路を削除。差分生成、POM のオフライン利用、debug/release APK・Desktop 配布 JAR・Desktop/CLI Fat JAR の同梱内容を確認。Linux で check detekt lint と Python テスト40件が成功。Windows は未検証。

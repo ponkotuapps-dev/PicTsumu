@@ -14,16 +14,17 @@ spec.loader.exec_module(oss)
 
 
 class MetadataTest(unittest.TestCase):
-    def test_gradle_tree_resolution_and_constraints(self):
-        report = """+--- project ':common'
-|    +--- sample:library:1.0 -> 2.0
-|    +--- sample:other:{prefer 1.0} -> 3.0 (*)
-|    +--- sample:unused:3.0 (c)
-|    \\--- old:name:1.0 -> new:name:2.0
-"""
-        self.assertEqual(oss.dependencies(report), {("sample", "library", "2.0"), ("sample", "other", "3.0"), ("new", "name", "2.0")})
-        with self.assertRaises(ValueError):
-            oss.dependencies("\\--- sample:missing:1 FAILED")
+    def test_gradle_modules(self):
+        report = "sample:library:2.0\nsample:other:3.0\nsample:library:2.0"
+        self.assertEqual(oss.dependencies(report), {("sample", "library", "2.0"), ("sample", "other", "3.0")})
+        for invalid in ("", "sample:library", "sample:library:"):
+            with self.assertRaises(ValueError):
+                oss.dependencies(invalid)
+
+    def test_offline_cache_miss(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(RuntimeError, "offline"):
+                oss.PomReader(Path(directory), offline=True).model(("test", "child", "1"))
 
     def test_pom_inheritance_and_cache_expiry(self):
         requests = []
@@ -53,6 +54,8 @@ class MetadataTest(unittest.TestCase):
                 self.assertEqual(len(requests), 2)
                 for f in cache.iterdir():
                     os.utime(f, (time.time() - 3601, time.time() - 3601))
+                oss.PomReader(cache, (repo,), offline=True).model(("test", "child", "1"))
+                self.assertEqual(len(requests), 2)
                 oss.PomReader(cache, (repo,)).model(("test", "child", "1"))
                 self.assertEqual(len(requests), 4)
         finally:

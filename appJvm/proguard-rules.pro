@@ -1,3 +1,6 @@
+# Each JAR has its own META-INF/MANIFEST.MF. Class filters use . for / and ? for literal punctuation.
+-dontnote META?INF.MANIFEST?MF
+
 # OkHttp checks for these optional TLS providers at runtime.
 -dontwarn org.bouncycastle.jsse.**
 -dontwarn org.conscrypt.**
