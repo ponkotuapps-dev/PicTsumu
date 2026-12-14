@@ -26,9 +26,6 @@ function Get-TestProcesses {
 }
 
 function Click-Client([double]$x, [double]$y) {
-    if ([SmokeUi]::GetForegroundWindow() -ne $window.MainWindowHandle) {
-        throw 'PicTsumu lost foreground focus.'
-    }
     $client = [SmokeUi+Rect]::new()
     if (![SmokeUi]::GetClientRect($window.MainWindowHandle, [ref]$client) -or
         $client.Right -lt 780 -or $client.Bottom -lt 550) { throw 'Expected the default 800x600 app window.' }
@@ -37,6 +34,12 @@ function Click-Client([double]$x, [double]$y) {
     $point.Y = [int]$y
     if (![SmokeUi]::ClientToScreen($window.MainWindowHandle, [ref]$point) -or
         ![SmokeUi]::SetCursorPos($point.X, $point.Y)) { throw 'Cannot locate the app control.' }
+    # A background launch can flash the taskbar instead of taking focus. Only
+    # click through to a visible control belonging to this test's main window.
+    $target = [SmokeUi]::WindowFromPoint($point)
+    if ([SmokeUi]::GetAncestor($target, 2) -ne $window.MainWindowHandle) {
+        throw 'Another window covers the PicTsumu control.'
+    }
     [SmokeUi]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
     [SmokeUi]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 }
@@ -73,6 +76,8 @@ public static class SmokeUi {
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref Point point);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
 }
 '@
@@ -98,15 +103,17 @@ public static class SmokeUi {
     $client = [SmokeUi+Rect]::new()
     $null = [SmokeUi]::GetClientRect($window.MainWindowHandle, [ref]$client)
     $nextClick = [datetime]::MinValue
-    $null = Wait-For 'image picker owned by PicTsumu' {
+    $picker = Wait-For 'image picker owned by PicTsumu' {
         $foreground = [SmokeUi]::GetForegroundWindow()
-        # The native window may appear before Compose has drawn the empty cell.
-        if ($foreground -eq $window.MainWindowHandle -and [datetime]::UtcNow -ge $nextClick) {
-            Click-Client 0.5 (($client.Bottom + 96) / 2)
-            $script:nextClick = [datetime]::UtcNow.AddSeconds(2)
-        }
         [uint32]$processId = 0
         $null = [SmokeUi]::GetWindowThreadProcessId($foreground, [ref]$processId)
+        # The native window may appear before Compose has drawn the empty cell.
+        if (($foreground -eq $window.MainWindowHandle -or $processId -ne $window.Id) -and
+            [datetime]::UtcNow -ge $nextClick) {
+            Click-Client 0.5 (($client.Bottom + 96) / 2)
+            $script:nextClick = [datetime]::UtcNow.AddSeconds(2)
+            return
+        }
         $title = [Text.StringBuilder]::new(256)
         $null = [SmokeUi]::GetWindowText($foreground, $title, $title.Capacity)
         if ($processId -eq $window.Id -and $title.ToString() -in @('Choose an image', [regex]::Unescape('\u753b\u50cf\u3092\u9078\u629e'))) {
@@ -114,6 +121,7 @@ public static class SmokeUi {
         }
     } 45
     Start-Sleep -Milliseconds 750
+    if ([SmokeUi]::GetForegroundWindow() -ne $picker) { throw 'Image picker lost focus.' }
     [Windows.Forms.Clipboard]::SetText($source)
     [Windows.Forms.SendKeys]::SendWait('^a^v{ENTER}')
     $null = Wait-For 'one imported image in the project' {
