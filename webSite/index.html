@@ -1,468 +1,524 @@
 <!doctype html>
 <html lang="en">
 
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="help/preferences.css">
-    <title>PicTsumu</title>
-    <meta name="description" content="PicTsumu は複数の画像を自由に並べて一枚にまとめる画像連結アプリです。Arrange photos in a custom grid and save them as one image.">
-    <link rel="canonical" href="https://pictsumu.ponkotuapps.dev/">
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="PicTsumu">
-    <meta property="og:title" content="PicTsumu">
-    <meta property="og:description" content="写真を並べて、一枚の画像に。Arrange photos in a custom grid and save them as one image.">
-    <meta property="og:url" content="https://pictsumu.ponkotuapps.dev/">
-    <meta property="og:image" content="https://pictsumu.ponkotuapps.dev/ogp.jpg">
-    <meta property="og:image:type" content="image/jpeg">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="PicTsumu — 猫と花と夕暮れの写真を一枚に連結した例 / A collage of a cat, flowers and a sunset">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="PicTsumu">
-    <meta name="twitter:image" content="https://pictsumu.ponkotuapps.dev/ogp.jpg">
-    <script src="help/preferences.js"></script>
-    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-    <link rel="stylesheet" href="site.css">
-    <script src="site.js" defer></script>
-    <script src="releases.js" defer></script>
-  </head>
-  <body id="top">
-    <header class="wrap">
-      <a class="logo" href="#top">
-        <img src="icon-192.png" width="40" height="40" alt="">PicTsumu</a>
-      <nav>
-        <a href="#features">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="help/preferences.css">
+  <title>PicTsumu</title>
+  <meta name="description"
+    content="PicTsumu は複数の画像を自由に並べて一枚にまとめる画像連結アプリです。Arrange photos in a custom grid and save them as one image.">
+  <link rel="canonical" href="https://pictsumu.ponkotuapps.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PicTsumu">
+  <meta property="og:title" content="PicTsumu">
+  <meta property="og:description" content="写真を並べて、一枚の画像に。Arrange photos in a custom grid and save them as one image.">
+  <meta property="og:url" content="https://pictsumu.ponkotuapps.dev/">
+  <meta property="og:image" content="https://pictsumu.ponkotuapps.dev/ogp.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="PicTsumu — 猫と花と夕暮れの写真を一枚に連結した例 / A collage of a cat, flowers and a sunset">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PicTsumu">
+  <meta name="twitter:image" content="https://pictsumu.ponkotuapps.dev/ogp.jpg">
+  <script src="help/preferences.js"></script>
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+  <script src="releases.js" defer></script>
+</head>
+
+<body id="top">
+  <header class="wrap">
+    <a class="logo" href="#top">
+      <img src="icon-192.png" width="40" height="40" alt="">PicTsumu</a>
+    <nav>
+      <a href="#features">
+        <span class="dispJa" lang="ja">特徴</span>
+        <span class="dispEn" lang="en">Features</span>
+      </a>
+      <a href="#screens">
+        <span class="dispJa" lang="ja">画面例</span>
+        <span class="dispEn" lang="en">Screenshots</span>
+      </a>
+      <a href="#examples">
+        <span class="dispJa" lang="ja">出力例</span>
+        <span class="dispEn" lang="en">Examples</span>
+      </a>
+      <a href="#download">
+        <span class="dispJa" lang="ja">ダウンロード</span>
+        <span class="dispEn" lang="en">Download</span>
+      </a>
+    </nav>
+    <div class="header-controls" hidden></div>
+  </header>
+  <main>
+    <section class="wrap hero">
+      <div class="intro">
+        <h1>
+          <span class="dispJa" lang="ja">写真を並べて、<br>一枚の<em>画像に。</em></span>
+          <span class="dispEn" lang="en">Many photos.<br>One <em>image.</em></span>
+        </h1>
+        <p>
+          <span class="dispJa" lang="ja">PicTsumu は、複数の画像を自由に並べて<br>一枚にまとめるシンプルな画像連結アプリです。</span>
+          <span class="dispEn" lang="en">Arrange your photos in a custom grid and save them as one image with
+            PicTsumu.</span>
+        </p>
+        <div class="actions">
+          <a class="primary" href="#examples">
+            <span class="dispJa" lang="ja">出力例を見る</span>
+            <span class="dispEn" lang="en">See examples</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 4v16m-7-7 7 7 7-7" />
+            </svg>
+          </a>
+          <a class="secondary" data-guide href="./help/usage.html">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" />
+            </svg>
+            <span class="dispJa" lang="ja">使い方</span>
+            <span class="dispEn" lang="en">How to use</span>
+          </a>
+        </div>
+        <div class="platforms">
+          <span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 16a10 10 0 0 1 20 0ZM6 8 4 5M18 8l2-3M8 12v.3M16 12v.3" />
+            </svg>
+            Android
+          </span>
+          <span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 5l8-1v7H3ZM13 3.8 22 2v9h-9ZM3 13h8v7l-8-1ZM13 13h9v9l-9-1.8Z" />
+            </svg>
+            Windows
+          </span>
+          <span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path
+                d="M10 5a7 7 0 1 0 7 4M8 12h-4m10 3 2 4M14 9l2-4M4 12a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M19 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M19 20a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0" />
+            </svg>
+            Ubuntu
+          </span>
+        </div>
+      </div>
+      <div class="demo">
+        <div class="print">
+          <div class="mosaic" data-layout="0">
+            <img src="showcase/cat.webp" alt="" fetchpriority="high">
+            <img src="showcase/magnolia.webp" alt="">
+            <img src="showcase/sunflower.webp" alt="">
+            <img src="showcase/lavender.webp" alt="">
+            <img src="showcase/evening.webp" alt="">
+          </div>
+          <svg class="spark" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="7"
+            stroke-linecap="round" aria-hidden="true">
+            <path d="M12 34 17 7M31 44 59 15M44 62 73 56" />
+          </svg>
+        </div>
+        <div class="layouts" hidden>
+          <span>
+            <span class="dispJa" lang="ja">配置を変えてみる</span>
+            <span class="dispEn" lang="en">Try a layout</span>
+          </span>
+          <button type="button" aria-pressed="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4Q2 2 4 2ZM15 2v13M15 9h7M2 15h20M9 15v7" />
+            </svg>
+            <span class="dispJa" lang="ja">左上を大きく</span>
+            <span class="dispEn" lang="en">Large top left</span>
+          </button>
+          <button type="button" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4Q2 2 4 2ZM8 2v20M16 2v20M2 12h6M16 12h6" />
+            </svg>
+            <span class="dispJa" lang="ja">中央を大きく</span>
+            <span class="dispEn" lang="en">Large center</span>
+          </button>
+          <button type="button" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4Q2 2 4 2ZM2 13h20M12 2v11M8 13v9M16 13v9" />
+            </svg>
+            <span class="dispJa" lang="ja">上段を大きく</span>
+            <span class="dispEn" lang="en">Large top row</span>
+          </button>
+          <button type="button" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4Q2 2 4 2ZM9 2v20M2 14h7M9 9h13M15 2v7" />
+            </svg>
+            <span class="dispJa" lang="ja">右下を大きく</span>
+            <span class="dispEn" lang="en">Large bottom right</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overview" class="wash">
+      <div class="wrap">
+        <h2>
+          <span class="dispJa" lang="ja">スマホでも、パソコンでも。</span>
+          <span class="dispEn" lang="en">On your phone and desktop.</span>
+        </h2>
+        <div class="devices">
+          <div>
+            <h3>Android</h3>
+            <p>Android 10+ ARM64</p>
+            <div class="gallery overview android">
+              <a href="images/android-table-en-light.webp">
+                <img loading="lazy" width="432" height="960" src="thumbnails/android-table-en-light.webp"
+                  alt="Android · Table" data-alt-ja="Android · 表">
+              </a>
+              <a href="images/android-save-en-light.webp">
+                <img loading="lazy" width="432" height="960" src="thumbnails/android-save-en-light.webp"
+                  alt="Android · Save preview" data-alt-ja="Android · 保存プレビュー">
+              </a>
+            </div>
+          </div>
+          <div>
+            <h3>Desktop</h3>
+            <p>Windows x64・Ubuntu x64 (24.04/26.04)</p>
+            <div class="gallery overview desktop">
+              <a href="images/desktop-table-en-light.webp">
+                <img loading="lazy" width="800" height="600" src="thumbnails/desktop-table-en-light.webp"
+                  alt="Desktop · Table" data-alt-ja="Desktop · 表">
+              </a>
+              <a href="images/desktop-save-en-light.webp">
+                <img loading="lazy" width="800" height="600" src="thumbnails/desktop-save-en-light.webp"
+                  alt="Desktop · Save preview" data-alt-ja="Desktop · 保存プレビュー">
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="wrap split">
+      <div>
+        <h2>
           <span class="dispJa" lang="ja">特徴</span>
           <span class="dispEn" lang="en">Features</span>
+        </h2>
+      </div>
+      <div>
+        <details name="features" open>
+          <summary>
+            <span class="dispJa" lang="ja">画像の配置とセルの連結</span>
+            <span class="dispEn" lang="en">Arrange images and merge cells</span>
+          </summary>
+
+          <p>
+            <span class="dispJa" lang="ja">画像を縦一列、横一列、または格子状に並べられます。隣り合うセルを連結すれば、お気に入りの1枚を大きく見せられます。</span>
+            <span class="dispEn" lang="en">Arrange images in a row, a column, or a grid. Merge neighboring cells to give
+              a favorite photo more space.</span>
+          </p>
+        </details>
+        <details name="features">
+          <summary>
+            <span class="dispJa" lang="ja">セルごとのレイアウト設定</span>
+            <span class="dispEn" lang="en">Layout controls for each cell</span>
+          </summary>
+
+          <p>
+            <span class="dispJa" lang="ja">「画像全体」と「余白最小」の間で拡大・縮小の度合いを調整できます。画像の上下左右の位置や背景色も、セルごとに設定できます。</span>
+            <span class="dispEn" lang="en">Use the slider to fit the entire image, fill the cell, or choose a scale in
+              between. Adjust the image position and background color for each cell.</span>
+          </p>
+        </details>
+        <details name="features">
+          <summary>
+            <span class="dispJa" lang="ja">行の高さと列の幅</span>
+            <span class="dispEn" lang="en">Row heights and column widths</span>
+          </summary>
+
+          <p>
+            <span class="dispJa" lang="ja">画像に合わせて自動で決めるほか、比率やピクセル数で指定できます。画像の大きさを変えずに、余分な余白を詰めることもできます。</span>
+            <span class="dispEn" lang="en">Size rows and columns automatically, by ratio, or in pixels. You can also
+              trim extra space without resizing the images.</span>
+          </p>
+        </details>
+        <details name="features">
+          <summary>
+            <span class="dispJa" lang="ja">画像の間隔と区切り線</span>
+            <span class="dispEn" lang="en">Spacing and dividers</span>
+          </summary>
+
+          <p>
+            <span class="dispJa" lang="ja">画像同士の間隔や外枠の幅を調整できます。区切り線の太さと色は、縦と横で別々に指定できます。</span>
+            <span class="dispEn" lang="en">Adjust the spacing between images and the width of the outer frame. Set the
+              thickness and color of horizontal and vertical dividers independently.</span>
+          </p>
+        </details>
+        <details name="features">
+          <summary>
+            <span class="dispJa" lang="ja">半透明対応</span>
+            <span class="dispEn" lang="en">Transparency</span>
+          </summary>
+
+          <p>
+            <span class="dispJa" lang="ja">背景を透明にしてPNGまたはWebPで保存すると、イラストの半透明の影や、ぼかした輪郭もそのまま残せます。</span>
+            <span class="dispEn" lang="en">Save as PNG or WebP with a transparent background to preserve translucent
+              shadows and soft edges.</span>
+          </p>
+        </details>
+        <details name="features">
+          <summary>
+            <span class="dispJa" lang="ja">プレビューと保存</span>
+            <span class="dispEn" lang="en">Preview and save</span>
+          </summary>
+
+          <p>
+            <span class="dispJa" lang="ja">仕上がりを拡大して確認し、長辺・短辺・総画素数を指定して保存できます。保存形式はJPEG、PNG、WebPから選べます。</span>
+            <span class="dispEn" lang="en">Zoom in to check the result before saving. Set the output size by the long
+              edge, short edge, or total pixel count, then save as JPEG, PNG, or WebP.</span>
+          </p>
+        </details>
+        <details name="features">
+          <summary>
+            <span class="dispJa" lang="ja">CLIあり</span>
+            <span class="dispEn" lang="en">CLI support</span>
+          </summary>
+
+          <p>
+            <span class="dispJa" lang="ja">GUI アプリでデータをエクスポート・インポートできます。エクスポートしたデータは、後から PicTsumuCli
+              で再レンダリングできます。</span>
+            <span class="dispEn" lang="en">Export and import data in the GUI app, and use PicTsumuCli to render exported
+              data again later.</span>
+          </p>
+          <p>
+            <span class="dispJa" lang="ja">AI やスクリプトでデータを編集したり、画像を後から差し替えたりする場合に役立ちます。</span>
+            <span class="dispEn" lang="en">This is useful for editing data with AI or scripts, or replacing images
+              later.</span>
+          </p>
+        </details>
+        <a data-guide href="./help/layout-logic.html">
+          <span class="dispJa" lang="ja">レイアウトの仕組み</span>
+          <span class="dispEn" lang="en">How layout works</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12H20M13 5l7 7-7 7" />
+          </svg>
         </a>
-        <a href="#screens">
-          <span class="dispJa" lang="ja">画面例</span>
-          <span class="dispEn" lang="en">Screenshots</span>
+      </div>
+    </section>
+
+    <section class="wrap" id="screens">
+      <figure class="walkthrough">
+        <figcaption id="demo-caption">
+          <h2>
+            <span class="dispJa" lang="ja">15秒で見るセルの連結</span>
+            <span class="dispEn" lang="en">Merge cells in 15 seconds</span>
+          </h2>
+          <p>
+            <span class="dispJa" lang="ja">デスクトップ版で、猫の写真と隣の空セルをドラッグして選択。メニューから「連結」を選び、保存タブで仕上がりを確認します。</span>
+            <span class="dispEn" lang="en">In the desktop app, drag to select the cat photo and three empty cells.
+              Choose Merge from the menu, then open the Save tab to preview the result.</span>
+          </p>
+        </figcaption>
+        <video controls playsinline preload="none" width="1920" height="1080" aria-labelledby="demo-caption"
+          poster="videos/demo-en.webp" src="videos/demo-en.mp4"></video>
+      </figure>
+      <h2>
+        <span class="dispJa" lang="ja">画面例</span>
+        <span class="dispEn" lang="en">Screenshots</span>
+      </h2>
+      <p>
+        <span class="dispJa" lang="ja">画像を選ぶと原寸で表示します。</span>
+        <span class="dispEn" lang="en">Select an image to view it at full size.</span>
+      </p>
+      <h3>Android</h3>
+      <div class="gallery android">
+        <a href="images/android-table-en-light.webp">
+          <img loading="lazy" width="432" height="960" src="thumbnails/android-table-en-light.webp"
+            alt="Android · Table" data-alt-ja="Android · 表">
         </a>
-        <a href="#examples">
+        <a href="images/android-save-en-light.webp">
+          <img loading="lazy" width="432" height="960" src="thumbnails/android-save-en-light.webp"
+            alt="Android · Save preview" data-alt-ja="Android · 保存プレビュー">
+        </a>
+        <a href="images/android-cell-en-light.webp">
+          <img loading="lazy" width="432" height="960" src="thumbnails/android-cell-en-light.webp"
+            alt="Android · Cell settings" data-alt-ja="Android · セル設定">
+        </a>
+        <a href="images/android-layout-en-light.webp">
+          <img loading="lazy" width="432" height="960" src="thumbnails/android-layout-en-light.webp"
+            alt="Android · Image layout" data-alt-ja="Android · 出力画像のレイアウト">
+        </a>
+      </div>
+      <h3>
+        <span class="dispJa" lang="ja">デスクトップ</span>
+        <span class="dispEn" lang="en">Desktop</span>
+      </h3>
+      <div class="gallery desktop">
+        <a href="images/desktop-table-en-light.webp">
+          <img loading="lazy" width="800" height="600" src="thumbnails/desktop-table-en-light.webp"
+            alt="Desktop · Table" data-alt-ja="Desktop · 表">
+        </a>
+        <a href="images/desktop-save-en-light.webp">
+          <img loading="lazy" width="800" height="600" src="thumbnails/desktop-save-en-light.webp"
+            alt="Desktop · Save preview" data-alt-ja="Desktop · 保存プレビュー">
+        </a>
+        <a href="images/desktop-cell-en-light.webp">
+          <img loading="lazy" width="800" height="600" src="thumbnails/desktop-cell-en-light.webp"
+            alt="Desktop · Cell settings" data-alt-ja="Desktop · セル設定">
+        </a>
+        <a href="images/desktop-layout-en-light.webp">
+          <img loading="lazy" width="800" height="600" src="thumbnails/desktop-layout-en-light.webp"
+            alt="Desktop · Image layout" data-alt-ja="Desktop · 出力画像のレイアウト">
+        </a>
+      </div>
+    </section>
+
+    <section id="examples" class="wash">
+      <div class="wrap">
+        <h2>
           <span class="dispJa" lang="ja">出力例</span>
           <span class="dispEn" lang="en">Examples</span>
-        </a>
-        <a href="#download">
-          <span class="dispJa" lang="ja">ダウンロード</span>
-          <span class="dispEn" lang="en">Download</span>
-        </a>
-      </nav>
-      <div class="header-controls" hidden></div>
-    </header>
-    <main>
-      <section class="wrap hero">
-        <div class="intro">
-          <h1>
-            <span class="dispJa" lang="ja">写真を並べて、<br>一枚の<em>画像に。</em></span>
-            <span class="dispEn" lang="en">Many photos.<br>One <em>image.</em></span>
-          </h1>
-          <p>
-            <span class="dispJa" lang="ja">PicTsumu は、複数の画像を自由に並べて<br>一枚にまとめるシンプルな画像連結アプリです。</span>
-            <span class="dispEn" lang="en">Arrange your photos in a custom grid and save them as one image with PicTsumu.</span>
-          </p>
-          <div class="actions">
-            <a class="primary" href="#examples">
-              <span class="dispJa" lang="ja">出力例を見る</span>
-              <span class="dispEn" lang="en">See examples</span>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 4v16m-7-7 7 7 7-7"/>
-              </svg>
-            </a>
-            <a class="secondary" data-guide href="./help/usage.html">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>
-              </svg>
-              <span class="dispJa" lang="ja">使い方</span>
-              <span class="dispEn" lang="en">How to use</span>
-            </a>
-          </div>
-          <div class="platforms">
-            <span>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 16a10 10 0 0 1 20 0ZM6 8 4 5M18 8l2-3M8 12v.3M16 12v.3"/>
-              </svg>
-              Android
-            </span>
-            <span>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 5l8-1v7H3ZM13 3.8 22 2v9h-9ZM3 13h8v7l-8-1ZM13 13h9v9l-9-1.8Z"/>
-              </svg>
-              Windows
-            </span>
-            <span>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10 5a7 7 0 1 0 7 4M8 12h-4m10 3 2 4M14 9l2-4M4 12a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M19 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M19 20a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"/>
-              </svg>
-              Ubuntu
-            </span>
-          </div>
-        </div>
-        <div class="demo">
-          <div class="print">
-            <div class="mosaic" data-layout="0">
-              <img src="showcase/cat.webp" alt="" fetchpriority="high">
-              <img src="showcase/magnolia.webp" alt="">
-              <img src="showcase/sunflower.webp" alt="">
-              <img src="showcase/lavender.webp" alt="">
-              <img src="showcase/evening.webp" alt="">
-            </div>
-            <svg class="spark" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true">
-              <path d="M12 34 17 7M31 44 59 15M44 62 73 56"/>
-            </svg>
-          </div>
-          <div class="layouts" hidden>
-            <span>
-              <span class="dispJa" lang="ja">配置を変えてみる</span>
-              <span class="dispEn" lang="en">Try a layout</span>
-            </span>
-            <button type="button" aria-pressed="true">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4Q2 2 4 2ZM15 2v13M15 9h7M2 15h20M9 15v7"/>
-              </svg>
-              <span class="dispJa" lang="ja">左上を大きく</span>
-              <span class="dispEn" lang="en">Large top left</span>
-            </button>
-            <button type="button" aria-pressed="false">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4Q2 2 4 2ZM8 2v20M16 2v20M2 12h6M16 12h6"/>
-              </svg>
-              <span class="dispJa" lang="ja">中央を大きく</span>
-              <span class="dispEn" lang="en">Large center</span>
-            </button>
-            <button type="button" aria-pressed="false">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4Q2 2 4 2ZM2 13h20M12 2v11M8 13v9M16 13v9"/>
-              </svg>
-              <span class="dispJa" lang="ja">上段を大きく</span>
-              <span class="dispEn" lang="en">Large top row</span>
-            </button>
-            <button type="button" aria-pressed="false">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4Q2 2 4 2ZM9 2v20M2 14h7M9 9h13M15 2v7"/>
-              </svg>
-              <span class="dispJa" lang="ja">右下を大きく</span>
-              <span class="dispEn" lang="en">Large bottom right</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section id="overview" class="wash">
-        <div class="wrap">
-          <h2>
-            <span class="dispJa" lang="ja">スマホでも、パソコンでも。</span>
-            <span class="dispEn" lang="en">On your phone and desktop.</span>
-          </h2>
-          <div class="devices">
-            <div>
-              <h3>Android</h3>
-              <p>Android 10+ ARM64</p>
-              <div class="gallery overview android">
-                <a href="images/android-table-en-light.webp">
-                  <img loading="lazy" width="432" height="960" src="thumbnails/android-table-en-light.webp" alt="Android · Table" data-alt-ja="Android · 表">
-                </a>
-                <a href="images/android-save-en-light.webp">
-                  <img loading="lazy" width="432" height="960" src="thumbnails/android-save-en-light.webp" alt="Android · Save preview" data-alt-ja="Android · 保存プレビュー">
-                </a>
-              </div>
-            </div>
-            <div>
-              <h3>Desktop</h3>
-              <p>Ubuntu x64 · Windows x64</p>
-              <div class="gallery overview desktop">
-                <a href="images/desktop-table-en-light.webp">
-                  <img loading="lazy" width="800" height="600" src="thumbnails/desktop-table-en-light.webp" alt="Desktop · Table" data-alt-ja="Desktop · 表">
-                </a>
-                <a href="images/desktop-save-en-light.webp">
-                  <img loading="lazy" width="800" height="600" src="thumbnails/desktop-save-en-light.webp" alt="Desktop · Save preview" data-alt-ja="Desktop · 保存プレビュー">
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="features" class="wrap split">
-        <div>
-          <h2>
-            <span class="dispJa" lang="ja">特徴</span>
-            <span class="dispEn" lang="en">Features</span>
-          </h2>
-          <a data-guide href="./help/layout-logic.html">
-            <span class="dispJa" lang="ja">レイアウトの仕組み</span>
-            <span class="dispEn" lang="en">How layout works</span>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 12H20M13 5l7 7-7 7"/>
-            </svg>
-          </a>
-        </div>
-        <div>
-          <details name="features" open>
-            <summary>
-              <span class="dispJa" lang="ja">画像の配置とセルの連結</span>
-              <span class="dispEn" lang="en">Arrange images and merge cells</span></summary>
-
-            <p>
-              <span class="dispJa" lang="ja">画像を縦一列、横一列、または格子状に並べられます。隣り合うセルを連結すれば、お気に入りの1枚を大きく見せられます。</span>
-              <span class="dispEn" lang="en">Arrange images in a row, a column, or a grid. Merge neighboring cells to give a favorite photo more space.</span>
-            </p>
-          </details>
-          <details name="features">
-            <summary>
-              <span class="dispJa" lang="ja">セルごとのレイアウト設定</span>
-              <span class="dispEn" lang="en">Layout controls for each cell</span></summary>
-
-            <p>
-              <span class="dispJa" lang="ja">「画像全体」と「余白最小」の間で拡大・縮小の度合いを調整できます。画像の上下左右の位置や背景色も、セルごとに設定できます。</span>
-              <span class="dispEn" lang="en">Use the slider to fit the entire image, fill the cell, or choose a scale in between. Adjust the image position and background color for each cell.</span>
-            </p>
-          </details>
-          <details name="features">
-            <summary>
-              <span class="dispJa" lang="ja">行の高さと列の幅</span>
-              <span class="dispEn" lang="en">Row heights and column widths</span></summary>
-
-            <p>
-              <span class="dispJa" lang="ja">画像に合わせて自動で決めるほか、比率やピクセル数で指定できます。画像の大きさを変えずに、余分な余白を詰めることもできます。</span>
-              <span class="dispEn" lang="en">Size rows and columns automatically, by ratio, or in pixels. You can also trim extra space without resizing the images.</span>
-            </p>
-          </details>
-          <details name="features">
-            <summary>
-              <span class="dispJa" lang="ja">画像の間隔と区切り線</span>
-              <span class="dispEn" lang="en">Spacing and dividers</span></summary>
-
-            <p>
-              <span class="dispJa" lang="ja">画像同士の間隔や外枠の幅を調整できます。区切り線の太さと色は、縦と横で別々に指定できます。</span>
-              <span class="dispEn" lang="en">Adjust the spacing between images and the width of the outer frame. Set the thickness and color of horizontal and vertical dividers independently.</span>
-            </p>
-          </details>
-          <details name="features">
-            <summary>
-              <span class="dispJa" lang="ja">半透明対応</span>
-              <span class="dispEn" lang="en">Transparency</span></summary>
-
-            <p>
-              <span class="dispJa" lang="ja">背景を透明にしてPNGまたはWebPで保存すると、イラストの半透明の影や、ぼかした輪郭もそのまま残せます。</span>
-              <span class="dispEn" lang="en">Save as PNG or WebP with a transparent background to preserve translucent shadows and soft edges.</span>
-            </p>
-          </details>
-          <details name="features">
-            <summary>
-              <span class="dispJa" lang="ja">プレビューと保存</span>
-              <span class="dispEn" lang="en">Preview and save</span></summary>
-
-            <p>
-              <span class="dispJa" lang="ja">仕上がりを拡大して確認し、長辺・短辺・総画素数を指定して保存できます。保存形式はJPEG、PNG、WebPから選べます。</span>
-              <span class="dispEn" lang="en">Zoom in to check the result before saving. Set the output size by the long edge, short edge, or total pixel count, then save as JPEG, PNG, or WebP.</span>
-            </p>
-          </details>
-          <details name="features">
-            <summary>
-              <span class="dispJa" lang="ja">CLIあり</span>
-              <span class="dispEn" lang="en">CLI support</span></summary>
-
-            <p>
-              <span class="dispJa" lang="ja">GUI アプリでデータをエクスポート・インポートできます。エクスポートしたデータは、後から PicTsumuCli で再レンダリングできます。</span>
-              <span class="dispEn" lang="en">Export and import data in the GUI app, and use PicTsumuCli to render exported data again later.</span>
-            </p>
-            <p>
-              <span class="dispJa" lang="ja">AI やスクリプトでデータを編集したり、画像を後から差し替えたりする場合に役立ちます。</span>
-              <span class="dispEn" lang="en">This is useful for editing data with AI or scripts, or replacing images later.</span>
-            </p>
-          </details>
-        </div>
-      </section>
-
-      <section class="wrap" id="screens">
-        <figure class="walkthrough">
-          <figcaption id="demo-caption">
-            <h2>
-              <span class="dispJa" lang="ja">15秒で見るセルの連結</span>
-              <span class="dispEn" lang="en">Merge cells in 15 seconds</span>
-            </h2>
-            <p>
-              <span class="dispJa" lang="ja">デスクトップ版で、猫の写真と隣の空セルをドラッグして選択。メニューから「連結」を選び、保存タブで仕上がりを確認します。</span>
-              <span class="dispEn" lang="en">In the desktop app, drag to select the cat photo and three empty cells. Choose Merge from the menu, then open the Save tab to preview the result.</span>
-            </p>
-          </figcaption>
-          <video controls playsinline preload="none" width="1920" height="1080"
-                 aria-labelledby="demo-caption" poster="videos/demo-en.webp" src="videos/demo-en.mp4"></video>
-        </figure>
-        <h2>
-          <span class="dispJa" lang="ja">画面例</span>
-          <span class="dispEn" lang="en">Screenshots</span>
         </h2>
         <p>
-          <span class="dispJa" lang="ja">画像を選ぶと原寸で表示します。</span>
-          <span class="dispEn" lang="en">Select an image to view it at full size.</span>
+          <span class="dispJa" lang="ja">保存プレビューと実際の出力画像を見比べられます。</span>
+          <span class="dispEn" lang="en">Compare each preview with the finished image.</span>
         </p>
-        <h3>Android</h3>
-        <div class="gallery android">
-          <a href="images/android-table-en-light.webp">
-            <img loading="lazy" width="432" height="960" src="thumbnails/android-table-en-light.webp" alt="Android · Table" data-alt-ja="Android · 表">
+        <div class="gallery">
+          <a href="images/desktop-flowers-en-light.webp">
+            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-flowers-en-light.webp"
+              alt="Flowers · Save preview" data-alt-ja="花の保存プレビュー">
           </a>
-          <a href="images/android-save-en-light.webp">
-            <img loading="lazy" width="432" height="960" src="thumbnails/android-save-en-light.webp" alt="Android · Save preview" data-alt-ja="Android · 保存プレビュー">
-          </a>
-          <a href="images/android-cell-en-light.webp">
-            <img loading="lazy" width="432" height="960" src="thumbnails/android-cell-en-light.webp" alt="Android · Cell settings" data-alt-ja="Android · セル設定">
-          </a>
-          <a href="images/android-layout-en-light.webp">
-            <img loading="lazy" width="432" height="960" src="thumbnails/android-layout-en-light.webp" alt="Android · Image layout" data-alt-ja="Android · 出力画像のレイアウト">
+          <a href="images/output-flowers.webp">
+            <img loading="lazy" width="800" height="476" src="thumbnails/output-flowers.webp"
+              alt="Flowers · Output image" data-alt-ja="花の出力画像">
           </a>
         </div>
-        <h3>
-          <span class="dispJa" lang="ja">デスクトップ</span>
-          <span class="dispEn" lang="en">Desktop</span>
-        </h3>
-        <div class="gallery desktop">
-          <a href="images/desktop-table-en-light.webp">
-            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-table-en-light.webp" alt="Desktop · Table" data-alt-ja="Desktop · 表">
+        <div class="gallery">
+          <a href="images/desktop-cats-en-light.webp">
+            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-cats-en-light.webp"
+              alt="Cats · Save preview" data-alt-ja="猫の保存プレビュー">
           </a>
-          <a href="images/desktop-save-en-light.webp">
-            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-save-en-light.webp" alt="Desktop · Save preview" data-alt-ja="Desktop · 保存プレビュー">
-          </a>
-          <a href="images/desktop-cell-en-light.webp">
-            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-cell-en-light.webp" alt="Desktop · Cell settings" data-alt-ja="Desktop · セル設定">
-          </a>
-          <a href="images/desktop-layout-en-light.webp">
-            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-layout-en-light.webp" alt="Desktop · Image layout" data-alt-ja="Desktop · 出力画像のレイアウト">
+          <a href="images/output-cats.webp">
+            <img loading="lazy" width="800" height="379" src="thumbnails/output-cats.webp" alt="Cats · Output image"
+              data-alt-ja="猫の出力画像">
           </a>
         </div>
-      </section>
+        <div class="gallery">
+          <a href="images/desktop-events-en-light.webp">
+            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-events-en-light.webp"
+              alt="Events · Save preview" data-alt-ja="イベントの保存プレビュー">
+          </a>
+          <a href="images/output-events.webp">
+            <img loading="lazy" width="800" height="351" src="thumbnails/output-events.webp" alt="Events · Output image"
+              data-alt-ja="イベントの出力画像">
+          </a>
+        </div>
+        <div class="gallery">
+          <a href="images/desktop-anime-en-light.webp">
+            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-anime-en-light.webp"
+              alt="Anime · Save preview" data-alt-ja="アニメの保存プレビュー">
+          </a>
+          <a href="images/output-anime.webp">
+            <img loading="lazy" width="800" height="409" src="thumbnails/output-anime.webp" alt="Anime · Output image"
+              data-alt-ja="アニメの出力画像">
+          </a>
+        </div>
+        <div class="gallery">
+          <a href="images/desktop-emoji-en-light.webp">
+            <img loading="lazy" width="800" height="600" src="thumbnails/desktop-emoji-en-light.webp"
+              alt="Emoji · Save preview" data-alt-ja="絵文字の保存プレビュー">
+          </a>
+          <a href="images/output-emoji.webp">
+            <img loading="lazy" width="800" height="417" src="thumbnails/output-emoji.webp" alt="Emoji · Output image"
+              data-alt-ja="絵文字の出力画像">
+          </a>
+        </div>
+      </div>
+    </section>
 
-      <section id="examples" class="wash">
-        <div class="wrap">
+    <div class="wrap">
+      <div class="resources">
+        <section id="download">
           <h2>
-            <span class="dispJa" lang="ja">出力例</span>
-            <span class="dispEn" lang="en">Examples</span>
+            <span class="dispJa" lang="ja">ダウンロード</span>
+            <span class="dispEn" lang="en">Download</span>
           </h2>
+          <div id="stable" aria-live="polite">
+            <span class="dispJa" lang="ja">準備中</span>
+            <span class="dispEn" lang="en">Coming soon</span>
+          </div>
           <p>
-            <span class="dispJa" lang="ja">保存プレビューと実際の出力画像を見比べられます。</span>
-            <span class="dispEn" lang="en">Compare each preview with the finished image.</span>
+            <a data-guide href="./releases.html">
+              <span class="dispJa" lang="ja">リリース一覧と SHA-256</span>
+              <span class="dispEn" lang="en">All releases and SHA-256 checksums</span>
+            </a>
           </p>
-          <div class="gallery">
-            <a href="images/desktop-flowers-en-light.webp">
-              <img loading="lazy" width="800" height="600" src="thumbnails/desktop-flowers-en-light.webp" alt="Flowers · Save preview" data-alt-ja="花の保存プレビュー">
-            </a>
-            <a href="images/output-flowers.webp">
-              <img loading="lazy" width="800" height="476" src="thumbnails/output-flowers.webp" alt="Flowers · Output image" data-alt-ja="花の出力画像">
-            </a>
-          </div>
-          <div class="gallery">
-            <a href="images/desktop-cats-en-light.webp">
-              <img loading="lazy" width="800" height="600" src="thumbnails/desktop-cats-en-light.webp" alt="Cats · Save preview" data-alt-ja="猫の保存プレビュー">
-            </a>
-            <a href="images/output-cats.webp">
-              <img loading="lazy" width="800" height="379" src="thumbnails/output-cats.webp" alt="Cats · Output image" data-alt-ja="猫の出力画像">
-            </a>
-          </div>
-          <div class="gallery">
-            <a href="images/desktop-events-en-light.webp">
-              <img loading="lazy" width="800" height="600" src="thumbnails/desktop-events-en-light.webp" alt="Events · Save preview" data-alt-ja="イベントの保存プレビュー">
-            </a>
-            <a href="images/output-events.webp">
-              <img loading="lazy" width="800" height="351" src="thumbnails/output-events.webp" alt="Events · Output image" data-alt-ja="イベントの出力画像">
-            </a>
-          </div>
-          <div class="gallery">
-            <a href="images/desktop-anime-en-light.webp">
-              <img loading="lazy" width="800" height="600" src="thumbnails/desktop-anime-en-light.webp" alt="Anime · Save preview" data-alt-ja="アニメの保存プレビュー">
-            </a>
-            <a href="images/output-anime.webp">
-              <img loading="lazy" width="800" height="409" src="thumbnails/output-anime.webp" alt="Anime · Output image" data-alt-ja="アニメの出力画像">
-            </a>
-          </div>
-          <div class="gallery">
-            <a href="images/desktop-emoji-en-light.webp">
-              <img loading="lazy" width="800" height="600" src="thumbnails/desktop-emoji-en-light.webp" alt="Emoji · Save preview" data-alt-ja="絵文字の保存プレビュー">
-            </a>
-            <a href="images/output-emoji.webp">
-              <img loading="lazy" width="800" height="417" src="thumbnails/output-emoji.webp" alt="Emoji · Output image" data-alt-ja="絵文字の出力画像">
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <div class="wrap">
-        <div class="resources">
-          <section id="download">
-            <h2>
-              <span class="dispJa" lang="ja">ダウンロード</span>
-              <span class="dispEn" lang="en">Download</span>
-            </h2>
-            <div id="stable" aria-live="polite">
-              <span class="dispJa" lang="ja">準備中</span>
-              <span class="dispEn" lang="en">Coming soon</span>
-            </div>
-            <p>
-              <a data-guide href="./releases.html">
-                <span class="dispJa" lang="ja">リリース一覧と SHA-256</span>
-                <span class="dispEn" lang="en">All releases and SHA-256 checksums</span>
-              </a>
-            </p>
-          </section>
-          <section>
-            <h2>
-              <span class="dispJa" lang="ja">使い方</span>
-              <span class="dispEn" lang="en">How to use</span>
-            </h2>
-            <p>
-              <a data-guide href="./help/index.html">
-                <span class="dispJa" lang="ja">ヘルプを見る</span>
-                <span class="dispEn" lang="en">Read the user guide</span>
-              </a>
-            </p>
-          </section>
-        </div>
-        <section class="split tech">
-          <h2>
-            <span class="dispJa" lang="ja">技術スタック</span>
-            <span class="dispEn" lang="en">Technology stack</span>
-          </h2>
-          <div>
-            <h3>Kotlin Multiplatform</h3>
-            <p>
-              <span class="dispJa" lang="ja">Kotlin Multiplatform により複数の環境で動作します。</span>
-              <span class="dispEn" lang="en">Built with Kotlin Multiplatform to run on multiple platforms.</span>
-            </p>
-            <h3>
-              <span class="dispJa" lang="ja">Rust製レンダラー</span>
-              <span class="dispEn" lang="en">Rust renderer</span>
-            </h3>
-            <p>
-              <span class="dispJa" lang="ja">レンダラーは Rust 実装で、JPEG/PNG画像を一度に全部読まず大きな画像でも扱えるようにしました。</span>
-              <span class="dispEn" lang="en">The renderer is written in Rust and handles large JPEG and PNG images without reading each image entirely into memory at once.</span>
-            </p>
-          </div>
         </section>
-        <section class="split credit">
+        <section>
           <h2>
-            <span class="dispJa" lang="ja">謝辞</span>
-            <span class="dispEn" lang="en">Acknowledgment</span>
+            <span class="dispJa" lang="ja">使い方</span>
+            <span class="dispEn" lang="en">How to use</span>
           </h2>
           <p>
-            <span class="dispJa" lang="ja">SE_3 氏の Joint Pics に敬意を表します。</span>
-            <span class="dispEn" lang="en">We pay our respects to Joint Pics by SE_3.</span>
+            <a data-guide href="./help/index.html">
+              <span class="dispJa" lang="ja">ヘルプを見る</span>
+              <span class="dispEn" lang="en">Read the user guide</span>
+            </a>
           </p>
         </section>
       </div>
-    </main>
-    <footer class="wrap">
-      <p>
-        <span class="dispJa" lang="ja">更新日時</span>
-        <span class="dispEn" lang="en">Updated</span>
-        <time datetime="2026-12-13T11:53:39+09:00">2026-12-13T11:53:39+09:00</time>
-      </p>
-      <p>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></p>
-      <p>
-        <span class="dispJa" lang="ja">連絡先</span>
-        <span class="dispEn" lang="en">Contact</span>
-        <a href="mailto:jinz@ponkotuapps.dev">jinz@ponkotuapps.dev</a>
-      </p>
-    </footer>
-  </body>
+      <section class="split tech">
+        <h2>
+          <span class="dispJa" lang="ja">技術スタック</span>
+          <span class="dispEn" lang="en">Technology stack</span>
+        </h2>
+        <div>
+          <h3>Kotlin Multiplatform</h3>
+          <p>
+            <span class="dispJa" lang="ja">Kotlin Multiplatform により複数の環境で動作します。</span>
+            <span class="dispEn" lang="en">Built with Kotlin Multiplatform to run on multiple platforms.</span>
+          </p>
+          <h3>
+            <span class="dispJa" lang="ja">Rust製レンダラー</span>
+            <span class="dispEn" lang="en">Rust renderer</span>
+          </h3>
+          <p>
+            <span class="dispJa" lang="ja">レンダラーは Rust 実装で、JPEG/PNG画像を一度に全部読まず大きな画像でも扱えるようにしました。</span>
+            <span class="dispEn" lang="en">The renderer is written in Rust and handles large JPEG and PNG images without
+              reading each image entirely into memory at once.</span>
+          </p>
+        </div>
+      </section>
+      <section class="split credit">
+        <h2>
+          <span class="dispJa" lang="ja">謝辞</span>
+          <span class="dispEn" lang="en">Acknowledgment</span>
+        </h2>
+        <p>
+          <span class="dispJa" lang="ja">SE_3 氏の Joint Pics に敬意を表します。</span>
+          <span class="dispEn" lang="en">We pay our respects to Joint Pics by SE_3.</span>
+        </p>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap">
+    <p>
+      <span class="dispJa" lang="ja">更新日時</span>
+      <span class="dispEn" lang="en">Updated</span>
+      <time datetime="2026-12-13T11:53:39+09:00">2026-12-13T11:53:39+09:00</time>
+    </p>
+    <p>© 2026 <a href="https://ponkotuapps.dev">ponkotuapps.dev</a></p>
+    <p>
+      <span class="dispJa" lang="ja">連絡先</span>
+      <span class="dispEn" lang="en">Contact</span>
+      <a href="mailto:jinz@ponkotuapps.dev">jinz@ponkotuapps.dev</a>
+    </p>
+  </footer>
+</body>
+
 </html>

@@ -1,6 +1,11 @@
 # Each JAR has its own META-INF/MANIFEST.MF. Class filters use . for / and ? for literal punctuation.
 -dontnote META?INF.MANIFEST?MF
 
+# Inlining inputScale into TableLayout.plan produces an invalid stack map at the loop header.
+-keepclassmembers,allowshrinking,allowobfuscation class dev.ponkotuapps.picTsumu.common.model.TableLayout {
+    private float inputScale(...);
+}
+
 # OkHttp checks for these optional TLS providers at runtime.
 -dontwarn org.bouncycastle.jsse.**
 -dontwarn org.conscrypt.**

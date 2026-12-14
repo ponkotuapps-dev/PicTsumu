@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from scripts.check_deb import check_deb
 from scripts.check_package import PackageCheck, load_words
 from scripts.upload_package import ROOT, VERSION, record_build, sidecar, upload
 
@@ -117,6 +118,9 @@ def release(version, existing, do_upload, *, create_tag=False):
     with tempfile.TemporaryDirectory(dir=directory) as temp:
         paths = build(version, Path(temp))
         PackageCheck(words).check(paths)
+        for path in paths:
+            if path.suffix == ".deb":
+                check_deb(path, version)
         if check_checkout(tag, existing) != commit:
             raise ValueError("HEAD changed during the build")
         packages = []
