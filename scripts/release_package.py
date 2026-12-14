@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from scripts.check_apk import check_apk
 from scripts.check_deb import check_deb
 from scripts.check_msi import check_msi
 from scripts.check_package import PackageCheck, load_words
@@ -120,7 +121,9 @@ def release(version, existing, do_upload, *, create_tag=False):
         paths = build(version, Path(temp))
         PackageCheck(words).check(paths)
         for path in paths:
-            if path.suffix == ".deb":
+            if path.suffix == ".apk":
+                check_apk(path, version)
+            elif path.suffix == ".deb":
                 check_deb(path, version)
             elif path.suffix == ".msi":
                 check_msi(path, version, msi_version(int(version)))

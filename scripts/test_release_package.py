@@ -7,12 +7,25 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import release_package as release
+from scripts import check_apk
 from scripts import check_deb
 from scripts import upload_package as uploader
 from scripts.test_upload_package import MemoryBucket
 
 
 class ReleaseBuildTest(unittest.TestCase):
+    def test_connect_only_to_our_emulator(self):
+        outputs = ["usb123 device product:phone transport_id:1\n"
+                   "emulator-5560 device product:sdk transport_id:7\n", "ours\nOK\n", "1"]
+        with patch("subprocess.check_output", side_effect=outputs) as run, \
+                patch("subprocess.Popen") as process:
+            process.poll.return_value = None
+            self.assertEqual(check_apk.connect("adb", "emulator-5560", "ours", process), ["adb", "-t", "7"])
+            self.assertEqual(run.call_args.args[0][:3], ["adb", "-t", "7"])
+            run.side_effect = [outputs[0], "unrelated\nOK\n"]
+            with self.assertRaisesRegex(ValueError, "Unexpected AVD"):
+                check_apk.connect("adb", "emulator-5560", "ours", process)
+
     def test_clean_container_for_each_ubuntu(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(check_deb, "ROOT", Path(tmp)), \
                 patch("subprocess.run") as run:
@@ -66,6 +79,7 @@ class ReleaseTest(unittest.TestCase):
         self.build = self.enterContext(patch.object(release, "build", side_effect=self.fake_build))
         self.upload = self.enterContext(patch.object(release, "upload"))
         self.deb_test = self.enterContext(patch.object(release, "check_deb"))
+        self.apk_test = self.enterContext(patch.object(release, "check_apk"))
         self.msi_test = self.enterContext(patch.object(release, "check_msi"))
         self.version = self.repo / "common/src/buildConfig/java/dev/ponkotuapps/picTsumu/common/AppVersion.kt"
         self.version.parent.mkdir(parents=True)
@@ -122,6 +136,8 @@ class ReleaseTest(unittest.TestCase):
                 release.main()
             self.upload.assert_not_called()
             self.assertEqual(self.deb_test.call_count, 1)
+            path, version = self.apk_test.call_args.args
+            self.assertEqual((path.name, version), ("PicTsumu-1-android-arm64.apk", "1"))
             self.assertEqual(self.git("tag"), "")
             self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
 
@@ -129,6 +145,7 @@ class ReleaseTest(unittest.TestCase):
                 release.main()
             self.assertEqual(bucket.uploads, ["pictsumu/1/PicTsumu-1-windows-amd64.msi"])
             self.assertEqual(self.deb_test.call_count, 1)
+            self.assertEqual(self.apk_test.call_count, 1)
             path, version, product_version = self.msi_test.call_args.args
             self.assertEqual((path.name, version, product_version),
                              ("PicTsumu-1-windows-amd64.msi", "1", "0.0.1"))
@@ -142,8 +159,17 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual(uploader.remote_commit("1"), self.git("rev-parse", "HEAD"))
             self.assertEqual(len(bucket.uploads), 3)
             self.assertEqual(self.deb_test.call_count, 2)
+            self.assertEqual(self.apk_test.call_count, 2)
             uploader.publish(bucket, "1", True)
             self.assertEqual(bucket.read_info("pictsumu/1/info.json")["commitHash"], self.git("rev-parse", "HEAD"))
+
+    def test_apk_failure_blocks_recording_upload_and_tag(self):
+        self.apk_test.side_effect = subprocess.CalledProcessError(1, ["adb"])
+        with patch.object(release, "record_build") as record, self.assertRaises(subprocess.CalledProcessError):
+            release.release("1", False, True, create_tag=True)
+        record.assert_not_called()
+        self.upload.assert_not_called()
+        self.assertEqual(self.git("tag"), "")
 
     def test_deb_failure_blocks_recording_upload_and_tag(self):
         self.build.side_effect = lambda version, directory: [directory / "package.deb"]
