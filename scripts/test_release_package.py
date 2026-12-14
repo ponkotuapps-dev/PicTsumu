@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from scripts import release_package as release
 from scripts import upload_package as uploader
+from scripts.test_upload_package import MemoryBucket
 
 
 class ReleaseTest(unittest.TestCase):
@@ -17,13 +18,12 @@ class ReleaseTest(unittest.TestCase):
         self.repo.mkdir()
         for module in (release, uploader):
             self.enterContext(patch.object(module, "ROOT", self.repo))
-        self.enterContext(patch("sys.platform", "linux"))  # fake_build produces an APK
         self.build = self.enterContext(patch.object(release, "build", side_effect=self.fake_build))
         self.upload = self.enterContext(patch.object(release, "upload"))
         self.version = self.repo / "common/src/buildConfig/java/dev/ponkotuapps/picTsumu/common/AppVersion.kt"
         self.version.parent.mkdir(parents=True)
-        self.version.write_text('    const val versionName = "1.0.0"\n')
-        (self.repo / "CHANGELOG.md").write_text("## 1.0.0\n")
+        self.version.write_text('    const val versionCode = 1\n')
+        (self.repo / "CHANGELOG.md").write_text("## 1\n")
         (self.repo / "forbiddenWords.json5").write_text('["forbidden"]')
         (self.repo / ".gitignore").write_text("/build/\n")
         self.git("init", "-q", "-b", "main")
@@ -49,63 +49,117 @@ class ReleaseTest(unittest.TestCase):
             archive.writestr("classes.dex", text)
         return [apk]
 
+    def test_msi_version(self):
+        for code, expected in (
+            (1, "0.0.1"), (2, "0.0.2"),
+            (65535, "0.0.65535"), (65536, "0.1.0"),
+            (16777215, "0.255.65535"), (16777216, "1.0.0"),
+            (2100000000, "125.43.29952"),
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(release.msi_version(code), expected)
+
+    def test_build_then_stage_then_tag(self):
+        bucket = MemoryBucket()
+        self.upload.side_effect = uploader.upload
+        def fake_host_build(version, directory):
+            targets = uploader.PACKAGES[2:] if self.build.call_count == 2 else uploader.PACKAGES[:2]
+            paths = [directory / f"PicTsumu-{version}-{target}" for target in targets]
+            for path in paths:
+                path.write_bytes(path.name.encode())
+            return paths
+
+        self.build.side_effect = fake_host_build
+        with patch.object(uploader, "R2", return_value=bucket), patch.object(release.PackageCheck, "check"):
+            with patch("sys.argv", ["releasePackage", "1"]):
+                release.main()
+            self.upload.assert_not_called()
+            self.assertEqual(self.git("tag"), "")
+            self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
+
+            with patch("sys.argv", ["releasePackage", "1", "--upload"]):
+                release.main()
+            self.assertEqual(bucket.uploads, ["pictsumu/1/PicTsumu-1-windows-amd64.msi"])
+            self.assertEqual(self.git("tag"), "")
+            self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                uploader.publish(bucket, "1", False)
+
+            with patch("sys.argv", ["releasePackage", "1", "--upload", "--tag"]):
+                release.main()
+            self.assertEqual(uploader.remote_commit("1"), self.git("rev-parse", "HEAD"))
+            self.assertEqual(len(bucket.uploads), 3)
+            uploader.publish(bucket, "1", True)
+            self.assertEqual(bucket.read_info("pictsumu/1/info.json")["commitHash"], self.git("rev-parse", "HEAD"))
+
+    def test_other_host_mismatch_blocks_tag(self):
+        bucket = MemoryBucket()
+        bucket.put_text("pictsumu/1/PicTsumu-1-windows-amd64.msi.commitHash", "a" * 40)
+        self.upload.side_effect = uploader.upload
+        with patch.object(uploader, "R2", return_value=bucket), self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
+            release.release("1", False, True, create_tag=True)
+        self.assertEqual(bucket.uploads, [])
+        self.assertEqual(self.git("tag"), "")
+        self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
+
     def test_release_and_existing_tag(self):
         self.git("tag", "unrelated")
-        release.release("1.0.0", False, False)
+        with patch("sys.argv", ["releasePackage", "1", "--tag"]):
+            release.main()
         self.assertEqual(self.git("ls-remote", "--tags", "origin"),
-                         self.git("rev-parse", "HEAD") + "\trefs/tags/v1.0.0")
+                         self.git("rev-parse", "HEAD") + "\trefs/tags/v1")
         self.upload.assert_not_called()
         with self.assertRaisesRegex(ValueError, "already exists"):
-            release.release("1.0.0", False, False)
+            release.release("1", False, False)
         self.git("commit", "--allow-empty", "-qm", "move main forward")
         with self.assertRaisesRegex(ValueError, "HEAD does not match"):
-            release.release("1.0.0", True, True)
-        self.git("checkout", "-q", "--detach", "v1.0.0")
-        release.release("1.0.0", True, True)
-        self.upload.assert_called_once_with("1.0.0", uploader.built_packages("1.0.0"))
+            release.release("1", True, True)
+        self.git("checkout", "-q", "--detach", "v1")
+        release.release("1", True, True)
+        self.upload.assert_called_once_with("1", [self.repo / "build/uploadPackage/1/PicTsumu-1-android-arm64.apk"])
 
     def test_saved_build_commit_survives_checkout_change(self):
-        release.release("1.0.0", False, False)
+        release.release("1", False, False, create_tag=True)
         commit = self.git("rev-parse", "HEAD")
         self.git("commit", "--allow-empty", "-qm", "advance")
-        apk, = uploader.built_packages("1.0.0")
+        apk = self.repo / "build/uploadPackage/1/PicTsumu-1-android-arm64.apk"
         self.assertEqual(uploader.sidecar(apk, ".commitHash").read_text().strip(), commit)
-        self.assertEqual(uploader.tag_commit("1.0.0"), commit)
+        self.assertEqual(uploader.remote_commit("1"), commit)
         with apk.open("rb") as stream:
             self.assertEqual(uploader.sidecar(apk, ".sha256").read_text().strip(), uploader.sha256(stream))
 
     def test_annotated_remote_tag(self):
-        self.git("tag", "-a", "v1.0.0", "-m", "test")
-        self.git("push", "-q", "origin", "refs/tags/v1.0.0")
-        self.assertEqual(uploader.tag_commit("1.0.0"), self.git("rev-parse", "HEAD"))
+        self.git("tag", "-a", "v1", "-m", "test")
+        self.git("push", "-q", "origin", "refs/tags/v1")
+        self.assertEqual(uploader.remote_commit("1"), self.git("rev-parse", "HEAD"))
         with self.assertRaisesRegex(ValueError, "Missing"):
-            uploader.tag_commit("2.0.0")
+            uploader.remote_commit("2")
 
     def test_local_only_tag_is_not_an_existing_release(self):
-        self.git("tag", "v1.0.0")
+        self.git("tag", "v1")
         with self.assertRaisesRegex(ValueError, "on origin"):
-            release.release("1.0.0", True, False)
+            release.release("1", True, False)
         self.build.assert_not_called()
 
     def test_dirty_or_unpushed_head(self):
         (self.repo / "untracked").touch()
         with self.assertRaisesRegex(ValueError, "working tree"):
-            release.release("1.0.0", False, False)
+            release.release("1", False, False)
         self.git("add", "untracked")
         with self.assertRaisesRegex(ValueError, "working tree"):
-            release.release("1.0.0", False, False)
+            release.release("1", False, False)
         self.git("commit", "-qm", "local only")
         with self.assertRaisesRegex(ValueError, "origin/main"):
-            release.release("1.0.0", False, False)
+            release.release("1", False, False)
         self.build.assert_not_called()
 
     def test_version_and_changelog(self):
-        with self.assertRaisesRegex(ValueError, "versionName"):
-            release.release("1.0.1", False, False)
-        (self.repo / "CHANGELOG.md").write_text("## 1.0.01\n")
+        with self.assertRaisesRegex(ValueError, "versionCode"):
+            release.release("2", False, False)
+        (self.repo / "CHANGELOG.md").write_text("## 11\n")
         self.commit()
         with self.assertRaisesRegex(ValueError, "CHANGELOG"):
-            release.release("1.0.0", False, False)
+            release.release("1", False, False)
         self.build.assert_not_called()
 
     def test_dirty_after_build(self):
@@ -116,23 +170,30 @@ class ReleaseTest(unittest.TestCase):
 
         self.build.side_effect = dirty
         with self.assertRaisesRegex(ValueError, "working tree"):
-            release.release("1.0.0", False, True)
+            release.release("1", False, True, create_tag=True)
         self.assertEqual(self.git("tag"), "")
         self.upload.assert_not_called()
 
     def test_forbidden_word_prevents_tag_and_upload(self):
         self.build.side_effect = lambda v, d: self.fake_build(v, d, "forbidden")
         with self.assertRaisesRegex(ValueError, "forbidden"):
-            release.release("1.0.0", False, True)
+            release.release("1", False, True, create_tag=True)
         self.assertEqual(self.git("tag"), "")
         self.upload.assert_not_called()
 
-    def test_retry_upload_does_not_build(self):
+    def test_retry_rebuilds_before_upload(self):
         self.upload.side_effect = OSError("network interrupted")
         with self.assertRaises(OSError):
-            release.release("1.0.0", False, True)
-        self.assertIn("refs/tags/v1.0.0", self.git("ls-remote", "--tags", "origin"))
-        with patch.object(uploader, "upload") as retry, patch("sys.argv", ["uploadPackage", "1.0.0"]):
-            uploader.main()
-            retry.assert_called_once_with("1.0.0", uploader.built_packages("1.0.0"), None)
-        self.build.assert_called_once()
+            release.release("1", False, True, create_tag=True)
+        self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
+        self.assertEqual(self.git("tag"), "")
+        apk = self.repo / "build/uploadPackage/1/PicTsumu-1-android-arm64.apk"
+        apk.write_bytes(b"stale package")
+        self.upload.side_effect = None
+        with patch("sys.argv", ["releasePackage", "1", "--upload", "--tag"]):
+            release.main()
+        self.assertEqual(self.build.call_count, 2)
+        self.assertEqual(self.upload.call_count, 2)
+        self.upload.assert_called_with("1", [apk])
+        self.assertTrue(zipfile.is_zipfile(apk))
+        self.assertEqual(uploader.remote_commit("1"), self.git("rev-parse", "HEAD"))

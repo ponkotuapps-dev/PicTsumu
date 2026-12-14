@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import check_package as check
-from scripts import upload_package as upload
 
 
 def archive(name, data):
@@ -62,15 +61,11 @@ class PackageCheckTest(unittest.TestCase):
                 ValueError, "embedded!file1!app.class"):
             check.PackageCheck(["secret"]).check([msi])
 
-    def test_all_packages_checked_before_r2(self):
+    def test_all_packages_checked(self):
         second = self.root / "second.apk"
         second.write_bytes(archive("lib/native.so", b"secret"))
-        with patch.object(upload, "ROOT", self.root), \
-                patch.object(upload, "built_packages", return_value=[self.apk, second]), \
-                patch.object(upload, "R2") as r2, patch("sys.argv", ["uploadPackage", "1.0.0"]):
-            with self.assertRaisesRegex(SystemExit, "second.apk!lib/native.so"):
-                upload.main()
-            r2.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "second.apk!lib/native.so"):
+            check.PackageCheck(["secret"]).check([self.apk, second])
 
     def test_clean_apk_and_corrupt_apk(self):
         check.PackageCheck(["secret"]).check([self.apk])

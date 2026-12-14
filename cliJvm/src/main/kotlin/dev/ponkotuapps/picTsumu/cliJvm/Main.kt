@@ -89,7 +89,7 @@ internal class RenderCommand : CliktCommand(name = "picTsumuCli") {
 
 /** 展開済みフォルダーまたは ZIP をレンダリングする。 */
 fun main(args: Array<String>) {
-    val command = RenderCommand().versionOption(AppVersion.versionName)
+    val command = RenderCommand().versionOption(AppVersion.versionCode.toString())
     try {
         CommandLineParser.parse(command, args.toList()).invocation.flatten().use { it.toList() }
         // 結果は command に格納される

@@ -31,7 +31,7 @@ android {
     defaultConfig {
         applicationId = "dev.ponkotuapps.picTsumu.appAndroid"
         versionCode = AppVersion.versionCode
-        versionName = AppVersion.versionName
+        versionName = AppVersion.versionCode.toString()
         minSdk = 29
         //noinspection EditedTargetSdkVersion
         targetSdk = 37

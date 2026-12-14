@@ -1,3 +1,4 @@
+import io
 import hashlib
 import json
 import tempfile
@@ -44,7 +45,7 @@ class UploadTest(unittest.TestCase):
         self.base = Path(temp.name)
         self.bucket = MemoryBucket()
         self.commit = "a" * 40
-        self.tag = self.enterContext(patch.object(package, "tag_commit", return_value=self.commit))
+        self.tag = self.enterContext(patch.object(package, "remote_commit", return_value=self.commit))
 
     def build(self, version, targets=package.PACKAGES):
         paths = []
@@ -56,18 +57,18 @@ class UploadTest(unittest.TestCase):
         return paths
 
     def test_two_hosts_and_retry(self):
-        paths = self.build("1.0.0")
+        paths = self.build("1")
         with patch.object(package, "R2", return_value=self.bucket):
-            package.upload("1.0.0", paths[:2])
-            package.upload("1.0.0", paths[2:])
-            package.upload("1.0.0", paths)
+            package.upload("1", paths[:2])
+            package.upload("1", paths[2:])
+            package.upload("1", paths)
         self.assertEqual(len(self.bucket.uploads), 3)
         self.assertEqual(len(self.bucket.objects), 9)
         self.assertFalse(any(k.endswith(".json") for k in self.bucket.objects))
         package.update_toc(self.bucket)
         self.assertEqual(self.bucket.read_info(package.TOC), [])
         self.run_flag("--production=true")
-        info = self.bucket.read_info("pictsumu/1.0.0/info.json")
+        info = self.bucket.read_info("pictsumu/1/info.json")
         self.assertTrue(info["production"])
         self.assertEqual(info["commitHash"], self.commit)
         self.assertIsNotNone(datetime.fromisoformat(info["createdAt"]).tzinfo)
@@ -79,12 +80,12 @@ class UploadTest(unittest.TestCase):
         self.assertEqual(self.bucket.read_info(package.TOP), [info])
 
     def test_same_commit_rebuild_until_first_stable(self):
-        paths = self.build("1.0.0")
-        package.stage_packages(self.bucket, "1.0.0", paths)
+        paths = self.build("1")
+        package.stage_packages(self.bucket, "1", paths)
         for data in (b"rebuilt", b"new prerelease"):
             paths[0].write_bytes(data)
             package.record_build(paths[0], self.commit)
-            package.stage_packages(self.bucket, "1.0.0", paths)
+            package.stage_packages(self.bucket, "1", paths)
             self.run_flag("--production=false")
             first, = self.bucket.read_info(package.TOC)
             self.assertEqual(first["files"][self.bucket.uploads[0]], hashlib.sha256(data).hexdigest())
@@ -95,21 +96,21 @@ class UploadTest(unittest.TestCase):
             self.run_flag(flag)
             before = self.bucket.objects.copy()
             with self.assertRaisesRegex(ValueError, "stable"):
-                package.stage_packages(self.bucket, "1.0.0", paths)
+                package.stage_packages(self.bucket, "1", paths)
             self.assertEqual(self.bucket.objects, before)
 
     def test_commit_must_match_tag_for_all_hosts(self):
-        paths = self.build("1.0.0")
+        paths = self.build("1")
         package.record_build(paths[-1], "b" * 40)
         with self.assertRaisesRegex(ValueError, "Build commit mismatch"):
-            package.stage_packages(self.bucket, "1.0.0", paths)
+            package.stage_packages(self.bucket, "1", paths)
         self.assertEqual(self.bucket.objects, {})
         package.record_build(paths[-1], self.commit)
-        package.stage_packages(self.bucket, "1.0.0", paths)
+        package.stage_packages(self.bucket, "1", paths)
         key = self.bucket.uploads[-1] + ".commitHash"
         self.bucket.put_text(key, "b" * 40)
         with self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
-            package.stage_packages(self.bucket, "1.0.0", paths)
+            package.stage_packages(self.bucket, "1", paths)
         with self.assertRaisesRegex(SystemExit, "commitHash"):
             self.run_flag("--production=true")
         del self.bucket.objects[key]
@@ -121,26 +122,26 @@ class UploadTest(unittest.TestCase):
             self.run_flag("--production=true")
         self.assertFalse(any(k.endswith(".json") for k in self.bucket.objects))
 
-    def test_host_specific_retry(self):
-        directory = self.base / "build/uploadPackage/1.0.0"
-        directory.mkdir(parents=True)
-        paths = [p.rename(directory / p.name) for p in self.build("1.0.0")]
-        with patch.object(package, "ROOT", self.base):
-            for host, expected in (("linux", paths[:2]), ("win32", paths[2:])):
-                with patch("sys.platform", host):
-                    self.assertEqual(package.built_packages("1.0.0"), expected)
+    def test_version_alone_is_rejected_before_r2_access(self):
+        with patch.object(package, "R2") as r2, patch("sys.argv", ["uploadPackage", "1"]), \
+                patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            with self.assertRaises(SystemExit) as error:
+                package.main()
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn("releasePackage 1 --upload", stderr.getvalue())
+            r2.assert_not_called()
 
     def test_conflict_stops_before_writing_any_package(self):
-        paths = self.build("1.0.0")
-        package.stage_packages(self.bucket, "1.0.0", paths[1:2])
+        paths = self.build("1")
+        package.stage_packages(self.bucket, "1", paths[1:2])
         original = self.bucket.objects.copy()
         paths[1].write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "mismatch"):
-            package.stage_packages(self.bucket, "1.0.0", paths[:2])
+            package.stage_packages(self.bucket, "1", paths[:2])
         self.assertEqual(self.bucket.objects, original)
 
     def test_retry_interrupted_digest(self):
-        paths = self.build("1.0.0")[:1]
+        paths = self.build("1")[:1]
         def interrupt(key, value):
             if key.endswith(".sha256"):
                 raise OSError("interrupted")
@@ -148,19 +149,19 @@ class UploadTest(unittest.TestCase):
 
         with patch.object(self.bucket, "put_text", side_effect=interrupt):
             with self.assertRaises(OSError):
-                package.stage_packages(self.bucket, "1.0.0", paths)
+                package.stage_packages(self.bucket, "1", paths)
         with self.assertRaisesRegex(SystemExit, "Missing SHA-256"):
             self.run_flag("--production=false")
         paths[0].write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "mismatch"):
-            package.stage_packages(self.bucket, "1.0.0", paths)
+            package.stage_packages(self.bucket, "1", paths)
         paths[0].write_bytes(b"abc")
-        package.stage_packages(self.bucket, "1.0.0", paths)
+        package.stage_packages(self.bucket, "1", paths)
         self.assertEqual(len(self.bucket.uploads), 1)
         self.run_flag("--production=false")
 
     def test_remote_corruption_blocks_publication(self):
-        package.stage_packages(self.bucket, "1.0.0", self.build("1.0.0"))
+        package.stage_packages(self.bucket, "1", self.build("1"))
         self.run_flag("--production=true")
         self.run_flag("--production=false")
         key = self.bucket.uploads[0]
@@ -176,11 +177,11 @@ class UploadTest(unittest.TestCase):
         self.assertEqual(self.bucket.read_info(package.TOP), [])
 
     def test_add_platform_after_prerelease(self):
-        paths = self.build("1.0.0")
-        package.stage_packages(self.bucket, "1.0.0", paths[:2])
+        paths = self.build("1")
+        package.stage_packages(self.bucket, "1", paths[:2])
         self.run_flag("--production=false")
         first, = self.bucket.read_info(package.TOC)
-        package.stage_packages(self.bucket, "1.0.0", paths[2:])
+        package.stage_packages(self.bucket, "1", paths[2:])
         self.assertEqual(self.bucket.read_info(package.TOC), [first])
         self.run_flag("--production=true")
         last, = self.bucket.read_info(package.TOP)
@@ -189,15 +190,14 @@ class UploadTest(unittest.TestCase):
 
     def run_flag(self, flag):
         with patch.object(package, "R2", return_value=self.bucket), \
-                patch.object(package, "built_packages", side_effect=AssertionError("unexpected build")), \
-                patch("sys.argv", ["uploadPackage", "1.0.0", flag]):
+                patch("sys.argv", ["uploadPackage", "1", flag]):
             package.main()
 
     def test_production_refreshes_toc_without_rebuilding(self):
-        package.stage_packages(self.bucket, "1.0.0", self.build("1.0.0"))
-        package.publish(self.bucket, "1.0.0", True)
+        package.stage_packages(self.bucket, "1", self.build("1"))
+        package.publish(self.bucket, "1", True)
         package.update_toc(self.bucket)
-        key = "pictsumu/1.0.0/info.json"
+        key = "pictsumu/1/info.json"
         info = self.bucket.read_info(key)
         original = self.bucket.objects.copy()
         self.bucket.uploads.clear()
@@ -217,8 +217,8 @@ class UploadTest(unittest.TestCase):
         self.assertEqual(self.bucket.objects, {})
 
     def test_promotion_requires_all_packages(self):
-        package.stage_packages(self.bucket, "1.0.0", self.build("1.0.0")[:2])
-        package.publish(self.bucket, "1.0.0", False)
+        package.stage_packages(self.bucket, "1", self.build("1")[:2])
+        package.publish(self.bucket, "1", False)
         original = self.bucket.objects.copy()
         with self.assertRaisesRegex(SystemExit, "windows-amd64.msi"):
             self.run_flag("--production=true")
@@ -233,38 +233,38 @@ class UploadTest(unittest.TestCase):
         self.bucket.put_json(key, json.dumps(info).encode())
 
     def test_toc_only(self):
-        self.bucket.objects["other/1.0.0/info.json"] = b"unrelated"
+        self.bucket.objects["other/1/info.json"] = b"unrelated"
         package.update_toc(self.bucket)
         self.assertEqual(self.bucket.read_info(package.TOC), [])
         self.assertEqual(self.bucket.read_info(package.TOP), [])
-        for v in ["1.2.0", "1.10.0"]:
+        for v in ["2", "10"]:
             self.add_release(v, "2026-12-14T10:00:00+09:00", False)
         original = self.bucket.objects.copy()
         package.update_toc(self.bucket)
         data = self.bucket.objects[package.TOC]
         self.assertEqual(len(data.splitlines()), 4)
         self.assertEqual(json.loads(data), [
-            json.loads(original[f"pictsumu/{v}/info.json"]) for v in ("1.10.0", "1.2.0")
+            json.loads(original[f"pictsumu/{v}/info.json"]) for v in ("10", "2")
         ])
         self.assertEqual(self.bucket.objects, {**original, "pictsumu/toc.json": data})
 
-    def test_newer_backport_precedes_higher_major_version(self):
-        self.add_release("2.0.1", "2026-12-14T09:30:00+09:00", True)
-        self.add_release("1.9.2", "2026-12-14T01:00:00Z", True)
-        self.add_release("3.0.0", "2026-12-14T02:00:00+00:00", False)
+    def test_newer_publication_precedes_higher_version(self):
+        self.add_release("20", "2026-12-14T09:30:00+09:00", True)
+        self.add_release("19", "2026-12-14T01:00:00Z", True)
+        self.add_release("30", "2026-12-14T02:00:00+00:00", False)
         package.update_toc(self.bucket)
         self.assertEqual([r["version"] for r in self.bucket.read_info(package.TOC)],
-                         ["3.0.0", "1.9.2", "2.0.1"])
+                         ["30", "19", "20"])
         self.assertEqual(self.bucket.read_info(package.TOP),
-                         [self.bucket.read_info("pictsumu/1.9.2/info.json")])
-        package.publish(self.bucket, "1.9.2", False)
+                         [self.bucket.read_info("pictsumu/19/info.json")])
+        package.publish(self.bucket, "19", False)
         package.update_toc(self.bucket)
         self.assertEqual(self.bucket.read_info(package.TOP),
-                         [self.bucket.read_info("pictsumu/2.0.1/info.json")])
+                         [self.bucket.read_info("pictsumu/20/info.json")])
 
     def test_missing_offset_does_not_replace_indexes(self):
         package.update_toc(self.bucket)
-        self.add_release("1.0.0", "2026-12-14T09:30:00", True)
+        self.add_release("1", "2026-12-14T09:30:00", True)
         original = self.bucket.objects.copy()
         with self.assertRaisesRegex(ValueError, "UTC offset"):
             package.update_toc(self.bucket)
@@ -273,7 +273,7 @@ class UploadTest(unittest.TestCase):
     def test_incomplete_upload_does_not_publish_info(self):
         self.bucket.put_file = Mock(side_effect=OSError("interrupted"))
         with self.assertRaises(OSError):
-            package.stage_packages(self.bucket, "1.0.0", self.build("1.0.0"))
+            package.stage_packages(self.bucket, "1", self.build("1"))
         self.assertTrue(all(k.endswith(".commitHash") for k in self.bucket.objects))
         with self.assertRaisesRegex(SystemExit, "Missing R2 package"):
             self.run_flag("--production=false")
@@ -308,9 +308,9 @@ class UploadTest(unittest.TestCase):
         self.assertIn("cursor=abc%3D", store.request.call_args.args[1])
 
     def test_update_toc_does_not_build(self):
-        with patch.object(package, "R2"), patch.object(package, "built_packages") as build, \
+        with patch.object(package, "R2"), patch.object(package, "publish") as publish, \
                 patch.object(package, "update_toc") as update, \
                 patch("sys.argv", ["uploadPackage", "--updateToc"]):
             package.main()
-            build.assert_not_called()
+            publish.assert_not_called()
             update.assert_called_once()

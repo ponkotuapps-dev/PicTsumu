@@ -89,7 +89,7 @@ internal class SettingsSectionsUiTest : FreeSpec({
             Res.string.pref_preview_max_pixels
         ).map { getString(it) } +
             listOf(getString(Res.string.temporary_work_size, "1234 B"), getString(Res.string.failure_history))
-        val version = getString(Res.string.settings_version, AppVersion.versionName)
+        val version = getString(Res.string.settings_version, AppVersion.versionCode.toString())
         val stats = getString(Res.string.pref_usage_statistics)
         for (size in listOf(Size(800f, 1200f), Size(320f, 480f))) {
             pref.language.set(AppLanguage.System)
@@ -310,7 +310,8 @@ internal class SettingsSectionsUiTest : FreeSpec({
                 fun assertBackground(label: String, expected: Color) {
                     val node = onNodeWithText(label).performScrollTo()
                     val pixels = node.captureToImage().toPixelMap()
-                    val actual = pixels[pixels.width - 6, pixels.height / 2]
+                    // The version label can end in a digit at the horizontal sampling position.
+                    val actual = pixels[pixels.width - 6, 1]
                     (
                         abs(actual.red - expected.red) < .02f &&
                             abs(actual.green - expected.green) < .02f &&
@@ -318,7 +319,7 @@ internal class SettingsSectionsUiTest : FreeSpec({
                         ) shouldBe true
                 }
                 onAllNodesWithTag("preference-action-icon", useUnmergedTree = true).assertCountEquals(3)
-                val version = getString(Res.string.settings_version, AppVersion.versionName)
+                val version = getString(Res.string.settings_version, AppVersion.versionCode.toString())
                 val temporary = getString(Res.string.temporary_work_size, "1234 B")
                 for (label in listOf(version)) {
                     onNodeWithText(label).assert(!hasClickAction() and !hasAnyAncestor(hasClickAction()))

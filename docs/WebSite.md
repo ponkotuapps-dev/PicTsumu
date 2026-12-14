@@ -44,41 +44,42 @@ access.write
 
 [Ubuntu](BuildOnUbuntu.md) または [Windows](BuildOnWindows.md) のビルド環境と Python 3.10 以降を用意する。R2 の更新時だけ Wrangler が必要。以下はプロジェクトルートで実行する。
 
-1. `AppVersion.kt` の `versionName` を配布する版に合わせ、Android の `versionCode` を更新する。`CHANGELOG.md` に `## 1.0.0` 形式の見出しと変更内容を書き、main にコミットして origin に push する。
-2. 最初の OS で `./releasePackage 1.0.0` を実行する。**`--upload` がなくてもタグを作成し、origin に push する。** 同時に R2 にアップロードする場合だけ `--upload` を付ける。
-3. 別の OS では `git fetch --all --tags` の後に `git switch --detach v1.0.0` で同じ版を取得し、`--existingTag` を指定してビルドする。タグは作り直さない。
+1. `AppVersion.kt` の `versionCode` を配布する版に合わせる。`CHANGELOG.md` に `## 1` 形式の見出しと変更内容を書き、main にコミットして origin に push する。
+2. Linux と Windows の両方で同じ main のコミットをチェックアウトする。送信は `--upload`、タグの作成と push は `--tag` で個別に指定する。最後の PC だけで `--tag` を指定する。
 
 ```sh
-# Linux x64 で署名済み ARM64 APK と Ubuntu amd64 DEB を作成し、タグを公開して配布物と .sha256、.commitHash を送信
-./releasePackage 1.0.0 --upload
+# Linux でビルドと検査のみ
+./releasePackage 1
 
-# Windows x64 で公開済みのタグから MSI を作成し、配布物を追加
-python releasePackage 1.0.0 --existingTag --upload
+# Windows で MSI を作成して送信
+python releasePackage 1 --upload
+
+# Linux で APK と DEB を作成して送信し、成功後に v1 を作成して push
+./releasePackage 1 --upload --tag
 
 # 両方の送信完了後、任意の1台で安定版を公開して一覧を更新
-./uploadPackage 1.0.0 --production=true
+./uploadPackage 1 --production=true
 ```
 
 `releasePackage` は `git fetch --all --tags` を実行する。新規リリースではタグが未作成で、HEAD、ローカル main、origin/main が同じコミットであることを確認する。`--existingTag` では手元と origin のタグが一致し、HEAD がそのコミットであることを確認する。いずれもビルド前に版と変更履歴を照合し、ビルド前後に未追跡ファイルを含む作業ツリーの状態と HEAD を確認する。
 
-Cargo の `renderer/target` と対象 Gradle モジュールのビルド出力を clean し、Gradle のビルドキャッシュを使わずにビルドする。禁止語検査に合格したら新規タグだけを origin に push する。タグの push に失敗して手元にタグが残った場合は origin の状態を確認し、未反映なら `git push origin refs/tags/v1.0.0` で対象のタグを送り、`--existingTag` で再実行する。
+Cargo の `renderer/target` と対象 Gradle モジュールのビルド出力を clean し、Gradle のビルドキャッシュを使わずにビルドする。`--tag` はビルド、禁止語検査、指定した場合は送信も完了してから実行される。`--existingTag` とは併用できない。タグの push に失敗して手元にタグが残った場合は origin の状態を確認し、未反映なら `git push origin refs/tags/v1` で対象のタグを送り、`--existingTag` で再実行する。
 
-### 配布物の再送と公開状態の変更
+### 配布物の再ビルドと公開状態の変更
 
-`uploadPackage` はビルドやタグ作成を行わない。`releasePackage` の成果物を再検査して送信するか、R2 の登録情報だけを変更する。
+配布物の送信に失敗したら、同じ PC で `releasePackage` を同じオプションで再実行する。毎回クリーンビルドと検査を行い、今回の成果物だけを送信する。すでにタグを push している場合はそのコミットをチェックアウトして `--existingTag --upload` を指定する。
+
+`uploadPackage` は R2 上の配布情報と一覧を更新する。版番号を指定するときは公開状態も指定する。
 
 ```sh
-# タグ公開後の配布ファイル送信。通信障害後の再試行にも使える
-./uploadPackage 1.0.0
-
 # プレリリースとして公開、または安定版から戻して一覧を更新
-./uploadPackage 1.0.0 --production=false
+./uploadPackage 1 --production=false
 
 # R2 上の各版の info.json を集めて一覧だけ再生成
 ./uploadPackage --updateToc
 ```
 
-- タグの push 後は OS ごとに並行して送信できる。同じ版の同じファイルは1台だけが担当する。ビルド先は `build/uploadPackage/<版>/`。APK は release 署名設定、MSI は WiX と Windows レンダラーのビルド環境が必要。
+- 送信時はタグ作成前なら origin/main、作成後は origin のタグとビルド元を照合する。同じ版の同じファイルは1台だけが担当する。ビルド先は `build/uploadPackage/<版>/`。APK は release 署名設定、MSI は WiX と Windows レンダラーのビルド環境が必要。
 - ビルド前にプロジェクトルートの `forbiddenWords.json5` を読み込む。各環境で空でない文字列の配列を用意する。二重引用符、コメント、末尾カンマは標準の Python で扱える。単一引用符など JSON5 の拡張構文を使う場合は Python の `json5` パッケージが必要。設定ファイルがない場合や読み取りに失敗した場合は中止する。
 - R2 への接続前に今回ビルドした全パッケージのファイル名と内容を検査する。UTF-8、UTF-16LE、UTF-16BE の部分一致で、ASCII 英字の大小は区別しない。APK、DEB、MSI、内部の CAB や JAR も展開する。DEB は `dpkg-deb`、MSI は PATH 上の `7z` または `7zz` が必要。禁止語の検出時は該当箇所を表示し、全件の送信を中止する。
 - Rust の release ビルドは `renderer/Cargo.toml` の `strip = "symbols"` でシンボルを除去する。実行時に使うソースパスは残るため、`releasePackage` ではホームディレクトリをソース位置情報上で `/home/build` に置き換える。

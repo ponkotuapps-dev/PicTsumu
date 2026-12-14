@@ -79,7 +79,7 @@ internal fun SettingsScreen(
             PreferenceDescription(
                 stringResource(
                     Res.string.settings_version,
-                    AppVersion.versionName
+                    AppVersion.versionCode.toString()
                 )
             )
             PreferenceAction(

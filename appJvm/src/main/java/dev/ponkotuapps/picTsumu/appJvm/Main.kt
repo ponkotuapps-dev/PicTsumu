@@ -336,7 +336,7 @@ private fun ApplicationScope.DesktopMainContent(
 
 fun main(args: Array<String>) {
     if ("--version" in args) {
-        println(AppVersion.versionName)
+        println(AppVersion.versionCode)
         return
     }
     val shutdown = DesktopShutdown(
@@ -351,7 +351,7 @@ fun main(args: Array<String>) {
     val applicationReturned = CountDownLatch(1)
     try {
         LogTag.tag = "PicTsumu"
-        consoleLog("appJvm start. version=${AppVersion.versionName}, pid=${ProcessHandle.current().pid()}")
+        consoleLog("appJvm start. version=${AppVersion.versionCode}, pid=${ProcessHandle.current().pid()}")
         Runtime.getRuntime().addShutdownHook(
             thread(name = "pictsumu-shutdown", start = false) {
                 consoleLog("JVM shutdown hook entered")

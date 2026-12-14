@@ -1,4 +1,4 @@
-"""Stage local packages, publish a version from R2, or rebuild the indexes."""
+"""Publish a version from R2 or rebuild the release indexes."""
 import argparse
 import hashlib
 import http.client
@@ -7,19 +7,16 @@ import re
 import shutil
 import subprocess
 import sys
-import zipfile
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote, urlencode
-
-from scripts.check_package import PackageCheck, load_words
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "pictsumu/"
 BUCKET = "ponkotuapps-dl"
 TOC = PREFIX + "toc.json"
 TOP = PREFIX + "top.json"
-VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
+VERSION = r"[1-9][0-9]*"
 PACKAGES = ("android-arm64.apk", "ubuntu-amd64.deb", "windows-amd64.msi")
 
 
@@ -41,13 +38,15 @@ def record_build(path, commit):
     sidecar(path, ".commitHash").write_bytes((commit + "\n").encode("ascii"))
 
 
-def tag_commit(version):
+def remote_commit(version, *, allow_main=False):
     tag = f"refs/tags/v{version}"
     # Annotated tags have a separate peeled reference for their target.
     output = subprocess.check_output(
-        ["git", "ls-remote", "--tags", "origin", tag, tag + "^{}"], cwd=ROOT, text=True)
+        ["git", "ls-remote", "origin", tag, tag + "^{}", "refs/heads/main"], cwd=ROOT, text=True)
     refs = {ref: oid for oid, ref in (line.split() for line in output.splitlines())}
     commit = refs.get(tag + "^{}", refs.get(tag, ""))
+    if allow_main and tag not in refs:
+        commit = refs.get("refs/heads/main", "")
     if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit):
         raise ValueError(f"Missing or invalid {tag} on origin")
     return commit
@@ -123,16 +122,6 @@ class R2:
             })
 
 
-def built_packages(version):
-    directory = ROOT / "build/uploadPackage" / version
-    targets = PACKAGES[2:] if sys.platform == "win32" else PACKAGES[:2]
-    paths = [directory / f"PicTsumu-{version}-{suffix}" for suffix in targets]
-    found = [path for path in paths if path.is_file()]
-    if not found:
-        raise ValueError(f"No packages in {directory}. Run releasePackage first.")
-    return found
-
-
 def release_info(r2, keys, version, commit):
     key = f"{PREFIX}{version}/info.json"
     if key not in keys:
@@ -144,10 +133,14 @@ def release_info(r2, keys, version, commit):
 
 
 def stage_packages(r2, version, paths):
-    commit = tag_commit(version)
     directory = PREFIX + version + "/"
     keys = r2.keys()
+    commit = remote_commit(version, allow_main=directory + "info.json" not in keys)
     info = release_info(r2, keys, version, commit)
+    for target in PACKAGES:
+        key = f"{directory}PicTsumu-{version}-{target}.commitHash"
+        if key in keys and r2.read_text(key) != commit:
+            raise ValueError(f"R2 commit mismatch: {key}")
     pending = []
     for path in paths:
         key = directory + path.name
@@ -157,8 +150,6 @@ def stage_packages(r2, version, paths):
             digest = sha256(stream)
         if sidecar(path, ".sha256").read_text(encoding="ascii").strip() != digest:
             raise ValueError(f"Local SHA-256 mismatch: {path}")
-        if key + ".commitHash" in keys and r2.read_text(key + ".commitHash") != commit:
-            raise ValueError(f"R2 commit mismatch: {key}")
         send_file = key not in keys or r2.file_digest(key) != digest
         send_digest = key + ".sha256" not in keys or r2.read_text(key + ".sha256") != digest
         if info and (info.get("production") or info.get("immutable")):
@@ -178,7 +169,7 @@ def stage_packages(r2, version, paths):
 
 
 def publish(r2, version, production):
-    commit = tag_commit(version)
+    commit = remote_commit(version)
     directory = PREFIX + version + "/"
     keys = r2.keys()
     info_key = directory + "info.json"
@@ -233,7 +224,7 @@ def release_order(info):
     if created.tzinfo is None:
         raise ValueError(f"Missing UTC offset in createdAt for {info['version']}")
     # Two uploads can share the same second. Keep their order deterministic.
-    return created, tuple(map(int, info["version"].split(".")))
+    return created, int(info["version"])
 
 
 def update_toc(r2):
@@ -256,15 +247,9 @@ def update_toc(r2):
     print(f"Updated {TOC} ({len(releases)} releases) and {TOP}")
 
 
-def upload(version, paths, production=None):
-    r2 = R2()
-    if version and production is None:
-        stage_packages(r2, version, paths)
-        print(f"Staged {version}. Publish once all hosts finish with uploadPackage {version} --production=true or --production=false")
-        return
-    if version:
-        publish(r2, version, production)
-    update_toc(r2)
+def upload(version, paths):
+    stage_packages(R2(), version, paths)
+    print(f"Staged {version}. After all uploads and the tag push, publish with uploadPackage {version} --production=true or --production=false")
 
 
 def main():
@@ -281,14 +266,15 @@ def main():
         if args.version or args.production is not None:
             parser.error("--updateToc takes no version or release flags")
     elif not args.version or not re.fullmatch(VERSION, args.version):
-        parser.error("Specify a version such as 1.0.0 or --updateToc")
+        parser.error("Specify a positive integer version such as 1 or --updateToc")
+    elif args.production is None:
+        parser.error("Specify --production=true or --production=false to publish. "
+                     f"To rebuild and upload, run releasePackage {args.version} --upload "
+                     "(add --existingTag if already tagged).")
     try:
-        paths = []
-        if args.version and args.production is None:
-            words = load_words(ROOT / "forbiddenWords.json5")
-            paths = built_packages(args.version)
-            PackageCheck(words).check(paths)
-        production = None if args.production is None else args.production == "true"
-        upload(args.version, paths, production)
-    except (OSError, ValueError, KeyError, zipfile.BadZipFile, http.client.HTTPException, subprocess.CalledProcessError) as error:
+        r2 = R2()
+        if args.version:
+            publish(r2, args.version, args.production == "true")
+        update_toc(r2)
+    except (OSError, ValueError, KeyError, http.client.HTTPException, subprocess.CalledProcessError) as error:
         sys.exit(f"uploadPackage: {error}")

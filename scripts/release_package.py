@@ -1,4 +1,4 @@
-"""Clean-build, check and tag PicTsumu packages. Upload only with --upload."""
+"""Clean-build and check PicTsumu packages. Upload and tagging are optional."""
 import argparse
 import http.client
 import os
@@ -39,18 +39,24 @@ def check_checkout(tag, existing):
 
 def check_version(version):
     source = ROOT / "common/src/buildConfig/java/dev/ponkotuapps/picTsumu/common/AppVersion.kt"
-    current = re.search(r'(?m)^[ \t]*const val versionName = "([^"]+)"', source.read_text(encoding="utf-8"))
+    current = re.search(r'(?m)^[ \t]*const val versionCode = ([0-9]+)[ \t]*$', source.read_text(encoding="utf-8"))
     if not current or current[1] != version:
-        raise ValueError(f"Set versionName to {version} in {source} before building")
+        raise ValueError(f"Set versionCode to {version} in {source} before building")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8-sig")
     if not re.search(rf"(?m)^##[ \t]+{re.escape(version)}[ \t]*$", changelog):
         raise ValueError(f"Missing CHANGELOG.md heading: ## {version}")
+
+
+def msi_version(version_code):
+    # Split the integer release number into MSI's 8/8/16-bit fields.
+    return f"{version_code >> 24}.{(version_code >> 16) & 0xff}.{version_code & 0xffff}"
 
 
 def build(version, out):
     windows = sys.platform == "win32"
     if (not windows and sys.platform != "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
         raise ValueError("Packaging requires Windows or Linux x64")
+    package_version = msi_version(int(version)) if windows else version
     files = []
     # Rust embeds source paths in panic locations, even in optimized builds.
     env = os.environ.copy()
@@ -64,7 +70,7 @@ def build(version, out):
                    cwd=ROOT, env=env, check=True)
     gradle = [str(ROOT / ("gradlew.bat" if windows else "gradlew")),
               "--no-build-cache", ":common:clean", ":appJvm:clean",
-              f"-PpictsumuPackageVersion={version}", ":appJvm:createReleaseDistributable"]
+              f"-PpictsumuPackageVersion={package_version}", ":appJvm:createReleaseDistributable"]
     if windows:
         subprocess.run(["cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p",
                         "xtask", "--", "build", "windows", "--release"], cwd=ROOT, env=env, check=True)
@@ -89,7 +95,7 @@ def build(version, out):
                else ["--linux-package-name", "pictsumu"])
     with tempfile.TemporaryDirectory(dir=out) as temp:
         subprocess.run([str(java / "bin" / ("jpackage.exe" if windows else "jpackage")),
-                        "--type", kind, "--name", "PicTsumu", "--app-version", version,
+                        "--type", kind, "--name", "PicTsumu", "--app-version", package_version,
                         "--app-image", str(image), "--dest", temp, *options], check=True, cwd=ROOT)
         package, = Path(temp).glob("*." + kind)
         target = "windows" if windows else "ubuntu"
@@ -98,7 +104,7 @@ def build(version, out):
     return files
 
 
-def release(version, existing, do_upload):
+def release(version, existing, do_upload, *, create_tag=False):
     tag = f"refs/tags/v{version}"
     git("fetch", "--all", "--tags")
     commit = check_checkout(tag, existing)
@@ -111,9 +117,6 @@ def release(version, existing, do_upload):
         PackageCheck(words).check(paths)
         if check_checkout(tag, existing) != commit:
             raise ValueError("HEAD changed during the build")
-        if not existing:
-            git("tag", f"v{version}", commit)
-            git("push", "--no-follow-tags", "origin", f"{tag}:{tag}")
         packages = []
         for path in paths:
             record_build(path, commit)
@@ -124,18 +127,25 @@ def release(version, existing, do_upload):
     print(f"Built v{version} ({commit}) in {directory}")
     if do_upload:
         upload(version, packages)
+    if create_tag:
+        if check_checkout(tag, False) != commit:
+            raise ValueError("HEAD changed before tagging")
+        git("tag", f"v{version}", commit)
+        git("push", "--no-follow-tags", "origin", f"{tag}:{tag}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("version")
-    parser.add_argument("--existingTag", action="store_true", help="Build HEAD at an existing pushed tag")
+    tags = parser.add_mutually_exclusive_group()
+    tags.add_argument("--tag", action="store_true", help="Create and push the tag after all requested steps succeed")
+    tags.add_argument("--existingTag", action="store_true", help="Build HEAD at an existing pushed tag")
     parser.add_argument("--upload", action="store_true", help="Upload packages, SHA-256 and build commits without publishing")
     args = parser.parse_args()
     if not re.fullmatch(VERSION, args.version):
-        parser.error("Specify a version such as 1.0.0")
+        parser.error("Specify a positive integer version such as 1")
     try:
-        release(args.version, args.existingTag, args.upload)
+        release(args.version, args.existingTag, args.upload, create_tag=args.tag)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, http.client.HTTPException,
             subprocess.CalledProcessError) as error:
         sys.exit(f"releasePackage: {error}")

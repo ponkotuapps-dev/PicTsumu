@@ -1,4 +1,7 @@
+import dev.ponkotuapps.picTsumu.common.AppVersion
+
 plugins {
+    id("dev.ponkotuapps.pictsumu.shared-build-config")
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.kotlinCompose)
@@ -92,7 +95,14 @@ compose.desktop {
         buildTypes.release.proguard { configurationFiles.from(project.file("proguard-rules.pro")) }
         nativeDistributions {
             packageName = "PicTsumu"
-            packageVersion = providers.gradleProperty("pictsumuPackageVersion").getOrElse("1.0.0")
+            packageVersion = providers.gradleProperty("pictsumuPackageVersion").orNull ?: run {
+                val code = AppVersion.versionCode
+                if (hostIsWindows) {
+                    "${code ushr 24}.${(code ushr 16) and 0xff}.${code and 0xffff}"
+                } else {
+                    code.toString()
+                }
+            }
             appResourcesRootDir.set(rendererResources)
         }
     }
