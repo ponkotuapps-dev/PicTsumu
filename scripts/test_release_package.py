@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -66,6 +67,61 @@ class ReleaseBuildTest(unittest.TestCase):
                 self.assertFalse(any("OssMetadata" in arg for arg in gradle))
                 self.assertFalse(any(cmd[0] == sys.executable for cmd in commands))
                 self.assertEqual(":appAndroid:verifyReleaseApkSignature" in gradle, host == "linux")
+
+
+class DiscardTest(unittest.TestCase):
+    def setUp(self):
+        self.bucket = MemoryBucket()
+        self.r2 = self.enterContext(patch.object(uploader, "R2", return_value=self.bucket))
+        self.build = self.enterContext(patch.object(release, "release"))
+
+    def discard(self, version="1", *flags):
+        with patch("sys.argv", ["releasePackage", version, "--discard", *flags]):
+            release.main()
+        self.build.assert_not_called()
+
+    def test_partial_upload_and_retry(self):
+        for suffix in ("", ".sha256", ".commitHash"):
+            self.bucket.put_text("pictsumu/1/PicTsumu-1-windows-amd64.msi" + suffix, "old")
+        self.bucket.put_text("pictsumu/1/subdir/extra", "extra")
+        for key in ("pictsumu/10/file", "pictsumu/1.txt", "other/1/file"):
+            self.bucket.put_text(key, "keep")
+        self.discard()
+        self.discard()
+        self.assertEqual(self.bucket.keys(), {uploader.TOP, uploader.TOC, "pictsumu/10/file",
+                                             "pictsumu/1.txt", "other/1/file"})
+
+    def test_published_release_is_unlisted_before_deleting_files(self):
+        for version, day in (("10", 13), ("1", 14)):
+            key = f"pictsumu/{version}/file"
+            self.bucket.put_text(key, "data")
+            info = {"version": version, "production": True, "files": {key: "digest"},
+                    "createdAt": f"2026-12-{day}T00:00:00Z"}
+            self.bucket.put_json(f"pictsumu/{version}/info.json", json.dumps(info).encode())
+        uploader.update_toc(self.bucket)
+        self.assertEqual(self.bucket.read_info(uploader.TOP)[0]["version"], "1")
+        delete = self.bucket.delete
+
+        def interrupt(key):
+            if key.endswith("/file"):
+                raise OSError("interrupted")
+            delete(key)
+
+        with patch.object(self.bucket, "delete", side_effect=interrupt), self.assertRaisesRegex(SystemExit, "interrupted"):
+            self.discard()
+        for key in (uploader.TOP, uploader.TOC):
+            self.assertEqual([entry["version"] for entry in self.bucket.read_info(key)], ["10"])
+        self.assertIn("pictsumu/1/file", self.bucket.keys())
+        self.discard()
+        self.assertNotIn("pictsumu/1/file", self.bucket.keys())
+
+    def test_invalid_discard_never_connects(self):
+        for args in (("0",), ("../",), ("1", "--upload"), ("1", "--tag"), ("1", "--existingTag")):
+            with self.subTest(args=args), patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+                self.discard(*args)
+            self.assertEqual(error.exception.code, 2)
+        self.r2.assert_not_called()
+        self.build.assert_not_called()
 
 
 class ReleaseTest(unittest.TestCase):

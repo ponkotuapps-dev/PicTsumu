@@ -97,6 +97,9 @@ class R2:
     def read_info(self, key):
         return json.loads(self.request("GET", "/" + quote(key)))
 
+    def delete(self, key):
+        self.request("DELETE", "/" + quote(key))
+
     def put_json(self, key, data):
         self.request("PUT", "/" + quote(key), data, **{
             "Content-Type": "application/json", "Cache-Control": "no-store",
@@ -247,9 +250,27 @@ def update_toc(r2):
     print(f"Updated {TOC} ({len(releases)} releases) and {TOP}")
 
 
+def discard(version):
+    if not re.fullmatch(VERSION, version):
+        raise ValueError("Invalid release version")
+    r2 = R2()
+    directory = f"{PREFIX}{version}/"
+    keys = {key for key in r2.keys() if key.startswith(directory)}
+    info = directory + "info.json"
+    # Unlist first so a failed package deletion cannot leave broken download links.
+    if info in keys:
+        r2.delete(info)
+    update_toc(r2)
+    for key in sorted(keys - {info}):
+        r2.delete(key)
+    if any(key.startswith(directory) for key in r2.keys()):
+        raise ValueError(f"Objects remain under {directory}")
+    print(f"Deleted {len(keys)} objects from {BUCKET}/{directory}")
+
+
 def upload(version, paths):
     stage_packages(R2(), version, paths)
-    print(f"Staged {version}. After all uploads and the tag push, publish with uploadPackage {version} --production=true or --production=false")
+    print(f"Staged {version}. After all uploads and the tag push, publish with uploadPackage {version} (pre-release) or uploadPackage {version} --production=true (stable)")
 
 
 def main():
@@ -258,7 +279,7 @@ def main():
     parser.add_argument("--updateToc", action="store_true", help="Only rebuild toc.json and top.json")
     flags = parser.add_mutually_exclusive_group()
     flags.add_argument("--production", nargs="?", const="true", choices=("true", "false"),
-                       help="Verify R2 packages and publish as stable (true) or pre-release (false)")
+                       help="Publish as stable (true) or pre-release (false). Omission means false, even for stable releases.")
     flags.add_argument("--no-production", dest="production", action="store_const", const="false",
                        help="Alias for --production=false")
     args = parser.parse_args()
@@ -267,10 +288,6 @@ def main():
             parser.error("--updateToc takes no version or release flags")
     elif not args.version or not re.fullmatch(VERSION, args.version):
         parser.error("Specify a positive integer version such as 1 or --updateToc")
-    elif args.production is None:
-        parser.error("Specify --production=true or --production=false to publish. "
-                     f"To rebuild and upload, run releasePackage {args.version} --upload "
-                     "(add --existingTag if already tagged).")
     try:
         r2 = R2()
         if args.version:

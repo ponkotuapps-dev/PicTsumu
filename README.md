@@ -65,6 +65,7 @@ adb install appAndroid/build/outputs/apk/debug/appAndroid-debug.apk
 
 - [開発文書一覧](docs/README.md) · [現行仕様](docs/spec.md) · [開発計画](PLAN.md)
 - [配布物の管理](docs/配布物の管理.md)（`./releasePackage 1` で OSS 情報の生成と `check detekt lint` を含むリリースビルド）
+  - R2 の指定版を全削除する場合は [`releasePackage {version} --discard`](docs/配布物の管理.md#版単位での削除) を参照
   - Linux では [APK 試験用の Android Emulator](docs/配布物の管理.md#android-の配布試験) と [DEB 試験用の Podman](docs/配布物の管理.md#ubuntu-の配布試験) が必要
   - Windows では [MSI 試験用の Hyper-V VM](docs/配布物の管理.md#windows-の配布試験) が必要
 - [コマンドラインでの画像生成](docs/PicTsumuCli.md)

@@ -15,7 +15,7 @@ from scripts.check_apk import check_apk
 from scripts.check_deb import check_deb
 from scripts.check_msi import check_msi
 from scripts.check_package import PackageCheck, load_words
-from scripts.upload_package import ROOT, VERSION, record_build, sidecar, upload
+from scripts.upload_package import ROOT, VERSION, discard, record_build, sidecar, upload
 
 
 def git(*args):
@@ -149,6 +149,8 @@ def release(version, existing, do_upload, *, create_tag=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("version")
+    parser.add_argument("--discard", action="store_true",
+                        help="Delete all R2 objects for this version, including published releases, and refresh indexes")
     tags = parser.add_mutually_exclusive_group()
     tags.add_argument("--tag", action="store_true", help="Create and push the tag after all requested steps succeed")
     tags.add_argument("--existingTag", action="store_true", help="Build HEAD at an existing pushed tag")
@@ -156,8 +158,13 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(VERSION, args.version):
         parser.error("Specify a positive integer version such as 1")
+    if args.discard and (args.upload or args.tag or args.existingTag):
+        parser.error("--discard cannot be combined with --upload, --tag or --existingTag")
     try:
-        release(args.version, args.existingTag, args.upload, create_tag=args.tag)
+        if args.discard:
+            discard(args.version)
+        else:
+            release(args.version, args.existingTag, args.upload, create_tag=args.tag)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, http.client.HTTPException,
             subprocess.CalledProcessError) as error:
         sys.exit(f"releasePackage: {error}")

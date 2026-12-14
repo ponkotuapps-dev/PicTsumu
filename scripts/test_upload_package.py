@@ -18,6 +18,9 @@ class MemoryBucket:
     def keys(self):
         return set(self.objects)
 
+    def delete(self, key):
+        del self.objects[key]
+
     def read_info(self, key):
         return json.loads(self.objects[key])
 
@@ -122,13 +125,24 @@ class UploadTest(unittest.TestCase):
             self.run_flag("--production=true")
         self.assertFalse(any(k.endswith(".json") for k in self.bucket.objects))
 
-    def test_version_alone_is_rejected_before_r2_access(self):
-        with patch.object(package, "R2") as r2, patch("sys.argv", ["uploadPackage", "1"]), \
-                patch("sys.stderr", new_callable=io.StringIO) as stderr:
+    def test_version_alone_publishes_prerelease_even_after_stable(self):
+        package.stage_packages(self.bucket, "1", self.build("1"))
+        for stable in (False, True):
+            if stable:
+                self.run_flag("--production=true")
+                self.assertTrue(self.bucket.read_info(package.TOP))
+            self.run_flag()
+            info = self.bucket.read_info("pictsumu/1/info.json")
+            self.assertIs(info["production"], False)
+            self.assertEqual(self.bucket.read_info(package.TOC), [info])
+            self.assertEqual(self.bucket.read_info(package.TOP), [])
+
+    def test_update_toc_rejects_explicit_production_flag(self):
+        with patch.object(package, "R2") as r2, patch("sys.argv", ["uploadPackage", "--updateToc", "--production=false"]), \
+                patch("sys.stderr", new_callable=io.StringIO):
             with self.assertRaises(SystemExit) as error:
                 package.main()
             self.assertEqual(error.exception.code, 2)
-            self.assertIn("releasePackage 1 --upload", stderr.getvalue())
             r2.assert_not_called()
 
     def test_conflict_stops_before_writing_any_package(self):
@@ -188,9 +202,9 @@ class UploadTest(unittest.TestCase):
         self.assertEqual(len(last["files"]), 3)
         self.assertEqual(first["createdAt"], last["createdAt"])
 
-    def run_flag(self, flag):
+    def run_flag(self, *flags):
         with patch.object(package, "R2", return_value=self.bucket), \
-                patch("sys.argv", ["uploadPackage", "1", flag]):
+                patch("sys.argv", ["uploadPackage", "1", *flags]):
             package.main()
 
     def test_production_refreshes_toc_without_rebuilding(self):
