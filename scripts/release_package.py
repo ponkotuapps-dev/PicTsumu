@@ -17,7 +17,7 @@ from scripts.check_msi import check_msi
 from scripts.check_package import PackageCheck, load_words
 from scripts.package_debian import build_debian_nox
 from scripts.package_nox import RENDERER, package_nox, renderer_environment
-from scripts.upload_package import ROOT, VERSION, discard, record_build, sidecar, upload
+from scripts.upload_package import ROOT, VERSION, discard, preflight_upload, record_build, sidecar, upload
 
 
 def git(*args):
@@ -114,6 +114,8 @@ def release(version, existing, do_upload, *, create_tag=False):
     git("fetch", "--all", "--tags")
     commit = check_checkout(tag, existing)
     check_version(version)
+    if do_upload:
+        preflight_upload(version, commit)
     words = load_words(ROOT / "forbiddenWords.json5")
     directory = ROOT / "build/uploadPackage" / version
     directory.mkdir(parents=True, exist_ok=True)

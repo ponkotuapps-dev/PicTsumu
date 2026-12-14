@@ -172,6 +172,7 @@ class ReleaseTest(unittest.TestCase):
         for module in (release, uploader):
             self.enterContext(patch.object(module, "ROOT", self.repo))
         self.build = self.enterContext(patch.object(release, "build", side_effect=self.fake_build))
+        self.r2 = self.enterContext(patch.object(uploader, "R2", return_value=MemoryBucket()))
         self.upload = self.enterContext(patch.object(release, "upload"))
         self.deb_test = self.enterContext(patch.object(release, "check_deb"))
         self.apk_test = self.enterContext(patch.object(release, "check_apk"))
@@ -289,12 +290,32 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(self.git("tag"), "")
         self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
 
-    def test_other_host_mismatch_blocks_tag(self):
-        bucket = MemoryBucket()
-        bucket.put_text("pictsumu/1/PicTsumu-1-windows-amd64.msi.commitHash", "a" * 40)
+    def test_local_build_does_not_contact_r2(self):
+        release.release("1", False, False)
+        self.r2.assert_not_called()
+
+    def test_other_host_upload_during_build_blocks_tag(self):
+        bucket = self.r2.return_value
+
+        def concurrent_upload(version, directory):
+            bucket.put_text("pictsumu/1/PicTsumu-1-debian-amd64-nox.deb.commitHash", "a" * 40)
+            return self.fake_build(version, directory)
+
+        self.build.side_effect = concurrent_upload
         self.upload.side_effect = uploader.upload
-        with patch.object(uploader, "R2", return_value=bucket), self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
+        with self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
             release.release("1", False, True, create_tag=True)
+        self.build.assert_called_once()
+        self.assertEqual(bucket.uploads, [])
+        self.assertEqual(self.git("tag"), "")
+
+    def test_other_host_mismatch_blocks_build_and_tag(self):
+        bucket = self.r2.return_value
+        bucket.put_text("pictsumu/1/PicTsumu-1-windows-amd64.msi.commitHash", "a" * 40)
+        with self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
+            release.release("1", False, True, create_tag=True)
+        self.build.assert_not_called()
+        self.upload.assert_not_called()
         self.assertEqual(bucket.uploads, [])
         self.assertEqual(self.git("tag"), "")
         self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")

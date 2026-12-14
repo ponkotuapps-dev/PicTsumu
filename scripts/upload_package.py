@@ -136,15 +136,30 @@ def release_info(r2, keys, version, commit):
     return info
 
 
-def stage_packages(r2, version, paths):
+def check_upload_commits(r2, version, expected_commit=None):
     directory = PREFIX + version + "/"
     keys = r2.keys()
     commit = remote_commit(version, allow_main=directory + "info.json" not in keys)
+    if expected_commit is not None and commit != expected_commit:
+        raise ValueError(f"Build commit mismatch for v{version}: HEAD={expected_commit}, origin={commit}")
     info = release_info(r2, keys, version, commit)
     for target in PACKAGES:
         key = f"{directory}PicTsumu-{version}-{target}.commitHash"
-        if key in keys and r2.read_text(key) != commit:
-            raise ValueError(f"R2 commit mismatch: {key}")
+        if key in keys:
+            stored = r2.read_text(key)
+            if stored != commit:
+                raise ValueError(f"R2 commit mismatch: {key} (R2={stored}, expected={commit})")
+    return keys, commit, info
+
+
+def preflight_upload(version, commit):
+    check_upload_commits(R2(), version, commit)
+
+
+def stage_packages(r2, version, paths):
+    directory = PREFIX + version + "/"
+    # Another host may have uploaded packages since the pre-build check.
+    keys, commit, info = check_upload_commits(r2, version)
     pending = []
     for path in paths:
         key = directory + path.name
