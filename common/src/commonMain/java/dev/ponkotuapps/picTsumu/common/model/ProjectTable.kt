@@ -1,15 +1,6 @@
 package dev.ponkotuapps.picTsumu.common.model
 
-import dev.ponkotuapps.picTsumu.common.resources.Res
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_fixed
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_within
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_input_image
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_fixed
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_within
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_fixed
-import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_within
 import kotlinx.serialization.Serializable
-import org.jetbrains.compose.resources.StringResource
 
 private const val MAX_QUARTER_TURNS = 3
 
@@ -124,14 +115,14 @@ data class ProjectTable(
     data class Padding(val left: Long = 0, val top: Long = 0, val right: Long = 0, val bottom: Long = 0)
 
     /** 画像寸法または面積の制限方法。 */
-    enum class LimitMode(val textId: StringResource) {
-        INPUT_IMAGE(Res.string.pref_limit_input_image),
-        LONG_WITHIN(Res.string.pref_limit_long_within),
-        LONG_FIXED(Res.string.pref_limit_long_fixed),
-        SHORT_WITHIN(Res.string.pref_limit_short_within),
-        SHORT_FIXED(Res.string.pref_limit_short_fixed),
-        AREA_WITHIN(Res.string.pref_limit_area_within),
-        AREA_FIXED(Res.string.pref_limit_area_fixed),
+    enum class LimitMode {
+        INPUT_IMAGE,
+        LONG_WITHIN,
+        LONG_FIXED,
+        SHORT_WITHIN,
+        SHORT_FIXED,
+        AREA_WITHIN,
+        AREA_FIXED,
     }
 
     /** 論理寸法に適用するサイズ制限。

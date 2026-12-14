@@ -11,7 +11,7 @@ class TableMove internal constructor(
     private val singleImageMove: Pair<ProjectTable.Cell, ProjectTable.Point>? = null,
 ) {
     /** 正規化前の目的地をプレビューする。 */
-    internal fun destinationRegions(): List<TableDestinationRegion> = singleImageMove?.second?.let { target ->
+    fun destinationRegions(): List<TableDestinationRegion> = singleImageMove?.second?.let { target ->
         listOf(
             source.merges.firstOrNull { it.left == target.x && it.top == target.y }?.destinationRegion()
                 ?: TableDestinationRegion(target.x, target.y, target.x, target.y),
@@ -117,7 +117,7 @@ internal fun destinationStart(coordinate: Int, extent: Int): Int =
     if (coordinate == -1) -extent else coordinate
 
 /** 同じ移動元について候補を繰り返し検査する際、選択範囲と検査結果を再利用する。 */
-internal class TableMoveSelection(
+class TableMoveSelection internal constructor(
     private val source: ProjectTable,
     selected: Set<ProjectTable.Point>,
 ) {
@@ -231,7 +231,7 @@ internal class TableMoveSelection(
 }
 
 /** 表の整合性を検査し、移動元に対する候補検査を用意する。 */
-internal fun ProjectTable.prepareMoveSelection(selected: Set<ProjectTable.Point>): TableMoveSelection {
+fun ProjectTable.prepareMoveSelection(selected: Set<ProjectTable.Point>): TableMoveSelection {
     validate()
     require(revision < Long.MAX_VALUE && selected.isNotEmpty())
     require(selected.all { it.x in 0 until columns && it.y in 0 until rows })

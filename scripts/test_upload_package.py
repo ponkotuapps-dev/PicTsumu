@@ -65,8 +65,8 @@ class UploadTest(unittest.TestCase):
             package.upload("1", paths[:2])
             package.upload("1", paths[2:])
             package.upload("1", paths)
-        self.assertEqual(len(self.bucket.uploads), 3)
-        self.assertEqual(len(self.bucket.objects), 9)
+        self.assertEqual(len(self.bucket.uploads), 5)
+        self.assertEqual(len(self.bucket.objects), 15)
         self.assertFalse(any(k.endswith(".json") for k in self.bucket.objects))
         package.update_toc(self.bucket)
         self.assertEqual(self.bucket.read_info(package.TOC), [])
@@ -75,7 +75,7 @@ class UploadTest(unittest.TestCase):
         self.assertTrue(info["production"])
         self.assertEqual(info["commitHash"], self.commit)
         self.assertIsNotNone(datetime.fromisoformat(info["createdAt"]).tzinfo)
-        self.assertEqual(len(info["files"]), 3)
+        self.assertEqual(len(info["files"]), 5)
         for key, digest in info["files"].items():
             self.assertEqual(digest, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
             self.assertEqual(self.bucket.read_text(key + ".sha256"), digest)
@@ -199,7 +199,7 @@ class UploadTest(unittest.TestCase):
         self.assertEqual(self.bucket.read_info(package.TOC), [first])
         self.run_flag("--production=true")
         last, = self.bucket.read_info(package.TOP)
-        self.assertEqual(len(last["files"]), 3)
+        self.assertEqual(len(last["files"]), 5)
         self.assertEqual(first["createdAt"], last["createdAt"])
 
     def run_flag(self, *flags):
@@ -229,6 +229,12 @@ class UploadTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "has not been uploaded"):
             self.run_flag("--production=false")
         self.assertEqual(self.bucket.objects, {})
+
+    def test_existing_release_without_nox(self):
+        paths = self.build("1", package.REQUIRED_PACKAGES)
+        package.stage_packages(self.bucket, "1", paths)
+        self.run_flag("--production=true")
+        self.assertEqual(len(self.bucket.read_info(package.TOP)[0]["files"]), 3)
 
     def test_promotion_requires_all_packages(self):
         package.stage_packages(self.bucket, "1", self.build("1")[:2])

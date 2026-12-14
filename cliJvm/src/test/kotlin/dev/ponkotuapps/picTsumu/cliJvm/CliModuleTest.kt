@@ -24,6 +24,14 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 internal class CliModuleTest : FreeSpec({
+    "CLI classpath excludes Compose and Skiko" {
+        val loader = CliModuleTest::class.java.classLoader
+        loader.getResource("androidx/compose/runtime/Composer.class") shouldBe null
+        loader.getResource("androidx/compose/ui/Modifier.class") shouldBe null
+        loader.getResource("org/jetbrains/compose/resources/StringResource.class") shouldBe null
+        loader.getResource("org/jetbrains/skiko/SkiaLayer.class") shouldBe null
+    }
+
     "real sender starts and stops through the CLI module" {
         val directory = Files.createTempDirectory("pictsumu-cli-sender-")
         val app = startKoin { modules(cliModule({ true }, directory)) }

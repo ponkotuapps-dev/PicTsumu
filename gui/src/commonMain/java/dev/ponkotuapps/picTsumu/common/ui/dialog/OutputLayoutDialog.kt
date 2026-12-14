@@ -57,6 +57,13 @@ import dev.ponkotuapps.picTsumu.common.resources.pref_cell_padding_top
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_column_width
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_row_height
 import dev.ponkotuapps.picTsumu.common.resources.pref_empty_size_desc
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_fixed
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_area_within
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_input_image
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_fixed
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_long_within
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_fixed
+import dev.ponkotuapps.picTsumu.common.resources.pref_limit_short_within
 import dev.ponkotuapps.picTsumu.common.ui.ContentRegistry
 import dev.ponkotuapps.picTsumu.common.ui.LocalDialogEditingEnabled
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceColorArgb
@@ -401,3 +408,14 @@ private fun InputScaleField(
         steps = 19,
     )
 }
+
+internal val ProjectTable.LimitMode.textId
+    get() = when (this) {
+        ProjectTable.LimitMode.INPUT_IMAGE -> Res.string.pref_limit_input_image
+        ProjectTable.LimitMode.LONG_WITHIN -> Res.string.pref_limit_long_within
+        ProjectTable.LimitMode.LONG_FIXED -> Res.string.pref_limit_long_fixed
+        ProjectTable.LimitMode.SHORT_WITHIN -> Res.string.pref_limit_short_within
+        ProjectTable.LimitMode.SHORT_FIXED -> Res.string.pref_limit_short_fixed
+        ProjectTable.LimitMode.AREA_WITHIN -> Res.string.pref_limit_area_within
+        ProjectTable.LimitMode.AREA_FIXED -> Res.string.pref_limit_area_fixed
+    }

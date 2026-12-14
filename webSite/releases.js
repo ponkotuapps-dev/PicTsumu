@@ -39,7 +39,9 @@
       link.className = 'primary';
       link.href = downloads + path;
       link.download = name;
-      link.textContent = platforms[extension] + ' (.' + extension + ')';
+      const distro = name.endsWith('-debian-amd64-nox.deb') ? 'Debian 13' : 'Ubuntu';
+      const platform = name.endsWith('-nox.deb') ? distro + ' · AMD64 · CLI (nox)' : platforms[extension];
+      link.textContent = platform + ' (.' + extension + ')';
       link.setAttribute('aria-label', (ja ? 'ダウンロード ' : 'Download ') + link.textContent + ' ' + version);
       buttons.append(link);
       if (list) {

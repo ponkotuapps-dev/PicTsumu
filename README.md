@@ -61,12 +61,30 @@ USB デバッグを有効にした端末を接続し、次のコマンドでデ�
 adb install appAndroid/build/outputs/apk/debug/appAndroid-debug.apk
 ```
 
+## CLI 専用 DEB のビルド
+
+Debian 13 または Ubuntu 24.04 の amd64 環境で、ビルド環境に `dpkg-dev` を追加して実行します。
+
+```sh
+python3 -m scripts.package_nox
+```
+
+`cliJvm/build/distributions/` に [pictsumu-nox](docs/PicTsumuCli.md#cli-専用-deb) を生成します。実行先では APT が OpenJDK 21 Headless をインストールします。
+
+## ローカルでのテスト
+
+共通処理（`:common`）、Compose UI（`:gui`）、CLI（`:cliJvm`）のテストは個別に実行できます。
+
+```sh
+./gradlew :common:desktopTest :gui:desktopTest :cliJvm:test
+```
+
 ## 関連文書
 
 - [開発文書一覧](docs/README.md) · [現行仕様](docs/spec.md) · [開発計画](PLAN.md)
 - [配布物の管理](docs/配布物の管理.md)（`./releasePackage 1` で OSS 情報の生成と `check detekt lint` を含むリリースビルド）
   - R2 の指定版を全削除する場合は [`releasePackage {version} --discard`](docs/配布物の管理.md#版単位での削除) を参照
-  - Linux では [APK 試験用の Android Emulator](docs/配布物の管理.md#android-の配布試験) と [DEB 試験用の Podman](docs/配布物の管理.md#ubuntu-の配布試験) が必要
+  - Linux では [APK 試験用の Android Emulator](docs/配布物の管理.md#android-の配布試験) と [Debian 版のビルドと DEB 試験用の Podman](docs/配布物の管理.md#deb-の配布試験) が必要
   - Windows では [MSI 試験用の Hyper-V VM](docs/配布物の管理.md#windows-の配布試験) が必要
 - [コマンドラインでの画像生成](docs/PicTsumuCli.md)
 - [自動試験の実行手順](docs/plans/自動試験計画.md#実行手順) · [配布・検証・運用メモ（未整理）](docs/未整理.md)

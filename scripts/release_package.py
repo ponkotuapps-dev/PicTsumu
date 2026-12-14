@@ -15,6 +15,8 @@ from scripts.check_apk import check_apk
 from scripts.check_deb import check_deb
 from scripts.check_msi import check_msi
 from scripts.check_package import PackageCheck, load_words
+from scripts.package_debian import build_debian_nox
+from scripts.package_nox import RENDERER, package_nox, renderer_environment
 from scripts.upload_package import ROOT, VERSION, discard, record_build, sidecar, upload
 
 
@@ -61,25 +63,18 @@ def build(version, out):
         raise ValueError("Packaging requires Windows or Linux x64")
     package_version = msi_version(int(version)) if windows else version
     files = []
-    # Rust embeds source paths in panic locations, even in optimized builds.
-    env = os.environ.copy()
-    flags = env.get("CARGO_ENCODED_RUSTFLAGS")
-    if flags is None:
-        flags = "\x1f".join(env.get("RUSTFLAGS", "").split())
-    remap = f"--remap-path-prefix={Path.home()}=/home/build"
-    env["CARGO_ENCODED_RUSTFLAGS"] = flags + "\x1f" + remap if flags else remap
-    env["CARGO_TARGET_DIR"] = str(ROOT / "renderer/target")
+    env = renderer_environment()
     subprocess.run(["cargo", "clean", "--manifest-path", "renderer/Cargo.toml"],
                    cwd=ROOT, env=env, check=True)
     gradle = [str(ROOT / ("gradlew.bat" if windows else "gradlew")),
-              "--no-build-cache", ":common:clean", ":appJvm:clean",
+              "--no-build-cache", ":common:clean", ":gui:clean", ":appJvm:clean",
               f"-PpictsumuPackageVersion={package_version}"]
     if windows:
         subprocess.run(["cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p",
                         "xtask", "--", "build", "windows", "--release"], cwd=ROOT, env=env, check=True)
         gradle.append("-PpictsumuRenderer=renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe")
     else:
-        gradle.extend([":appAndroid:clean", "-PpictsumuArm64Only=true"])
+        gradle.extend([":cliJvm:clean", ":appAndroid:clean", "-PpictsumuArm64Only=true"])
     gradle.extend(["check", "detekt", "lint", ":appJvm:createReleaseDistributable"])
     if not windows:
         gradle.append(":appAndroid:verifyReleaseApkSignature")
@@ -92,6 +87,11 @@ def build(version, out):
                 raise ValueError(f"Unexpected APK ABIs: {abis}")
         files.append(out / f"PicTsumu-{version}-android-arm64.apk")
         shutil.copyfile(apk, files[-1])
+        # Use the same release renderer for the CLI dependency manifest and the DEB.
+        env["PICTSUMU_ENGINE_CLI"] = str(RENDERER)
+        subprocess.run([gradle[0], "--no-build-cache", ":cliJvm:fatJar"], cwd=ROOT, env=env, check=True)
+        files.append(package_nox(version, out))
+        files.append(build_debian_nox(version, out))
 
     java = Path(os.environ["JAVA_HOME"]) if os.getenv("JAVA_HOME") else Path(shutil.which("java")).resolve().parents[1]
     image = ROOT / "appJvm/build/compose/binaries/main-release/app/PicTsumu"

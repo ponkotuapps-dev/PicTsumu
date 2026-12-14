@@ -39,6 +39,7 @@ import dev.ponkotuapps.picTsumu.common.resources.cell_vertical_align
 import dev.ponkotuapps.picTsumu.common.resources.defaults_only
 import dev.ponkotuapps.picTsumu.common.resources.ok
 import dev.ponkotuapps.picTsumu.common.resources.output_size_limit
+import dev.ponkotuapps.picTsumu.common.ui.dialog.textId
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferencePanel
 import dev.ponkotuapps.picTsumu.common.ui.preference.PreferenceSpinner
 import dev.ponkotuapps.picTsumu.common.ui.theme.AppColorsDarkHighContrast

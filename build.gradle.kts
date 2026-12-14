@@ -107,7 +107,8 @@ val checkKotlinDeclarationOrder = tasks.register<JavaExec>("checkKotlinDeclarati
     classpath = files(layout.buildDirectory.dir("kotlin-style/classes")) + kotlinStyleCompiler
     mainClass = "KotlinDeclarationOrderKt"
     // Individual file arguments exceed Windows' CreateProcess command line limit.
-    val roots = listOf("common", "appAndroid", "appJvm", "cliJvm", "build-logic").map { file("$it/src") }
+    val roots = listOf("common", "gui", "appAndroid", "appJvm", "cliJvm", "build-logic", "test-support")
+        .map { file("$it/src") }
     inputs.files(roots.map { root -> fileTree(root) { include("**/*.kt") } })
     args(roots)
 }
@@ -130,7 +131,7 @@ detekt {
     // Build scripts are not ordinary KotlinCompile inputs.
     source.setFrom(
         files("build.gradle.kts", "settings.gradle.kts"),
-        listOf("common", "appAndroid", "appJvm", "cliJvm", "build-logic").map { module ->
+        listOf("common", "gui", "appAndroid", "appJvm", "cliJvm", "build-logic").map { module ->
             fileTree(module) { include("build.gradle.kts", "settings.gradle.kts") }
         },
     )
@@ -196,6 +197,12 @@ val compilationTasks = mapOf(
         "compileAndroidMain",
         "compileAndroidHostTest",
     ),
+    "gui" to listOf(
+        "compileKotlinDesktop",
+        "compileTestKotlinDesktop",
+        "compileAndroidMain",
+        "compileAndroidHostTest",
+    ),
     "appAndroid" to listOf(
         "compileDebugKotlin",
         "compileReleaseKotlin",
@@ -215,8 +222,13 @@ gradle.projectsEvaluated {
                 configureAnalysis()
                 // The compiled output supplies generated declarations without reporting on generated source.
                 val sourceRoot = projectDir.resolve("src").toPath()
+                val sharedTests = rootProject.file("test-support/src").toPath()
+                val includeSharedTests = project.name == "common"
                 setSource(compilation.map { it.sources })
-                exclude { !it.file.toPath().startsWith(sourceRoot) }
+                exclude {
+                    val path = it.file.toPath()
+                    !path.startsWith(sourceRoot) && !(includeSharedTests && path.startsWith(sharedTests))
+                }
                 classpath.from(
                     compilation.map { it.libraries },
                     compilation.map { it.friendPaths },

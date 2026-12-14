@@ -1,6 +1,24 @@
 # PicTsumu CLI
 
-開発中の JVM CLI は、アプリからエクスポートした ZIP またはその展開フォルダーを入力とし、出力ファイルの拡張子から PNG・JPEG・WebP を選ぶ。入力形式は [アーカイブ仕様](protocol/archive.md) を参照。
+JVM CLI は、アプリからエクスポートした ZIP またはその展開フォルダーを入力とし、出力ファイルの拡張子から PNG・JPEG・WebP を選ぶ。入力形式は [アーカイブ仕様](protocol/archive.md) を参照。
+
+## CLI 専用 DEB
+
+`pictsumu-nox` は標準版と共存できる。CLI の Fat JAR と Rust レンダラーを `/usr/lib/pictsumu-nox/` に配置し、`/usr/bin/picTsumuCli` から起動する。JRE は同梱せず、OS の `openjdk-21-jre-headless` を使う。X11 や OpenGL は不要。
+
+次は Debian 13 amd64 に版番号 1 をインストールする例。Ubuntu 24.04・26.04 では `PicTsumu-1-ubuntu-amd64-nox.deb` を使う。
+
+```sh
+sudo apt install --no-install-recommends ./PicTsumu-1-debian-amd64-nox.deb
+picTsumuCli --version
+picTsumuCli --inZip table.zip output.png
+```
+
+[ビルド環境](../README.md#ビルド環境の準備) に `dpkg-dev` を追加し、プロジェクトルートで `python3 -m scripts.package_nox` を実行する。版番号は `AppVersion.kt` から取得する。成果物は `cliJvm/build/distributions/PicTsumu-{version}-{debian|ubuntu}-amd64-nox.deb`。レンダラーの動的リンク先から `dpkg-shlibdeps` で依存パッケージを決定するため、対象のディストリビューションでビルドする。
+
+[リリースビルド](配布物の管理.md#リリース手順) では Ubuntu PC で Ubuntu 用と Debian 13 用の両方を作成し、Podman でインストールと画像出力を確認する。
+
+## 開発用の起動方法
 
 ローカル開発用の Fat JAR と renderer の生成・配置方法は [Ubuntu でのビルド](BuildOnUbuntu.md#fat-jar-と-renderer-のローカルデプロイ) を参照。実行には対応する JVM が必要。
 

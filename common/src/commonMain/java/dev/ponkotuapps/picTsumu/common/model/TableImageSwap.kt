@@ -47,7 +47,7 @@ class TableSwap internal constructor(
 }
 
 /** 候補セルを繰り返し検査する際、結合セルの索引と元範囲を再利用する。 */
-internal class TableSwapSelection(
+class TableSwapSelection internal constructor(
     private val source: ProjectTable,
     selected: Set<ProjectTable.Point>,
 ) {
@@ -178,7 +178,7 @@ internal class TableSwapSelection(
 }
 
 /** 表の整合性を検査して交換元の論理セル集合を作る。 */
-internal fun ProjectTable.prepareSwapSelection(selected: Set<ProjectTable.Point>): TableSwapSelection {
+fun ProjectTable.prepareSwapSelection(selected: Set<ProjectTable.Point>): TableSwapSelection {
     validate()
     require(revision < Long.MAX_VALUE)
     return TableSwapSelection(this, selected)

@@ -89,6 +89,26 @@ gradle.projectsEvaluated {
     return expected
 
 
+def make_fixture(work):
+    source = ROOT / "appAndroid/src/androidTest/assets/input.png"
+    png = source.read_bytes()
+    width, height = struct.unpack(">II", png[16:24])
+    manifest = {
+        "version": 1, "columns": 1, "rows": 1,
+        "cells": [{"x": 0, "y": 0, "image": "000000", "settings": {},
+                   "sourceSize": {"width": width, "height": height}, "warnings": []}],
+        "merges": [], "layout": {"outer": {}, "horizontalGap": 0, "verticalGap": 0,
+                                 "backgroundArgb": 0, "sizeLimit": {}, "outerFrameArgb": 0,
+                                 "innerFrame": {}, "innerFrameArgb": 0},
+        "settings": {"emptyRowHeight": 0, "emptyColumnWidth": 0},
+    }
+    fixture = work / "input.zip"
+    with zipfile.ZipFile(fixture, "w") as archive:
+        archive.writestr("manifest.json", json.dumps(manifest))
+        archive.writestr("images/000000", png)
+    return fixture, width, height
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="pictsumu-cli-distribution-") as temporary:
         work = Path(temporary)
@@ -104,22 +124,7 @@ def main():
             assert len(names) == len(set(names)), "Duplicate ZIP entries"
             archive.extractall(zip_dir)
 
-        source = ROOT / "appAndroid/src/androidTest/assets/input.png"
-        png = source.read_bytes()
-        width, height = struct.unpack(">II", png[16:24])
-        manifest = {
-            "version": 1, "columns": 1, "rows": 1,
-            "cells": [{"x": 0, "y": 0, "image": "000000", "settings": {},
-                       "sourceSize": {"width": width, "height": height}, "warnings": []}],
-            "merges": [], "layout": {"outer": {}, "horizontalGap": 0, "verticalGap": 0,
-                                     "backgroundArgb": 0, "sizeLimit": {}, "outerFrameArgb": 0,
-                                     "innerFrame": {}, "innerFrameArgb": 0},
-            "settings": {"emptyRowHeight": 0, "emptyColumnWidth": 0},
-        }
-        fixture = work / "input.zip"
-        with zipfile.ZipFile(fixture, "w") as archive:
-            archive.writestr("manifest.json", json.dumps(manifest))
-            archive.writestr("images/000000", png)
+        fixture, width, height = make_fixture(work)
         original = digest(fixture)
         outputs = []
         for label, directory in (("installed", BUILD / "install/picTsumuCli"),

@@ -17,7 +17,8 @@ BUCKET = "ponkotuapps-dl"
 TOC = PREFIX + "toc.json"
 TOP = PREFIX + "top.json"
 VERSION = r"[1-9][0-9]*"
-PACKAGES = ("android-arm64.apk", "ubuntu-amd64.deb", "windows-amd64.msi")
+REQUIRED_PACKAGES = ("android-arm64.apk", "ubuntu-amd64.deb", "windows-amd64.msi")
+PACKAGES = (*REQUIRED_PACKAGES, "ubuntu-amd64-nox.deb", "debian-amd64-nox.deb")
 
 
 def sha256(stream):
@@ -181,7 +182,7 @@ def publish(r2, version, production):
     for target in PACKAGES:
         key = f"{directory}PicTsumu-{version}-{target}"
         if key not in keys:
-            if production or key + ".sha256" in keys or key + ".commitHash" in keys:
+            if (production and target in REQUIRED_PACKAGES) or key + ".sha256" in keys or key + ".commitHash" in keys:
                 raise ValueError(f"Missing R2 package: {key}")
             continue
         if key + ".commitHash" not in keys or r2.read_text(key + ".commitHash") != commit:

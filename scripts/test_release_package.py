@@ -10,6 +10,7 @@ from unittest.mock import patch
 from scripts import release_package as release
 from scripts import check_apk
 from scripts import check_deb
+from scripts.package_debian import replace_catalogues
 from scripts import upload_package as uploader
 from scripts.test_upload_package import MemoryBucket
 
@@ -36,12 +37,50 @@ class ReleaseBuildTest(unittest.TestCase):
             for i, ubuntu in enumerate(("24.04", "26.04")):
                 build, test = run.call_args_list[2*i:2*i+2]
                 self.assertTrue(build.kwargs["check"] and test.kwargs["check"])
-                self.assertIn(f"UBUNTU={ubuntu}", build.args[0])
+                self.assertIn(f"BASE=ubuntu:{ubuntu}", build.args[0])
                 command = test.args[0]
                 self.assertEqual(command[:2], ["podman", "run"])
                 self.assertIn("--rm", command)
                 self.assertIn(f"{package.resolve()}:/tmp/pictsumu.deb:ro", command)
-                self.assertEqual(command[-3:], [f"localhost/pictsumu-deb-test:{ubuntu}", "1", ubuntu])
+                self.assertEqual(command[-4:], [f"localhost/pictsumu-deb-test:ubuntu-{ubuntu}", "1", "ubuntu", ubuntu])
+
+    def test_ubuntu_build_returns_all_four_packages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            apk = root / "appAndroid/build/outputs/apk/release/appAndroid-release.apk"
+            apk.parent.mkdir(parents=True)
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("lib/arm64-v8a/libtest.so", b"test")
+
+            def run(command, **kwargs):
+                if "--dest" in command:
+                    (Path(command[command.index("--dest") + 1]) / "pictsumu.deb").touch()
+
+            with patch.object(release, "ROOT", root), patch("sys.platform", "linux"), \
+                    patch("platform.machine", return_value="x86_64"), patch("subprocess.run", side_effect=run), \
+                    patch.object(release, "package_nox", return_value=root / "PicTsumu-7-ubuntu-amd64-nox.deb"), \
+                    patch.object(release, "build_debian_nox", return_value=root / "PicTsumu-7-debian-amd64-nox.deb") as deb:
+                files = release.build("7", root)
+            deb.assert_called_once_with("7", root)
+            self.assertCountEqual([p.name for p in files], [
+                "PicTsumu-7-android-arm64.apk", "PicTsumu-7-ubuntu-amd64.deb",
+                "PicTsumu-7-ubuntu-amd64-nox.deb", "PicTsumu-7-debian-amd64-nox.deb",
+            ])
+
+    def test_debian_replaces_only_renderer_catalogues(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            jar = root / "cli.jar"
+            with zipfile.ZipFile(jar, "w") as archive:
+                for name in ("native-dependencies.json", "rust-dependencies.json"):
+                    archive.writestr(name, b"ubuntu")
+                    (root / name).write_bytes(b"debian")
+                archive.writestr("gradle-dependencies.json", b"shared")
+            replace_catalogues(jar, root)
+            with zipfile.ZipFile(jar) as archive:
+                self.assertEqual(archive.read("native-dependencies.json"), b"debian")
+                self.assertEqual(archive.read("rust-dependencies.json"), b"debian")
+                self.assertEqual(archive.read("gradle-dependencies.json"), b"shared")
 
     def test_release_build_delegates_oss_to_gradle_and_runs_checks(self):
         for host in ("linux", "win32"):
@@ -180,7 +219,8 @@ class ReleaseTest(unittest.TestCase):
         bucket = MemoryBucket()
         self.upload.side_effect = uploader.upload
         def fake_host_build(version, directory):
-            targets = uploader.PACKAGES[2:] if self.build.call_count == 2 else uploader.PACKAGES[:2]
+            windows = self.build.call_count == 2
+            targets = [name for name in uploader.PACKAGES if name.endswith(".msi") == windows]
             paths = [directory / f"PicTsumu-{version}-{target}" for target in targets]
             for path in paths:
                 path.write_bytes(path.name.encode())
@@ -191,7 +231,7 @@ class ReleaseTest(unittest.TestCase):
             with patch("sys.argv", ["releasePackage", "1"]):
                 release.main()
             self.upload.assert_not_called()
-            self.assertEqual(self.deb_test.call_count, 1)
+            self.assertEqual(self.deb_test.call_count, 3)
             path, version = self.apk_test.call_args.args
             self.assertEqual((path.name, version), ("PicTsumu-1-android-arm64.apk", "1"))
             self.assertEqual(self.git("tag"), "")
@@ -200,7 +240,7 @@ class ReleaseTest(unittest.TestCase):
             with patch("sys.argv", ["releasePackage", "1", "--upload"]):
                 release.main()
             self.assertEqual(bucket.uploads, ["pictsumu/1/PicTsumu-1-windows-amd64.msi"])
-            self.assertEqual(self.deb_test.call_count, 1)
+            self.assertEqual(self.deb_test.call_count, 3)
             self.assertEqual(self.apk_test.call_count, 1)
             path, version, product_version = self.msi_test.call_args.args
             self.assertEqual((path.name, version, product_version),
@@ -213,8 +253,8 @@ class ReleaseTest(unittest.TestCase):
             with patch("sys.argv", ["releasePackage", "1", "--upload", "--tag"]):
                 release.main()
             self.assertEqual(uploader.remote_commit("1"), self.git("rev-parse", "HEAD"))
-            self.assertEqual(len(bucket.uploads), 3)
-            self.assertEqual(self.deb_test.call_count, 2)
+            self.assertEqual(len(bucket.uploads), 5)
+            self.assertEqual(self.deb_test.call_count, 6)
             self.assertEqual(self.apk_test.call_count, 2)
             uploader.publish(bucket, "1", True)
             self.assertEqual(bucket.read_info("pictsumu/1/info.json")["commitHash"], self.git("rev-parse", "HEAD"))

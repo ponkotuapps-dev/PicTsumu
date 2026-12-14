@@ -13,6 +13,7 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     implementation(project(":common"))
+    implementation(project(":gui"))
     implementation(libs.koinCore)
     implementation(libs.kotlinxCoroutinesSwing)
     implementation(libs.kotlinxSerializationJsonJvm)

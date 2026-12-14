@@ -33,7 +33,7 @@
 
 - [ ] 配布対象ごとに JVM・Gradle・Rust・ネイティブ依存の採用版を確定し、配布ビルドで再現できるようにする。
 - [ ] Desktop の Java ランタイムとレンダラーを含む配布物について、Windows の MSI 試作を正式な配布手順にまとめ、Linux の導入・更新・削除手順を決める。両 OS の配布パッケージを生成できるようにする。[Windows の試作](docs/BuildOnWindows.md#msi-の試作)
-- [ ] 表データを処理する JVM CLI の正式な配布形式と、JVM・レンダラーの提供方法を決め、配布ビルドに反映する。[開発用の配布形式](docs/PicTsumuCli.md)
+- [ ] [CLI 専用 DEB](docs/PicTsumuCli.md#cli-専用-deb) に加え、標準版 DEB と Windows MSI への CLI 同梱を行う。
 - [ ] Google Play 向けに dataSync Foreground Service の用途・中断時の影響・操作動画を用意する。全画像アクセスが必要な操作と Photo Picker で代替できる範囲を整理し、必要な申告と審査に対応する。
 
 ### P9 ストア掲載情報準備

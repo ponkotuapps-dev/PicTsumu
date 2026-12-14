@@ -1,12 +1,12 @@
 package dev.ponkotuapps.picTsumu.common.model
 
 /** 正規化前のセル矩形。単一セルや負座標を含むため、永続化する Merge とは区別する。 */
-internal data class TableDestinationRegion(val left: Int, val top: Int, val right: Int, val bottom: Int)
+data class TableDestinationRegion(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 internal fun ProjectTable.Merge.destinationRegion() = TableDestinationRegion(left, top, right, bottom)
 
 /** 結合セルを含む選択範囲。飛び地を維持し、結合セルは全体を選択済みとして扱う。 */
-internal class TableSelection(
+class TableSelection(
     selected: Set<ProjectTable.Point>,
     tableMerges: List<ProjectTable.Merge>,
 ) {

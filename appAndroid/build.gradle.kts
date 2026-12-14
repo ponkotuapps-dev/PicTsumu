@@ -137,6 +137,7 @@ tasks.matching { it.name == "validateSigningRelease" }.configureEach {
 
 dependencies {
     implementation(project(":common"))
+    implementation(project(":gui"))
     implementation(libs.composeFoundation)
     implementation(libs.composeMaterial3)
     implementation(libs.koinAndroid)

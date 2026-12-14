@@ -41,6 +41,8 @@ composeResources = { module = "org.jetbrains.compose.components:components-resou
 zhanghaiPreference = { module = "me.zhanghai.compose.preference:preference", version.ref = "zhanghaiPreference" }
 anyColorPickerMaterial3 = { module = "codes.side:colorpicker-material3", version.ref = "anyColorPicker" }
 composeUiTest = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "jetbrainsCompose" }
+# Keep the library compile classpath compatible with detekt 1.23.8. Apps resolve 1.11.0 at runtime.
+kotlinxCoroutinesCore = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version = "1.10.2" }
 kotlinxCoroutinesTestJvm = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm", version.ref = "kotlinxCoroutines" }
 kotlinxCoroutinesSwing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
 kotlinxCoroutinesAndroid = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }

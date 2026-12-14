@@ -16,6 +16,7 @@ dependencyResolutionManagement {
 rootProject.name = "PicTsumu"
 include(
     "common",
+    "gui",
     "cliJvm",
     "appJvm",
     "appAndroid",
