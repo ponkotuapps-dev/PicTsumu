@@ -106,15 +106,10 @@ val checkKotlinDeclarationOrder = tasks.register<JavaExec>("checkKotlinDeclarati
     dependsOn(compileKotlinStyleChecker)
     classpath = files(layout.buildDirectory.dir("kotlin-style/classes")) + kotlinStyleCompiler
     mainClass = "KotlinDeclarationOrderKt"
-    val kotlinSources = listOf("common", "appAndroid", "appJvm", "cliJvm", "build-logic").map { module ->
-        fileTree("$module/src") { include("**/*.kt") }
-    }
-    inputs.files(kotlinSources)
-    argumentProviders.add(
-        CommandLineArgumentProvider {
-            kotlinSources.flatMap { it.files }.sortedBy { it.path }.map { it.absolutePath }
-        }
-    )
+    // Individual file arguments exceed Windows' CreateProcess command line limit.
+    val roots = listOf("common", "appAndroid", "appJvm", "cliJvm", "build-logic").map { file("$it/src") }
+    inputs.files(roots.map { root -> fileTree(root) { include("**/*.kt") } })
+    args(roots)
 }
 
 subprojects {

@@ -78,6 +78,25 @@ Windows の最適化版 CLI でサムネイルの Exif 回転・Lanczos 縮小�
 .\runPython.bat tests/integration/thumbnail.py --renderer renderer/target/x86_64-pc-windows-gnu/release/pictsumu-renderer-cli.exe
 ```
 
+### 配布用 MSI の準備
+
+[配布物の管理](配布物の管理.md#windows-の配布試験)の手順に従い、試験用 VM と資格情報を準備する。Python、7-Zip の `7z.exe`、WiX 3 の `candle.exe` と `light.exe`、送信時には Wrangler を PATH に置く。リポジトリ直下に [禁止語リスト](WebSite.md) `forbiddenWords.json5` を用意する。
+
+全モジュールの `check detekt lint` は Android の OSS 情報も生成するため、Android NDK と両 ABI の依存が必要になる。Windows では [API 29 用の triplet](BuildOnUbuntu.md#android-クロスビルドlinux-ホスト) 2ファイルを同じ内容で `build/vcpkg-triplets/` に用意し、次を実行する。NDK のパスは導入済みの版に合わせる。
+
+```powershell
+$env:ANDROID_NDK_HOME = "$env:ANDROID_HOME\ndk\28.2.13676358"
+$env:PICTSUMU_NATIVE_PREFIX = "$env:VCPKG_ROOT\installed\x64-mingw-static"
+$env:PICTSUMU_ZLIB_LIB_DIR = Split-Path -Parent (x86_64-w64-mingw32-gcc '-print-file-name=libz.a')
+rustup target add aarch64-linux-android x86_64-linux-android
+& "$env:VCPKG_ROOT\vcpkg.exe" install --host-triplet=x64-mingw-static `
+    "--overlay-triplets=$PWD/build/vcpkg-triplets" `
+    libpng:arm64-android libjpeg-turbo:arm64-android libwebp:arm64-android 'freetype[core]:arm64-android' `
+    libpng:x64-android libjpeg-turbo:x64-android libwebp:x64-android 'freetype[core]:x64-android'
+```
+
+Desktop の単体試験は開発用 renderer を Cargo で直接ビルドするため、上記のネイティブ依存と zlib のパスが必要になる。Android のホスト単体試験では一時ディレクトリにシンボリックリンクを作成できることも確認する。
+
 ### MSI の試作
 
 Windows 11 x64 で、WiX Toolset 3.11.2 の `candle.exe` と `light.exe` を PATH に置き、リポジトリのルートから JDK 21 の `jpackage.exe` を実行した。

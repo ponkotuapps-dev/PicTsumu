@@ -46,7 +46,16 @@ fun main(args: Array<String>) {
         )
         val factory = KtPsiFactory(environment.project, false)
         val errors = mutableListOf<String>()
-        for (filename in args) {
+        val sources = args.flatMap { argument ->
+            val root = java.io.File(argument)
+            if (root.isDirectory) {
+                root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+            } else {
+                listOf(root)
+            }
+        }.sortedBy { it.path }
+        for (sourceFile in sources) {
+            val filename = sourceFile.path
             // PSI expects normalized line separators, including in Windows checkouts.
             val source = Files.readString(Path.of(filename)).replace("\r\n", "\n").replace('\r', '\n')
             val file = factory.createFile(source)
@@ -73,7 +82,7 @@ fun main(args: Array<String>) {
             System.err.println("Expected: companion, nested types, properties, functions, one initializer.")
             exitProcess(1)
         }
-        println("Kotlin declaration order: ${args.size} files checked")
+        println("Kotlin declaration order: ${sources.size} files checked")
     } finally {
         Disposer.dispose(disposable)
     }

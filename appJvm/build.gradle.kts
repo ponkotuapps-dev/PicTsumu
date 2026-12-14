@@ -138,6 +138,7 @@ tasks.matching { it.name in setOf("createDistributable", "createReleaseDistribut
     }
 }
 tasks.test {
+    dependsOn(buildDevelopmentRenderer)
     useJUnitPlatform()
     systemProperty("pictsumu.test.root", rootProject.projectDir.absolutePath)
     doFirst { systemProperty("pictsumu.test.classpath", classpath.asPath) }

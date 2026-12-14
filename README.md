@@ -64,7 +64,7 @@ adb install appAndroid/build/outputs/apk/debug/appAndroid-debug.apk
 ## 関連文書
 
 - [開発文書一覧](docs/README.md) · [現行仕様](docs/spec.md) · [開発計画](PLAN.md)
-- [配布物の管理](docs/配布物の管理.md)（`./releasePackage 1` で OSS 情報の生成と `check detekt lint` を含むリリースビルド。Linux では [DEB の動作確認](docs/配布物の管理.md#ubuntu-の配布試験)に Podman が必要）
+- [配布物の管理](docs/配布物の管理.md)（`releasePackage` で OSS 情報の生成と `check detekt lint` を含むリリースビルド。[Linux の DEB 試験](docs/配布物の管理.md#ubuntu-の配布試験)には Podman、[Windows の MSI 試験](docs/配布物の管理.md#windows-の配布試験)には専用の Hyper-V VM が必要）
 - [コマンドラインでの画像生成](docs/PicTsumuCli.md)
 - [自動試験の実行手順](docs/plans/自動試験計画.md#実行手順) · [配布・検証・運用メモ（未整理）](docs/未整理.md)
 

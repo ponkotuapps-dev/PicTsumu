@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 from scripts.check_deb import check_deb
+from scripts.check_msi import check_msi
 from scripts.check_package import PackageCheck, load_words
 from scripts.upload_package import ROOT, VERSION, record_build, sidecar, upload
 
@@ -121,6 +122,8 @@ def release(version, existing, do_upload, *, create_tag=False):
         for path in paths:
             if path.suffix == ".deb":
                 check_deb(path, version)
+            elif path.suffix == ".msi":
+                check_msi(path, version, msi_version(int(version)))
         if check_checkout(tag, existing) != commit:
             raise ValueError("HEAD changed during the build")
         packages = []

@@ -66,6 +66,7 @@ class ReleaseTest(unittest.TestCase):
         self.build = self.enterContext(patch.object(release, "build", side_effect=self.fake_build))
         self.upload = self.enterContext(patch.object(release, "upload"))
         self.deb_test = self.enterContext(patch.object(release, "check_deb"))
+        self.msi_test = self.enterContext(patch.object(release, "check_msi"))
         self.version = self.repo / "common/src/buildConfig/java/dev/ponkotuapps/picTsumu/common/AppVersion.kt"
         self.version.parent.mkdir(parents=True)
         self.version.write_text('    const val versionCode = 1\n')
@@ -128,6 +129,9 @@ class ReleaseTest(unittest.TestCase):
                 release.main()
             self.assertEqual(bucket.uploads, ["pictsumu/1/PicTsumu-1-windows-amd64.msi"])
             self.assertEqual(self.deb_test.call_count, 1)
+            path, version, product_version = self.msi_test.call_args.args
+            self.assertEqual((path.name, version, product_version),
+                             ("PicTsumu-1-windows-amd64.msi", "1", "0.0.1"))
             self.assertEqual(self.git("tag"), "")
             self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
             with self.assertRaisesRegex(ValueError, "Missing"):
@@ -144,6 +148,17 @@ class ReleaseTest(unittest.TestCase):
     def test_deb_failure_blocks_recording_upload_and_tag(self):
         self.build.side_effect = lambda version, directory: [directory / "package.deb"]
         self.deb_test.side_effect = subprocess.CalledProcessError(1, ["podman", "run"])
+        with patch.object(release.PackageCheck, "check"), patch.object(release, "record_build") as record, \
+                self.assertRaises(subprocess.CalledProcessError):
+            release.release("1", False, True, create_tag=True)
+        record.assert_not_called()
+        self.upload.assert_not_called()
+        self.assertEqual(self.git("tag"), "")
+        self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
+
+    def test_msi_failure_blocks_recording_upload_and_tag(self):
+        self.build.side_effect = lambda version, directory: [directory / "package.msi"]
+        self.msi_test.side_effect = subprocess.CalledProcessError(1, ["powershell.exe"])
         with patch.object(release.PackageCheck, "check"), patch.object(release, "record_build") as record, \
                 self.assertRaises(subprocess.CalledProcessError):
             release.release("1", False, True, create_tag=True)
