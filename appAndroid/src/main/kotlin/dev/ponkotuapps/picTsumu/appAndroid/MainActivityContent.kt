@@ -41,7 +41,7 @@ internal fun MainActivityContent(
     val busyReason = presentation.busyReason.collectAsState()
     val saving = presentation.saving.collectAsState()
     val importing = presentation.importing.collectAsState()
-    val pendingSharedImage = presentation.pendingSharedImage.collectAsState()
+    val pendingSharedImages = presentation.pendingSharedImages.collectAsState()
     val permissionRequest = AndroidSaveJob.permissionRequest.collectAsState()
     val importFailed = AndroidImportJob.failure.collectAsState()
     val lifecycleState = lifecycle.currentStateFlow.collectAsState()
@@ -53,12 +53,12 @@ internal fun MainActivityContent(
     LaunchedEffect(
         editorState,
         busyReason.value,
-        pendingSharedImage.value,
-        presentation.pendingPickedImage.collectAsState().value,
+        pendingSharedImages.value,
+        presentation.pendingImport.collectAsState().value,
         importing.value,
     ) {
         if (editorState != null) {
-            if (pendingSharedImage.value != null) editorState.select(Screen.Table)
+            if (pendingSharedImages.value != null) editorState.select(Screen.Table)
             viewModel.imageImportController.resumePendingSelection()
         }
     }

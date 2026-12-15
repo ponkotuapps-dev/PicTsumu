@@ -84,7 +84,7 @@ internal class AndroidSharedGrantTest : FreeSpec({
                         "--activity-clear-top -n ${context.packageName}/.MainActivity"
                 )
                 check(!result.contains("Error")) { "shell share failed: $result" }
-                await { it.viewModel.activityState.value.pendingSharedImage == image }
+                await { it.viewModel.activityState.value.pendingSharedImages == listOf(image) }
                 check(
                     context.checkUriPermission(
                         image, android.os.Process.myPid(), android.os.Process.myUid(),
@@ -98,7 +98,11 @@ internal class AndroidSharedGrantTest : FreeSpec({
                 ) { "shared provider bytes differ: ${grantedBytes.size} vs ${original.size}" }
                 fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
                     node ?: return null
-                    if (node.text?.toString() in setOf("Place image", "画像を配置")) return node
+                    if (node.contentDescription?.toString()?.substringAfterLast(". ") in
+                        setOf("Place image", "画像を配置")
+                    ) {
+                        return node
+                    }
                     for (i in 0 until node.childCount) find(node.getChild(i))?.let { return it }
                     return null
                 }
@@ -114,7 +118,7 @@ internal class AndroidSharedGrantTest : FreeSpec({
                 check(clicked) { "placement cell was not available" }
                 await {
                     it.viewModel.uiState.operationError != null || (
-                        it.viewModel.activityState.value.pendingSharedImage ==
+                        it.viewModel.activityState.value.pendingSharedImages ==
                             null && it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false
                         )
                 }

@@ -3,9 +3,13 @@
 package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -145,12 +149,12 @@ internal class MainActivityImportTest : FreeSpec({
                     viewModel.imageImportController.pendingPlacement shouldBe (1 to 2)
                     viewModel.imageImportController.pendingPlacement = null
                     viewModel.activityState.update { it.copy(deferredShareError = null) }
-                    viewModel.imageImportController.pendingPickedImage = Triple(listOf(picked), 0, 0)
+                    viewModel.imageImportController.pendingImport = Triple(listOf(picked), 0, 0)
                     InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, incoming)
                     viewModel.activityState.value.deferredShareError shouldBe OperationError.SHARE_BUSY
-                    viewModel.imageImportController.pendingPickedImage shouldBe Triple(listOf(picked), 0, 0)
-                    viewModel.activityState.value.pendingSharedImage shouldBe null
-                    viewModel.imageImportController.pendingPickedImage = null
+                    viewModel.imageImportController.pendingImport shouldBe Triple(listOf(picked), 0, 0)
+                    viewModel.activityState.value.pendingSharedImages shouldBe null
+                    viewModel.imageImportController.pendingImport = null
                     viewModel.activityState.update { it.copy(deferredShareError = null) }
                 } finally {
                     // ActivityScenario は起動 Intent と現在の Intent を照合して終了を監視する。
@@ -172,12 +176,79 @@ internal class MainActivityImportTest : FreeSpec({
                 state.updateBusyReason(dev.ponkotuapps.picTsumu.common.ui.BusyReason.EDITING_TABLE)
                 activity.viewModel.imageImportController.pendingPlacement = 0 to 0
                 activity.viewModel.imageImportController.receivePickedImages(listOf(Uri.fromFile(source)))
-                activity.viewModel.imageImportController.pendingPickedImage shouldBe
+                activity.viewModel.imageImportController.pendingImport shouldBe
                     Triple(listOf(Uri.fromFile(source)), 0, 0)
                 state.table.cells.isEmpty() shouldBe true
                 state.clearBusyReason(dev.ponkotuapps.picTsumu.common.ui.BusyReason.EDITING_TABLE)
             }
             awaitActivity(scenario) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
+        }
+    }
+
+    "複数共有の再生成と取消後に、再共有した画像を受信順で一度だけ配置する" {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val resolver = context.contentResolver
+        val originals = listOf("input.png", "adam7-rgba.png").map { name ->
+            instrumentation.context.assets.open(name).use { it.readBytes() }
+        }
+        val uris = arrayListOf<Uri>()
+        try {
+            originals.forEach { bytes ->
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "shared-${System.nanoTime()}.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                }
+                val uri = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+                uris.add(uri)
+                checkNotNull(resolver.openOutputStream(uri)).use { it.write(bytes) }
+            }
+            val share = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/png").setPackage(context.packageName)
+            share.resolveActivity(context.packageManager)?.className shouldBe MainActivity::class.java.name
+            share.clipData = ClipData.newRawUri("images", uris.first()).apply {
+                addItem(ClipData.Item(uris.last()))
+            }
+            share.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            share.setClass(context, MainActivity::class.java)
+            ActivityScenario.launch<MainActivity>(share).use { scenario ->
+                awaitActivity(scenario) { it.viewModel.activityState.value.pendingSharedImages == uris }
+                scenario.recreate()
+                awaitActivity(scenario) {
+                    it.loadedUiState?.isBusy == false && it.viewModel.activityState.value.pendingSharedImages == uris
+                }
+                scenario.onActivity { activity ->
+                    val model = activity.viewModel
+                    val controller = model.imageImportController
+                    val control = checkNotNull(AndroidImportJob.start())
+                    try {
+                        controller.chooseImage(0, 0) { error("unexpected picker") }
+                        model.activityState.value.pendingSharedImages shouldBe uris
+                    } finally {
+                        AndroidImportJob.finish(control, failed = false)
+                    }
+                    controller.chooseImage(0, 0) { error("unexpected picker") }
+                }
+                confirmDropColumns(cancel = true)
+                awaitActivity(scenario) {
+                    it.viewModel.activityState.value.pendingImport == null && it.loadedUiState?.isBusy == false
+                }
+                scenario.onActivity { activity ->
+                    activity.loadedUiState!!.table.cells.isEmpty() shouldBe true
+                    share.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris.reversed()))
+                    activity.viewModel.handleIntent(share)
+                    activity.viewModel.activityState.value.pendingSharedImages shouldBe uris.reversed()
+                    activity.viewModel.imageImportController.chooseImage(0, 0) { error("unexpected picker") }
+                }
+                confirmDropColumns()
+                awaitActivity(scenario) {
+                    it.loadedUiState?.isBusy == false && it.loadedUiState?.table?.cells?.size == 2
+                }
+                val table = AndroidProjectRepository(directory).load()
+                table.cells.sortedBy { it.x }.map { File(it.imageFile).readBytes().toList() } shouldBe
+                    originals.reversed().map { it.toList() }
+            }
+        } finally {
+            uris.forEach { resolver.delete(it, null, null) }
         }
     }
 
@@ -253,7 +324,7 @@ internal class MainActivityImportTest : FreeSpec({
                 }
                 SystemClock.sleep(500)
                 scenario.onActivity { activity ->
-                    activity.viewModel.imageImportController.pendingPickedImage shouldBe
+                    activity.viewModel.imageImportController.pendingImport shouldBe
                         Triple(listOf(Uri.fromFile(source)), 0, 0)
                     activity.viewModel.uiState.table.cells.isEmpty() shouldBe true
                 }
@@ -261,7 +332,7 @@ internal class MainActivityImportTest : FreeSpec({
                 awaitActivity(
                     scenario
                 ) { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
-                scenario.onActivity { it.viewModel.imageImportController.pendingPickedImage shouldBe null }
+                scenario.onActivity { it.viewModel.imageImportController.pendingImport shouldBe null }
             } finally {
                 AndroidImportJob.finish(control, failed = false)
             }
@@ -280,14 +351,14 @@ internal class MainActivityImportTest : FreeSpec({
             try {
                 scenario.onActivity { activity ->
                     val model = activity.viewModel
-                    model.activityState.update { it.copy(pendingSharedImage = uri) }
-                    model.imageImportController.acceptSharedImage(uri, 0, 0) shouldBe false
-                    model.activityState.value.pendingSharedImage shouldBe uri
+                    model.activityState.update { it.copy(pendingSharedImages = listOf(uri)) }
+                    model.imageImportController.chooseImage(0, 0) { error("unexpected picker") }
+                    model.activityState.value.pendingSharedImages shouldBe listOf(uri)
                 }
                 AndroidImportJob.finish(control, failed = false)
                 scenario.onActivity { activity ->
-                    activity.viewModel.imageImportController.acceptSharedImage(uri, 0, 0) shouldBe true
-                    activity.viewModel.activityState.value.pendingSharedImage shouldBe null
+                    activity.viewModel.imageImportController.chooseImage(0, 0) { error("unexpected picker") }
+                    activity.viewModel.activityState.value.pendingSharedImages shouldBe null
                 }
                 awaitActivity(
                     scenario
@@ -315,7 +386,7 @@ internal class MainActivityImportTest : FreeSpec({
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity {
                     it.loadedUiState shouldBe null
-                    it.viewModel.imageImportController.pendingPickedImage = Triple(listOf(Uri.fromFile(source)), 0, 0)
+                    it.viewModel.imageImportController.pendingImport = Triple(listOf(Uri.fromFile(source)), 0, 0)
                 }
                 release.complete(Unit)
                 awaitActivity(
@@ -341,17 +412,17 @@ internal class MainActivityImportTest : FreeSpec({
                     2,
                     -1,
                 )
-                original.imageImportController.pendingPickedImage = pending
+                original.imageImportController.pendingImport = pending
                 original.activityState.update {
-                    it.copy(pendingSharedImage = pending.first.first(), openFailureHistory = true)
+                    it.copy(pendingSharedImages = pending.first, openFailureHistory = true)
                 }
                 val bundle = android.os.Bundle()
                 original.saveState(bundle)
-                original.imageImportController.pendingPickedImage = null
-                original.activityState.update { it.copy(pendingSharedImage = null, openFailureHistory = false) }
+                original.imageImportController.pendingImport = null
+                original.activityState.update { it.copy(pendingSharedImages = null, openFailureHistory = false) }
                 original.loadOrRestore(activity, bundle)
-                original.imageImportController.pendingPickedImage shouldBe null
-                original.activityState.value.pendingSharedImage shouldBe null
+                original.imageImportController.pendingImport shouldBe null
+                original.activityState.value.pendingSharedImages shouldBe null
                 original.activityState.value.openFailureHistory shouldBe false
                 val restored = MainViewModel(
                     original.uiState,
@@ -360,8 +431,8 @@ internal class MainActivityImportTest : FreeSpec({
                     org.koin.core.context.GlobalContext.get().get<dev.ponkotuapps.picTsumu.common.pref.AppPref>()
                 )
                 restored.loadOrRestore(activity, bundle)
-                restored.imageImportController.pendingPickedImage shouldBe pending
-                restored.activityState.value.pendingSharedImage shouldBe pending.first.first()
+                restored.imageImportController.pendingImport shouldBe pending
+                restored.activityState.value.pendingSharedImages shouldBe pending.first
                 restored.activityState.value.openFailureHistory shouldBe true
             }
         }
@@ -437,6 +508,7 @@ internal class MainActivityImportTest : FreeSpec({
                 ): android.view.accessibility.AccessibilityNodeInfo? {
                     node ?: return null
                     if (node.text?.toString() in labels) return node
+                    if (node.contentDescription?.toString()?.substringAfterLast(". ") in labels) return node
                     for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
                     return null
                 }
@@ -959,24 +1031,33 @@ private fun awaitActivity(scenario: ActivityScenario<MainActivity>, predicate: (
 }
 
 /** Multiple picker results always await the wrap-column dialog, even for two images. */
-private fun confirmDropColumns() {
+private fun confirmDropColumns(cancel: Boolean = false) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val titles = setOf("Add multiple images: wrap columns", "まとめて追加：折返し列数")
+    val labels = if (cancel) setOf("Cancel", "キャンセル") else setOf("OK")
+    fun find(node: AccessibilityNodeInfo?, texts: Set<String>): AccessibilityNodeInfo? {
+        node ?: return null
+        if (node.text?.toString() in texts && node.isVisibleToUser) return node
+        for (index in 0 until node.childCount) find(node.getChild(index), texts)?.let { return it }
+        return null
+    }
     val deadline = SystemClock.uptimeMillis() + 15_000
     while (SystemClock.uptimeMillis() < deadline) {
         instrumentation.waitForIdleSync()
         val root = instrumentation.uiAutomation.rootInActiveWindow
-        val dialogVisible = listOf("Add multiple images: wrap columns", "まとめて追加：折返し列数").any { title ->
-            root?.findAccessibilityNodeInfosByText(title).orEmpty().any { it.isVisibleToUser }
-        }
-        if (dialogVisible) {
-            val confirmed = root?.findAccessibilityNodeInfosByText("OK").orEmpty().any { candidate ->
-                var node: AccessibilityNodeInfo? = candidate
-                while (node != null && !node.isClickable) node = node.parent
-                node?.isEnabled == true && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            }
-            if (confirmed) return
+        if (find(root, titles) != null) {
+            var button = find(root, labels)
+            while (button != null && !button.isClickable) button = button.parent
+            if (button?.isEnabled == true && button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
         }
         SystemClock.sleep(50)
     }
     error("Wrap-column dialog did not become available")
+}
+
+/** 単一画像を選択したピッカーの結果を再現する。 */
+internal fun AndroidImageImportController.acceptPickedImage(uri: Uri?, x: Int = 0, y: Int = 0) {
+    pendingPlacement = x to y
+    receivePickedImages(listOfNotNull(uri))
+    resumePendingSelection()
 }

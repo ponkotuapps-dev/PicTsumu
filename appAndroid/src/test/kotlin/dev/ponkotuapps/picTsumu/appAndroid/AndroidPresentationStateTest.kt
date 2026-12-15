@@ -60,16 +60,16 @@ internal class AndroidPresentationStateTest : FreeSpec({
             val uri = mockk<Uri>()
             activity.update {
                 it.copy(
-                    pendingSharedImage = uri,
-                    pendingPickedImage = Triple(listOf(uri), 1, 2),
+                    pendingSharedImages = listOf(uri),
+                    pendingImport = Triple(listOf(uri), 1, 2),
                     deferredShareError = OperationError.SHARE_BUSY,
                 )
             }
             runCurrent()
             presentation.interactionState.value.sharedImagePending shouldBe true
             presentation.interactionState.value.canChooseImage shouldBe false
-            presentation.pendingSharedImage.value shouldBe uri
-            presentation.pendingPickedImage.value shouldBe Triple(listOf(uri), 1, 2)
+            presentation.pendingSharedImages.value shouldBe listOf(uri)
+            presentation.pendingImport.value shouldBe Triple(listOf(uri), 1, 2)
             presentation.deferredShareError.value shouldBe OperationError.SHARE_BUSY
 
             editor.update { it.copy(busyReason = BusyReason.PICKING_IMAGE) }

@@ -322,10 +322,10 @@
     <string name="settings_version">Version %1$s</string>
     <string name="share_saved_image">Share</string>
     <string name="share_saved_image_failed">Could not share the saved image: %1$s</string>
-    <string name="shared_image_busy">Finish the current operation or shared image before sharing another image.</string>
-    <string name="shared_image_invalid">The shared image could not be opened.</string>
+    <string name="shared_image_busy">Finish the current operation before sharing more images.</string>
+    <string name="shared_image_invalid">Could not open the shared content.</string>
     <string name="shared_image_place">Place image</string>
-    <string name="shared_image_select_cell">Choose an empty cell or an add button for the shared image.</string>
+    <string name="shared_image_select_cell">Choose an empty cell or an add button to start placing images.</string>
     <string name="source_check_failed">A source image is missing or cannot be read.</string>
     <string name="source_check_pending">Checking source images…</string>
     <string name="stop">Stop</string>

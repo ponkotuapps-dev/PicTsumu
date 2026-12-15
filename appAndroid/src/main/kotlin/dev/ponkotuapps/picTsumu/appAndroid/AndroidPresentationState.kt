@@ -24,8 +24,8 @@ internal class AndroidPresentationState(
     val busyReason = editor.project(scope) { it.busyReason }
     val saving = save.project(scope) { it is SaveState.Running }
     val importing = imports.project(scope) { it != null }
-    val pendingSharedImage = activity.project(scope) { it.pendingSharedImage }
-    val pendingPickedImage = activity.project(scope) { it.pendingPickedImage }
+    val pendingSharedImages = activity.project(scope) { it.pendingSharedImages }
+    val pendingImport = activity.project(scope) { it.pendingImport }
     val deferredShareError = activity.project(scope) { it.deferredShareError }
 
     val imageImport = imports.project(scope) { it ?: ImageImportProgress() }
@@ -61,6 +61,6 @@ private fun androidInteractionState(
     editor: EditorSnapshot,
     activity: MainActivityState,
 ) = AppInteractionState(
-    canChooseImage = editor.loadStatus == LoadStatus.READY && !editor.isBusy && activity.pendingPickedImage == null,
-    sharedImagePending = activity.pendingSharedImage != null,
+    canChooseImage = editor.loadStatus == LoadStatus.READY && !editor.isBusy && activity.pendingImport == null,
+    sharedImagePending = activity.pendingSharedImages != null,
 )

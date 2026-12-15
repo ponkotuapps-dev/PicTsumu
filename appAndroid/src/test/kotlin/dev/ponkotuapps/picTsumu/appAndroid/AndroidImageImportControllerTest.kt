@@ -39,7 +39,7 @@ internal class AndroidImageImportControllerTest : FreeSpec({
         val second = mockk<Uri>()
         controller.receivePickedImages(listOf(uri, second))
         controller.pendingPlacement shouldBe null
-        controller.pendingPickedImage shouldBe Triple(listOf(uri, second), 2, 3)
+        controller.pendingImport shouldBe Triple(listOf(uri, second), 2, 3)
         ui.busyReason shouldBe BusyReason.IDLE
         controller.chooseImage(4, 5) { launches++ }
         launches shouldBe 1
@@ -58,7 +58,7 @@ internal class AndroidImageImportControllerTest : FreeSpec({
         controller.chooseImage(0, 0) {}
         controller.receivePickedImages(emptyList())
         controller.pendingPlacement shouldBe null
-        controller.pendingPickedImage shouldBe null
+        controller.pendingImport shouldBe null
         ui.busyReason shouldBe BusyReason.IDLE
         ui.operationError shouldBe null
     }
@@ -75,7 +75,7 @@ internal class AndroidImageImportControllerTest : FreeSpec({
         )
         controller.chooseImage(0, 0) { error("picker failed") }
         controller.pendingPlacement shouldBe null
-        controller.pendingPickedImage shouldBe null
+        controller.pendingImport shouldBe null
         ui.busyReason shouldBe BusyReason.IDLE
         ui.operationError shouldBe OperationError.PICKER
     }

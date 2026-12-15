@@ -15,9 +15,9 @@ internal data class MainActivityState(
     // 失敗履歴を開く要求があるなら真
     val openFailureHistory: Boolean = false,
     // 配置先の選択を待つ共有画像
-    val pendingSharedImage: Uri? = null,
-    /** 読込みや他の処理が終わるまで保留するピッカー結果と配置先。 */
-    val pendingPickedImage: Triple<List<Uri>, Int, Int>? = null,
+    val pendingSharedImages: List<Uri>? = null,
+    /** 配置先が決まったピッカーまたは共有の画像と開始位置。 */
+    val pendingImport: Triple<List<Uri>, Int, Int>? = null,
     // 表示を保留している共有画像のエラー
     val deferredShareError: OperationError? = null,
 )

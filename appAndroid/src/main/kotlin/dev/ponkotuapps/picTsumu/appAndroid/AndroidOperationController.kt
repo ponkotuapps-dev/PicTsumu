@@ -23,7 +23,7 @@ internal class AndroidOperationController(
     override val imageImport get() = presentation.imageImport
 
     override fun onCancelSharedImage() {
-        viewModel.activityState.update { it.copy(pendingSharedImage = null) }
+        viewModel.activityState.update { it.copy(pendingSharedImages = null) }
     }
 
     override fun onCancelSave() {

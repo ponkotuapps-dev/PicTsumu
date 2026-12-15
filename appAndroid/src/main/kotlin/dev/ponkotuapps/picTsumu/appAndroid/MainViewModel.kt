@@ -46,7 +46,7 @@ internal class MainViewModel(
         private const val PICKED_X = "picked_x"
         private const val PICKED_Y = "picked_y"
         private const val IMPORT_ERROR = "import_error"
-        private const val SHARED_IMAGE = "shared_image"
+        private const val SHARED_URIS = "shared_uris"
         private const val DEFERRED_SHARE_ERROR = "deferred_share_error"
         private const val OPEN_FAILURE_HISTORY = "open_failure_history"
     }
@@ -125,7 +125,9 @@ internal class MainViewModel(
         // activityState
         outState.putBoolean(OPEN_FAILURE_HISTORY, activityState.value.openFailureHistory)
         activityState.value.deferredShareError?.let { outState.putString(DEFERRED_SHARE_ERROR, it.name) }
-        activityState.value.pendingSharedImage?.let { outState.putString(SHARED_IMAGE, it.toString()) }
+        activityState.value.pendingSharedImages?.let { uris ->
+            outState.putStringArrayList(SHARED_URIS, ArrayList(uris.map { it.toString() }))
+        }
 
         // uiState
         outState.putString(IMPORT_ERROR, uiState.operationError?.name)
@@ -134,7 +136,7 @@ internal class MainViewModel(
             outState.putInt(PICK_X, x)
             outState.putInt(PICK_Y, y)
         }
-        imageImportController.pendingPickedImage?.let { (uris, x, y) ->
+        imageImportController.pendingImport?.let { (uris, x, y) ->
             outState.putStringArrayList(PICKED_URIS, ArrayList(uris.map { it.toString() }))
             outState.putInt(PICKED_X, x)
             outState.putInt(PICKED_Y, y)
@@ -162,7 +164,8 @@ internal class MainViewModel(
                 old.copy(
                     deferredShareError = savedInstanceState.getString(DEFERRED_SHARE_ERROR)
                         ?.let { value -> OperationError.entries.firstOrNull { it.name == value } },
-                    pendingSharedImage = savedInstanceState.getString(SHARED_IMAGE)?.toUriOrNull(),
+                    pendingSharedImages = savedInstanceState.getStringArrayList(SHARED_URIS)
+                        ?.mapNotNull { it.toUriOrNull() }?.takeIf { it.isNotEmpty() },
                     openFailureHistory = savedInstanceState.getBoolean(
                         OPEN_FAILURE_HISTORY,
                         old.openFailureHistory,
@@ -176,7 +179,7 @@ internal class MainViewModel(
             if (savedInstanceState.containsKey(PICKED_X) && savedInstanceState.containsKey(PICKED_Y)) {
                 savedInstanceState.getStringArrayList(PICKED_URIS)?.mapNotNull { it.toUriOrNull() }
                     ?.takeIf { it.isNotEmpty() }?.let { uris ->
-                        imageImportController.pendingPickedImage = Triple(
+                        imageImportController.pendingImport = Triple(
                             uris,
                             savedInstanceState.getInt(PICKED_X),
                             savedInstanceState.getInt(PICKED_Y),

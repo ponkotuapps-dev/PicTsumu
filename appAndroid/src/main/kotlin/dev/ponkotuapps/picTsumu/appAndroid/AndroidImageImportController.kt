@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.repository.MAX_MANAGED_IMAGE_BYTES
 import dev.ponkotuapps.picTsumu.common.resources.Res
 import dev.ponkotuapps.picTsumu.common.resources.drop_destination_invalid
 import dev.ponkotuapps.picTsumu.common.stats.LogTag
@@ -44,10 +43,10 @@ internal class AndroidImageImportController(
     /** 画像ピッカー結果を配置する予定のセル座標。 */
     var pendingPlacement: Pair<Int, Int>? = null
 
-    /** ロード完了前に届いた画像 URI と配置先。 */
-    var pendingPickedImage: Triple<List<Uri>, Int, Int>?
-        get() = activityState.value.pendingPickedImage
-        set(value) { activityState.update { it.copy(pendingPickedImage = value) } }
+    /** ピッカーと共有で共通の取込み待ち URI と開始位置。 */
+    var pendingImport: Triple<List<Uri>, Int, Int>?
+        get() = activityState.value.pendingImport
+        set(value) { activityState.update { it.copy(pendingImport = value) } }
 
     /** ピッカー結果を受け、読込みや他の処理が終わるまで必要に応じて保留する。 */
     internal fun receivePickedImages(uris: List<Uri>) {
@@ -57,35 +56,7 @@ internal class AndroidImageImportController(
         when {
             target == null -> log.w("pickedImage: target is null.")
             uris.isEmpty() -> Unit
-            else -> pendingPickedImage = Triple(uris.toList(), target.first, target.second)
-        }
-    }
-
-    /** 共有画像の取込みを受け付けた場合だけ、同じ URI の配置待ちを解除する。 */
-    internal fun acceptSharedImage(uri: Uri, x: Int, y: Int): Boolean {
-        if (!acceptPickedImage(uri, x, y)) return false
-        activityState.update { state ->
-            if (state.pendingSharedImage == uri) state.copy(pendingSharedImage = null) else state
-        }
-        return true
-    }
-
-    /** 共有などの単一画像を取り込む。 */
-    internal fun acceptPickedImage(uri: Uri?, x: Int = 0, y: Int = 0): Boolean {
-        if (uri == null || uiState.isNotLoaded || uiState.isBusy) return false
-        return startImport(fromPicker = false) { control, callbacks ->
-            withImageInput(uri, control) { input ->
-                repository.importAt(
-                    input,
-                    MAX_MANAGED_IMAGE_BYTES,
-                    x,
-                    y,
-                    control = control,
-                    onBytesCopied = callbacks.onBytesCopied,
-                    onCopyFinished = callbacks.onCopyFinished,
-                    onThumbnailProgress = callbacks.onThumbnailProgress,
-                )
-            }
+            else -> pendingImport = Triple(uris.toList(), target.first, target.second)
         }
     }
 
@@ -96,8 +67,7 @@ internal class AndroidImageImportController(
         }
 
     private fun startImport(
-        fromPicker: Boolean,
-        totalImages: Int = 1,
+        totalImages: Int,
         operation: (AndroidImportControl, ImportProgressCallbacks) -> ProjectTable,
     ): Boolean {
         val control = AndroidImportJob.start(dispatcherProvider, totalImages) ?: return false
@@ -117,17 +87,13 @@ internal class AndroidImageImportController(
                 AndroidImportJob.finish(control, failed)
             }
         }
-        val accepted = if (fromPicker) {
-            uiState.enqueueBusyFrom(
-                QueueItemType.IMPORT,
-                BusyReason.PICKING_IMAGE,
-                BusyReason.IMPORTING_IMAGE,
-                onDiscard,
-                block,
-            )
-        } else {
-            uiState.enqueueBusy(QueueItemType.IMPORT, BusyReason.IMPORTING_IMAGE, onDiscard, block)
-        }
+        val accepted = uiState.enqueueBusyFrom(
+            QueueItemType.IMPORT,
+            BusyReason.PICKING_IMAGE,
+            BusyReason.IMPORTING_IMAGE,
+            onDiscard,
+            block,
+        )
         if (!accepted) onDiscard()
         return accepted
     }
@@ -135,7 +101,7 @@ internal class AndroidImageImportController(
     /** 読込み・排他処理が終わった時点で、保留した選択結果またはピッカー予約を再開する。 */
     fun resumePendingSelection() {
         if (uiState.isNotLoaded || uiState.isBusy) return
-        val pending = pendingPickedImage
+        val pending = pendingImport
         if (pending != null) {
             if (AndroidImportJob.state.value != null) return
             if (!uiState.tryBeginBusy(BusyReason.PICKING_IMAGE)) return
@@ -146,7 +112,7 @@ internal class AndroidImageImportController(
                     val (uris, x, y) = pending
                     val plan = contentRegistry.confirmImagePlacement(source, x, y, uris.size)
                         ?: return@launch
-                    consumed = startImport(fromPicker = true, totalImages = uris.size) { control, callbacks ->
+                    consumed = startImport(uris.size) { control, callbacks ->
                         repository.importPicked(
                             plan,
                             control,
@@ -166,7 +132,7 @@ internal class AndroidImageImportController(
                 } finally {
                     if (consumed) {
                         activityState.update { state ->
-                            if (state.pendingPickedImage == pending) state.copy(pendingPickedImage = null) else state
+                            if (state.pendingImport == pending) state.copy(pendingImport = null) else state
                         }
                     }
                     uiState.clearBusyReason(BusyReason.PICKING_IMAGE)
@@ -179,9 +145,11 @@ internal class AndroidImageImportController(
 
     /** 画像選択を予約し、Activity が渡したピッカー起動処理を同期的に呼ぶ。 */
     fun chooseImage(x: Int, y: Int, launchPicker: () -> Unit) {
-        if (uiState.isNotLoaded || uiState.isBusy || pendingPickedImage != null || pendingPlacement != null) return
-        activityState.value.pendingSharedImage?.let { uri ->
-            acceptSharedImage(uri, x, y)
+        if (uiState.isNotLoaded || uiState.isBusy || pendingImport != null || pendingPlacement != null) return
+        activityState.value.pendingSharedImages?.let { uris ->
+            if (AndroidImportJob.state.value == null) {
+                activityState.update { it.copy(pendingSharedImages = null, pendingImport = Triple(uris, x, y)) }
+            }
             return
         }
         if (!uiState.tryBeginBusy(BusyReason.PICKING_IMAGE)) return
@@ -198,31 +166,46 @@ internal class AndroidImageImportController(
 
     /** 画像共有を受け取り、URI を配置先の選択まで保留する。 */
     fun receiveSharedImage(incoming: Intent?) {
-        if (incoming?.action != Intent.ACTION_SEND) return
-        val selectionPending = activityState.value.pendingSharedImage != null ||
-            pendingPickedImage != null || pendingPlacement != null
+        val multiple = when (incoming?.action) {
+            Intent.ACTION_SEND -> false
+            Intent.ACTION_SEND_MULTIPLE -> true
+            else -> return
+        }
+        val selectionPending = activityState.value.pendingSharedImages != null ||
+            pendingImport != null || pendingPlacement != null
         val platformOperationActive = AndroidImportJob.state.value != null ||
             AndroidSaveJob.state.value is SaveState.Running || AndroidSaveJob.permissionRequest.value != null
         val editingBusy = uiState.isLoaded && uiState.isBusy
         if (selectionPending || platformOperationActive || editingBusy) {
             activityState.update { it.copy(deferredShareError = OperationError.SHARE_BUSY) }
         } else {
-            val uri = when {
-                incoming.type?.startsWith("image/") == true -> runCatching {
-                    IntentCompat.getParcelableExtra(incoming, Intent.EXTRA_STREAM, Uri::class.java)
-                        ?: incoming.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-                }.onFailure { reportFailure(it) }.getOrNull()
-
-                else -> null
-            }
-            if (uri == null || uri.scheme !in setOf("content", "file")) {
+            val uris = runCatching { incoming.sharedImageUris(multiple) }
+                .onFailure { reportFailure(it) }.getOrNull()
+            if (uris.isNullOrEmpty()) {
                 activityState.update { it.copy(deferredShareError = OperationError.SHARE_INVALID) }
                 return
             }
-            activityState.update { it.copy(pendingSharedImage = uri) }
+            activityState.update { it.copy(pendingSharedImages = uris) }
             if (uiState.isLoaded) uiState.select(Screen.Table)
         }
     }
+}
+
+/** EXTRA_STREAM と ClipData は同じ共有を表すため、両方ある場合は前者の順序を使う。 */
+private fun Intent.sharedImageUris(multiple: Boolean): List<Uri> {
+    if (type?.startsWith("image/") != true) return emptyList()
+    val streams = if (multiple) {
+        IntentCompat.getParcelableArrayListExtra(this, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+    } else {
+        listOfNotNull(IntentCompat.getParcelableExtra(this, Intent.EXTRA_STREAM, Uri::class.java))
+    }
+    val uris = streams.ifEmpty { clipImageUris(multiple) }
+    return if (uris.all { it.scheme == "content" || it.scheme == "file" }) uris.toList() else emptyList()
+}
+
+private fun Intent.clipImageUris(multiple: Boolean): List<Uri> {
+    val clip = clipData ?: return emptyList()
+    return List(if (multiple) clip.itemCount else 1) { clip.getItemAt(it).uri ?: return emptyList() }
 }
 
 /** コピー元の進捗通知を間引き、画像の切替時に通知間隔を初期化する。 */

@@ -41,7 +41,7 @@ internal class AndroidSharedImageTest : FreeSpec({
                 scenario.onActivity {
                     it.loadedUiState shouldBe null
                     state.loadStatus shouldBe dev.ponkotuapps.picTsumu.common.ui.LoadStatus.LOADING
-                    it.viewModel.activityState.value.pendingSharedImage shouldBe uri
+                    it.viewModel.activityState.value.pendingSharedImages shouldBe listOf(uri)
                     it.viewModel.activityState.value.deferredShareError shouldBe null
                 }
                 release.complete(Unit)
@@ -50,7 +50,7 @@ internal class AndroidSharedImageTest : FreeSpec({
                 while (!ready && SystemClock.uptimeMillis() < deadline) {
                     scenario.onActivity {
                         ready = it.loadedUiState != null && !it.loadedUiState!!.isBusy &&
-                            it.viewModel.activityState.value.pendingSharedImage == uri
+                            it.viewModel.activityState.value.pendingSharedImages == listOf(uri)
                     }
                     if (!ready) SystemClock.sleep(25)
                 }
@@ -107,12 +107,17 @@ internal class AndroidSharedImageTest : FreeSpec({
                 fun find(node: AccessibilityNodeInfo?, labels: Set<String>): AccessibilityNodeInfo? {
                     node ?: return null
                     if (node.text?.toString() in labels) return node
+                    if (node.contentDescription?.toString()?.substringAfterLast(". ") in labels) return node
                     for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
                     return null
                 }
-                await { it.loadedUiState != null && it.viewModel.activityState.value.pendingSharedImage == uri }
+                await {
+                    it.loadedUiState != null && it.viewModel.activityState.value.pendingSharedImages == listOf(uri)
+                }
                 scenario.recreate()
-                await { it.loadedUiState != null && it.viewModel.activityState.value.pendingSharedImage == uri }
+                await {
+                    it.loadedUiState != null && it.viewModel.activityState.value.pendingSharedImages == listOf(uri)
+                }
                 val end = SystemClock.uptimeMillis() + 10_000
                 var clicked = false
                 while (!clicked && SystemClock.uptimeMillis() < end) {
@@ -122,7 +127,7 @@ internal class AndroidSharedImageTest : FreeSpec({
                         find(
                             rootNode,
                             setOf(
-                                "Choose an empty cell or an add button for the shared image.",
+                                "Choose an empty cell or an add button to start placing images.",
                                 "共有された画像を配置する空セルまたは追加ボタンを選んでください。"
                             )
                         )
@@ -133,7 +138,7 @@ internal class AndroidSharedImageTest : FreeSpec({
                 }
                 check(clicked) { "shared image placement was not available" }
                 await {
-                    it.viewModel.activityState.value.pendingSharedImage == null &&
+                    it.viewModel.activityState.value.pendingSharedImages == null &&
                         it.loadedUiState?.table?.cells?.size ==
                         1 && it.loadedUiState?.isBusy == false
                 }
@@ -155,14 +160,14 @@ internal class AndroidSharedImageTest : FreeSpec({
         MainActivity.projectDirectoryOverride = root
         val first = Uri.parse("content://example.invalid/first")
         val second = Uri.parse("content://example.invalid/second")
-        fun share(uri: Uri) = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_SEND
+        fun share(a: Uri, b: Uri) = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_SEND_MULTIPLE
             type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(a, b))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
-            ActivityScenario.launch<MainActivity>(share(first)).use { scenario ->
+            ActivityScenario.launch<MainActivity>(share(first, second)).use { scenario ->
                 fun await(condition: (MainActivity) -> Boolean) {
                     val deadline = SystemClock.uptimeMillis() + 15_000
                     while (SystemClock.uptimeMillis() < deadline) {
@@ -173,15 +178,20 @@ internal class AndroidSharedImageTest : FreeSpec({
                     }
                     error("Timed out waiting for shared image state")
                 }
-                await { it.loadedUiState != null && it.viewModel.activityState.value.pendingSharedImage == first }
+                await {
+                    it.loadedUiState != null &&
+                        it.viewModel.activityState.value.pendingSharedImages == listOf(first, second)
+                }
                 context.startActivity(
-                    share(second).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    share(second, first).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 )
                 await { it.viewModel.uiState.operationError == OperationError.SHARE_BUSY }
-                scenario.onActivity { it.viewModel.activityState.value.pendingSharedImage shouldBe first }
+                scenario.onActivity {
+                    it.viewModel.activityState.value.pendingSharedImages shouldBe listOf(first, second)
+                }
                 scenario.recreate()
                 await {
-                    it.viewModel.activityState.value.pendingSharedImage == first &&
+                    it.viewModel.activityState.value.pendingSharedImages == listOf(first, second) &&
                         it.viewModel.uiState.operationError ==
                         OperationError.SHARE_BUSY
                 }
@@ -206,7 +216,7 @@ internal class AndroidSharedImageTest : FreeSpec({
                 click(setOf("Close", "閉じる"))
                 await { it.viewModel.uiState.operationError == null }
                 click(setOf("Cancel", "キャンセル"))
-                await { it.viewModel.activityState.value.pendingSharedImage == null }
+                await { it.viewModel.activityState.value.pendingSharedImages == null }
                 scenario.onActivity { it.loadedUiState!!.table.cells.isEmpty() shouldBe true }
             }
         } finally {
@@ -237,7 +247,7 @@ internal class AndroidSharedImageTest : FreeSpec({
                 }
                 check(shown) { "invalid share was not reported" }
                 scenario.onActivity {
-                    it.viewModel.activityState.value.pendingSharedImage shouldBe null
+                    it.viewModel.activityState.value.pendingSharedImages shouldBe null
                     it.loadedUiState!!.table.cells.isEmpty() shouldBe true
                 }
             }
