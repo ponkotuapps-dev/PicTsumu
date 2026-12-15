@@ -27,9 +27,10 @@ def prepare_symbols(out, windows):
 def collect_symbols(root, out, version, commit, windows):
     # These are the actual GUI and CLI JAR inputs to jpackage and dpkg. The
     # Debian rebuild only replaces the Rust and native dependency catalogues.
+    image = root / "appJvm/build/compose/binaries/main-release/app/PicTsumu"
+    gui_jar = image / ("app/appJvm.jar" if windows else "lib/app/appJvm.jar")
     artifacts = {
-        "gui": (root / "appJvm/build/compose/binaries/main-release/app/PicTsumu/app/appJvm.jar",
-                root / "appJvm/build/desktop-mapping.txt"),
+        "gui": (gui_jar, root / "appJvm/build/desktop-mapping.txt"),
         "cli": (root / "cliJvm/build/libs/picTsumuCli-release.jar", root / "cliJvm/build/cli-mapping.txt"),
         "android": (out / f"PicTsumu-{version}-android-arm64.apk",
                     root / "appAndroid/build/intermediates/mapping/release/minifyReleaseWithR8/mapping.txt"),

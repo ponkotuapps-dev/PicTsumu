@@ -20,6 +20,8 @@ class ReleaseSymbolsTest(unittest.TestCase):
                     "appJvm/build/desktop-mapping.txt"),
         }
         if not windows:
+            self.artifacts["gui"] = ("appJvm/build/compose/binaries/main-release/app/PicTsumu/lib/app/appJvm.jar",
+                                     "appJvm/build/desktop-mapping.txt")
             self.artifacts["android"] = (self.out / "PicTsumu-1-android-arm64.apk",
                                          "appAndroid/build/intermediates/mapping/release/minifyReleaseWithR8/mapping.txt")
         for key, (archive, mapping) in self.artifacts.items():
@@ -33,6 +35,7 @@ class ReleaseSymbolsTest(unittest.TestCase):
         self.stage(True)
         maps = symbols.collect_symbols(self.root, self.out, "1", "commit", True)
         self.assertEqual({label for label, _ in maps.values()}, {"windows-gui", "windows-cli"})
+        # A Windows JAR left in the same workspace must not be selected on Linux.
         self.out = self.root / "linux"
         self.stage(False)
         linux = symbols.collect_symbols(self.root, self.out, "1", "commit", False)
