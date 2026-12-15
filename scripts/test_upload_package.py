@@ -112,8 +112,6 @@ class UploadTest(unittest.TestCase):
         package.stage_packages(self.bucket, "1", paths)
         key = self.bucket.uploads[-1] + ".commitHash"
         self.bucket.put_text(key, "b" * 40)
-        with self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
-            package.stage_packages(self.bucket, "1", paths)
         with self.assertRaisesRegex(SystemExit, "commitHash"):
             self.run_flag("--production=true")
         del self.bucket.objects[key]
@@ -124,6 +122,31 @@ class UploadTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "commitHash"):
             self.run_flag("--production=true")
         self.assertFalse(any(k.endswith(".json") for k in self.bucket.objects))
+
+    def test_restage_windows_then_other_hosts_before_publication(self):
+        paths = self.build("1")
+        package.stage_packages(self.bucket, "1", paths)
+        msi = next(p for p in paths if p.suffix == ".msi")
+        key = "pictsumu/1/" + msi.name
+        self.tag.return_value = "b" * 40
+        msi.write_bytes(b"new msi")
+        for path in paths:
+            package.record_build(path, self.tag.return_value)
+        with patch.object(self.bucket, "put_file", side_effect=OSError("interrupted")):
+            with self.assertRaises(OSError):
+                package.stage_packages(self.bucket, "1", [msi])
+        self.assertNotIn(key + ".commitHash", self.bucket.objects)
+        package.stage_packages(self.bucket, "1", [msi])
+        self.assertEqual(self.bucket.objects[key], b"new msi")
+        self.assertEqual(self.bucket.read_text(key + ".commitHash"), self.tag.return_value)
+        for flag in ("--production=false", "--production=true"):
+            with self.assertRaisesRegex(SystemExit, "commitHash"):
+                self.run_flag(flag)
+        self.assertFalse(any(k.endswith(".json") for k in self.bucket.objects))
+        package.stage_packages(self.bucket, "1", [p for p in paths if p != msi])
+        self.assertEqual(len(self.bucket.uploads), len(paths) + 1)
+        self.run_flag("--production=true")
+        self.assertEqual(self.bucket.read_info("pictsumu/1/info.json")["commitHash"], self.tag.return_value)
 
     def test_version_alone_publishes_prerelease_even_after_stable(self):
         package.stage_packages(self.bucket, "1", self.build("1"))

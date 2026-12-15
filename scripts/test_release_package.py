@@ -344,7 +344,7 @@ class ReleaseTest(unittest.TestCase):
         self.r2.assert_not_called()
         self.symbol_upload.assert_not_called()
 
-    def test_other_host_upload_during_build_blocks_tag(self):
+    def test_other_host_upload_during_build_does_not_block_staging(self):
         bucket = self.r2.return_value
 
         def concurrent_upload(version, directory):
@@ -353,23 +353,26 @@ class ReleaseTest(unittest.TestCase):
 
         self.build.side_effect = concurrent_upload
         self.upload.side_effect = uploader.upload
-        with self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
-            release.release("1", False, True, create_tag=True)
+        release.release("1", False, True, create_tag=True)
         self.build.assert_called_once()
-        self.symbol_upload.assert_not_called()
-        self.assertEqual(bucket.uploads, [])
-        self.assertEqual(self.git("tag"), "")
+        self.symbol_upload.assert_called_once()
+        self.assertEqual(bucket.uploads, ["pictsumu/1/PicTsumu-1-android-arm64.apk"])
+        self.assertEqual(self.git("tag"), "v1")
+        with self.assertRaisesRegex(ValueError, "Missing R2 package"):
+            uploader.publish(bucket, "1", False)
 
-    def test_other_host_mismatch_blocks_build_and_tag(self):
+    def test_other_host_mismatch_blocks_only_publication(self):
         bucket = self.r2.return_value
-        bucket.put_text("pictsumu/1/PicTsumu-1-windows-amd64.msi.commitHash", "a" * 40)
-        with self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
-            release.release("1", False, True, create_tag=True)
-        self.build.assert_not_called()
-        self.upload.assert_not_called()
-        self.assertEqual(bucket.uploads, [])
-        self.assertEqual(self.git("tag"), "")
-        self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
+        key = "pictsumu/1/PicTsumu-1-windows-amd64.msi"
+        bucket.objects[key] = b"old"
+        bucket.put_text(key + ".sha256", bucket.file_digest(key))
+        bucket.put_text(key + ".commitHash", "a" * 40)
+        self.upload.side_effect = uploader.upload
+        release.release("1", False, True, create_tag=True)
+        self.assertEqual(bucket.read_text(key + ".commitHash"), "a" * 40)
+        with self.assertRaisesRegex(ValueError, "commitHash"):
+            uploader.publish(bucket, "1", False)
+        self.assertFalse(any(k.endswith(".json") for k in bucket.keys()))
 
     def test_release_and_existing_tag(self):
         self.git("tag", "unrelated")

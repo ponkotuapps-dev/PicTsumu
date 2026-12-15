@@ -136,30 +136,24 @@ def release_info(r2, keys, version, commit):
     return info
 
 
-def check_upload_commits(r2, version, expected_commit=None):
+def staging_context(r2, version, expected_commit=None):
     directory = PREFIX + version + "/"
     keys = r2.keys()
     commit = remote_commit(version, allow_main=directory + "info.json" not in keys)
     if expected_commit is not None and commit != expected_commit:
         raise ValueError(f"Build commit mismatch for v{version}: HEAD={expected_commit}, origin={commit}")
     info = release_info(r2, keys, version, commit)
-    for target in PACKAGES:
-        key = f"{directory}PicTsumu-{version}-{target}.commitHash"
-        if key in keys:
-            stored = r2.read_text(key)
-            if stored != commit:
-                raise ValueError(f"R2 commit mismatch: {key} (R2={stored}, expected={commit})")
     return keys, commit, info
 
 
 def preflight_upload(version, commit):
-    check_upload_commits(R2(), version, commit)
+    staging_context(R2(), version, commit)
 
 
 def stage_packages(r2, version, paths):
     directory = PREFIX + version + "/"
-    # Another host may have uploaded packages since the pre-build check.
-    keys, commit, info = check_upload_commits(r2, version)
+    # Other hosts may still be rebuilding. Only publish() requires a matching set.
+    keys, commit, info = staging_context(r2, version)
     pending = []
     for path in paths:
         key = directory + path.name
@@ -171,20 +165,27 @@ def stage_packages(r2, version, paths):
             raise ValueError(f"Local SHA-256 mismatch: {path}")
         send_file = key not in keys or r2.file_digest(key) != digest
         send_digest = key + ".sha256" not in keys or r2.read_text(key + ".sha256") != digest
+        send_commit = key + ".commitHash" not in keys or r2.read_text(key + ".commitHash") != commit
         if info and (info.get("production") or info.get("immutable")):
-            if send_file or send_digest or key + ".commitHash" not in keys or info["files"].get(key) != digest:
+            if send_file or send_digest or send_commit or info["files"].get(key) != digest:
                 raise ValueError(f"Cannot replace stable package: {key}")
             continue
-        pending.append((key, path, digest, send_file, send_digest))
+        pending.append((key, path, digest, send_file, send_digest, send_commit))
 
-    for key, path, digest, send_file, send_digest in pending:
-        if key + ".commitHash" not in keys:
+    for key, path, digest, send_file, send_digest, send_commit in pending:
+        # Never label old bytes with the new commit if the transfer is interrupted.
+        # For a new key, leave a sidecar so publish() detects an incomplete upload.
+        if send_commit and key not in keys:
             r2.put_text(key + ".commitHash", commit)
+        elif send_commit and send_file and key + ".commitHash" in keys:
+            r2.delete(key + ".commitHash")
         if send_file:
             print("Uploading", key)
             r2.put_file(key, path)
         if send_digest:
             r2.put_text(key + ".sha256", digest)
+        if send_commit and key in keys:
+            r2.put_text(key + ".commitHash", commit)
 
 
 def publish(r2, version, production):
