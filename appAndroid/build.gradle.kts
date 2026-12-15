@@ -74,7 +74,15 @@ android {
             externalNativeBuild.cmake.arguments +=
                 "-DPICTSUMU_OPTIMIZED_DEBUG_RENDERER=${if (optimizedDebugRenderer.get()) "ON" else "OFF"}"
         }
-        getByName("release") { signingConfig = signingConfigs.getByName("configuredRelease") }
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("configuredRelease")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    providers.gradleProperty("pictsumuSymbols").orNull?.let {
+        sourceSets.getByName("release").resources.directories.add(file(it).resolve("android").absolutePath)
     }
 }
 

@@ -94,6 +94,7 @@ python3 -m scripts.package_nox
   - R2 の指定版を全削除する場合は [`releasePackage {version} --discard`](docs/配布物の管理.md#版単位での削除) を参照
   - Linux では [APK 試験用の Android Emulator](docs/配布物の管理.md#android-の配布試験) と [Debian 版のビルドと DEB 試験用の Podman](docs/配布物の管理.md#deb-の配布試験) が必要
   - Windows では [MSI 試験用の Hyper-V VM](docs/配布物の管理.md#windows-の配布試験) が必要
+  - 両 OS で `--upload` には [PostHog CLI と送信先の設定](docs/配布物の管理.md#posthog-の難読化マッピング) が必要
 - [コマンドラインでの画像生成](docs/PicTsumuCli.md)
 - [自動試験の実行手順](docs/plans/自動試験計画.md#実行手順) · [配布・検証・運用メモ（未整理）](docs/未整理.md)
 

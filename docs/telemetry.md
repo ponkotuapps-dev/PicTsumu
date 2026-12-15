@@ -8,6 +8,9 @@ Android・Desktop の利用統計設定は初期 ON とし、変更を随時反�
 
 ## 計測と識別
 
+パッケージ名も難読化するため、例外の全スタックフレームで `in_app` を真にする。Java 標準ライブラリや外部ライブラリも含め、パッケージ名による判定は行わない。
+
+- `releasePackage` の配布物では例外のプロパティ `pictsumu_target` に `android`、`windows-gui`、`windows-cli`、`linux-gui`、`linux-cli` のいずれかを記録する。各 Java フレームの `map_id` は[ビルド時のマッピング](配布物の管理.md#posthog-の難読化マッピング)に対応する UUID。未捕捉例外にも保存時に付け、更新後に送信しても発生時の値を使う。開発ビルドなどで識別情報がない場合は両項目を省略する。
 - `Telemetry.log` はイベント名とプロパティを記録する。CLI は画像生成の成功を記録し、失敗時には対象の例外を記録する。描画開始前の計測を一律に禁止しない。現行の CLI では Clikt の引数解析は DI 初期化前に行われる。
 - `Telemetry.e` は捕捉例外の型、メッセージ、スタックトレースなどを記録する。現行実装では捕捉された `CancellationException` と `IOException` は記録しない。
 - ダイアログ用CoroutineScopeの未捕捉例外は共通のCoroutineExceptionHandlerで捕捉し、LogTagとTelemetry.eに一度渡す。通常のキャンセルは記録しない。計測側の失敗は既存の操作エラー通知と他のダイアログ操作を妨げない。Android・Desktopとも所有者の終了で待機を取り消す。

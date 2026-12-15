@@ -17,6 +17,7 @@ from scripts.check_msi import check_msi
 from scripts.check_package import PackageCheck, load_words
 from scripts.package_debian import build_debian_nox
 from scripts.package_nox import RENDERER, package_nox, renderer_environment
+from scripts.release_symbols import collect_symbols, hog_executable, prepare_symbols, upload_symbols
 from scripts.upload_package import ROOT, VERSION, discard, preflight_upload, record_build, sidecar, upload
 
 
@@ -63,7 +64,7 @@ def windows_image(jpackage, image, work, package_version):
     source = work / "cli-input"
     source.mkdir()
     jar = "picTsumuCli.jar"
-    shutil.copyfile(ROOT / "cliJvm/build/libs/picTsumuCli-fat.jar", source / jar)
+    shutil.copyfile(ROOT / "cliJvm/build/libs/picTsumuCli-release.jar", source / jar)
     subprocess.run([
         str(jpackage), "--type", "app-image", "--name", "picTsumuCli", "--win-console",
         "--app-version", package_version, "--input", str(source), "--main-jar", jar,
@@ -84,12 +85,14 @@ def build(version, out):
         raise ValueError("Packaging requires Windows or Linux x64")
     package_version = msi_version(int(version)) if windows else version
     files = []
+    symbols = prepare_symbols(out, windows)
+    symbol_option = f"-PpictsumuSymbols={symbols.resolve()}"
     env = renderer_environment()
     subprocess.run(["cargo", "clean", "--manifest-path", "renderer/Cargo.toml"],
                    cwd=ROOT, env=env, check=True)
     gradle = [str(ROOT / ("gradlew.bat" if windows else "gradlew")),
               "--no-build-cache", ":common:clean", ":gui:clean", ":appJvm:clean", ":cliJvm:clean",
-              f"-PpictsumuPackageVersion={package_version}"]
+              f"-PpictsumuPackageVersion={package_version}", symbol_option]
     if windows:
         subprocess.run(["cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p",
                         "xtask", "--", "build", "windows", "--release"], cwd=ROOT, env=env, check=True)
@@ -98,7 +101,7 @@ def build(version, out):
         gradle.extend([":appAndroid:clean", "-PpictsumuArm64Only=true"])
     gradle.extend(["check", "detekt", "lint", ":appJvm:createReleaseDistributable"])
     if windows:
-        gradle.append(":cliJvm:fatJar")
+        gradle.append(":cliJvm:releaseJar")
     else:
         gradle.append(":appAndroid:verifyReleaseApkSignature")
     subprocess.run(gradle, cwd=ROOT, env=env, check=True)
@@ -112,7 +115,8 @@ def build(version, out):
         shutil.copyfile(apk, files[-1])
         # Use the same release renderer for the CLI dependency manifest and the DEB.
         env["PICTSUMU_ENGINE_CLI"] = str(RENDERER)
-        subprocess.run([gradle[0], "--no-build-cache", ":cliJvm:fatJar"], cwd=ROOT, env=env, check=True)
+        subprocess.run([gradle[0], "--no-build-cache", symbol_option, ":cliJvm:releaseJar"],
+                       cwd=ROOT, env=env, check=True)
         files.append(package_nox(version, out))
         files.append(build_debian_nox(version, out))
 
@@ -142,11 +146,13 @@ def release(version, existing, do_upload, *, create_tag=False):
     check_version(version)
     if do_upload:
         preflight_upload(version, commit)
+        hog_executable()
     words = load_words(ROOT / "forbiddenWords.json5")
     directory = ROOT / "build/uploadPackage" / version
     directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory) as temp:
         paths = build(version, Path(temp))
+        mappings = collect_symbols(ROOT, Path(temp), version, commit, sys.platform == "win32")
         PackageCheck(words).check(paths)
         for path in paths:
             if path.suffix == ".apk":
@@ -166,6 +172,8 @@ def release(version, existing, do_upload, *, create_tag=False):
             packages.append(package)
     print(f"Built v{version} ({commit}) in {directory}")
     if do_upload:
+        preflight_upload(version, commit)
+        upload_symbols(mappings, version)
         upload(version, packages)
     if create_tag:
         if check_checkout(tag, False) != commit:
@@ -182,7 +190,7 @@ def main():
     tags = parser.add_mutually_exclusive_group()
     tags.add_argument("--tag", action="store_true", help="Create and push the tag after all requested steps succeed")
     tags.add_argument("--existingTag", action="store_true", help="Build HEAD at an existing pushed tag")
-    parser.add_argument("--upload", action="store_true", help="Upload packages, SHA-256 and build commits without publishing")
+    parser.add_argument("--upload", action="store_true", help="Upload PostHog mappings, then stage packages on R2")
     args = parser.parse_args()
     if not re.fullmatch(VERSION, args.version):
         parser.error("Specify a positive integer version such as 1")

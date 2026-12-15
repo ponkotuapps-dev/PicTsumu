@@ -20,7 +20,7 @@ class ReleaseBuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             gui = root / "appJvm/build/compose/binaries/main-release/app/PicTsumu"
-            jar = root / "cliJvm/build/libs/picTsumuCli-fat.jar"
+            jar = root / "cliJvm/build/libs/picTsumuCli-release.jar"
             for file in (gui / "app/PicTsumu.cfg", gui / "runtime/bin/java.dll", jar):
                 file.parent.mkdir(parents=True)
                 file.write_bytes(b"original")
@@ -138,7 +138,7 @@ class ReleaseBuildTest(unittest.TestCase):
                 self.assertIn("lint", gradle)
                 self.assertIn(":appJvm:createReleaseDistributable", gradle)
                 self.assertIn(":cliJvm:clean", gradle)
-                self.assertEqual(":cliJvm:fatJar" in gradle, host == "win32")
+                self.assertEqual(":cliJvm:releaseJar" in gradle, host == "win32")
                 self.assertFalse(any("OssMetadata" in arg for arg in gradle))
                 self.assertFalse(any(cmd[0] == sys.executable for cmd in commands))
                 self.assertEqual(":appAndroid:verifyReleaseApkSignature" in gradle, host == "linux")
@@ -210,6 +210,9 @@ class ReleaseTest(unittest.TestCase):
         self.build = self.enterContext(patch.object(release, "build", side_effect=self.fake_build))
         self.r2 = self.enterContext(patch.object(uploader, "R2", return_value=MemoryBucket()))
         self.upload = self.enterContext(patch.object(release, "upload"))
+        self.collect = self.enterContext(patch.object(release, "collect_symbols"))
+        self.symbol_upload = self.enterContext(patch.object(release, "upload_symbols"))
+        self.enterContext(patch.object(release, "hog_executable", return_value="hog"))
         self.deb_test = self.enterContext(patch.object(release, "check_deb"))
         self.apk_test = self.enterContext(patch.object(release, "check_apk"))
         self.msi_test = self.enterContext(patch.object(release, "check_msi"))
@@ -268,6 +271,7 @@ class ReleaseTest(unittest.TestCase):
             with patch("sys.argv", ["releasePackage", "1"]):
                 release.main()
             self.upload.assert_not_called()
+            self.symbol_upload.assert_not_called()
             self.assertEqual(self.deb_test.call_count, 3)
             path, version = self.apk_test.call_args.args
             self.assertEqual((path.name, version), ("PicTsumu-1-android-arm64.apk", "1"))
@@ -277,6 +281,7 @@ class ReleaseTest(unittest.TestCase):
             with patch("sys.argv", ["releasePackage", "1", "--upload"]):
                 release.main()
             self.assertEqual(bucket.uploads, ["pictsumu/1/PicTsumu-1-windows-amd64.msi"])
+            self.symbol_upload.assert_called_once_with(self.collect.return_value, "1")
             self.assertEqual(self.deb_test.call_count, 3)
             self.assertEqual(self.apk_test.call_count, 1)
             path, version, product_version = self.msi_test.call_args.args
@@ -296,11 +301,19 @@ class ReleaseTest(unittest.TestCase):
             uploader.publish(bucket, "1", True)
             self.assertEqual(bucket.read_info("pictsumu/1/info.json")["commitHash"], self.git("rev-parse", "HEAD"))
 
+    def test_mapping_failure_blocks_package_upload_and_tag(self):
+        self.symbol_upload.side_effect = subprocess.CalledProcessError(1, ["hog"])
+        with self.assertRaises(subprocess.CalledProcessError):
+            release.release("1", False, True, create_tag=True)
+        self.upload.assert_not_called()
+        self.assertEqual(self.git("tag"), "")
+
     def test_apk_failure_blocks_recording_upload_and_tag(self):
         self.apk_test.side_effect = subprocess.CalledProcessError(1, ["adb"])
         with patch.object(release, "record_build") as record, self.assertRaises(subprocess.CalledProcessError):
             release.release("1", False, True, create_tag=True)
         record.assert_not_called()
+        self.symbol_upload.assert_not_called()
         self.upload.assert_not_called()
         self.assertEqual(self.git("tag"), "")
 
@@ -329,6 +342,7 @@ class ReleaseTest(unittest.TestCase):
     def test_local_build_does_not_contact_r2(self):
         release.release("1", False, False)
         self.r2.assert_not_called()
+        self.symbol_upload.assert_not_called()
 
     def test_other_host_upload_during_build_blocks_tag(self):
         bucket = self.r2.return_value
@@ -342,6 +356,7 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "R2 commit mismatch"):
             release.release("1", False, True, create_tag=True)
         self.build.assert_called_once()
+        self.symbol_upload.assert_not_called()
         self.assertEqual(bucket.uploads, [])
         self.assertEqual(self.git("tag"), "")
 

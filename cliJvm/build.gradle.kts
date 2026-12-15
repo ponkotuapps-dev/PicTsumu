@@ -100,3 +100,38 @@ val fatJar = tasks.register<Jar>("fatJar") {
     }
     from(mergedServices.map { layout.buildDirectory.dir("generated/fatJarServices") })
 }
+
+val proguard = configurations.create("proguard")
+dependencies { proguard("com.guardsquare:proguard-base:7.8.0") }
+
+// Keep the development fat JAR independent of the release metadata.
+val obfuscatedClasses = layout.buildDirectory.file("proguard/cli-classes.jar")
+val obfuscateCli = tasks.register<JavaExec>("obfuscateCli") {
+    dependsOn(fatJar)
+    classpath = proguard
+    mainClass.set("proguard.ProGuard")
+    maxHeapSize = "2g"
+    val input = fatJar.get().archiveFile.get().asFile
+    val output = obfuscatedClasses.get().asFile
+    val mapping = layout.buildDirectory.file("cli-mapping.txt").get().asFile
+    val rules = file("proguard-rules.pro")
+    val modules = fileTree(File(System.getProperty("java.home"), "jmods")) { include("*.jmod") }
+    inputs.files(input, rules, modules)
+    outputs.files(output, mapping)
+    args("-forceprocessing", "-injars", "'$input'(dev/ponkotuapps/**.class)")
+    args("-libraryjars", "'$input'(!dev/ponkotuapps/**.class)")
+    args("-outjars", "'$output'", "-printmapping", "'$mapping'")
+    modules.files.sorted().forEach { args("-libraryjars", "'$it'(!**.jar;!module-info.class)") }
+    args("@$rules")
+}
+
+tasks.register<Jar>("releaseJar") {
+    dependsOn(obfuscateCli)
+    archiveFileName.set("picTsumuCli-release.jar")
+    manifest { attributes["Main-Class"] = application.mainClass.get() }
+    from(zipTree(fatJar.flatMap { it.archiveFile })) {
+        exclude("META-INF/MANIFEST.MF", "dev/ponkotuapps/**/*.class")
+    }
+    from(zipTree(obfuscatedClasses))
+    providers.gradleProperty("pictsumuSymbols").orNull?.let { from(file(it).resolve("cli")) }
+}

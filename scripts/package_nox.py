@@ -11,7 +11,7 @@ from scripts.check_package import PackageCheck, load_words
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDERER = ROOT / "renderer/target/release/pictsumu-renderer-cli"
-JAR = ROOT / "cliJvm/build/libs/picTsumuCli-fat.jar"
+JAR = ROOT / "cliJvm/build/libs/picTsumuCli-release.jar"
 LAUNCHER = """#!/bin/sh
 lib=/usr/lib/pictsumu-nox
 export PICTSUMU_ENGINE_CLI="${PICTSUMU_ENGINE_CLI:-$lib/pictsumu-renderer-cli}"
@@ -87,7 +87,7 @@ def main():
     env["PICTSUMU_ENGINE_CLI"] = str(RENDERER)
     subprocess.run(["cargo", "build", "--release", "-p", "pictsumu-renderer-cli"],
                    cwd=ROOT / "renderer", env=env, check=True)
-    subprocess.run(["./gradlew", ":cliJvm:fatJar"], cwd=ROOT, env=env, check=True)
+    subprocess.run(["./gradlew", ":cliJvm:releaseJar"], cwd=ROOT, env=env, check=True)
     package = package_nox(version, ROOT / "cliJvm/build/distributions")
     PackageCheck(load_words(ROOT / "forbiddenWords.json5")).check([package])
     print(package)

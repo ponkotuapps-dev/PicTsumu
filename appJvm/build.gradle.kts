@@ -31,6 +31,7 @@ dependencies {
 kotlin.sourceSets.main { kotlin.srcDir("src/main/java") }
 kotlin.sourceSets.test { kotlin.srcDir("src/test/java") }
 tasks.processResources {
+    providers.gradleProperty("pictsumuSymbols").orNull?.let { from(file(it).resolve("gui")) }
     from(rootProject.layout.projectDirectory.dir("webSite/help")) {
         into("help")
     }
@@ -99,7 +100,10 @@ val prepareDesktopRenderer = tasks.register<Sync>("prepareDesktopRenderer") {
 compose.desktop {
     application {
         mainClass = "dev.ponkotuapps.picTsumu.appJvm.MainKt"
-        buildTypes.release.proguard { configurationFiles.from(project.file("proguard-rules.pro")) }
+        buildTypes.release.proguard {
+            obfuscate.set(true)
+            configurationFiles.from(project.file("proguard-rules.pro"))
+        }
         nativeDistributions {
             packageName = "PicTsumu"
             packageVersion = providers.gradleProperty("pictsumuPackageVersion").orNull ?: run {

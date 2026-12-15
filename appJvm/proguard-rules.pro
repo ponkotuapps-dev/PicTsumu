@@ -1,5 +1,19 @@
+-printmapping build/desktop-mapping.txt
+-keepattributes SourceFile,LineNumberTable
+
 # Each JAR has its own META-INF/MANIFEST.MF. Class filters use . for / and ? for literal punctuation.
 -dontnote META?INF.MANIFEST?MF
+
+# These JetBrains JARs contain empty module metadata alongside the AndroidX implementations.
+# Match the extension separator with ? because ProGuard translates dots to path separators.
+-dontnote META-INF.savedstate-compose?kotlin_module
+-dontnote META-INF.navigationevent-compose?kotlin_module
+-dontnote META-INF.runtime-saveable?kotlin_module
+-dontnote META-INF.lifecycle-runtime-compose?kotlin_module
+-dontnote META-INF.runtime?kotlin_module
+
+# Both navigationevent-compose JARs contain the same license text.
+-dontnote META-INF.androidx.navigationevent.navigationevent-compose.LICENSE?txt
 
 # Inlining inputScale into TableLayout.plan produces an invalid stack map at the loop header.
 -keepclassmembers,allowshrinking,allowobfuscation class dev.ponkotuapps.picTsumu.common.model.TableLayout {
@@ -7,6 +21,9 @@
 }
 
 # OkHttp checks for these optional TLS providers at runtime.
+-dontnote org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
+-dontnote org.conscrypt.Conscrypt$Version
+-dontnote org.openjsse.net.ssl.OpenJSSE
 -dontwarn org.bouncycastle.jsse.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**

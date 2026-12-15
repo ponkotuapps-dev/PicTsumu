@@ -37,6 +37,14 @@ private const val MAX_EVENT_BYTES = 1024 * 1024
 private const val EVENT_RETENTION_MS = 7L * 24 * 60 * 60 * 1000
 private const val MAX_QUEUED_EVENTS = 2000
 
+// Only releasePackage supplies this resource. Never infer a map from the current
+// OS or version: two rebuilds can assign different names to the same method.
+private val releaseSymbols = runCatching {
+    PostHogEventQueue::class.java.getResourceAsStream("/pictsumu-build.properties")?.use { stream ->
+        Properties().apply { load(stream) }
+    }
+}.getOrNull()
+
 /**
  * log(...) や ex(...) でイベントを受取り、内部キュー(Channel)に蓄える。
  * - 送信は PostHogTransmitterJvm などが行う
@@ -47,11 +55,11 @@ class PostHogEventQueue(
     private val dao: TelemetryEventDao,
     private val sessionId: String? = null,
     private val windowId: String? = null,
-    private val appPackage: String = "dev.ponkotuapps",
     // イベント保存またはcloseで更新される
     private val notifyChannel: Channel<Unit>,
     // Uncaught例外を保存するファイル
     private val uncaughtErrorFile: File,
+    private val symbols: Properties? = releaseSymbols,
 ) : AutoCloseable {
     companion object {
         private val log = LogTag("PostHogEventQueue")
@@ -202,16 +210,13 @@ class PostHogEventQueue(
     private fun JsonArrayBuilder.addTraceElement(element: StackTraceElement) = add(
         buildJsonObject {
             put("platform", JsonPrimitive("java"))
+            putStringIfNotNull("map_id", symbols?.getProperty("map_id"))
             putStringIfNotNull("filename", element.fileName)
             putStringIfNotNull("module", element.className)
             putStringIfNotNull("function", element.methodName)
             if (element.lineNumber >= 0) put("lineno", JsonPrimitive(element.lineNumber))
-            put(
-                "in_app",
-                JsonPrimitive(
-                    element.className.startsWith(appPackage),
-                ),
-            )
+            // 難読化後はパッケージ名で判別できないため、外部ライブラリも含める。
+            put("in_app", JsonPrimitive(true))
         },
     )
 
@@ -280,6 +285,7 @@ class PostHogEventQueue(
         extra: JsonObject? = null,
     ) = buildJsonObject {
         extra?.entries?.forEach { (k, v) -> put(k, v) }
+        putStringIfNotNull("pictsumu_target", symbols?.getProperty("target"))
         put(
             $$"$exception_list",
             buildJsonArray {

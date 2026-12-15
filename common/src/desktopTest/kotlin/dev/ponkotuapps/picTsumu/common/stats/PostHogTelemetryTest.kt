@@ -7,11 +7,13 @@ import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.channels.Channel
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.nio.file.Files
+import java.util.Properties
 import kotlin.coroutines.cancellation.CancellationException
 
 internal class PostHogTelemetryTest : FreeSpec({
@@ -24,22 +26,29 @@ internal class PostHogTelemetryTest : FreeSpec({
                     "test",
                     mockk(),
                     notifyChannel = notification,
-                    uncaughtErrorFile = directory.resolve("uncaught.json")
+                    uncaughtErrorFile = directory.resolve("uncaught.json"),
+                    symbols = Properties().apply {
+                        setProperty("map_id", "test-map")
+                        setProperty("target", "windows-cli")
+                    },
                 )
             val failure = IllegalStateException("test").apply {
                 stackTrace = arrayOf(
                     StackTraceElement("dev.ponkotuapps.Example", "inner", "Example.kt", 12),
-                    StackTraceElement("dev.ponkotuapps.Example", "outer", "Example.kt", 9),
+                    StackTraceElement("a.b", "outer", "Example.kt", 9),
+                    StackTraceElement("java.lang.Thread", "run", "Thread.java", 10),
                 )
             }
-            val exception = with(
-                queue
-            ) { failure.toProperties() }.getValue("\$exception_list").jsonArray.single().jsonObject
+            val properties = with(queue) { failure.toProperties() }
+            properties.getValue("pictsumu_target").jsonPrimitive.content shouldBe "windows-cli"
+            val exception = properties.getValue("\$exception_list").jsonArray.single().jsonObject
             val stack = exception.getValue("stacktrace").jsonObject
             stack.getValue("type").jsonPrimitive.content shouldBe "raw"
             val frames = stack.getValue("frames").jsonArray.map { it.jsonObject }
-            frames.map { it.getValue("function").jsonPrimitive.content } shouldBe listOf("outer", "inner")
+            frames.map { it.getValue("function").jsonPrimitive.content } shouldBe listOf("run", "outer", "inner")
+            frames.all { it.getValue("in_app") == JsonPrimitive(true) } shouldBe true
             frames.all { it.getValue("platform").jsonPrimitive.content == "java" } shouldBe true
+            frames.all { it.getValue("map_id").jsonPrimitive.content == "test-map" } shouldBe true
             frames.last().getValue("module").jsonPrimitive.content shouldBe "dev.ponkotuapps.Example"
         } finally {
             notification.close()
