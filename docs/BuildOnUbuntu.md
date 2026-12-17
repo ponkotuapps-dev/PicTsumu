@@ -52,7 +52,7 @@ done
 ## Rust / Cargo
 
 Rust と Cargo は上記の apt コマンドには含まれない。
-[rustup のインストール手順](https://rustup.rs/) に従って用意する。
+[rustup のインストール手順](https://rustup.rs/) に従って用意する。最小構成の場合は、標準ライブラリの著作権情報を同梱するため `rustup component add rust-docs` も実行する。
 クロスビルドでは、後述する `rustup target add` で対象を追加する。
 インストール直後のシェルでは、`source "$HOME/.cargo/env"` で Cargo を PATH に追加する。
 

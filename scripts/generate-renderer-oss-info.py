@@ -43,21 +43,24 @@ def cargo_packages(target, root, license_root=None):
         pkg = packages[identifier]
         if pkg['source'] is None:
             continue
+        package_dir = Path(pkg['manifest_path']).parent
+        notices = {path for path in package_dir.iterdir()
+                   if path.is_file() and path.name.upper().startswith(
+                       ('LICENSE', 'LICENCE', 'COPYING', 'NOTICE', 'COPYRIGHT'))}
+        if pkg['license_file']:
+            notices.add(package_dir / pkg['license_file'])
+        if not notices:
+            raise ValueError(f"No license files in {package_dir}")
+        # Keep the existing standalone files on Windows as well as the in-app texts.
         if license_root is not None:
-            package_dir = Path(pkg['manifest_path']).parent
-            notices = {path for path in package_dir.iterdir()
-                       if path.is_file() and path.name.upper().startswith(('LICENSE', 'LICENCE', 'COPYING', 'NOTICE'))}
-            if pkg['license_file']:
-                notices.add(package_dir / pkg['license_file'])
-            if not notices:
-                raise ValueError(f"No license files in {package_dir}")
             destination = license_root / f"{pkg['name']}-{pkg['version']}"
             destination.mkdir(parents=True, exist_ok=True)
             for path in sorted(notices):
                 shutil.copyfile(path, destination / path.name)
+        notice = '\n\n'.join(path.name + '\n' + path.read_text(encoding='utf-8') for path in sorted(notices))
         license_name = pkg.get('license')
         result.append({'title': pkg['name'], 'version': pkg['version'], 'name': pkg['name'],
-                       'description': pkg.get('description'), 'url': pkg.get('homepage') or pkg.get('repository'),
+                       'notice': notice, 'description': pkg.get('description'), 'url': pkg.get('homepage') or pkg.get('repository'),
                        'licenses': [{'name': license_name, 'url': None}] if license_name else []})
     return result
 
@@ -91,8 +94,11 @@ def vcpkg_packages(triplet):
         data = json.loads(spdx_file.read_text(encoding='utf-8'))
         info = next(x for x in data['packages'] if x.get('name') == name)
         license_name = info.get('licenseConcluded')
+        notice = (spdx_file.parent / 'copyright').read_text(encoding='utf-8')
+        if not notice.strip():
+            raise ValueError(f'Empty vcpkg notice for {name}:{triplet}')
         result.append({'title': name, 'version': info.get('versionInfo') or record['Version'], 'name': name,
-                       'description': record.get('Description'), 'url': info.get('homepage'),
+                       'notice': notice, 'description': record.get('Description'), 'url': info.get('homepage'),
                        'licenses': [{'name': license_name, 'url': None}] if license_name and license_name != 'NOASSERTION' else []})
     return result
 
@@ -159,6 +165,7 @@ def write_windows_desktop(destination, mingw, host):
     native.append({'title': 'zlib', 'version': version.group(1), 'name': 'zlib', 'description': None,
                    'url': 'https://zlib.net/', 'licenses': [{'name': 'Zlib', 'url': None}]})
     licenses['zlib'] = mingw / 'share/licenses/zlib/LICENSE'
+    native[-1]['notice'] = licenses['zlib'].read_text(encoding='utf-8')
     for source in licenses.values():
         if not source.is_file():
             raise ValueError(f'Native license file not found: {source}')

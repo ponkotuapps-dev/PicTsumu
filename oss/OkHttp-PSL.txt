@@ -1,0 +1,15 @@
+Public Suffix List (Mozilla Public License 2.0)
+OkHttp 5.5.1 — publicsuffix.org, 2024-11-26, bf32ba1ae6228a185ebf297d636f1c6541149c45
+
+The corresponding source data for PublicSuffixDatabase.list is included
+as oss/public_suffix_list.dat in the application JAR or assets/oss/public_suffix_list.dat
+in the APK. It may be extracted with a ZIP utility.
+Source and generator:
+https://github.com/square/okhttp/blob/parent-5.5.1/okhttp/src/jvmTest/resources/okhttp3/internal/publicsuffix/public_suffix_list.dat
+https://github.com/square/okhttp/blob/parent-5.5.1/okhttp/src/jvmTest/kotlin/okhttp3/internal/publicsuffix/PublicSuffixListGenerator.kt
+
+Note that public_suffix_list.dat is compiled from The Public Suffix List:
+https://publicsuffix.org/list/public_suffix_list.dat
+
+It is subject to the terms of the Mozilla Public License, v. 2.0:
+https://mozilla.org/MPL/2.0/

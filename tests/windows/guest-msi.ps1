@@ -42,6 +42,10 @@ if ($product.Count -ne 1 -or $product[0].DisplayVersion -ne $ProductVersion -or
     !(Test-Path -LiteralPath "$install\picTsumuCli.exe" -PathType Leaf)) {
     throw "Expected one machine-wide PicTsumu $ProductVersion registration and both launchers."
 }
+if ((Test-Path "$install\runtime") -or (Get-ChildItem $install -Recurse -Filter jvm.dll) -or
+    !(Test-Path "$install\Launch4j.txt") -or !(Test-Path "$install\cli\picTsumuCli.jar")) {
+    throw 'Expected an external JVM, the Launch4j notice and a separate CLI JAR.'
+}
 try {
     $action = New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" `
         -Argument "-NoProfile -STA -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Work\exercise-app.ps1`""

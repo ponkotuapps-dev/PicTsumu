@@ -1,0 +1,26 @@
+// Resolve the same external runtime modules as the packaged catalogues, without
+// building the renderer or requiring the local signing keys and vcpkg installation.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    root.tasks.register("resolveNoticeInputs") {
+        doLast {
+            def output = new File(root.projectDir, "build/notice-inputs")
+            output.mkdirs()
+            def coordinates = new TreeSet()
+            def archives = new TreeSet()
+            ["appAndroid", "appJvm", "cliJvm"].each { name ->
+                def project = root.project(":$name")
+                def task = project.tasks.getByName(name == "appAndroid" ? "generateReleaseOssInfo" : "generateOssInfo")
+                coordinates.addAll(task.coordinates.get())
+                if (task.hasProperty("runtimeArchives")) {
+                    task.runtimeArchives.files.each { archives.add(it.absolutePath) }
+                }
+            }
+            root.project(":appJvm").configurations.findByName("launch4jTools")?.dependencies?.each {
+                if (it.group == "net.sf.launch4j") coordinates.add("${it.group}:${it.name}:${it.version}".toString())
+            }
+            new File(output, "coordinates.txt").setText(coordinates.join("\n"), "UTF-8")
+            new File(output, "archives.txt").setText(archives.join("\n"), "UTF-8")
+        }
+    }
+}

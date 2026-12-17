@@ -6,6 +6,8 @@ $source = Join-Path $PSScriptRoot input.png
 $destination = Join-Path $reports output
 $started = Get-Date
 $app = $null
+$env:JAVA_HOME = Join-Path $PSScriptRoot 'Test Java'
+$env:PICTSUMU_ENGINE_CLI = $null
 
 function Wait-For($description, [scriptblock]$probe, [int]$seconds = 20) {
     $deadline = [datetime]::UtcNow.AddSeconds($seconds)
@@ -18,9 +20,10 @@ function Wait-For($description, [scriptblock]$probe, [int]$seconds = 20) {
 }
 
 function Get-TestProcesses {
-    Get-Process -Name 'PicTsumu', 'picTsumuCli', 'pictsumu-renderer-cli' -ErrorAction SilentlyContinue |
+    Get-Process -Name 'PicTsumu', 'picTsumuCli', 'pictsumu-renderer-cli', 'java', 'javaw' -ErrorAction SilentlyContinue |
         Where-Object {
-            $_.Path -and $_.Path.StartsWith("$install\", [StringComparison]::OrdinalIgnoreCase) -and
+            $_.Path -and ($_.Path.StartsWith("$install\", [StringComparison]::OrdinalIgnoreCase) -or
+                $_.Path.StartsWith("$env:JAVA_HOME\bin\", [StringComparison]::OrdinalIgnoreCase)) -and
             $_.SessionId -eq $PIDSession -and $_.StartTime -ge $started
         }
 }
@@ -103,6 +106,7 @@ public static class SmokeUi {
     $window = Wait-For 'PicTsumu window' {
         Get-TestProcesses | Where-Object { $_.MainWindowTitle -eq 'PicTsumu' } | Select-Object -First 1
     } 90
+    if ($window.Path -ne "$env:JAVA_HOME\bin\javaw.exe") { throw "Unexpected GUI JVM: $($window.Path)" }
     $null = $window.Handle
     "Window pid=$($window.Id) started=$($window.StartTime)" | Add-Content "$reports\processes.txt"
     $null = [SmokeUi]::SetForegroundWindow($window.MainWindowHandle)
@@ -165,9 +169,9 @@ public static class SmokeUi {
         Start-Sleep -Milliseconds 750
     }
     Save-Screen saved
-    $cliOutput = "$reports\cli.png"
+    $cliOutput = "$reports\cli output.png"
     $cli = Start-Process "$install\picTsumuCli.exe" -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden `
-        -ArgumentList "--optOut --inZip `"$reports\export.zip`" `"$cliOutput`"" `
+        -ArgumentList '--optOut --inZip "reports\export.zip" "reports\cli output.png"' `
         -RedirectStandardOutput "$reports\cli.log" -RedirectStandardError "$reports\cli-error.log"
     try {
         $null = $cli.Handle

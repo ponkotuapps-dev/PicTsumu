@@ -40,6 +40,27 @@ val rendererResources = layout.buildDirectory.dir("desktopRendererResources")
 val hostIsWindows = System.getProperty("os.name").startsWith("Windows")
 val hostIsLinux = System.getProperty("os.name").startsWith("Linux")
 val hostIsX64 = System.getProperty("os.arch") in setOf("amd64", "x86_64")
+// Launch4j is a build tool. Keep its classpath separate from PicTsumu's runtime.
+val launch4jTools by configurations.creating { isTransitive = false }
+val launch4jNative by configurations.creating { isTransitive = false }
+val launch4jHost = if (hostIsWindows) "win32" else "linux64"
+dependencies {
+    launch4jTools(libs.launch4j)
+    launch4jTools("com.thoughtworks.xstream:xstream:1.4.21")
+    launch4jTools("xpp3:xpp3_min:1.1.4c")
+    launch4jNative("net.sf.launch4j:launch4j:${libs.versions.launch4j.get()}:workdir-$launch4jHost")
+}
+tasks.register<Sync>("prepareLaunch4j") {
+    from(launch4jTools)
+    from(provider { zipTree(launch4jNative.singleFile) }) {
+        include("*/bin/**", "*/head/**", "*/w32api/**")
+        eachFile { path = path.substringAfter('/') }
+        includeEmptyDirs = false
+        filePermissions { unix("755") }
+    }
+    into(layout.buildDirectory.dir("launch4j"))
+}
+
 val rendererName = if (hostIsWindows) "pictsumu-renderer-cli.exe" else "pictsumu-renderer-cli"
 val rendererInput = providers.gradleProperty("pictsumuRenderer")
     .map { rootProject.file(it) }
@@ -100,6 +121,16 @@ val prepareDesktopRenderer = tasks.register<Sync>("prepareDesktopRenderer") {
 compose.desktop {
     application {
         mainClass = "dev.ponkotuapps.picTsumu.appJvm.MainKt"
+        if (providers.gradleProperty("pictsumuSystemJava").orNull != "true") {
+            val runtimeJdk = file(javaHome)
+            generateOssInfo.configure { desktopJdk.set(runtimeJdk) }
+            prepareDesktopRenderer.configure {
+                from(runtimeJdk) {
+                    include("readme.txt", "DISCLAIMER", "release")
+                    into("common/java-runtime")
+                }
+            }
+        }
         buildTypes.release.proguard {
             obfuscate.set(true)
             configurationFiles.from(project.file("proguard-rules.pro"))

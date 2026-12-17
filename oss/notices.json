@@ -1,0 +1,148 @@
+[
+  {
+    "target": "linux",
+    "catalog": "native",
+    "titles": [
+      "libc6"
+    ],
+    "license": "LGPL-2.1-or-later",
+    "texts": [
+      "LGPL-2.1.txt"
+    ],
+    "packageCopyright": true
+  },
+  {
+    "target": "linux",
+    "catalog": "native",
+    "titles": [
+      "libgcc-s1"
+    ],
+    "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+    "texts": [
+      "GPL-3.txt",
+      "GCC-exception-3.1.txt"
+    ],
+    "packageCopyright": true
+  },
+  {
+    "target": "linux",
+    "catalog": "native",
+    "titles": [
+      "libjpeg-turbo8",
+      "libjpeg62-turbo"
+    ],
+    "license": "IJG · BSD-3-Clause · Zlib",
+    "texts": [
+      "IJG-notice.txt"
+    ],
+    "packageCopyright": true
+  },
+  {
+    "target": "*",
+    "catalog": "gradle",
+    "titles": [
+      "com.github.ajalt.colormath:colormath-jvm"
+    ],
+    "version": "3.7.0",
+    "license": "MIT",
+    "texts": [
+      "Colormath.txt"
+    ],
+    "source": "colormath"
+  },
+  {
+    "target": "*",
+    "catalog": "gradle",
+    "titles": [
+      "net.java.dev.jna:jna"
+    ],
+    "version": "5.19.1",
+    "license": "Apache-2.0",
+    "texts": [
+      "JNA.txt"
+    ],
+    "source": "jna"
+  },
+  {
+    "target": "*",
+    "catalog": "gradle",
+    "titles": [
+      "org.jetbrains.skiko:skiko-awt"
+    ],
+    "version": "0.150.2",
+    "license": "Apache-2.0",
+    "texts": [
+      "Skiko.txt"
+    ],
+    "source": "skiko"
+  },
+  {
+    "target": "*",
+    "catalog": "gradle",
+    "titles": [
+      "com.squareup.okhttp3:okhttp-jvm",
+      "com.squareup.okhttp3:okhttp-android"
+    ],
+    "version": "5.5.1",
+    "license": "Apache-2.0",
+    "texts": [
+      "OkHttp-PSL.txt",
+      "MPL-2.0.txt"
+    ],
+    "source": "okhttp"
+  },
+  {
+    "target": "android",
+    "catalog": "native",
+    "titles": [
+      "freetype"
+    ],
+    "license": "FTL",
+    "texts": [
+      "FreeType.txt"
+    ],
+    "source": "freetype",
+    "version": "2.15.0"
+  },
+  {
+    "target": "android",
+    "catalog": "native",
+    "titles": [
+      "libjpeg-turbo"
+    ],
+    "license": "IJG · BSD-3-Clause",
+    "texts": [
+      "IJG-notice.txt",
+      "IJG.txt"
+    ],
+    "source": "libjpeg-turbo",
+    "version": "3.2.1"
+  },
+  {
+    "target": "windows",
+    "catalog": "native",
+    "titles": [
+      "freetype"
+    ],
+    "license": "FTL",
+    "texts": [
+      "FreeType.txt"
+    ],
+    "source": "freetype",
+    "version": "2.15.0"
+  },
+  {
+    "target": "windows",
+    "catalog": "native",
+    "titles": [
+      "libjpeg-turbo"
+    ],
+    "license": "IJG · BSD-3-Clause",
+    "texts": [
+      "IJG-notice.txt",
+      "IJG.txt"
+    ],
+    "source": "libjpeg-turbo",
+    "version": "3.2.1"
+  }
+]

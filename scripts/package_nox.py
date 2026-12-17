@@ -1,4 +1,4 @@
-"""Build a native amd64 CLI-only DEB, using the distribution's headless Java 21."""
+"""Build a native amd64 CLI-only DEB, using the system headless Java runtime."""
 import os
 import platform
 import re
@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from scripts.package_deb import JAVA, build_deb
 from scripts.check_package import PackageCheck, load_words
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +16,7 @@ JAR = ROOT / "cliJvm/build/libs/picTsumuCli-release.jar"
 LAUNCHER = """#!/bin/sh
 lib=/usr/lib/pictsumu-nox
 export PICTSUMU_ENGINE_CLI="${PICTSUMU_ENGINE_CLI:-$lib/pictsumu-renderer-cli}"
-exec /usr/lib/jvm/java-21-openjdk-amd64/bin/java -Djava.awt.headless=true -jar "$lib/picTsumuCli.jar" "$@"
+""" + JAVA + """exec "$java_cmd" -Djava.awt.headless=true -jar "$lib/picTsumuCli.jar" "$@"
 """
 
 
@@ -56,28 +57,8 @@ def package_nox(version, out):
         renderer = lib / RENDERER.name
         shutil.copyfile(RENDERER, renderer)
         renderer.chmod(0o755)
-        (work / "debian/control").write_text("Source: pictsumu-nox\n")
-        deps = subprocess.check_output(
-            ["dpkg-shlibdeps", "-O", renderer.relative_to(work)], cwd=work, text=True
-        ).strip()
-        if not deps.startswith("shlibs:Depends="):
-            raise ValueError(f"Cannot determine renderer dependencies: {deps}")
-        (root / "DEBIAN/control").write_text(f"""Package: pictsumu-nox
-Version: {version}
-Architecture: amd64
-Section: graphics
-Priority: optional
-Maintainer: ponkotuapps <jinz@ponkotuapps.dev>
-Homepage: https://pictsumu.ponkotuapps.dev/
-Depends: openjdk-21-jre-headless, {deps.split('=', 1)[1]}
-Description: PicTsumu command-line image compositor
- Render PicTsumu archives without a graphical desktop.
-""")
-        (root / "DEBIAN/control").chmod(0o644)
-        package = work / dest.name
-        subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, package], check=True)
-        package.replace(dest)
-    return dest
+        return build_deb(root, version, dest, jar, [renderer], "java-runtime-headless",
+                         "PicTsumu command-line image compositor")
 
 
 def main():

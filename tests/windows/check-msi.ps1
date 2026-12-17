@@ -86,6 +86,15 @@ try {
         Write-Host "Testing Windows 11 $($os.EditionID) build $($os.CurrentBuildNumber).$($os.UBR)"
         New-Item -ItemType Directory -Path "$work\reports" | Out-Null
     }
+    # Provide an external Java in the disposable VM, separate from the MSI and its install tree.
+    $testJava = Join-Path ([IO.Path]::GetTempPath()) $task
+    try {
+        & jlink.exe --add-modules java.desktop,java.logging,jdk.crypto.ec --no-header-files --no-man-pages --output $testJava
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot prepare the test JVM.' }
+        Copy-Item -LiteralPath $testJava -Destination "$guestWork\Test Java" -Recurse -ToSession $session
+    } finally {
+        if (Test-Path -LiteralPath $testJava) { Remove-Item -LiteralPath $testJava -Recurse -Force }
+    }
     Copy-Item -LiteralPath $Package -Destination "$guestWork\package.msi" -ToSession $session
     Copy-Item -LiteralPath "$PSScriptRoot\exercise-app.ps1" -Destination $guestWork -ToSession $session
     Copy-Item -LiteralPath "$PSScriptRoot\..\fixtures\rgb8-adam7.png" -Destination "$guestWork\input.png" -ToSession $session

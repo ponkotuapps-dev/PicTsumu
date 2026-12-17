@@ -117,6 +117,9 @@ tasks.register("verifyReleaseApkSignature") {
     }
 }
 
+val ndkDirectory = providers.environmentVariable("ANDROID_NDK_HOME")
+    .orElse(androidComponents.sdkComponents.ndkDirectory.map { it.asFile.absolutePath })
+
 // Package the website help without tracking a second copy of its files.
 androidComponents.onVariants { variant ->
     val variantName = variant.name
@@ -124,8 +127,11 @@ androidComponents.onVariants { variant ->
         runtime(variant.runtimeConfiguration)
         rendererTarget.set(if (packageArm64Only) "android-arm64" else "android")
         resources.set(layout.buildDirectory.dir("generated/oss/$variantName"))
+        androidAssets.set(layout.buildDirectory.dir("generated/ossAssets/$variantName"))
+        ndkHome.set(layout.dir(ndkDirectory.map { file(it) }))
     }
     variant.sources.res?.addGeneratedSourceDirectory(oss, GenerateOssInfo::resources)
+    variant.sources.assets?.addGeneratedSourceDirectory(oss, GenerateOssInfo::androidAssets)
     val prepareHelpAssets = tasks.register<PrepareHelpAssets>(
         "prepare${variantName.replaceFirstChar(Char::uppercase)}HelpAssets"
     ) {
@@ -166,7 +172,6 @@ dependencies {
     androidTestImplementation(libs.kotestAssertionsCore)
 }
 
-val ndkPath = androidComponents.sdkComponents.ndkDirectory
 val rustTargets = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
 val rustBuilds = listOf("debug", "release").associateWith { profile ->
     rustTargets.filterKeys { !packageArm64Only || it == "arm64-v8a" }.map { (abi, target) ->
@@ -182,8 +187,6 @@ val rustBuilds = listOf("debug", "release").associateWith { profile ->
                 )
             if (profile == "release") args.add("--release")
             commandLine(args)
-            val ndkDirectory = providers.environmentVariable("ANDROID_NDK_HOME")
-                .orElse(ndkPath.map { it.asFile.absolutePath })
             doFirst { environment("ANDROID_NDK_HOME", ndkDirectory.get()) }
             val prefixVariable = if (abi ==
                 "arm64-v8a"

@@ -1,4 +1,5 @@
 [versions]
+launch4j = "3.50"
 agp = "9.3.3"
 androidxActivity = "1.13.0"
 androidxCompose = "1.12.1"
@@ -25,6 +26,7 @@ ksp = "2.3.12"
 detekt = "1.23.8"
 
 [libraries]
+launch4j = { module = "net.sf.launch4j:launch4j", version.ref = "launch4j" }
 detektFormatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
 detektRulesLibraries = { module = "io.gitlab.arturbosch.detekt:detekt-rules-libraries", version.ref = "detekt" }
 detektRulesRuleauthors = { module = "io.gitlab.arturbosch.detekt:detekt-rules-ruleauthors", version.ref = "detekt" }

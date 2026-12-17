@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,39 +17,56 @@ from scripts.test_upload_package import MemoryBucket
 
 
 class ReleaseBuildTest(unittest.TestCase):
-    def test_windows_msi_contains_console_launcher_and_shares_gui_runtime(self):
+    def test_windows_msi_uses_launch4j_and_external_java(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             gui = root / "appJvm/build/compose/binaries/main-release/app/PicTsumu"
             jar = root / "cliJvm/build/libs/picTsumuCli-release.jar"
-            for file in (gui / "app/PicTsumu.cfg", gui / "runtime/bin/java.dll", jar):
-                file.parent.mkdir(parents=True)
+            for file in (gui / "app/appJvm.jar", gui / "app/PicTsumu.cfg", gui / "app/.jpackage.xml",
+                         gui / "runtime/bin/java.dll", gui / "PicTsumu.exe", jar, root / "oss/Launch4j.txt"):
+                file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(b"original")
 
-            def run(command, **kwargs):
-                if "--dest" not in command:
-                    return
-                dest = Path(command[command.index("--dest") + 1])
-                if "app-image" in command:
-                    self.assertIn("--win-console", command)
-                    launcher = dest / "picTsumuCli"
-                    (launcher / "app").mkdir(parents=True)
-                    (launcher / "picTsumuCli.exe").touch()
-                    (launcher / "app/picTsumuCli.cfg").touch()
-                    source = Path(command[command.index("--input") + 1])
-                    (source / "picTsumuCli.jar").replace(launcher / "app/picTsumuCli.jar")
-                else:
-                    image = Path(command[command.index("--app-image") + 1])
-                    for file in ("picTsumuCli.exe", "app/picTsumuCli.cfg", "app/PicTsumu.cfg", "runtime/bin/java.dll"):
-                        self.assertTrue((image / file).is_file(), file)
-                    self.assertEqual((image / "app/picTsumuCli.jar").read_bytes(), b"original")
-                    (dest / "test.msi").touch()
+            (root / "oss/Launch4j.txt").write_text("Launch4j 3.50", encoding="utf-8")
+            tools = root / "appJvm/build/launch4j"
+            tools.mkdir()
+            (tools / "launch4j-3.50.jar").touch()
 
-            with patch.object(release, "ROOT", root), patch("sys.platform", "win32"), \
-                    patch("platform.machine", return_value="AMD64"), patch("subprocess.run", side_effect=run), \
-                    patch("shutil.which", return_value=str(root / "bin/java")):
+            def run(command, **kwargs):
+                if command[0] == "java":
+                    config = ET.parse(command[-1])
+                    exe = Path(config.findtext("outfile"))
+                    self.assertEqual(config.findtext("jre/minVersion"), "21")
+                    self.assertEqual(config.findtext("jre/requires64Bit"), "true")
+                    self.assertEqual(config.findtext("jre/path"), "%JAVA_HOME%;%PATH%")
+                    if exe.name == "PicTsumu.exe":
+                        self.assertEqual(config.findtext("chdir"), ".")
+                        self.assertEqual(config.findtext("headerType"), "gui")
+                        self.assertEqual(config.findtext("classPath/cp"), "app/*.jar")
+                    else:
+                        self.assertIsNone(config.find("chdir"))
+                        self.assertEqual(config.findtext("headerType"), "console")
+                        self.assertEqual(config.findtext("jar"), "cli/picTsumuCli.jar")
+                    exe.write_bytes(b"launcher")
+                elif command[0] == "candle.exe":
+                    xml = ET.parse(command[-1])
+                    product = xml.find("{*}Product")
+                    self.assertEqual(product.get("Version"), "0.0.1")
+                    self.assertEqual(product.get("UpgradeCode"), "1d803379-404f-3e33-814a-686abf3d3f0a")
+                    files = [Path(item.get("Source")) for item in xml.iterfind(".//{*}File")]
+                    self.assertCountEqual([path.name for path in files], [
+                        "PicTsumu.exe", "picTsumuCli.exe", "appJvm.jar", "picTsumuCli.jar", "Launch4j.txt"])
+                    for path in files:
+                        if path.suffix == ".exe":
+                            self.assertEqual(path.read_bytes(), b"launcher")
+                elif command[0] == "light.exe":
+                    Path(command[2]).touch()
+
+            with patch.object(release, "verify_distribution"), patch.object(release, "ROOT", root), \
+                    patch("sys.platform", "win32"), patch("platform.machine", return_value="AMD64"), \
+                    patch("subprocess.run", side_effect=run):
                 self.assertEqual(release.build("1", root), [root / "PicTsumu-1-windows-amd64.msi"])
-            self.assertFalse((gui / "picTsumuCli.exe").exists())
+            self.assertEqual((gui / "PicTsumu.exe").read_bytes(), b"original")
 
     def test_connect_only_to_our_emulator(self):
         outputs = ["usb123 device product:phone transport_id:1\n"
@@ -86,15 +104,14 @@ class ReleaseBuildTest(unittest.TestCase):
             with zipfile.ZipFile(apk, "w") as archive:
                 archive.writestr("lib/arm64-v8a/libtest.so", b"test")
 
-            def run(command, **kwargs):
-                if "--dest" in command:
-                    (Path(command[command.index("--dest") + 1]) / "pictsumu.deb").touch()
-
-            with patch.object(release, "ROOT", root), patch("sys.platform", "linux"), \
-                    patch("platform.machine", return_value="x86_64"), patch("subprocess.run", side_effect=run), \
+            with patch.object(release, "verify_distribution"), patch.object(release, "ROOT", root), patch("sys.platform", "linux"), \
+                    patch("platform.machine", return_value="x86_64"), patch("subprocess.run") as run, \
+                    patch.object(release, "package_gui", return_value=root / "PicTsumu-7-ubuntu-amd64.deb") as gui, \
                     patch.object(release, "package_nox", return_value=root / "PicTsumu-7-ubuntu-amd64-nox.deb"), \
                     patch.object(release, "build_debian_nox", return_value=root / "PicTsumu-7-debian-amd64-nox.deb") as deb:
                 files = release.build("7", root)
+            gui.assert_called_once_with("7", root, root / "appJvm/build/compose/binaries/main-release/app/PicTsumu")
+            self.assertIn("-PpictsumuSystemJava=true", run.call_args_list[1].args[0])
             deb.assert_called_once_with("7", root)
             self.assertCountEqual([p.name for p in files], [
                 "PicTsumu-7-android-arm64.apk", "PicTsumu-7-ubuntu-amd64.deb",

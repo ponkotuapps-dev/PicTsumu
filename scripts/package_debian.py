@@ -7,6 +7,7 @@ import sys
 import tempfile
 import zipfile
 
+from scripts.oss_notices import supplement
 from scripts.package_nox import JAR, RENDERER, ROOT, package_nox
 
 
@@ -19,8 +20,10 @@ def build_debian_nox(version, out):
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         work = Path(tmp).resolve()
         shutil.copytree(ROOT / "renderer", work / "renderer", ignore=shutil.ignore_patterns("target"))
+        shutil.copytree(ROOT / "oss", work / "oss")
         (work / "scripts").mkdir()
-        for script in ("package_debian.py", "package_nox.py", "check_package.py", "generate-renderer-oss-info.py"):
+        for script in ("package_debian.py", "package_nox.py", "package_deb.py", "check_package.py",
+                       "generate-renderer-oss-info.py", "oss_notices.py"):
             shutil.copyfile(ROOT / "scripts" / script, work / "scripts" / script)
         jar = work / JAR.relative_to(ROOT)
         jar.parent.mkdir(parents=True)
@@ -55,6 +58,7 @@ def build_in_container(version):
     catalog = ROOT / "catalog"
     subprocess.run([sys.executable, "scripts/generate-renderer-oss-info.py", "--target", "linux",
                     "--output", catalog, "--linux-renderer", RENDERER], check=True)
+    supplement(catalog, "linux", catalogs=("rust", "native"))
     replace_catalogues(JAR, catalog)
     package_nox(version, ROOT)
 

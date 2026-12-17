@@ -1,0 +1,3 @@
+PicTsumu uses FreeType under the FreeType License (FTL).
+Portions of this software are copyright © 1996-2026 The FreeType Project
+(https://freetype.org). All rights reserved.

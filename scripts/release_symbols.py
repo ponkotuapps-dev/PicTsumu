@@ -25,7 +25,7 @@ def prepare_symbols(out, windows):
 
 
 def collect_symbols(root, out, version, commit, windows):
-    # These are the actual GUI and CLI JAR inputs to jpackage and dpkg. The
+    # These are the actual GUI and CLI JAR inputs to WiX and dpkg. The
     # Debian rebuild only replaces the Rust and native dependency catalogues.
     image = root / "appJvm/build/compose/binaries/main-release/app/PicTsumu"
     gui_jar = image / ("app/appJvm.jar" if windows else "lib/app/appJvm.jar")

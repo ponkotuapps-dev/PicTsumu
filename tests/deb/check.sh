@@ -9,7 +9,10 @@ echo "Testing PicTsumu $1 on $PRETTY_NAME"
 apt-get -o APT::Update::Error-Mode=any update
 apt-get install -y --no-install-recommends /tmp/pictsumu.deb
 apt-get check
+depends=$(dpkg-deb -f /tmp/pictsumu.deb Depends)
+[[ ! -e /opt/pictsumu/lib/runtime && ! -e /opt/pictsumu/lib/libapplauncher.so ]]
 if [[ "$(dpkg-deb -f /tmp/pictsumu.deb Package)" == pictsumu-nox ]]; then
+    [[ "$depends" == *"java-runtime-headless (>= 21)"* ]]
     [[ "$(dpkg-query -W -f='${Version}' pictsumu-nox)" == "$1" ]]
     [[ "$(runuser -u nobody -- env HOME=/tmp XDG_DATA_HOME=/tmp/data picTsumuCli --version)" == "picTsumuCli version $1" ]]
     [[ ! -e /usr/lib/x86_64-linux-gnu/libX11.so.6 && ! -e /usr/lib/x86_64-linux-gnu/libGL.so.1 ]]
@@ -21,11 +24,12 @@ if [[ "$(dpkg-deb -f /tmp/pictsumu.deb Package)" == pictsumu-nox ]]; then
     cp "/tmp/test output.png" /reports/output.png
     exit 0
 fi
+[[ "$depends" == *"java-runtime (>= 21)"* ]]
 app=/opt/pictsumu/bin/PicTsumu
 renderer=/opt/pictsumu/lib/app/resources/pictsumu-renderer-cli
 [[ "$(dpkg-query -W -f='${Version}' pictsumu)" == "$1" ]]
 [[ "$("$app" --version)" == "$1" ]]
-for executable in "$app" "$renderer"; do
+for executable in /opt/pictsumu/lib/app/*.so "$renderer"; do
     libs=$(ldd "$executable")
     echo "$libs"
     [[ "$libs" != *"not found"* ]]

@@ -1,7 +1,6 @@
 """Clean-build and check PicTsumu packages. Upload and tagging are optional."""
 import argparse
 import http.client
-import os
 import platform
 import re
 import shutil
@@ -15,8 +14,11 @@ from scripts.check_apk import check_apk
 from scripts.check_deb import check_deb
 from scripts.check_msi import check_msi
 from scripts.check_package import PackageCheck, load_words
+from scripts.oss_notices import verify_distribution
+from scripts.package_deb import package_gui
 from scripts.package_debian import build_debian_nox
 from scripts.package_nox import RENDERER, package_nox, renderer_environment
+from scripts.package_windows import package_msi
 from scripts.release_symbols import collect_symbols, hog_executable, prepare_symbols, upload_symbols
 from scripts.upload_package import ROOT, VERSION, discard, preflight_upload, record_build, sidecar, upload
 
@@ -58,27 +60,6 @@ def msi_version(version_code):
     return f"{version_code >> 24}.{(version_code >> 16) & 0xff}.{version_code & 0xffff}"
 
 
-def windows_image(jpackage, image, work, package_version):
-    # Generate a console launcher with its own classpath. Both launchers use
-    # the GUI runtime and renderer, without adding CLI classes to the GUI.
-    source = work / "cli-input"
-    source.mkdir()
-    jar = "picTsumuCli.jar"
-    shutil.copyfile(ROOT / "cliJvm/build/libs/picTsumuCli-release.jar", source / jar)
-    subprocess.run([
-        str(jpackage), "--type", "app-image", "--name", "picTsumuCli", "--win-console",
-        "--app-version", package_version, "--input", str(source), "--main-jar", jar,
-        "--runtime-image", str(image / "runtime"), "--dest", str(work),
-        "--java-options", "-Djava.awt.headless=true",
-        "--java-options", "-Dpictsumu.renderer=$APPDIR/resources/pictsumu-renderer-cli.exe",
-    ], check=True, cwd=ROOT)
-    combined = work / "PicTsumu"
-    shutil.copytree(image, combined)
-    for relative in ("picTsumuCli.exe", "app/picTsumuCli.cfg", "app/" + jar):
-        shutil.copyfile(work / "picTsumuCli" / relative, combined / relative)
-    return combined
-
-
 def build(version, out):
     windows = sys.platform == "win32"
     if (not windows and sys.platform != "linux") or platform.machine().lower() not in ("amd64", "x86_64"):
@@ -92,7 +73,7 @@ def build(version, out):
                    cwd=ROOT, env=env, check=True)
     gradle = [str(ROOT / ("gradlew.bat" if windows else "gradlew")),
               "--no-build-cache", ":common:clean", ":gui:clean", ":appJvm:clean", ":cliJvm:clean",
-              f"-PpictsumuPackageVersion={package_version}", symbol_option]
+              f"-PpictsumuPackageVersion={package_version}", symbol_option, "-PpictsumuSystemJava=true"]
     if windows:
         subprocess.run(["cargo", "run", "--manifest-path", "renderer/Cargo.toml", "-p",
                         "xtask", "--", "build", "windows", "--release"], cwd=ROOT, env=env, check=True)
@@ -101,7 +82,7 @@ def build(version, out):
         gradle.extend([":appAndroid:clean", "-PpictsumuArm64Only=true"])
     gradle.extend(["check", "detekt", "lint", ":appJvm:createReleaseDistributable"])
     if windows:
-        gradle.append(":cliJvm:releaseJar")
+        gradle.extend([":appJvm:prepareLaunch4j", ":cliJvm:releaseJar"])
     else:
         gradle.append(":appAndroid:verifyReleaseApkSignature")
     subprocess.run(gradle, cwd=ROOT, env=env, check=True)
@@ -120,21 +101,15 @@ def build(version, out):
         files.append(package_nox(version, out))
         files.append(build_debian_nox(version, out))
 
-    java = Path(os.environ["JAVA_HOME"]) if os.getenv("JAVA_HOME") else Path(shutil.which("java")).resolve().parents[1]
     image = ROOT / "appJvm/build/compose/binaries/main-release/app/PicTsumu"
-    kind = "msi" if windows else "deb"
-    options = (["--win-upgrade-uuid", "1d803379-404f-3e33-814a-686abf3d3f0a"] if windows
-               else ["--linux-package-name", "pictsumu"])
+    verify_distribution(ROOT, image, windows)
+    if not windows:
+        files.append(package_gui(version, out, image))
+        return files
+
     with tempfile.TemporaryDirectory(dir=out) as temp:
-        jpackage = java / "bin" / ("jpackage.exe" if windows else "jpackage")
-        if windows:
-            image = windows_image(jpackage, image, Path(temp), package_version)
-        subprocess.run([str(jpackage),
-                        "--type", kind, "--name", "PicTsumu", "--app-version", package_version,
-                        "--app-image", str(image), "--dest", temp, *options], check=True, cwd=ROOT)
-        package, = Path(temp).glob("*." + kind)
-        target = "windows" if windows else "ubuntu"
-        files.append(out / f"PicTsumu-{version}-{target}-amd64.{kind}")
+        package = package_msi(ROOT, image, Path(temp), package_version)
+        files.append(out / f"PicTsumu-{version}-windows-amd64.msi")
         package.replace(files[-1])
     return files
 

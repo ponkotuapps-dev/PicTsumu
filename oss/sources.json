@@ -1,0 +1,33 @@
+{
+  "colormath": "ajalt/colormath/{version}/LICENSE",
+  "jna": "java-native-access/jna/{version}",
+  "okhttp": "square/okhttp/parent-{version}/okhttp/src/jvmTest/resources/okhttp3/internal/publicsuffix",
+  "mpl": "publicsuffix/list/master/LICENSE",
+  "freetype": "freetype/freetype/VER-{tag}/include/freetype/freetype.h",
+  "libjpeg-turbo": "libjpeg-turbo/libjpeg-turbo/{version}/README.ijg",
+  "launch4j": "https://repo.maven.apache.org/maven2/net/sf/launch4j/launch4j/{version}/launch4j-{version}-workdir-win32.jar",
+  "skiko": "JetBrains/skiko/v{version}",
+  "skia": "JetBrains/skia/{version}",
+  "skiaNotices": {
+    "freetype": "docs/FTL.TXT",
+    "harfbuzz": "COPYING",
+    "icu": "LICENSE",
+    "brotli": "LICENSE",
+    "expat": "expat/COPYING",
+    "libjpeg-turbo": "LICENSE.md",
+    "libpng": "LICENSE",
+    "libwebp": "COPYING",
+    "zlib": "LICENSE",
+    "libyuv": "LICENSE",
+    "dng_sdk": "LICENSE",
+    "d3d12allocator": "LICENSE.txt",
+    "vulkanmemoryallocator": "LICENSE.txt",
+    "vulkan-headers": "LICENSE.md",
+    "spirv-headers": "LICENSE"
+  },
+  "standardSha256": {
+    "GPL-3.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "GCC-exception-3.1.txt": "28e85c5aa4af9b4f1dfe6b4817aa3eefb3eaaee7fd735045016f29ccf50276a1",
+    "LGPL-2.1.txt": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+  }
+}

@@ -1,1 +1,4 @@
 *.bat text eol=crlf
+/oss/public_suffix_list.dat -text
+/oss/*.txt text eol=lf
+/oss/*.json text eol=lf
