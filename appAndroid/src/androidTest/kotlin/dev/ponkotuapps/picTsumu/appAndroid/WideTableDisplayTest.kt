@@ -4,16 +4,16 @@ package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.os.SystemClock
-import android.view.MotionEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import io.kotest.matchers.shouldBe
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class WideTableDisplayTest : FreeSpec({
+internal class WideTableDisplayTest : AppUiSpec({
     "最大列数の表を高密度画面に表示する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val directory = File(instrumentation.targetContext.cacheDir, "wide-display-${System.nanoTime()}")
@@ -45,54 +45,37 @@ internal class WideTableDisplayTest : FreeSpec({
                 )
             )
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                val deadline = SystemClock.uptimeMillis() + 15_000
-                var found = false
+                val viewport = awaitNode(hasTestTag("table-viewport"))
                 var redX = 0f
                 var redY = 0f
                 var initialRedLeft = 0
-                while (SystemClock.uptimeMillis() < deadline && !found) {
-                    instrumentation.waitForIdleSync()
-                    val screen = instrumentation.uiAutomation.takeScreenshot()
-                    if (screen != null) {
-                        var minX = screen.width
-                        var maxX = -1
-                        var minY = screen.height
-                        var maxY = -1
-                        for (y in 0 until screen.height step 5) for (x in 0 until screen.width step 5) {
-                            when (screen.getPixel(x, y)) {
-                                Color.RED -> {
-                                    minX = minOf(minX, x)
-                                    maxX = maxOf(maxX, x)
-                                    minY = minOf(minY, y)
-                                    maxY = maxOf(maxY, y)
-                                }
+                compose.waitUntil(15_000) {
+                    val screen = viewport.bitmap()
+                    var minX = screen.width
+                    var maxX = -1
+                    var minY = screen.height
+                    var maxY = -1
+                    for (y in 0 until screen.height step 5) for (x in 0 until screen.width step 5) {
+                        when (screen.getPixel(x, y)) {
+                            Color.RED -> {
+                                minX = minOf(minX, x)
+                                maxX = maxOf(maxX, x)
+                                minY = minOf(minY, y)
+                                maxY = maxOf(maxY, y)
                             }
                         }
-                        found = maxX > minX && maxY > minY
-                        if (found) {
-                            redX = (minX + maxX) / 2f
-                            redY = (minY + maxY) / 2f
-                            initialRedLeft = minX
-                        }
-                        screen.recycle()
                     }
-                    if (!found) SystemClock.sleep(100)
+                    val found = maxX > minX && maxY > minY
+                    if (found) {
+                        redX = (minX + maxX) / 2f
+                        redY = (minY + maxY) / 2f
+                        initialRedLeft = minX
+                    }
+                    screen.recycle()
+                    found
                 }
-                found shouldBe true
-                val downTime = SystemClock.uptimeMillis()
-                fun send(action: Int, x: Float, time: Long) {
-                    val event = MotionEvent.obtain(downTime, time, action, x, redY, 0)
-                    try { instrumentation.sendPointerSync(event) } finally { event.recycle() }
-                }
-                send(MotionEvent.ACTION_DOWN, redX, downTime)
-                for (step in 1..10) {
-                    SystemClock.sleep(20)
-                    send(MotionEvent.ACTION_MOVE, redX - step * 18f, SystemClock.uptimeMillis())
-                }
-                send(MotionEvent.ACTION_UP, redX - 180f, SystemClock.uptimeMillis())
-                instrumentation.waitForIdleSync()
-                SystemClock.sleep(300)
-                val after = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+                viewport.performTouchInput { swipe(Offset(redX, redY), Offset(redX - 180f, redY), 300) }
+                val after = viewport.bitmap()
                 var bluePixels = 0
                 var redLeft = after.width
                 for (y in 0 until after.height step 5) for (x in 0 until after.width step 5) {

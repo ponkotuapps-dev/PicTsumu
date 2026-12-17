@@ -4,17 +4,26 @@ package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.os.SystemClock
 import android.system.Os
-import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
-import io.kotest.runner.junit4.FreeSpec
-import kotlinx.coroutines.flow.update
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.flow.update
 
-internal class TemporaryWorkUiTest : FreeSpec({
+internal class TemporaryWorkUiTest : AppUiSpec({
     beforeEach {
         org.koin.core.context.GlobalContext.get().get<dev.ponkotuapps.picTsumu.common.ui.PicTsumuUiState>().apply {
             cleanupWarning = null
@@ -38,60 +47,29 @@ internal class TemporaryWorkUiTest : FreeSpec({
         AndroidSaveJob.complete(SaveState.Idle)
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (node == null) {
-                    emptyList()
-                } else {
-                    listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
-                }
-                fun await(predicate: () -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 15_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        instrumentation.waitForIdleSync()
-                        if (predicate()) return
-                        SystemClock.sleep(50)
-                    }
-                    error("Timed out: " + nodes(instrumentation.uiAutomation.rootInActiveWindow).mapNotNull { it.text })
-                }
-                await {
-                    var loaded = false
-                    scenario.onActivity { loaded = it.loadedUiState != null }
-                    loaded
-                }
+                awaitProject(scenario)
                 scenario.onActivity {
                     it.viewModel.uiState.operationError = OperationError.REMOVE
                     it.viewModel.uiState.addCleanupWarning("/test/cleanup" to "cleanup-test")
                     it.viewModel.uiState.addCleanupWarning("/test/second" to "second-cleanup-test")
                 }
-                fun closeWarning() {
-                    await {
-                        var button = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                            .firstOrNull { it.text?.toString() in setOf("Close", "閉じる") && it.isVisibleToUser }
-                        while (button != null && !button.isClickable) button = button.parent
-                        button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                    }
-                }
-                await {
-                    nodes(instrumentation.uiAutomation.rootInActiveWindow).any {
-                        it.text?.contains("/test/cleanup") == true && it.text?.contains("cleanup-test") == true
-                    }
-                }
-                closeWarning()
-                await {
-                    nodes(instrumentation.uiAutomation.rootInActiveWindow).any {
-                        it.text?.contains("/test/second") == true && it.text?.contains("second-cleanup-test") == true
-                    }
-                }
-                closeWarning()
-                await {
+                awaitNode(hasText("/test/cleanup", substring = true) and hasText("cleanup-test", substring = true))
+                    .assertIsDisplayed()
+                clickApp("Close", "閉じる")
+                awaitNode(
+                    hasText("/test/second", substring = true) and hasText("second-cleanup-test", substring = true)
+                )
+                    .assertIsDisplayed()
+                clickApp("Close", "閉じる")
+                compose.waitUntil(15_000) {
                     var remaining = false
                     scenario.onActivity {
                         remaining = it.viewModel.uiState.cleanupWarning == null &&
                             it.viewModel.uiState.operationError == OperationError.REMOVE
                     }
-                    remaining && nodes(instrumentation.uiAutomation.rootInActiveWindow).any {
-                        it.text?.toString() in setOf("Could not remove the image", "画像を削除できませんでした")
-                    }
+                    remaining
                 }
+                awaitNode(label("Could not remove the image", "画像を削除できませんでした")).assertIsDisplayed()
             }
         } finally {
             AndroidSaveJob.complete(SaveState.Idle)
@@ -109,58 +87,20 @@ internal class TemporaryWorkUiTest : FreeSpec({
         AndroidSaveJob.complete(SaveState.Idle)
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (node == null) {
-                    emptyList()
-                } else {
-                    listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
-                }
-                fun await(label: String, predicate: () -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 15_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        instrumentation.waitForIdleSync()
-                        if (predicate()) return
-                        SystemClock.sleep(50)
-                    }
-                    error(
-                        "Timed out $label: " + nodes(instrumentation.uiAutomation.rootInActiveWindow).mapNotNull {
-                            it.text
-                        }
-                    )
-                }
-                await("loaded") {
-                    var loaded = false
-                    scenario.onActivity { loaded = it.loadedUiState != null }
-                    loaded
-                }
+                awaitProject(scenario)
                 scenario.onActivity { activity ->
                     activity.viewModel.activityState.update {
                         it.copy(activityError = (1..100).joinToString("\n") { line -> "error detail $line" })
                     }
                 }
-                await("scroll forward") {
-                    nodes(instrumentation.uiAutomation.rootInActiveWindow).any {
-                        it.isScrollable && it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                    }
-                }
-                var reachedEnd = false
-                repeat(100) {
-                    if (!reachedEnd) {
-                        instrumentation.waitForIdleSync()
-                        val scroll = nodes(
-                            instrumentation.uiAutomation.rootInActiveWindow
-                        ).firstOrNull { it.isScrollable }
-                        checkNotNull(scroll) { "Error detail lost its scroll node" }
-                        reachedEnd = !scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                        // アクセシビリティのスクロールは非同期。前の操作が反映されるまで待つ。
-                        if (!reachedEnd) SystemClock.sleep(100)
-                    }
-                }
-                check(reachedEnd) { "Could not reach the end of the error detail" }
-                await("scroll backward") {
-                    nodes(instrumentation.uiAutomation.rootInActiveWindow).any {
-                        it.isScrollable && it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-                    }
-                }
+                val detail = awaitNode(hasText("error detail 100", substring = true) and hasScrollAction())
+                fun range() = detail.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                val distance = range().maxValue()
+                check(distance > 0f)
+                detail.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
+                compose.waitUntil(10_000) { range().value() == range().maxValue() }
+                detail.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -distance) }
+                compose.waitUntil(10_000) { range().value() == 0f }
             }
         } finally {
             AndroidSaveJob.complete(SaveState.Idle)
@@ -179,28 +119,8 @@ internal class TemporaryWorkUiTest : FreeSpec({
         MainActivity.projectDirectoryOverride = project
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                val deadline = SystemClock.uptimeMillis() + 15_000
-                fun dump(
-                    node: AccessibilityNodeInfo?
-                ): String = if (node == null) {
-                    ""
-                } else {
-                    "${node.text}|${node.contentDescription};" + (0 until node.childCount).joinToString("") {
-                        dump(node.getChild(it))
-                    }
-                }
-                var loaded = false
-                var warned = false
-                while ((!loaded || !warned) && SystemClock.uptimeMillis() < deadline) {
-                    instrumentation.waitForIdleSync()
-                    scenario.onActivity { loaded = it.loadedUiState != null }
-                    warned = dump(instrumentation.uiAutomation.rootInActiveWindow)
-                        .contains("Cannot list image directory")
-                    if (!loaded || !warned) SystemClock.sleep(50)
-                }
-                check(loaded && warned) {
-                    "loaded=$loaded warned=$warned nodes=${dump(instrumentation.uiAutomation.rootInActiveWindow)}"
-                }
+                awaitProject(scenario)
+                awaitNode(hasText("Cannot list image directory", substring = true)).assertIsDisplayed()
             }
         } finally {
             Os.chmod(images.absolutePath, 448)
@@ -247,48 +167,7 @@ internal class TemporaryWorkUiTest : FreeSpec({
         MainActivity.projectDirectoryOverride = project
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (node == null) {
-                    emptyList()
-                } else {
-                    listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
-                }
-                fun await(what: String, predicate: () -> Boolean) {
-                    val end = SystemClock.uptimeMillis() + 15_000
-                    while (SystemClock.uptimeMillis() < end) {
-                        instrumentation.waitForIdleSync()
-                        if (predicate()) return
-                        SystemClock.sleep(50)
-                    }
-                    error(
-                        "Timed out waiting for $what: " + nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                            .mapNotNull {
-                                it.text ?: it.contentDescription
-                            }
-                    )
-                }
-                fun click(vararg labels: String) {
-                    await(labels.joinToString()) {
-                        val all = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                        var node = all.firstOrNull {
-                            (it.text?.toString() in labels || it.contentDescription?.toString() in labels) &&
-                                it.isVisibleToUser
-                        }
-                        while (node != null && !node.isClickable) node = node.parent
-                        if (node != null) {
-                            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                        } else {
-                            all.firstOrNull { it.isScrollable }?.performAction(
-                                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                            )
-                            false
-                        }
-                    }
-                }
-                await("project") {
-                    var loaded = false
-                    scenario.onActivity { loaded = it.loadedUiState != null }
-                    loaded
-                }
+                awaitProject(scenario)
                 check(temp.mkdir() && unrelated.mkdir())
                 File(temp, "preview.webp").writeText("1234567")
                 File(unrelated, "keep").writeText("unknown")
@@ -304,65 +183,38 @@ internal class TemporaryWorkUiTest : FreeSpec({
                 val thumbnailRequest = File(thumbnailWork, "thumbnail-request-123.json").apply { writeText("request") }
                 val unknown = File(thumbnailWork, "unknown.json").apply { writeText("keep") }
                 check(androidTemporaryWorkBytes(context.cacheDir, project) >= 21)
-                click("Settings", "設定")
-                await("size check") {
-                    val all = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                    if (all.any {
-                            it.text?.toString()?.startsWith("Temporary work:") == true || it.text?.toString()
-                                ?.startsWith("一時作業データ:") == true
-                        }
-                    ) {
-                        true
-                    } else {
-                        all.firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                        false
-                    }
-                }
+                clickApp("Settings", "設定")
+                val size = label("Temporary work:", "一時作業データ:", substring = true)
+                awaitNode(size).performScrollTo().assertIsDisplayed()
                 AndroidSaveJob.complete(SaveState.Running)
-                await("active save") {
+                compose.waitUntil(15_000) {
                     var busy = false
                     scenario.onActivity { busy = it.loadedUiState?.isBusy == true }
                     busy
                 }
                 check(temp.isDirectory)
                 AndroidSaveJob.complete(SaveState.Idle)
-                await("save ended") {
+                compose.waitUntil(15_000) {
                     var idle = false
                     scenario.onActivity { idle = it.loadedUiState?.isBusy == false }
                     idle
                 }
-                click("Remove temporary data", "一時データを削除")
-                await("confirmation open") {
-                    nodes(
-                        instrumentation.uiAutomation.rootInActiveWindow
-                    ).any { it.text?.toString() in listOf("Cancel", "キャンセル") }
-                }
-                click("Cancel", "キャンセル")
-                await("confirmation closed") {
-                    nodes(
-                        instrumentation.uiAutomation.rootInActiveWindow
-                    ).none { it.text?.toString() in listOf("Cancel", "キャンセル") }
-                }
+                val remove = label("Remove temporary data", "一時データを削除") and hasClickAction()
+                compose.onNode(remove).performScrollTo().performClick()
+                clickApp("Cancel", "キャンセル")
+                compose.onNode(isDialog()).assertDoesNotExist()
                 check(temp.isDirectory && importTemp.isFile && thumbnailRequest.isFile && outside.readText() == "keep")
-                click("Remove temporary data", "一時データを削除")
-                await("confirmation reopened") {
-                    nodes(
-                        instrumentation.uiAutomation.rootInActiveWindow
-                    ).any { it.text?.toString() in listOf("Cancel", "キャンセル") }
+                compose.onNode(remove).performScrollTo().performClick()
+                awaitNode(label("Cancel", "キャンセル")).assertIsDisplayed()
+                awaitNode(remove and hasAnyAncestor(isDialog())).performClick()
+                compose.waitUntil(15_000) {
+                    !temp.exists() && !importTemp.exists() && !thumbnailRequest.exists() && !abandoned.exists()
                 }
-                click("Remove temporary data", "一時データを削除")
-                await("cleanup") { !temp.exists() }
-                await("import cleanup") { !importTemp.exists() && !thumbnailRequest.exists() && !abandoned.exists() }
                 check(
                     unknownStore.isDirectory && unknown.readText() == "keep" && outside.readText() == "keep" &&
                         File(unrelated, "keep").readText() == "unknown"
                 )
-                await("size refresh") {
-                    val texts = nodes(
-                        instrumentation.uiAutomation.rootInActiveWindow
-                    ).mapNotNull { it.text?.toString() }
-                    texts.any { it.startsWith("Temporary work:") || it.startsWith("一時作業データ:") }
-                }
+                awaitNode(size).performScrollTo().assertIsDisplayed()
             }
         } finally {
             AndroidSaveJob.complete(SaveState.Idle)

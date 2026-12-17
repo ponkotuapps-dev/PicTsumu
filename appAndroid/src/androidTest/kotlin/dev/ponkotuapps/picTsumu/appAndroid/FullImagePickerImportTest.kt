@@ -7,15 +7,12 @@ import android.app.Instrumentation
 import android.content.ContentValues
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.SystemClock
 import android.provider.MediaStore
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class FullImagePickerImportTest : FreeSpec({
+internal class FullImagePickerImportTest : AppUiSpec({
     "システム chooser の結果を管理領域にコピーする".config(
         enabled = InstrumentationRegistry.getInstrumentation().targetContext.hasFullImageAccess()
     ) {
@@ -50,43 +47,10 @@ internal class FullImagePickerImportTest : FreeSpec({
                 )
                 try {
                     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                        fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (node == null) {
-                            emptyList()
-                        } else {
-                            listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
-                        }
-                        fun all() = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                        fun await(label: String, predicate: () -> Boolean) {
-                            val deadline = SystemClock.uptimeMillis() + 15_000
-                            while (SystemClock.uptimeMillis() < deadline) {
-                                instrumentation.waitForIdleSync()
-                                if (predicate()) return
-                                SystemClock.sleep(70)
-                            }
-                            error("Timed out $label: " + all().mapNotNull { it.text ?: it.contentDescription })
-                        }
-                        fun click(vararg labels: String) {
-                            await(labels.joinToString()) {
-                                var node = all().firstOrNull { it.isVisibleToUser && it.text?.toString() in labels }
-                                while (node != null && !node.isClickable) node = node.parent
-                                node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                            }
-                        }
-                        await(
-                            "project"
-                        ) {
-                            var loaded = false
-                            scenario.onActivity { loaded = it.loadedUiState != null }
-                            loaded
-                        }
-                        click("Choose an image", "画像を選択")
-                        await("selected URI imported") {
-                            var done = false
-                            scenario.onActivity {
-                                done = it.loadedUiState?.table?.cells?.size == 1 &&
-                                    it.loadedUiState?.isBusy == false
-                            }
-                            done
+                        awaitProject(scenario)
+                        chooseFirstCell()
+                        awaitActivity(scenario) {
+                            it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false
                         }
                         val saved = checkNotNull(AndroidProjectStore(File(project, "project.json")).load())
                         val managed = File(saved.cells.single().imageFile)

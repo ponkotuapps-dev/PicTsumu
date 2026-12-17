@@ -8,17 +8,17 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.os.Build
-import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
-import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class ImagePickerPolicyTest : FreeSpec({
+internal class ImagePickerPolicyTest : AppUiSpec({
     "API 別の権限と限定アクセスを判定する" {
         check(imageReadPermissions(29).contentEquals(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)))
         check(imageReadPermissions(33).contentEquals(arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES)))
@@ -74,66 +74,13 @@ internal class ImagePickerPolicyTest : FreeSpec({
         )
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun nodes(
-                    node: AccessibilityNodeInfo?
-                ): List<AccessibilityNodeInfo> = if (node == null) {
-                    emptyList()
-                } else {
-                    listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
-                }
-                fun all() = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                fun await(label: String, predicate: () -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 15_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        instrumentation.waitForIdleSync()
-                        if (predicate()) return
-                        SystemClock.sleep(70)
-                    }
-                    error("Timed out $label: " + all().mapNotNull { it.text ?: it.contentDescription })
-                }
-                fun click(vararg labels: String) {
-                    await(labels.joinToString()) {
-                        var node = all().firstOrNull {
-                            it.isVisibleToUser && (
-                                it.text?.toString() in labels ||
-                                    it.contentDescription?.toString() in labels
-                                )
-                        }
-                        while (node != null && !node.isClickable) node = node.parent
-                        if (node != null) {
-                            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                        } else {
-                            all().firstOrNull { it.isScrollable }?.performAction(
-                                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                            )
-                            false
-                        }
-                    }
-                }
-                await(
-                    "project"
-                ) {
-                    var loaded = false
-                    scenario.onActivity { loaded = it.loadedUiState != null }
-                    loaded
-                }
-                click("Settings", "設定")
-                await("limited access explanation") {
-                    if (all().any {
-                            it.text?.toString()?.contains("You can still use the system photo picker") == true ||
-                                it.text?.toString()?.contains("フォトピッカーは利用できます") == true
-                        }
-                    ) {
-                        true
-                    } else {
-                        all().firstOrNull { it.isScrollable }?.performAction(
-                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                        )
-                        false
-                    }
-                }
+                awaitProject(scenario)
+                clickApp("Settings", "設定")
+                awaitNode(
+                    label("You can still use the system photo picker", "フォトピッカーは利用できます", substring = true)
+                ).performScrollTo().assertIsDisplayed()
                 if (InstrumentationRegistry.getArguments().getString("capture") == "true") {
-                    val bitmap = instrumentation.uiAutomation.takeScreenshot()
+                    val bitmap = compose.onRoot().bitmap()
                     try {
                         File(
                             context.cacheDir,
@@ -147,10 +94,10 @@ internal class ImagePickerPolicyTest : FreeSpec({
                         }
                     } finally { bitmap.recycle() }
                 }
-                click("Table", "テーブル")
-                click("Choose an image", "画像を選択")
-                await("photo picker intent") { picker.hits == 1 }
-                check(all().none { it.text?.toString() in setOf("Choose how to select an image", "画像の選択方法") })
+                clickApp("Table", "テーブル")
+                chooseFirstCell()
+                compose.waitUntil(15_000) { picker.hits == 1 }
+                compose.onNode(label("Choose how to select an image", "画像の選択方法")).assertDoesNotExist()
                 var empty = false
                 scenario.onActivity { empty = it.loadedUiState?.table?.cells?.isEmpty() == true }
                 check(empty)
@@ -185,69 +132,17 @@ internal class ImagePickerPolicyTest : FreeSpec({
         )
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun nodes(
-                    node: AccessibilityNodeInfo?
-                ): List<AccessibilityNodeInfo> = if (node == null) {
-                    emptyList()
-                } else {
-                    listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
-                }
-                fun all() = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                fun await(label: String, predicate: () -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 15_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        instrumentation.waitForIdleSync()
-                        if (predicate()) return
-                        SystemClock.sleep(70)
-                    }
-                    error("Timed out $label: " + all().mapNotNull { it.text ?: it.contentDescription })
-                }
-                fun click(vararg labels: String) {
-                    await(labels.joinToString()) {
-                        var node = all().firstOrNull {
-                            it.isVisibleToUser && (
-                                it.text?.toString() in labels ||
-                                    it.contentDescription?.toString() in labels
-                                )
-                        }
-                        while (node != null && !node.isClickable) node = node.parent
-                        if (node != null) {
-                            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                        } else {
-                            all().firstOrNull { it.isScrollable }?.performAction(
-                                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                            )
-                            false
-                        }
-                    }
-                }
-                await(
-                    "project"
-                ) {
-                    var loaded = false
-                    scenario.onActivity { loaded = it.loadedUiState != null }
-                    loaded
-                }
-                click("Settings", "設定")
-                await("full access status") {
-                    if (all().any { it.text?.toString() in setOf("All images: allowed", "すべての画像へのアクセス：許可") }) {
-                        true
-                    } else {
-                        all().firstOrNull { it.isScrollable }?.performAction(
-                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                        )
-                        false
-                    }
-                }
-                click("Open app permissions", "アプリの権限設定を開く")
-                await("app settings intent") { settings.hits == 1 }
-                click("Table", "テーブル")
-                click("Choose an image", "画像を選択")
-                await("gallery intent") { gallery.hits == 1 }
-                check(all().none { it.text?.toString() in setOf("Choose how to select an image", "画像の選択方法") })
-                await(
-                    "cancelled selection"
-                ) {
+                awaitProject(scenario)
+                clickApp("Settings", "設定")
+                awaitNode(label("All images: allowed", "すべての画像へのアクセス：許可"))
+                    .performScrollTo().assertIsDisplayed()
+                clickApp("Open app permissions", "アプリの権限設定を開く", scroll = true)
+                compose.waitUntil(15_000) { settings.hits == 1 }
+                clickApp("Table", "テーブル")
+                chooseFirstCell()
+                compose.waitUntil(15_000) { gallery.hits == 1 }
+                compose.onNode(label("Choose how to select an image", "画像の選択方法")).assertDoesNotExist()
+                compose.waitUntil(15_000) {
                     var empty = false
                     scenario.onActivity { empty = it.loadedUiState?.table?.cells?.isEmpty() == true }
                     empty

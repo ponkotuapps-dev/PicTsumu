@@ -6,14 +6,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import io.kotest.matchers.shouldBe
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
 /** The shell UID creates and shares an image that the app cannot otherwise read. */
-internal class AndroidSharedGrantTest : FreeSpec({
+internal class AndroidSharedGrantTest : AppUiSpec({
     "別 UID の共有 URI は権限を受けてから指定セルにコピーできる".config(enabledIf = { Build.VERSION.SDK_INT >= 31 }) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val automation = instrumentation.uiAutomation
@@ -68,14 +68,9 @@ internal class AndroidSharedGrantTest : FreeSpec({
             ) as MainActivity
             try {
                 fun await(condition: (MainActivity) -> Boolean) {
-                    val awaitDeadline = SystemClock.uptimeMillis() + 20_000
-                    while (SystemClock.uptimeMillis() < awaitDeadline) {
-                        var ready = false
-                        instrumentation.runOnMainSync { ready = condition(activity) }
-                        if (ready) return
-                        SystemClock.sleep(25)
+                    compose.waitUntil(20_000) {
+                        compose.runOnUiThread { condition(activity) }
                     }
-                    error("Timed out waiting for shared grant")
                 }
                 await { it.loadedUiState != null }
                 val result = shell(
@@ -96,26 +91,7 @@ internal class AndroidSharedGrantTest : FreeSpec({
                 check(
                     grantedBytes.contentEquals(original)
                 ) { "shared provider bytes differ: ${grantedBytes.size} vs ${original.size}" }
-                fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-                    node ?: return null
-                    if (node.contentDescription?.toString()?.substringAfterLast(". ") in
-                        setOf("Place image", "画像を配置")
-                    ) {
-                        return node
-                    }
-                    for (i in 0 until node.childCount) find(node.getChild(i))?.let { return it }
-                    return null
-                }
-                val clickDeadline = SystemClock.uptimeMillis() + 10_000
-                var clicked = false
-                while (!clicked && SystemClock.uptimeMillis() < clickDeadline) {
-                    instrumentation.waitForIdleSync()
-                    var node = find(automation.rootInActiveWindow)
-                    while (node != null && !node.isClickable) node = node.parent
-                    clicked = node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                    if (!clicked) SystemClock.sleep(25)
-                }
-                check(clicked) { "placement cell was not available" }
+                awaitNode(label("Place image", "画像を配置", substring = true) and hasClickAction()).performClick()
                 await {
                     it.viewModel.uiState.operationError != null || (
                         it.viewModel.activityState.value.pendingSharedImages ==

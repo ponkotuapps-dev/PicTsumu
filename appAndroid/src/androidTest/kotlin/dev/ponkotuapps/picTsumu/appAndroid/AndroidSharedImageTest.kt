@@ -8,15 +8,16 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
-import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import io.kotest.matchers.shouldBe
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class AndroidSharedImageTest : FreeSpec({
+internal class AndroidSharedImageTest : AppUiSpec({
     "初回ロード中に届いた共有画像を保留してロード後に配置待ちにする" {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "shared-loading-${System.nanoTime()}").apply { check(mkdir()) }
@@ -94,23 +95,7 @@ internal class AndroidSharedImageTest : FreeSpec({
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-                fun await(condition: (MainActivity) -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 20_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        var ready = false
-                        scenario.onActivity { ready = condition(it) }
-                        if (ready) return
-                        SystemClock.sleep(25)
-                    }
-                    error("Timed out waiting for shared image state")
-                }
-                fun find(node: AccessibilityNodeInfo?, labels: Set<String>): AccessibilityNodeInfo? {
-                    node ?: return null
-                    if (node.text?.toString() in labels) return node
-                    if (node.contentDescription?.toString()?.substringAfterLast(". ") in labels) return node
-                    for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
-                    return null
-                }
+                fun await(predicate: (MainActivity) -> Boolean) = awaitActivity(scenario, predicate)
                 await {
                     it.loadedUiState != null && it.viewModel.activityState.value.pendingSharedImages == listOf(uri)
                 }
@@ -118,25 +103,13 @@ internal class AndroidSharedImageTest : FreeSpec({
                 await {
                     it.loadedUiState != null && it.viewModel.activityState.value.pendingSharedImages == listOf(uri)
                 }
-                val end = SystemClock.uptimeMillis() + 10_000
-                var clicked = false
-                while (!clicked && SystemClock.uptimeMillis() < end) {
-                    instrumentation.waitForIdleSync()
-                    val rootNode = instrumentation.uiAutomation.rootInActiveWindow
-                    val notice =
-                        find(
-                            rootNode,
-                            setOf(
-                                "Choose an empty cell or an add button to start placing images.",
-                                "共有された画像を配置する空セルまたは追加ボタンを選んでください。"
-                            )
-                        )
-                    var cell = find(rootNode, setOf("Place image", "画像を配置"))
-                    while (cell != null && !cell.isClickable) cell = cell.parent
-                    if (notice != null) clicked = cell?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                    if (!clicked) SystemClock.sleep(25)
-                }
-                check(clicked) { "shared image placement was not available" }
+                awaitNode(
+                    label(
+                        "Choose an empty cell or an add button to start placing images.",
+                        "共有された画像を配置する空セルまたは追加ボタンを選んでください。",
+                    )
+                ).assertIsDisplayed()
+                awaitNode(label("Place image", "画像を配置", substring = true) and hasClickAction()).performClick()
                 await {
                     it.viewModel.activityState.value.pendingSharedImages == null &&
                         it.loadedUiState?.table?.cells?.size ==
@@ -168,16 +141,7 @@ internal class AndroidSharedImageTest : FreeSpec({
         }
         try {
             ActivityScenario.launch<MainActivity>(share(first, second)).use { scenario ->
-                fun await(condition: (MainActivity) -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 15_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        var ready = false
-                        scenario.onActivity { ready = condition(it) }
-                        if (ready) return
-                        SystemClock.sleep(25)
-                    }
-                    error("Timed out waiting for shared image state")
-                }
+                fun await(predicate: (MainActivity) -> Boolean) = awaitActivity(scenario, predicate)
                 await {
                     it.loadedUiState != null &&
                         it.viewModel.activityState.value.pendingSharedImages == listOf(first, second)
@@ -195,27 +159,9 @@ internal class AndroidSharedImageTest : FreeSpec({
                         it.viewModel.uiState.operationError ==
                         OperationError.SHARE_BUSY
                 }
-                fun find(node: AccessibilityNodeInfo?, labels: Set<String>): AccessibilityNodeInfo? {
-                    node ?: return null
-                    if (node.text?.toString() in labels) return node
-                    for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
-                    return null
-                }
-                fun click(labels: Set<String>) {
-                    val deadline = SystemClock.uptimeMillis() + 10_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                        var node =
-                            find(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow, labels)
-                        while (node != null && !node.isClickable) node = node.parent
-                        if (node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
-                        SystemClock.sleep(25)
-                    }
-                    error("could not click $labels")
-                }
-                click(setOf("Close", "閉じる"))
+                clickApp("Close", "閉じる")
                 await { it.viewModel.uiState.operationError == null }
-                click(setOf("Cancel", "キャンセル"))
+                clickApp("Cancel", "キャンセル")
                 await { it.viewModel.activityState.value.pendingSharedImages == null }
                 scenario.onActivity { it.loadedUiState!!.table.cells.isEmpty() shouldBe true }
             }
@@ -236,16 +182,9 @@ internal class AndroidSharedImageTest : FreeSpec({
         }
         try {
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-                val deadline = SystemClock.uptimeMillis() + 15_000
-                var shown = false
-                while (!shown && SystemClock.uptimeMillis() < deadline) {
-                    scenario.onActivity {
-                        shown = it.loadedUiState != null && it.viewModel.uiState.operationError ==
-                            OperationError.SHARE_INVALID
-                    }
-                    if (!shown) SystemClock.sleep(25)
+                awaitActivity(scenario) {
+                    it.loadedUiState != null && it.viewModel.uiState.operationError == OperationError.SHARE_INVALID
                 }
-                check(shown) { "invalid share was not reported" }
                 scenario.onActivity {
                     it.viewModel.activityState.value.pendingSharedImages shouldBe null
                     it.loadedUiState!!.table.cells.isEmpty() shouldBe true

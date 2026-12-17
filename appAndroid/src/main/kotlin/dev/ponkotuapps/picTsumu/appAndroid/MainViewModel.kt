@@ -112,6 +112,8 @@ internal class MainViewModel(
 
     /** 保存に失敗した出力設定があれば最後に再試行する。 */
     override fun onCleared() {
+        // ON_DESTROY の通知で Activity.onDestroy より先に参照が消える場合も保存要求を回収する。
+        activity.value?.get()?.let(::onActivityDestroyed)
         activity.value = null
         picTsumuController.contentRegistry.cancelAll()
         picTsumuController.saveController.savePendingOutputSettings()

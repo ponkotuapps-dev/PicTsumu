@@ -4,16 +4,14 @@ package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import io.kotest.matchers.shouldBe
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class MergedCellDisplayTest : FreeSpec({
+internal class MergedCellDisplayTest : AppUiSpec({
     "結合セルに画像全体を一体として表示する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val directory = File(instrumentation.targetContext.cacheDir, "merged-display-${System.nanoTime()}")
@@ -54,53 +52,39 @@ internal class MergedCellDisplayTest : FreeSpec({
                 )
             )
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                val deadline = SystemClock.uptimeMillis() + 15_000
-                var found = false
-                while (SystemClock.uptimeMillis() < deadline && !found) {
-                    instrumentation.waitForIdleSync()
-                    val screen = instrumentation.uiAutomation.takeScreenshot()
-                    if (screen != null) {
-                        var minX = screen.width
-                        var minY = screen.height
-                        var maxX = -1
-                        var maxY = -1
-                        for (y in 0 until screen.height step 3) for (x in 0 until screen.width step 3) {
-                            if (screen.getPixel(x, y) == Color.RED) {
-                                minX = minOf(minX, x)
-                                minY = minOf(minY, y)
-                                maxX = maxOf(maxX, x)
-                                maxY = maxOf(maxY, y)
-                            }
+                awaitProject(scenario)
+                val viewport = awaitNode(hasTestTag("table-viewport"))
+                compose.waitUntil(15_000) {
+                    val screen = viewport.bitmap()
+                    var found = false
+                    var minX = screen.width
+                    var minY = screen.height
+                    var maxX = -1
+                    var maxY = -1
+                    for (y in 0 until screen.height step 3) for (x in 0 until screen.width step 3) {
+                        if (screen.getPixel(x, y) == Color.RED) {
+                            minX = minOf(minX, x)
+                            minY = minOf(minY, y)
+                            maxX = maxOf(maxX, x)
+                            maxY = maxOf(maxY, y)
                         }
-                        if (maxX - minX > 20 && maxY - minY > 20) {
-                            val dx = maxX - minX
-                            val dy = maxY - minY
-                            val a = screen.getPixel(minX + dx / 2, minY + dy / 2)
-                            val b = screen.getPixel(maxX + dx / 2, minY + dy / 2)
-                            val c = screen.getPixel(minX + dx / 2, maxY + dy / 2)
-                            val d = screen.getPixel(maxX + dx / 2, maxY + dy / 2)
-                            found = listOf(a, b, c, d) == listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
-                        }
-                        screen.recycle()
                     }
-                    if (!found) SystemClock.sleep(100)
-                }
-                found shouldBe true
-                fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> = if (node == null) {
-                    emptyList()
-                } else {
-                    listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
-                }
-                val descriptions = nodes(
-                    instrumentation.uiAutomation.rootInActiveWindow
-                ).mapNotNull { it.contentDescription?.toString() }
-                check(
-                    descriptions.any {
-                        it.contains("Merged: rows 1–2, columns 1–2") ||
-                            it.contains("1 行目から 2 行目、1 列目から 2 列目まで連結")
+                    if (maxX - minX > 20 && maxY - minY > 20) {
+                        val dx = maxX - minX
+                        val dy = maxY - minY
+                        val a = screen.getPixel(minX + dx / 2, minY + dy / 2)
+                        val b = screen.getPixel(maxX + dx / 2, minY + dy / 2)
+                        val c = screen.getPixel(minX + dx / 2, maxY + dy / 2)
+                        val d = screen.getPixel(maxX + dx / 2, maxY + dy / 2)
+                        found = listOf(a, b, c, d) == listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
                     }
-                )
-                check(descriptions.any { it.contains("Image with warning") || it.contains("警告のある画像") })
+                    screen.recycle()
+                    found
+                }
+                awaitNode(
+                    label("Merged: rows 1–2, columns 1–2", "1 行目から 2 行目、1 列目から 2 列目まで連結", substring = true)
+                ).assertIsDisplayed()
+                awaitNode(label("Image with warning", "警告のある画像", substring = true)).assertIsDisplayed()
             }
         } finally {
             MainActivity.projectDirectoryOverride = null

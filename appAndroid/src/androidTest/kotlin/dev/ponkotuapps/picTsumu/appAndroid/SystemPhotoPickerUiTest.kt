@@ -14,7 +14,6 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import io.kotest.runner.junit4.FreeSpec
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
@@ -23,7 +22,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Opt in to exercise the real system picker using a generated image. */
-internal class SystemPhotoPickerUiTest : FreeSpec({
+internal class SystemPhotoPickerUiTest : AppUiSpec({
     "Photo Picker から選んだ画像を管理領域に取り込む".config(
         enabled = Build.VERSION.SDK_INT >= 33 && !InstrumentationRegistry.getInstrumentation()
             .targetContext.hasFullImageAccess() &&
@@ -84,22 +83,15 @@ internal class SystemPhotoPickerUiTest : FreeSpec({
                 fun await(label: String, predicate: () -> Boolean) {
                     val deadline = SystemClock.uptimeMillis() + 25_000
                     while (SystemClock.uptimeMillis() < deadline) {
+                        compose.mainClock.advanceTimeByFrame()
                         instrumentation.waitForIdleSync()
                         if (predicate()) return
                         SystemClock.sleep(100)
                     }
                     error("Timed out $label: " + all().mapNotNull { it.text ?: it.contentDescription })
                 }
-                await("project") {
-                    var loaded = false
-                    scenario.onActivity { loaded = it.loadedUiState != null }
-                    loaded
-                }
-                await("choose image") {
-                    var node = all().firstOrNull { it.text?.toString() in setOf("Choose an image", "画像を選択") }
-                    while (node != null && !node.isClickable) node = node.parent
-                    node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                }
+                awaitProject(scenario)
+                chooseFirstCell()
                 var point: Pair<Float, Float>? = null
                 var clickedFixture = false
                 await("system picker thumbnail") {
@@ -197,13 +189,8 @@ internal class SystemPhotoPickerUiTest : FreeSpec({
                     }
                     if (!done) {
                         val current = all()
-                        // Multiple selection requires an explicit confirmation.
-                        if (current.any {
-                                (it.text ?: it.contentDescription)?.toString()?.let { text ->
-                                    text.startsWith("選択した写真") || text.startsWith("Selected photo", ignoreCase = true)
-                                } == true
-                            }
-                        ) {
+                        // Photo Picker の確定ボタンは OS により「追加」「完了」と異なる。
+                        if (current.firstOrNull()?.packageName?.toString() != context.packageName) {
                             var button = current.firstOrNull {
                                 (it.text ?: it.contentDescription)?.toString()?.let { label ->
                                     label in setOf("完了", "Done", "追加", "Add") ||

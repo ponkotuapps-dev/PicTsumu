@@ -10,7 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
-import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.OperationController
@@ -20,14 +20,13 @@ import dev.ponkotuapps.picTsumu.common.ui.OperationError
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.util.koin
 import io.kotest.matchers.shouldBe
-import io.kotest.runner.junit4.FreeSpec
-import kotlinx.coroutines.flow.update
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.update
 
 /** Uses a separate project directory and the same result handler as the Photo Picker. */
-internal class MainActivityImportTest : FreeSpec({
+internal class MainActivityImportTest : AppUiSpec({
     lateinit var directory: File
     var previousFolder = ""
     beforeEach {
@@ -473,7 +472,6 @@ internal class MainActivityImportTest : FreeSpec({
     }
 
     "取込み中の再生成後も進捗と中止を表示する" {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
         val fifo = File(directory, "slow-input")
         android.system.Os.mkfifo(fifo.absolutePath, 384)
         val sent = CountDownLatch(1)
@@ -502,30 +500,8 @@ internal class MainActivityImportTest : FreeSpec({
                     )
                 (AndroidImportJob.state.value?.copiedBytes ?: 0) shouldBe 65536L
                 scenario.recreate()
-                fun find(
-                    node: android.view.accessibility.AccessibilityNodeInfo?,
-                    labels: Set<String>
-                ): android.view.accessibility.AccessibilityNodeInfo? {
-                    node ?: return null
-                    if (node.text?.toString() in labels) return node
-                    if (node.contentDescription?.toString()?.substringAfterLast(". ") in labels) return node
-                    for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
-                    return null
-                }
-                val end = SystemClock.uptimeMillis() + 15_000
-                var clicked = false
-                while (!clicked && SystemClock.uptimeMillis() < end) {
-                    instrumentation.waitForIdleSync()
-                    val root = instrumentation.uiAutomation.rootInActiveWindow
-                    if (find(root, setOf("Importing image", "画像を取り込み中")) != null) {
-                        var node = find(root, setOf("Cancel", "キャンセル"))
-                        while (node != null && !node.isClickable) node = node.parent
-                        clicked = node?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ==
-                            true
-                    }
-                    if (!clicked) SystemClock.sleep(50)
-                }
-                check(clicked) { "import cancellation dialog was not available after recreation" }
+                awaitNode(label("Importing image", "画像を取り込み中")).assertIsDisplayed()
+                clickApp("Cancel", "キャンセル")
                 awaitActivity(scenario) { it.loadedUiState != null && it.loadedUiState?.isBusy == false }
                 check(writer.isAlive) { "writer ended before cancellation completed" }
                 release.countDown()
@@ -712,21 +688,7 @@ internal class MainActivityImportTest : FreeSpec({
                 awaitActivity(
                     scenario
                 ) { it.loadedUiState != null && it.viewModel.uiState.operationError == OperationError.LOAD }
-                val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-                fun containsError(node: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
-                    node ?: return false
-                    if (node.text?.toString() in setOf("Could not load the image", "画像を読み込めませんでした")) return true
-                    return (0 until node.childCount).any { containsError(node.getChild(it)) }
-                }
-                val visibleEnd = SystemClock.uptimeMillis() + 5_000
-                while (!containsError(automation.rootInActiveWindow) &&
-                    SystemClock.uptimeMillis() < visibleEnd
-                    ) SystemClock.sleep(
-                        25
-                    )
-                check(
-                    containsError(automation.rootInActiveWindow)
-                ) { "import failure dialog was not shown after recreation" }
+                awaitNode(label("Could not load the image", "画像を読み込めませんでした")).assertIsDisplayed()
                 AndroidProjectRepository(directory).load().cells.isEmpty() shouldBe true
                 File(directory, "images").listFiles()!!.size shouldBe 0
             }
@@ -766,24 +728,7 @@ internal class MainActivityImportTest : FreeSpec({
                 awaitActivity(scenario) { it.loadedUiState != null }
                 scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(fifo)) }
                 check(sent.await(10, TimeUnit.SECONDS))
-                fun find(
-                    node: android.view.accessibility.AccessibilityNodeInfo?,
-                    labels: Set<String>
-                ): android.view.accessibility.AccessibilityNodeInfo? {
-                    node ?: return null
-                    if (node.text?.toString() in labels) return node
-                    for (i in 0 until node.childCount) find(node.getChild(i), labels)?.let { return it }
-                    return null
-                }
-                val dialogEnd = SystemClock.uptimeMillis() + 10_000
-                var root: android.view.accessibility.AccessibilityNodeInfo? = null
-                while (SystemClock.uptimeMillis() < dialogEnd) {
-                    instrumentation.waitForIdleSync()
-                    root = instrumentation.uiAutomation.rootInActiveWindow
-                    if (find(root, setOf("Importing image", "画像を取り込み中")) != null) break
-                    SystemClock.sleep(25)
-                }
-                check(find(root, setOf("Importing image", "画像を取り込み中")) != null) { "import dialog is missing" }
+                awaitNode(label("Importing image", "画像を取り込み中")).assertIsDisplayed()
                 release.countDown()
                 val end = SystemClock.uptimeMillis() + 20_000
                 var observed = false
@@ -797,10 +742,7 @@ internal class MainActivityImportTest : FreeSpec({
                     SystemClock.sleep(1)
                 }
                 check(observed) { "thumbnail intermediate decode was not observed" }
-                root = instrumentation.uiAutomation.rootInActiveWindow
-                var cancel = find(root, setOf("Cancel", "キャンセル"))
-                while (cancel != null && !cancel.isClickable) cancel = cancel.parent
-                check(cancel?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true)
+                clickApp("Cancel", "キャンセル")
                 awaitActivity(scenario) { AndroidImportJob.state.value == null && it.loadedUiState?.isBusy == false }
                 scenario.onActivity {
                     it.loadedUiState!!.table.cells.isEmpty() shouldBe true
@@ -1019,40 +961,10 @@ internal class MainActivityImportTest : FreeSpec({
     }
 })
 
-private fun awaitActivity(scenario: ActivityScenario<MainActivity>, predicate: (MainActivity) -> Boolean) {
-    val deadline = SystemClock.uptimeMillis() + 15_000
-    while (SystemClock.uptimeMillis() < deadline) {
-        var satisfied = false
-        scenario.onActivity { satisfied = predicate(it) }
-        if (satisfied) return
-        SystemClock.sleep(25)
-    }
-    error("Timed out waiting for activity state")
-}
-
 /** Multiple picker results always await the wrap-column dialog, even for two images. */
-private fun confirmDropColumns(cancel: Boolean = false) {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val titles = setOf("Add multiple images: wrap columns", "まとめて追加：折返し列数")
-    val labels = if (cancel) setOf("Cancel", "キャンセル") else setOf("OK")
-    fun find(node: AccessibilityNodeInfo?, texts: Set<String>): AccessibilityNodeInfo? {
-        node ?: return null
-        if (node.text?.toString() in texts && node.isVisibleToUser) return node
-        for (index in 0 until node.childCount) find(node.getChild(index), texts)?.let { return it }
-        return null
-    }
-    val deadline = SystemClock.uptimeMillis() + 15_000
-    while (SystemClock.uptimeMillis() < deadline) {
-        instrumentation.waitForIdleSync()
-        val root = instrumentation.uiAutomation.rootInActiveWindow
-        if (find(root, titles) != null) {
-            var button = find(root, labels)
-            while (button != null && !button.isClickable) button = button.parent
-            if (button?.isEnabled == true && button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
-        }
-        SystemClock.sleep(50)
-    }
-    error("Wrap-column dialog did not become available")
+private fun AppUiSpec.confirmDropColumns(cancel: Boolean = false) {
+    awaitNode(label("Add multiple images: wrap columns", "まとめて追加：折返し列数")).assertIsDisplayed()
+    if (cancel) clickApp("Cancel", "キャンセル") else clickApp("OK")
 }
 
 /** 単一画像を選択したピッカーの結果を再現する。 */

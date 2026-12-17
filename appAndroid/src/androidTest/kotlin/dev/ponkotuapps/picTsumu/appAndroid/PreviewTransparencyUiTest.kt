@@ -4,18 +4,13 @@ package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Rect
-import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import dev.ponkotuapps.picTsumu.common.ui.Screen
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class PreviewTransparencyUiTest : FreeSpec({
+internal class PreviewTransparencyUiTest : AppUiSpec({
     "透明・白黒画像を市松模様に表示し出力背景色を反映する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val project = File(instrumentation.targetContext.cacheDir, "preview-alpha-${System.nanoTime()}").apply {
@@ -41,40 +36,16 @@ internal class PreviewTransparencyUiTest : FreeSpec({
                         sourceSize = ProjectTable.SourceSize(100, 100)
                     )
                 ),
-                emptyList()
+                emptyList(),
+                output = ProjectTable.OutputSettings(format = ProjectTable.OutputFormat.PNG),
             )
             AndroidProjectStore(File(project, "project.json")).save(table)
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun nodes(
-                    node: AccessibilityNodeInfo?
-                ): List<AccessibilityNodeInfo> = if (node == null) {
-                    emptyList()
-                } else {
-                    listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
+                fun await(description: String, predicate: () -> Boolean) {
+                    compose.waitUntil(description, 20_000, predicate)
                 }
-                fun await(label: String, predicate: () -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 20_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        instrumentation.waitForIdleSync()
-                        if (predicate()) return
-                        SystemClock.sleep(80)
-                    }
-                    error(
-                        "Timed out $label: " + nodes(instrumentation.uiAutomation.rootInActiveWindow).mapNotNull {
-                            it.text ?: it.contentDescription
-                        }
-                    )
-                }
-                await("save screen") {
-                    var opened = false
-                    scenario.onActivity {
-                        it.loadedUiState?.let { state ->
-                            state.select(Screen.Save)
-                            opened = true
-                        }
-                    }
-                    opened
-                }
+                awaitProject(scenario)
+                clickApp("Save", "保存")
                 fun previewPixel(): Int? {
                     var pixel: Int? = null
                     scenario.onActivity { activity ->
@@ -87,20 +58,11 @@ internal class PreviewTransparencyUiTest : FreeSpec({
                     return pixel
                 }
                 await("transparent preview") { previewPixel()?.let { Color.alpha(it) == 0 } == true }
-                await("preview component") {
-                    nodes(instrumentation.uiAutomation.rootInActiveWindow).any {
-                        it.contentDescription?.toString() in setOf("Output preview", "出力プレビュー")
-                    }
-                }
-                val preview = nodes(instrumentation.uiAutomation.rootInActiveWindow).first {
-                    it.contentDescription?.toString() in setOf("Output preview", "出力プレビュー")
-                }
-                val bounds = Rect().also(preview::getBoundsInScreen)
-                val side = minOf(bounds.width(), bounds.height())
-                val x0 = bounds.centerX() - side / 2
-                val y0 = bounds.centerY() - side / 2
-                SystemClock.sleep(300)
-                val screenshot = instrumentation.uiAutomation.takeScreenshot()
+                val preview = awaitNode(label("Output preview", "出力プレビュー"))
+                val screenshot = preview.bitmap()
+                val side = minOf(screenshot.width, screenshot.height)
+                val x0 = screenshot.width / 2 - side / 2
+                val y0 = screenshot.height / 2 - side / 2
                 try {
                     val black = screenshot.getPixel(x0 + side / 4, y0 + side / 4)
                     val white = screenshot.getPixel(x0 + side * 3 / 4, y0 + side / 4)
@@ -131,22 +93,14 @@ internal class PreviewTransparencyUiTest : FreeSpec({
                         "checker colors: $colors"
                     }
                 } finally { screenshot.recycle() }
-                var beforeJpeg: androidx.compose.ui.graphics.ImageBitmap? = null
-                scenario.onActivity {
-                    beforeJpeg = it.viewModel.uiState.previewImage
-                    it.viewModel.picTsumuController.saveController.onOutputSettingsChange(
-                        it.loadedUiState!!.table.output.copy(format = ProjectTable.OutputFormat.JPEG)
-                    )
+                // 保存形式だけを変えた場合は、透過を保持したプレビューを再利用する。
+                clickApp("Output format", "保存形式", scroll = true)
+                clickApp("JPEG")
+                awaitActivity(scenario) {
+                    it.loadedUiState?.table?.output?.format == ProjectTable.OutputFormat.JPEG &&
+                        !it.viewModel.uiState.previewLoading
                 }
-                await("JPEG preview remains transparent") {
-                    var refreshed = false
-                    scenario.onActivity {
-                        refreshed = it.loadedUiState?.table?.output?.format == ProjectTable.OutputFormat.JPEG &&
-                            it.viewModel.uiState.previewImage != null &&
-                            it.viewModel.uiState.previewImage !== beforeJpeg && !it.viewModel.uiState.previewLoading
-                    }
-                    refreshed && previewPixel()?.let { Color.alpha(it) == 0 } == true
-                }
+                check(previewPixel()?.let { Color.alpha(it) == 0 } == true)
                 scenario.onActivity {
                     it.viewModel.picTsumuController.saveController.onOutputSettingsChange(
                         it.loadedUiState!!.table.output.copy(backgroundArgb = 0xffff0000L),
@@ -156,10 +110,9 @@ internal class PreviewTransparencyUiTest : FreeSpec({
                     previewPixel()?.let { Color.alpha(it) == 255 && Color.red(it) > 220 && Color.green(it) < 35 } ==
                         true
                 }
-                SystemClock.sleep(250)
-                val opaque = instrumentation.uiAutomation.takeScreenshot()
+                val opaque = preview.bitmap()
                 try {
-                    val pixel = opaque.getPixel(bounds.centerX(), y0 + side * 3 / 4)
+                    val pixel = opaque.getPixel(opaque.width / 2, y0 + side * 3 / 4)
                     check(
                         Color.red(pixel) > 220 && Color.green(pixel) < 35 && Color.blue(pixel) < 35
                     ) { "background pixel: $pixel" }

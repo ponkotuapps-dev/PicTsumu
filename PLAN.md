@@ -8,7 +8,6 @@
 
 ### P2 UI実装
 
-- [ ] Android のアプリ内操作で Compose UI Test への移行が残る試験を特定し、移行する。OS の権限画面や外部ピッカーは対象外とする。[移行後の未了検証](docs/plans/自動試験計画.md#compose-ui-test-移行後の未了検証)
 - [ ] 共通 UI の `TableViewportGestures.kt` で報告されたインデント違反を再確認し、残っていれば修正する。配布候補で `./gradlew check lint detekt` と Kotlin 宣言順検査を通す。
 
 ### P3 I/O エラーからの復旧

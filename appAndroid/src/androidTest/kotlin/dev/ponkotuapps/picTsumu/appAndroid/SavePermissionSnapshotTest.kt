@@ -15,10 +15,9 @@ import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.model.SaveJobRequest
 import dev.ponkotuapps.picTsumu.common.ui.BusyReason
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class SavePermissionSnapshotTest : FreeSpec({
+internal class SavePermissionSnapshotTest : AppUiSpec({
     "権限待ち中に画面を終了すると保留中の要求を破棄する" {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(context.cacheDir, "permission-finish-${System.nanoTime()}")
@@ -68,16 +67,7 @@ internal class SavePermissionSnapshotTest : FreeSpec({
                 "input.png"
             ).use { input -> source.outputStream().use { input.copyTo(it) } }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun await(predicate: (MainActivity) -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 20_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        var done = false
-                        scenario.onActivity { done = predicate(it) }
-                        if (done) return
-                        SystemClock.sleep(50)
-                    }
-                    error("Timed out waiting for activity")
-                }
+                fun await(predicate: (MainActivity) -> Boolean) = awaitActivity(scenario, predicate)
                 await { it.loadedUiState != null }
                 scenario.onActivity { it.viewModel.imageImportController.acceptPickedImage(Uri.fromFile(source)) }
                 await { it.loadedUiState?.table?.cells?.size == 1 && it.loadedUiState?.isBusy == false }
@@ -87,7 +77,7 @@ internal class SavePermissionSnapshotTest : FreeSpec({
                     it.viewModel.picTsumuController.saveController.onSave()
                 }
                 await { it.loadedUiState?.isBusy == true }
-                clickSavePermissionExplanation(automation, proceed = true)
+                clickSavePermissionExplanation(proceed = true)
                 await { AndroidSaveJob.permissionRequest.value != null }
                 val pending = requireNotNull(AndroidSaveJob.permissionRequest.value)
                 check(pending.table.output.nameTemplate == name)

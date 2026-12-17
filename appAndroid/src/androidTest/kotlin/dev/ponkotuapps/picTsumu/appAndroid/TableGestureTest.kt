@@ -4,16 +4,16 @@ package dev.ponkotuapps.picTsumu.appAndroid
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class TableGestureTest : FreeSpec({
+internal class TableGestureTest : AppUiSpec({
     "ピンチで拡大し斜めスワイプで表を移動する" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val directory = File(instrumentation.targetContext.cacheDir, "table-gestures-${System.nanoTime()}")
@@ -47,8 +47,9 @@ internal class TableGestureTest : FreeSpec({
                 )
             )
             ActivityScenario.launch(MainActivity::class.java).use {
+                val viewport = awaitNode(hasTestTag("table-viewport"))
                 fun redBounds(): IntArray? {
-                    val screen = instrumentation.uiAutomation.takeScreenshot() ?: return null
+                    val screen = viewport.bitmap()
                     var left = screen.width
                     var right = -1
                     var top = screen.height
@@ -64,57 +65,15 @@ internal class TableGestureTest : FreeSpec({
                     screen.recycle()
                     return if (right > left && bottom > top) intArrayOf(left, top, right, bottom) else null
                 }
-                val deadline = SystemClock.uptimeMillis() + 15_000
                 var original: IntArray? = null
-                while (SystemClock.uptimeMillis() < deadline && original == null) {
-                    instrumentation.waitForIdleSync()
+                compose.waitUntil(15_000) {
                     original = redBounds()
-                    if (original == null) SystemClock.sleep(100)
+                    original != null
                 }
                 val before = requireNotNull(original)
                 val cx = (before[0] + before[2]) / 2f
                 val cy = (before[1] + before[3]) / 2f
-                val downTime = SystemClock.uptimeMillis()
-                fun send(action: Int, points: List<Pair<Float, Float>>) {
-                    val properties = points.indices.map { index ->
-                        MotionEvent.PointerProperties().apply {
-                            id = index
-                            toolType = MotionEvent.TOOL_TYPE_FINGER
-                        }
-                    }.toTypedArray()
-                    val coords = points.map { (x, y) ->
-                        MotionEvent.PointerCoords().apply {
-                            this.x = x
-                            this.y = y
-                            pressure = 1f
-                            this.size = 1f
-                        }
-                    }.toTypedArray()
-                    val event = MotionEvent.obtain(
-                        downTime, SystemClock.uptimeMillis(), action, points.size, properties, coords,
-                        0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0
-                    )
-                    try { instrumentation.sendPointerSync(event) } finally { event.recycle() }
-                }
-                send(MotionEvent.ACTION_DOWN, listOf((cx - 30) to cy))
-                send(
-                    MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-                    listOf((cx - 30) to cy, (cx + 30) to cy)
-                )
-                // 高密度端末のタッチスロップを超えた後も十分な移動量を確保する。
-                for (i in 1..20) {
-                    SystemClock.sleep(
-                        20
-                    )
-                    send(MotionEvent.ACTION_MOVE, listOf((cx - 30 - i * 3) to cy, (cx + 30 + i * 3) to cy))
-                }
-                send(
-                    MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-                    listOf((cx - 90) to cy, (cx + 90) to cy)
-                )
-                send(MotionEvent.ACTION_UP, listOf((cx - 90) to cy))
-                instrumentation.waitForIdleSync()
-                SystemClock.sleep(300)
+                viewport.zoomIn(Offset(cx, cy))
                 val zoomed = requireNotNull(redBounds())
                 check((zoomed[2] - zoomed[0]) > (before[2] - before[0]) * 1.1f) {
                     "pinch did not enlarge the visible image: before=${before.contentToString()} " +
@@ -122,36 +81,7 @@ internal class TableGestureTest : FreeSpec({
                 }
                 val zx = (zoomed[0] + zoomed[2]) / 2f
                 val zy = (zoomed[1] + zoomed[3]) / 2f
-                val swipeDown = SystemClock.uptimeMillis()
-                fun swipe(action: Int, x: Float, y: Float) {
-                    val properties = arrayOf(
-                        MotionEvent.PointerProperties().apply {
-                            id = 0
-                            toolType = MotionEvent.TOOL_TYPE_FINGER
-                        }
-                    )
-                    val coords = arrayOf(
-                        MotionEvent.PointerCoords().apply {
-                            this.x = x
-                            this.y = y
-                            pressure = 1f
-                            this.size = 1f
-                        }
-                    )
-                    val event = MotionEvent.obtain(
-                        swipeDown, SystemClock.uptimeMillis(), action, 1, properties, coords,
-                        0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0
-                    )
-                    try { instrumentation.sendPointerSync(event) } finally { event.recycle() }
-                }
-                swipe(MotionEvent.ACTION_DOWN, zx, zy)
-                for (i in 1..10) {
-                    SystemClock.sleep(20)
-                    swipe(MotionEvent.ACTION_MOVE, zx - i * 8, zy - i * 8)
-                }
-                swipe(MotionEvent.ACTION_UP, zx - 80, zy - 80)
-                instrumentation.waitForIdleSync()
-                SystemClock.sleep(300)
+                viewport.performTouchInput { swipe(Offset(zx, zy), Offset(zx - 80f, zy - 80f), 300) }
                 val moved = requireNotNull(redBounds())
                 check(
                     (moved[0] + moved[2]) < (zoomed[0] + zoomed[2]) - 30 &&

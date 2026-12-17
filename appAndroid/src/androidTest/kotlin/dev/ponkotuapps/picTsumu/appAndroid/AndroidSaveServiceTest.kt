@@ -15,11 +15,10 @@ import dev.ponkotuapps.picTsumu.common.pref.AppPref
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.util.koin
 import io.kotest.matchers.shouldBe
-import io.kotest.runner.junit4.FreeSpec
-import kotlinx.coroutines.runBlocking
 import java.io.File
+import kotlinx.coroutines.runBlocking
 
-internal class AndroidSaveServiceTest : FreeSpec({
+internal class AndroidSaveServiceTest : AppUiSpec({
     "service start failure is recorded before the failed state is shown" {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val database = koin.get<FailureDatabase>()
@@ -426,28 +425,8 @@ internal class AndroidSaveServiceTest : FreeSpec({
                 input.readBytes().contentEquals(originalInput) shouldBe true
                 val notification = context.getSystemService(android.app.NotificationManager::class.java)
                 check(notification.activeNotifications.any { it.id == 1001 }) { "Foreground notification missing" }
-                fun nodes(
-                    node: android.view.accessibility.AccessibilityNodeInfo?
-                ): List<android.view.accessibility.AccessibilityNodeInfo> =
-                    if (node == null) {
-                        emptyList()
-                    } else {
-                        listOf(node) + (0 until node.childCount).flatMap {
-                            nodes(node.getChild(it))
-                        }
-                    }
-                var clicked = false
                 val cancelDeadline = SystemClock.uptimeMillis() + 30_000
-                while (!clicked && AndroidSaveJob.state.value is SaveState.Running &&
-                    SystemClock.uptimeMillis() < cancelDeadline
-                ) {
-                    var node = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                        .firstOrNull { it.text?.toString() in setOf("Cancel", "キャンセル") }
-                    while (node != null && !node.isClickable) node = node.parent
-                    clicked = node?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true
-                    if (!clicked) SystemClock.sleep(20)
-                }
-                check(clicked) { "Recreated activity did not expose the cancel button" }
+                clickApp("Cancel", "キャンセル")
                 while (AndroidSaveJob.state.value is SaveState.Running &&
                     SystemClock.uptimeMillis() < cancelDeadline
                     ) SystemClock.sleep(
@@ -493,12 +472,7 @@ internal class AndroidSaveServiceTest : FreeSpec({
                 .putExtra(AndroidSaveService.EXTRA_FAILURE_HISTORY, true)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             ActivityScenario.launch<MainActivity>(intent).use {
-                val deadline = SystemClock.uptimeMillis() + 15_000
-                while (AndroidSaveJob.state.value is SaveState.Failed &&
-                    SystemClock.uptimeMillis() < deadline
-                    ) SystemClock.sleep(
-                        20
-                    )
+                compose.waitUntil(15_000) { AndroidSaveJob.state.value !is SaveState.Failed }
                 AndroidSaveJob.state.value shouldBe SaveState.Idle
             }
         } finally { AndroidSaveJob.dismiss() }

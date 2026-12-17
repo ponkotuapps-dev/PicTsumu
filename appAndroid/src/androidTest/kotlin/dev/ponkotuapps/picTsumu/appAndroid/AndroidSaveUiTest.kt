@@ -5,23 +5,23 @@ package dev.ponkotuapps.picTsumu.appAndroid
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ponkotuapps.picTsumu.common.model.ProjectTable
 import dev.ponkotuapps.picTsumu.common.ui.SaveState
 import dev.ponkotuapps.picTsumu.common.ui.SavedOutput
-import dev.ponkotuapps.picTsumu.common.ui.Screen
 import io.kotest.matchers.shouldBe
-import io.kotest.runner.junit4.FreeSpec
 import java.io.File
 
-internal class AndroidSaveUiTest : FreeSpec({
+internal class AndroidSaveUiTest : AppUiSpec({
     "保存画像を開けない場合はエラーを閉じて再試行できる" {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val directory = File(instrumentation.targetContext.cacheDir, "save-open-failure-${System.nanoTime()}")
@@ -31,52 +31,14 @@ internal class AndroidSaveUiTest : FreeSpec({
         val saved = SaveState.Succeeded(SavedOutput("invalid://test/image", "test.png", "Pictures"))
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun nodes(
-                    node: AccessibilityNodeInfo?
-                ): List<AccessibilityNodeInfo> = if (node == null) {
-                    emptyList()
-                } else {
-                    listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
-                }
-                fun await(label: String, condition: () -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 15_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        instrumentation.waitForIdleSync()
-                        if (condition()) return
-                        SystemClock.sleep(100)
-                    }
-                    error(
-                        "Timed out $label: " + nodes(instrumentation.uiAutomation.rootInActiveWindow).mapNotNull {
-                            it.text
-                        }
-                    )
-                }
-                fun click(vararg labels: String): Boolean {
-                    var node = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                        .firstOrNull { it.isVisibleToUser && it.text?.toString() in labels }
-                    while (node != null && !node.isClickable) node = node.parent
-                    return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                }
-                await("loaded") {
-                    var loaded = false
-                    scenario.onActivity { loaded = it.loadedUiState != null }
-                    loaded
-                }
+                awaitProject(scenario)
                 scenario.onActivity { AndroidSaveJob.complete(saved) }
                 repeat(2) {
-                    await("open action") { click("Open", "開く") }
-                    await("open error") {
-                        nodes(instrumentation.uiAutomation.rootInActiveWindow).any { node ->
-                            node.text?.toString()?.contains("Unsupported output URI") == true
-                        }
-                    }
+                    clickApp("Open", "開く")
+                    awaitNode(hasText("Unsupported output URI", substring = true)).assertIsDisplayed()
                     AndroidSaveJob.state.value shouldBe saved
-                    await("close error") { click("Close", "閉じる") }
-                    await("saved result restored") {
-                        nodes(instrumentation.uiAutomation.rootInActiveWindow).any { node ->
-                            node.isVisibleToUser && node.text?.toString() in setOf("Open", "開く")
-                        }
-                    }
+                    clickApp("Close", "閉じる")
+                    awaitNode(label("Open", "開く")).assertIsDisplayed()
                 }
             }
         } finally {
@@ -116,15 +78,7 @@ internal class AndroidSaveUiTest : FreeSpec({
                 )
             )
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                fun await(predicate: () -> Boolean) {
-                    val deadline = SystemClock.uptimeMillis() + 25_000
-                    while (SystemClock.uptimeMillis() < deadline) {
-                        instrumentation.waitForIdleSync()
-                        if (predicate()) return
-                        SystemClock.sleep(100)
-                    }
-                    error("Timed out waiting for save UI")
-                }
+                fun await(predicate: () -> Boolean) = compose.waitUntil(25_000, predicate)
                 fun nodes(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> =
                     if (node == null) {
                         emptyList()
@@ -133,16 +87,8 @@ internal class AndroidSaveUiTest : FreeSpec({
                             nodes(node.getChild(it))
                         }
                     }
-                await {
-                    var opened = false
-                    scenario.onActivity { activity ->
-                        activity.loadedUiState?.let {
-                            it.select(Screen.Save)
-                            opened = true
-                        }
-                    }
-                    opened
-                }
+                awaitProject(scenario)
+                clickApp("Save", "保存")
                 await {
                     var ready = false
                     scenario.onActivity {
@@ -151,29 +97,7 @@ internal class AndroidSaveUiTest : FreeSpec({
                     }
                     ready
                 }
-                var bounds: Rect? = null
-                await {
-                    bounds = nodes(instrumentation.uiAutomation.rootInActiveWindow)
-                        .filter { it.text?.toString() in setOf("Save", "保存") && it.isEnabled }
-                        .map { Rect().also(it::getBoundsInScreen) }.maxByOrNull { it.centerY() }
-                    bounds != null && requireNotNull(bounds).centerY() > 300
-                }
-                val button = requireNotNull(bounds)
-                val down = SystemClock.uptimeMillis()
-                fun touch(action: Int) {
-                    val event = MotionEvent.obtain(
-                        down,
-                        SystemClock.uptimeMillis(),
-                        action,
-                        button.exactCenterX(),
-                        button.exactCenterY(),
-                        0
-                    )
-                    try { instrumentation.sendPointerSync(event) } finally { event.recycle() }
-                }
-                touch(MotionEvent.ACTION_DOWN)
-                SystemClock.sleep(40)
-                touch(MotionEvent.ACTION_UP)
+                awaitNode(hasTestTag("save-output") and isEnabled()).performClick()
                 await {
                     AndroidSaveJob.state.value is SaveState.Succeeded ||
                         AndroidSaveJob.state.value is SaveState.Failed
@@ -183,12 +107,8 @@ internal class AndroidSaveUiTest : FreeSpec({
                 try {
                     check(result.output.displayName.startsWith(name))
                     context.contentResolver.openInputStream(result.output.uri)!!.use { check(it.read() >= 0) }
-                    await {
-                        val labels = nodes(
-                            instrumentation.uiAutomation.rootInActiveWindow
-                        ).mapNotNull { it.text?.toString() }.toSet()
-                        labels.any { it == "Open" || it == "開く" } && labels.any { it == "Share" || it == "共有" }
-                    }
+                    awaitNode(label("Open", "開く")).assertIsDisplayed()
+                    awaitNode(label("Share", "共有")).assertIsDisplayed()
                     val receiverUid = context.packageManager.getApplicationInfo(
                         instrumentation.context.packageName,
                         0
@@ -221,7 +141,7 @@ internal class AndroidSaveUiTest : FreeSpec({
                         instrumentation.uiAutomation.executeShellCommand("logcat -d -s PicTsumuTestReceiver:I *:S")
                     ).bufferedReader().use { it.readText() }
                     fun dispatch(label: Set<String>, action: String) {
-                        await { clickLabel(*label.toTypedArray()) }
+                        clickApp(*label.toTypedArray())
                         try {
                             await {
                                 val texts = nodes(
@@ -260,11 +180,7 @@ internal class AndroidSaveUiTest : FreeSpec({
                     }
                     dispatch(setOf("Open", "開く"), Intent.ACTION_VIEW)
                     scenario.onActivity { AndroidSaveJob.complete(result) }
-                    await {
-                        nodes(
-                            instrumentation.uiAutomation.rootInActiveWindow
-                        ).any { it.text?.toString() in setOf("Share", "共有") }
-                    }
+                    awaitNode(label("Share", "共有")).assertIsDisplayed()
                     dispatch(setOf("Share", "共有"), Intent.ACTION_SEND)
                 } finally { context.contentResolver.delete(result.output.uri, null, null) }
             }
