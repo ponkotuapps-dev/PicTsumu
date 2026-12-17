@@ -52,7 +52,7 @@ jobs:
             echo "::error::Review oss.patch or regenerate with python3 -m scripts.update_oss --write"
             exit 1
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && hashFiles('build/oss-review.md') != ''
         with:
           name: oss-review
